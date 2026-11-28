@@ -1,0 +1,259 @@
+#include "ui/settings_layout.h"
+
+#include "ui/builders.h"
+#include "ui/controls/button.h"
+#include "ui/controls/flex.h"
+#include "ui/controls/glyph.h"
+#include "ui/controls/label.h"
+#include "ui/style.h"
+
+#include <utility>
+
+namespace ui {
+
+  namespace {
+    constexpr float kPrimaryNavGlyphSize = 18.0F;
+    constexpr float kPrimaryNavGap = 6.0F;
+    constexpr float kPrimaryNavPaddingH = 10.0F;
+  } // namespace
+
+  Flex* makeSettingsCard(Flex& parent, std::string_view title, float scale, float fillOpacity) {
+    Flex* bodyRaw = nullptr;
+    auto card = ui::column(
+        {
+            .align = FlexAlign::Stretch,
+            .gap = Style::spaceSm * scale,
+            .configure =
+                [scale, fillOpacity](Flex& container) {
+                  container.setPadding(Style::spaceSm * scale, Style::spaceMd * scale);
+                  container.setCardStyle(scale, fillOpacity);
+                },
+        },
+        ui::label({
+            .text = std::string(title),
+            .fontSize = Style::fontSizeTitle * scale,
+            .fontWeight = FontWeight::Bold,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+        }),
+        ui::column({
+            .out = &bodyRaw,
+            .align = FlexAlign::Stretch,
+            .gap = Style::spaceSm * scale,
+        })
+    );
+    parent.addChild(std::move(card));
+    return bodyRaw;
+  }
+
+  Flex* makeSettingsRow(Flex& cardBody, SettingsRowProps props) {
+    const float scale = props.scale;
+    auto textCol = ui::column({
+        .align = FlexAlign::Stretch,
+        .gap = 2.0F * scale,
+        .flexGrow = 1.0F,
+    });
+    textCol->addChild(
+        ui::label({
+            .text = std::move(props.title),
+            .fontSize = Style::fontSizeBody * scale,
+            .fontWeight = FontWeight::Medium,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+        })
+    );
+    if (!props.subtitle.empty()) {
+      textCol->addChild(
+          ui::label({
+              .text = std::move(props.subtitle),
+              .fontSize = Style::fontSizeCaption * scale,
+              .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+              .maxLines = 0,
+          })
+      );
+    }
+
+    auto rightCluster = ui::row({
+        .align = FlexAlign::Center,
+        .gap = Style::spaceXs * scale,
+    });
+    if (props.onReset) {
+      auto actions = ui::row(
+          {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
+          ui::row(
+              {.align = FlexAlign::Center,
+               .paddingH = Style::spaceXs * scale,
+               .fill = colorSpecFromRole(ColorRole::PrimaryContainer),
+               .radius = Style::scaledRadiusSm(scale)},
+              ui::label({
+                  .text = "Modified",
+                  .fontSize = Style::fontSizeCaption * scale,
+                  .fontWeight = FontWeight::Bold,
+                  .color = colorSpecFromRole(ColorRole::OnPrimaryContainer),
+              })
+          ),
+          ui::button({
+              .text = "Reset",
+              .fontSize = Style::fontSizeCaption * scale,
+              .enabled = props.showReset,
+              .variant = ButtonVariant::Ghost,
+              .tooltip = std::move(props.resetTooltip),
+              .minHeight = Style::controlHeightSm * scale,
+              .paddingV = Style::spaceXs * scale,
+              .paddingH = Style::spaceSm * scale,
+              .radius = Style::scaledRadiusMd(scale),
+              .onClick = std::move(props.onReset),
+          })
+      );
+      actions->setOpacity(props.showReset ? 1.0F : 0.0F);
+      actions->setHitTestVisible(props.showReset);
+      rightCluster->addChild(std::move(actions));
+    }
+    if (props.control != nullptr) {
+      rightCluster->addChild(std::move(props.control));
+    }
+
+    auto rowNode = ui::row(
+        {
+            .align = FlexAlign::Center,
+            .gap = Style::spaceMd * scale,
+            .configure = [scale](Flex& row) { row.setPadding(Style::spaceXs * scale, 0.0F); },
+        },
+        std::move(textCol), std::move(rightCluster)
+    );
+    Flex* raw = rowNode.get();
+    cardBody.addChild(std::move(rowNode));
+    return raw;
+  }
+
+  void updateSettingsStatusBanner(Flex& banner, Label& message, std::string_view text, bool error) {
+    message.setText(text);
+    message.setColor(colorSpecFromRole(error ? ColorRole::Error : ColorRole::Secondary));
+    banner.setFill(colorSpecFromRole(
+        error ? ColorRole::Error : ColorRole::Secondary,
+        0.14F /* palette-alpha-exception: The status banner tints the current surface by severity. Opaque container
+                 roles change the backdrop and contrast. */
+    ));
+    banner.setBorder(
+        colorSpecFromRole(
+            error ? ColorRole::Error : ColorRole::Secondary,
+            0.45F /* palette-alpha-exception: The status banner outline blends with the severity tint. No outline role
+                     preserves both severity colours. */
+        ),
+        Style::borderWidth
+    );
+    banner.setVisible(!text.empty());
+  }
+
+  std::unique_ptr<Flex> makeSettingsStatusBanner(SettingsStatusBannerProps props) {
+    const float scale = props.scale;
+    const bool error = props.error;
+    auto banner = ui::row({
+        .out = props.out,
+        .align = FlexAlign::Center,
+        .gap = Style::spaceSm * scale,
+        .visible = !props.message.empty(),
+        .configure = [scale, error](Flex& row) {
+          row.setPadding(Style::spaceXs * scale, Style::spaceSm * scale);
+          row.setRadius(Style::scaledRadiusMd(scale));
+          row.setFill(colorSpecFromRole(
+              error ? ColorRole::Error : ColorRole::Secondary,
+              0.14F /* palette-alpha-exception: The status banner tints the current surface by severity. Opaque
+                       container roles change the backdrop and contrast. */
+          ));
+          row.setBorder(
+              colorSpecFromRole(
+                  error ? ColorRole::Error : ColorRole::Secondary,
+                  0.45F /* palette-alpha-exception: The status banner outline blends with the severity tint. No outline
+                           role preserves both severity colours. */
+              ),
+              Style::borderWidth
+          );
+        },
+    });
+    auto message = ui::label({
+        .out = props.messageOut,
+        .text = std::move(props.message),
+        .fontSize = Style::fontSizeCaption * scale,
+        .fontWeight = FontWeight::Bold,
+        .color = colorSpecFromRole(error ? ColorRole::Error : ColorRole::Secondary),
+        .maxLines = 3,
+        .flexGrow = 1.0F,
+    });
+    banner->addChild(std::move(message));
+    if (props.onDismiss) {
+      banner->addChild(
+          ui::button({
+              .glyph = "close",
+              .glyphSize = Style::fontSizeCaption * scale,
+              .variant = ButtonVariant::Ghost,
+              .minWidth = Style::controlHeightSm * scale,
+              .minHeight = Style::controlHeightSm * scale,
+              .padding = Style::spaceXs * scale,
+              .radius = Style::scaledRadiusSm(scale),
+              .onClick = std::move(props.onDismiss),
+          })
+      );
+    }
+    return banner;
+  }
+
+  std::unique_ptr<Button> makeSettingsSidebarNavButton(
+      std::string_view glyph, std::string text, float scale, bool selected, std::function<void()> onClick
+  ) {
+    return ui::button({
+        .text = std::move(text),
+        .glyph = std::string(glyph),
+        .fontSize = Style::fontSizeCaption * scale,
+        .glyphSize = kPrimaryNavGlyphSize * scale,
+        .contentAlign = ButtonContentAlign::Start,
+        .variant = selected ? ButtonVariant::TabActive : ButtonVariant::Tab,
+        .minHeight = Style::controlHeightSm * scale,
+        .paddingV = Style::spaceXs * scale,
+        .paddingH = kPrimaryNavPaddingH * scale,
+        .gap = kPrimaryNavGap * scale,
+        .radius = Style::scaledRadiusMd(scale),
+        .onClick = std::move(onClick),
+        .configure = [](Button& button) {
+          if (button.label() != nullptr) {
+            button.label()->setFontWeight(FontWeight::Bold);
+          }
+          button.setTabStop(false);
+        },
+    });
+  }
+
+  std::unique_ptr<Flex>
+  makeSettingsEmptyCategoryState(std::string title, std::string description, std::string glyph, float scale) {
+    return ui::column(
+        {
+            .align = FlexAlign::Center,
+            .justify = FlexJustify::Center,
+            .gap = Style::spaceSm * scale,
+            .configure =
+                [scale](Flex& container) {
+                  container.setPadding(Style::spaceLg * scale, Style::spaceLg * scale);
+                  container.setCardStyle(scale, 0.4F);
+                },
+        },
+        ui::glyph({
+            .glyph = std::move(glyph),
+            .glyphSize = 28.0F * scale,
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+        }),
+        ui::label({
+            .text = std::move(title),
+            .fontSize = Style::fontSizeTitle * scale,
+            .fontWeight = FontWeight::Bold,
+            .color = colorSpecFromRole(ColorRole::OnSurface),
+            .textAlign = TextAlign::Center,
+        }),
+        ui::label({
+            .text = std::move(description),
+            .fontSize = Style::fontSizeCaption * scale,
+            .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
+            .maxLines = 0,
+            .textAlign = TextAlign::Center,
+        })
+    );
+  }
+
+} // namespace ui

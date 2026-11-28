@@ -54,6 +54,9 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
 
   m_pendingWidth = std::max<std::uint32_t>(1, config.width);
   m_pendingHeight = std::max<std::uint32_t>(1, config.height);
+  m_floatingWidth = m_pendingWidth;
+  m_floatingHeight = m_pendingHeight;
+  m_maximized = config.maximized;
   m_lastToplevelWidth = 0;
   m_lastToplevelHeight = 0;
 
@@ -86,6 +89,9 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
         m_toplevel, static_cast<std::int32_t>(config.maxWidth), static_cast<std::int32_t>(config.maxHeight)
     );
   }
+  if (config.maximized) {
+    xdg_toplevel_set_maximized(m_toplevel);
+  }
 
   wl_surface_commit(m_surface);
   wl_display_flush(m_connection.display());
@@ -102,6 +108,10 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
 
 void ToplevelSurface::setClosedCallback(std::function<void()> callback) { m_closedCallback = std::move(callback); }
 
+void ToplevelSurface::setCloseRequestCallback(std::function<bool()> callback) {
+  m_closeRequestCallback = std::move(callback);
+}
+
 void ToplevelSurface::setSuspendedCallback(std::function<void(bool)> callback) {
   m_suspendedCallback = std::move(callback);
 }
@@ -117,6 +127,17 @@ void ToplevelSurface::setTitle(std::string_view title) {
 void ToplevelSurface::setMinSize(std::uint32_t minWidth, std::uint32_t minHeight) {
   if (m_toplevel != nullptr) {
     xdg_toplevel_set_min_size(m_toplevel, static_cast<std::int32_t>(minWidth), static_cast<std::int32_t>(minHeight));
+  }
+}
+
+void ToplevelSurface::setMaximized(bool maximized) {
+  if (m_toplevel == nullptr) {
+    return;
+  }
+  if (maximized) {
+    xdg_toplevel_set_maximized(m_toplevel);
+  } else {
+    xdg_toplevel_unset_maximized(m_toplevel);
   }
 }
 
@@ -218,10 +239,21 @@ void ToplevelSurface::handleToplevelConfigure(
 ) {
   auto* self = static_cast<ToplevelSurface*>(data);
   bool suspended = false;
+  bool maximized = false;
+  bool floating = true;
   if (states) {
     const std::span values{static_cast<const std::uint32_t*>(states->data), states->size / sizeof(std::uint32_t)};
     suspended = std::ranges::find(values, XDG_TOPLEVEL_STATE_SUSPENDED) != values.end();
+    maximized = std::ranges::find(values, XDG_TOPLEVEL_STATE_MAXIMIZED) != values.end();
+    floating = !maximized && std::ranges::none_of(values, [](std::uint32_t state) {
+      return state == XDG_TOPLEVEL_STATE_FULLSCREEN
+          || state == XDG_TOPLEVEL_STATE_TILED_LEFT
+          || state == XDG_TOPLEVEL_STATE_TILED_RIGHT
+          || state == XDG_TOPLEVEL_STATE_TILED_TOP
+          || state == XDG_TOPLEVEL_STATE_TILED_BOTTOM;
+    });
   }
+  self->m_maximized = maximized;
   if (self->m_suspended != suspended) {
     self->m_suspended = suspended;
     self->setHazeSuspended(suspended);
@@ -232,14 +264,23 @@ void ToplevelSurface::handleToplevelConfigure(
   self->m_lastToplevelHeight = height;
   if (width > 0) {
     self->m_pendingWidth = static_cast<std::uint32_t>(width);
+    if (floating) {
+      self->m_floatingWidth = static_cast<std::uint32_t>(width);
+    }
   }
   if (height > 0) {
     self->m_pendingHeight = static_cast<std::uint32_t>(height);
+    if (floating) {
+      self->m_floatingHeight = static_cast<std::uint32_t>(height);
+    }
   }
 }
 
 void ToplevelSurface::handleToplevelClose(void* data, xdg_toplevel* /*toplevel*/) {
   auto* self = static_cast<ToplevelSurface*>(data);
+  if (self->m_closeRequestCallback && !self->m_closeRequestCallback()) {
+    return;
+  }
   self->setRunning(false);
   if (self->m_closedCallback) {
     self->m_closedCallback();

@@ -66,6 +66,7 @@ namespace {
     std::mutex mutex;
     bool initialized = false;
     std::uint64_t generation = 1;
+    std::optional<std::string> overrideTheme;
     IconThemePlan plan;
   };
 
@@ -525,7 +526,7 @@ namespace {
     }
   }
 
-  IconThemePlan buildThemePlan() {
+  IconThemePlan buildThemePlan(const std::optional<std::string>& overrideTheme) {
     IconThemePlan plan;
     const auto dataDirs = xdgDataDirs();
     plan.baseDirs = iconBaseDirs(dataDirs);
@@ -533,8 +534,17 @@ namespace {
 
     std::set<std::string> visited;
 
+    std::vector<std::string> candidates;
+    if (overrideTheme && !overrideTheme->empty()) {
+      candidates.push_back(*overrideTheme);
+    }
+    auto gtkCandidates = readGtkThemeCandidates();
+    candidates.insert(
+        candidates.end(), std::make_move_iterator(gtkCandidates.begin()), std::make_move_iterator(gtkCandidates.end())
+    );
+
     // Use the first candidate theme that actually exists on disk
-    for (const auto& candidate : readGtkThemeCandidates()) {
+    for (const auto& candidate : candidates) {
       bool exists = false;
       for (const auto& base : plan.baseDirs) {
         if (pathIsDirectory(std::format("{}/{}", base, candidate))) {
@@ -559,13 +569,13 @@ namespace {
   // Requires state.mutex to be held.
   void ensureThemeStateLocked(IconThemeState& state) {
     if (!state.initialized) {
-      state.plan = buildThemePlan();
+      state.plan = buildThemePlan(state.overrideTheme);
       state.initialized = true;
     }
   }
 
   bool updateThemeStateLocked(IconThemeState& state, bool includeContentChanges) {
-    IconThemePlan next = buildThemePlan();
+    IconThemePlan next = buildThemePlan(state.overrideTheme);
     if (!state.initialized) {
       state.plan = std::move(next);
       state.initialized = true;
@@ -601,7 +611,7 @@ bool IconResolver::checkThemePlanChanged() {
 void IconResolver::invalidateThemeContent() {
   auto& state = iconThemeState();
   std::scoped_lock lock(state.mutex);
-  IconThemePlan next = buildThemePlan();
+  IconThemePlan next = buildThemePlan(state.overrideTheme);
   state.plan = std::move(next);
   state.initialized = true;
   ++state.generation;
@@ -640,6 +650,51 @@ std::string IconResolver::activeThemeName() {
   std::scoped_lock lock(state.mutex);
   ensureThemeStateLocked(state);
   return state.plan.activeTheme;
+}
+
+void IconResolver::setOverrideTheme(std::optional<std::string> themeName) {
+  if (themeName) {
+    *themeName = StringUtils::trim(*themeName);
+    if (themeName->empty()) {
+      themeName.reset();
+    }
+  }
+  auto& state = iconThemeState();
+  std::scoped_lock lock(state.mutex);
+  if (state.overrideTheme == themeName) {
+    return;
+  }
+  state.overrideTheme = std::move(themeName);
+  state.plan = buildThemePlan(state.overrideTheme);
+  state.initialized = true;
+  ++state.generation;
+}
+
+std::vector<std::string> IconResolver::availableThemes() {
+  std::unordered_set<std::string> seen;
+  std::vector<std::string> themes;
+  for (const auto& base : iconBaseDirs(xdgDataDirs())) {
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(base, fs::directory_options::skip_permission_denied, ec)) {
+      if (!entry.is_directory(ec)) {
+        continue;
+      }
+      const std::string name = entry.path().filename().string();
+      if (name.empty() || name.front() == '.' || name == "default" || name == "hicolor") {
+        continue;
+      }
+      if (!pathExists(entry.path() / "index.theme")) {
+        continue;
+      }
+      if (seen.insert(name).second) {
+        themes.push_back(name);
+      }
+    }
+  }
+  std::ranges::sort(themes, [](const std::string& a, const std::string& b) {
+    return StringUtils::toLower(a) < StringUtils::toLower(b);
+  });
+  return themes;
 }
 
 void IconResolver::rebuild() {
@@ -749,7 +804,8 @@ std::string IconResolver::resolveVectorForSize(const std::string& resolvedPath, 
   int bestNominalDistance = std::numeric_limits<int>::max();
   targetSize = std::max(1, targetSize);
   for (const auto& dir : m_searchDirs) {
-    if (dir.theme != owner->theme || fs::path(dir.path).parent_path().filename() != context
+    if (dir.theme != owner->theme
+        || fs::path(dir.path).parent_path().filename() != context
         || !pathExists(dir.path + filename)) {
       continue;
     }

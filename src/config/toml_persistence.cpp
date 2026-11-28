@@ -122,6 +122,23 @@ namespace nythera::config {
         if (old == table.end()) {
           return false;
         }
+        const auto& comments = old->second.comments();
+        if (!comments.empty()) {
+          // Implicit tables and arrays of tables do not emit their own comments.
+          const auto next = std::next(old);
+          const bool nextEmitsComments = next != table.end()
+              && !(next->second.is_table() && next->second.as_table_fmt().fmt == editor::table_format::implicit)
+              && !next->second.is_array_of_tables();
+          if (nextEmitsComments) {
+            auto& destination = next->second.comments();
+            destination.insert(destination.begin(), comments.begin(), comments.end());
+          } else {
+            if (parent->as_table_fmt().fmt == editor::table_format::implicit)
+              parent->as_table_fmt().fmt = editor::table_format::multiline;
+            auto& destination = parent->comments();
+            destination.insert(destination.end(), comments.begin(), comments.end());
+          }
+        }
         table.erase(old);
         return true;
       }

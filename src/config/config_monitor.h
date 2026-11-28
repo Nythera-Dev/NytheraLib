@@ -57,6 +57,15 @@ namespace nythera::config {
   // cause an external monitor (e.g. Nythera Shell) to announce a manual reload.
   [[nodiscard]] std::filesystem::path applicationConfigWriteMarkerPath(std::string_view appId);
   bool recordApplicationConfigWrites(std::string_view appId, std::span<const RecordedConfigWrite> writes);
+  // A committing application may attest the entire merged snapshot after
+  // validating it with the schema it uses for its own preferences.
+  bool recordValidatedApplicationConfigWrites(
+      std::string_view appId, std::span<const RecordedConfigWrite> writes, const std::filesystem::path& configDir,
+      const SourcedMergeResult& validated
+  );
+  [[nodiscard]] bool matchesValidatedApplicationConfigWrite(
+      std::string_view appId, const std::filesystem::path& configDir, const SourcedMergeResult& loaded
+  );
   void clearApplicationConfigWrites(std::string_view appId);
 
   // Watches and validates an application's configuration directory (including included files

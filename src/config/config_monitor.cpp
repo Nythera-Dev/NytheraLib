@@ -12,6 +12,7 @@
 #include <glib.h>
 #include <iterator>
 #include <nlohmann/json.hpp>
+#include <sstream>
 #include <system_error>
 #include <unistd.h>
 #include <utility>
@@ -119,6 +120,8 @@ namespace nythera::config {
       std::string token;
       std::int64_t timestampMs = 0;
       std::map<std::string, std::string> files;
+      std::string validatedDirectory;
+      std::string validatedDigest;
     };
 
     std::optional<WriteMarker> loadFreshWriteMarker(const fs::path& markerPath) {
@@ -161,7 +164,18 @@ namespace nythera::config {
           marker.files.emplace(pathKey, digestVal.get<std::string>());
         }
       }
+      const auto directory = json.find("validated_directory");
+      const auto digest = json.find("validated_digest");
+      if (directory != json.end() && directory->is_string() && digest != json.end() && digest->is_string()) {
+        marker.validatedDirectory = directory->get<std::string>();
+        marker.validatedDigest = digest->get<std::string>();
+      }
       return marker;
+    }
+    std::string mergedDigest(const SourcedMergeResult& loaded) {
+      std::ostringstream text;
+      text << toml::toml_formatter{loaded.config.merged};
+      return sha256Hex(text.str());
     }
   } // namespace
 
@@ -274,7 +288,10 @@ namespace nythera::config {
     return runtimeDir / (sanitizeAppId(appId) + ".json");
   }
 
-  bool recordApplicationConfigWrites(std::string_view appId, std::span<const RecordedConfigWrite> writes) {
+  static bool recordWrites(
+      std::string_view appId, std::span<const RecordedConfigWrite> writes, const fs::path& configDir,
+      const SourcedMergeResult* validated
+  ) {
     if (writes.empty()) {
       return true;
     }
@@ -306,12 +323,41 @@ namespace nythera::config {
       files[entry.path.lexically_normal().string()] = digest;
     }
 
-    const nlohmann::json root{
+    nlohmann::json root{
         {"token", token},
         {"timestamp_ms", nowMs},
         {"files", std::move(files)},
     };
+    if (validated) {
+      root["validated_directory"] = canonicalPath(configDir).string();
+      root["validated_digest"] = mergedDigest(*validated);
+    }
     return writeTextFileAtomic(markerPath, root.dump(), FileUtils::privateFileMode());
+  }
+
+  bool recordApplicationConfigWrites(std::string_view appId, std::span<const RecordedConfigWrite> writes) {
+    return recordWrites(appId, writes, {}, nullptr);
+  }
+
+  bool recordValidatedApplicationConfigWrites(
+      std::string_view appId, std::span<const RecordedConfigWrite> writes, const fs::path& configDir,
+      const SourcedMergeResult& validated
+  ) {
+    return !configDir.empty()
+        && validated.config.firstError.empty()
+        && recordWrites(appId, writes, configDir, &validated);
+  }
+
+  bool matchesValidatedApplicationConfigWrite(
+      std::string_view appId, const fs::path& configDir, const SourcedMergeResult& loaded
+  ) {
+    if (configDir.empty() || !loaded.config.firstError.empty())
+      return false;
+    const auto marker = loadFreshWriteMarker(applicationConfigWriteMarkerPath(appId));
+    return marker
+        && !marker->validatedDigest.empty()
+        && marker->validatedDirectory == canonicalPath(configDir).string()
+        && marker->validatedDigest == mergedDigest(loaded);
   }
 
   void clearApplicationConfigWrites(std::string_view appId) {

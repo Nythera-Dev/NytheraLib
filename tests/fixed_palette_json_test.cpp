@@ -164,4 +164,24 @@ int main() {
     TEST_CHECK(!parsePaletteFile(writePalette(dir, "string", {{"version", "2"}, {"dark", dark}})).has_value());
     TEST_CHECK(!parsePaletteFile(writePalette(dir, "zero", {{"version", 0}, {"dark", dark}})).has_value());
   }
+  // The Files export round-trips derived roles and alpha via the same shared palette format.
+  {
+    const auto* builtin = nythera::theme::findBuiltinPalette("Nythera");
+    TEST_CHECK(builtin != nullptr);
+    const auto generated = nythera::theme::expandBuiltinPalette(*builtin);
+    const auto dark = applyColorRoleOverrides(
+        nythera::theme::mapGeneratedPaletteMode(generated.dark),
+        {{ColorRole::Primary, hex("#37aaff80")}, {ColorRole::SurfaceContainerHigh, hex("#12345690")}}
+    );
+    const auto light = nythera::theme::mapGeneratedPaletteMode(generated.light);
+    const auto exported = dir.path() / "exported.json";
+    TEST_CHECK(nythera::theme::writePaletteFile(exported, dark, light));
+    const auto fixed = parsePaletteFile(exported);
+    TEST_CHECK(fixed.has_value());
+    const auto ui = nythera::theme::parseUiPaletteFile(exported);
+    TEST_CHECK(ui.has_value());
+    TEST_CHECK(colorForRole(ui->dark, ColorRole::Primary) == hex("#37aaff80"));
+    TEST_CHECK(colorForRole(ui->dark, ColorRole::SurfaceContainerHigh) == hex("#12345690"));
+    TEST_CHECK(colorForRole(ui->light, ColorRole::Primary) != colorForRole(ui->dark, ColorRole::Primary));
+  }
 }

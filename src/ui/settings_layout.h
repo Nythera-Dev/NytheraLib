@@ -1,0 +1,59 @@
+#pragma once
+
+#include "ui/palette.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+
+class Button;
+class Flex;
+class Label;
+class Node;
+
+namespace ui {
+
+  struct SettingsRowProps {
+    std::string title;
+    std::string subtitle;
+    std::unique_ptr<Node> control;
+    float scale = 1.0F;
+    bool showReset = false;
+    std::string resetTooltip = "Reset to default";
+    std::function<void()> onReset = nullptr;
+  };
+
+  struct SettingsStatusBannerProps {
+    std::string message;
+    bool error = false;
+    float scale = 1.0F;
+    std::function<void()> onDismiss = nullptr;
+    Flex** out = nullptr;
+    Label** messageOut = nullptr;
+  };
+
+  // Creates a styled settings card with a bold heading and a vertical body column,
+  // returning a non-owning pointer to the body container.
+  [[nodiscard]] Flex*
+  makeSettingsCard(Flex& parent, std::string_view title, float scale = 1.0F, float fillOpacity = 0.4F);
+
+  // Appends a two-column settings row (title + optional subtitle on the left,
+  // control + optional reset button on the right) to a settings card body.
+  Flex* makeSettingsRow(Flex& cardBody, SettingsRowProps props);
+
+  // Creates a severity-tinted status/error banner with an optional dismiss button.
+  [[nodiscard]] std::unique_ptr<Flex> makeSettingsStatusBanner(SettingsStatusBannerProps props);
+  void updateSettingsStatusBanner(Flex& banner, Label& message, std::string_view text, bool error);
+
+  // Creates a primary sidebar navigation button matching Nythera settings styling.
+  [[nodiscard]] std::unique_ptr<Button> makeSettingsSidebarNavButton(
+      std::string_view glyph, std::string text, float scale, bool selected, std::function<void()> onClick
+  );
+
+  // Creates a clean empty-state card for unpopulated settings categories.
+  [[nodiscard]] std::unique_ptr<Flex> makeSettingsEmptyCategoryState(
+      std::string title, std::string description, std::string glyph = "settings", float scale = 1.0F
+  );
+
+} // namespace ui

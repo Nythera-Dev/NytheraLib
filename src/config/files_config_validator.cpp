@@ -3,6 +3,9 @@
 #include "config/config_types.h"
 #include "core/files/directory_scanner.h"
 #include "filemanager/file_columns.h"
+#include "render/core/color.h"
+#include "ui/palette.h"
+#include "util/string_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -89,8 +92,74 @@ namespace nythera::config {
           || key == "open_tabs_in_background"
           || key == "readline_shortcuts"
           || key == "fzf_search"
-          || key == "avoid_redundant_extraction_folders") {
+          || key == "avoid_redundant_extraction_folders"
+          || key == "restore_tabs"
+          || key == "remember_window_geometry"
+          || key == "confirm_close_multiple_tabs"
+          || key == "confirm_close_active_operations"
+          || key == "animations_enabled"
+          || key == "haze_enabled"
+          || key == "show_places_personal"
+          || key == "show_places_devices"
+          || key == "show_places_network"
+          || key == "show_places_capacity"
+          || key == "recent_activity_enabled"
+          || key == "show_recent_sidebar"
+          || key == "show_frequent_locations") {
         return node.is_boolean();
+      }
+      if (key == "startup_location") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "home" || *value == "last" || *value == "custom");
+      }
+      if (key == "external_open_mode") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "new_tab" || *value == "new_window");
+      }
+      if (key == "branding_mode") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "full" || *value == "glyph" || *value == "off");
+      }
+      if (key == "new_tab_location") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "current" || *value == "home" || *value == "custom" || *value == "startup");
+      }
+      if (key == "new_tab_position") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "end" || *value == "after_current");
+      }
+      if (key == "middle_click_folder") {
+        const auto value = node.value_exact<std::string_view>();
+        return value
+            && (*value == "background_tab" || *value == "foreground_tab" || *value == "new_window" || *value == "none");
+      }
+      if (key == "click_activation") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "double" || *value == "single");
+      }
+      if (key == "address_bar_mode") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "breadcrumbs" || *value == "full_path");
+      }
+      if (key == "recent_retention") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (*value == "7d" || *value == "30d" || *value == "90d" || *value == "indefinite");
+      }
+      if (key == "startup_custom_path" || key == "new_tab_custom_path") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && (value->empty() || fs::path(*value).is_absolute());
+      }
+      if (key == "font_family" || key == "icon_theme") {
+        const auto value = node.value_exact<std::string_view>();
+        return value && !StringUtils::trim(*value).empty();
+      }
+      if (key == "animation_speed") {
+        const auto value = node.value<double>();
+        return value && std::isfinite(*value) && *value >= 0.25 && *value <= 4.0;
+      }
+      if (key == "frequent_locations_count") {
+        const auto value = node.value_exact<std::int64_t>();
+        return value && *value >= 1 && *value <= 20;
       }
       if (key == "preview_mode" || key == "thumbnail_policy") {
         const auto value = node.value_exact<std::string_view>();
@@ -187,6 +256,34 @@ namespace nythera::config {
       }
       return false;
     }
+
+    bool validThemeHexColor(std::string_view text) {
+      if (text.empty() || text.front() != '#') {
+        return false;
+      }
+      if (text.size() != 4 && text.size() != 5 && text.size() != 7 && text.size() != 9) {
+        return false;
+      }
+      Color parsed;
+      return tryParseHexColor(text, parsed);
+    }
+
+    std::optional<ConfigKeyPath> invalidThemeColors(const toml::node& node) {
+      const auto* colors = node.as_table();
+      if (colors == nullptr) {
+        return ConfigKeyPath{"theme", "colors"};
+      }
+      for (const auto& [key, value] : *colors) {
+        if (!colorRoleFromToken(key.str())) {
+          return ConfigKeyPath{"theme", "colors", std::string(key.str())};
+        }
+        const auto text = value.value_exact<std::string_view>();
+        if (!text || !validThemeHexColor(*text)) {
+          return ConfigKeyPath{"theme", "colors", std::string(key.str())};
+        }
+      }
+      return std::nullopt;
+    }
   } // namespace
 
   std::optional<ConfigurationProblem> validateFilesConfiguration(const SourcedMergeResult& loaded) {
@@ -217,9 +314,27 @@ namespace nythera::config {
           }
           continue;
         }
-        const bool valid = section == "files"
-            ? validPreference(key.str(), value)
-            : key == "transparency_mode" && validTransparencyMode(toml::node_view(&value));
+        if (section == "theme" && key == "colors") {
+          if (const auto path = invalidThemeColors(value)) {
+            std::string name;
+            for (const auto& segment : *path) {
+              name = schema::joinPath(name, segment);
+            }
+            return invalid(*path, std::format("Invalid Files setting '{}'", name));
+          }
+          continue;
+        }
+        bool valid = false;
+        if (section == "files") {
+          valid = validPreference(key.str(), value);
+        } else if (key == "transparency_mode") {
+          valid = validTransparencyMode(toml::node_view(&value));
+        } else if (key == "inherit_shell") {
+          valid = value.is_boolean();
+        } else if (key == "theme_file") {
+          const auto path = value.value_exact<std::string_view>();
+          valid = path && (path->empty() || fs::path(*path).is_absolute());
+        }
         if (!valid) {
           return invalid(
               {std::string(section.str()), std::string(key.str())},

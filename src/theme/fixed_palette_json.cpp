@@ -1,5 +1,6 @@
 #include "theme/fixed_palette_json.h"
 
+#include "config/atomic_file.h"
 #include "core/log.h"
 #include "render/core/color.h"
 
@@ -132,6 +133,35 @@ namespace nythera::theme {
       return readTerminalJson(*it);
     }
 
+    nlohmann::json serializePaletteModeJson(const ::Palette& p) {
+      nlohmann::json mode = nlohmann::json::object();
+      for (const auto& [role, token] : kColorRoleTokens) {
+        const auto& color = colorForRole(p, role);
+        mode[std::string(token)] = color.a < 1.F ? formatRgbaHex(color) : formatRgbHex(color);
+      }
+      nlohmann::json ansi = {
+          {std::string(kTerminalBlackJsonKey), formatRgbHex(p.surface)},
+          {std::string(kTerminalRedJsonKey), formatRgbHex(p.error)},
+          {std::string(kTerminalGreenJsonKey), formatRgbHex(p.tertiary)},
+          {std::string(kTerminalYellowJsonKey), formatRgbHex(p.secondary)},
+          {std::string(kTerminalBlueJsonKey), formatRgbHex(p.primary)},
+          {std::string(kTerminalMagentaJsonKey), formatRgbHex(p.tertiaryContainer)},
+          {std::string(kTerminalCyanJsonKey), formatRgbHex(p.secondaryContainer)},
+          {std::string(kTerminalWhiteJsonKey), formatRgbHex(p.onSurface)},
+      };
+      mode[std::string(kTerminalJsonKey)] = {
+          {std::string(kTerminalForegroundJsonKey), formatRgbHex(p.onSurface)},
+          {std::string(kTerminalBackgroundJsonKey), formatRgbHex(p.surface)},
+          {std::string(kTerminalCursorJsonKey), formatRgbHex(p.primary)},
+          {std::string(kTerminalCursorTextJsonKey), formatRgbHex(p.onPrimary)},
+          {std::string(kTerminalSelectionFgJsonKey), formatRgbHex(p.onPrimaryContainer)},
+          {std::string(kTerminalSelectionBgJsonKey), formatRgbHex(p.primaryContainer)},
+          {std::string(kTerminalNormalJsonKey), ansi},
+          {std::string(kTerminalBrightJsonKey), ansi},
+      };
+      return mode;
+    }
+
   } // namespace
 
   std::expected<int, std::string> paletteJsonVersion(const nlohmann::json& root) {
@@ -181,48 +211,103 @@ namespace nythera::theme {
     }
   }
 
+  namespace {
+    ::Palette expandedUiPalette(const nlohmann::json& mode, const FixedPalette& fixed, bool dark) {
+      auto palette = mapGeneratedPaletteMode(expandFixedPaletteMode(fixed, dark));
+      for (const auto& [role, token] : kColorRoleTokens) {
+        const auto it = mode.find(std::string(token));
+        Color color;
+        if (it != mode.end() && it->is_string() && tryParseHexColor(it->get_ref<const std::string&>(), color))
+          setColorForRole(palette, role, color);
+      }
+      return palette;
+    }
+
+    std::optional<ParsedPaletteFile> readPaletteFile(const std::filesystem::path& path, UiPaletteFile* ui) {
+      try {
+        std::ifstream in(path);
+        if (!in)
+          return std::nullopt;
+        std::stringstream buf;
+        buf << in.rdbuf();
+        auto root = nlohmann::json::parse(buf.str());
+        if (!root.is_object())
+          return std::nullopt;
+        const auto version = paletteJsonVersion(root);
+        if (!version) {
+          kLog.warn("palette '{}': {}", path.string(), version.error());
+          return std::nullopt;
+        }
+        ParsedPaletteFile out{};
+        if (auto it = root.find("dark"); it != root.end() && it->is_object()) {
+          upgradeFixedPaletteModeJson(*it, *version);
+          out.dark.palette = readPaletteJson(*it);
+          if (ui)
+            ui->dark = expandedUiPalette(*it, out.dark.palette, true);
+          if (auto terminal = readModeTerminalJson(*it)) {
+            out.dark.terminal = *terminal;
+          } else {
+            return std::nullopt;
+          }
+        } else {
+          return std::nullopt;
+        }
+        if (auto it = root.find("light"); it != root.end() && it->is_object()) {
+          upgradeFixedPaletteModeJson(*it, *version);
+          out.light.palette = readPaletteJson(*it);
+          if (ui)
+            ui->light = expandedUiPalette(*it, out.light.palette, false);
+          if (auto terminal = readModeTerminalJson(*it)) {
+            out.light.terminal = *terminal;
+          } else {
+            return std::nullopt;
+          }
+        } else {
+          out.light = out.dark;
+          if (ui)
+            ui->light = expandedUiPalette(root.at("dark"), out.dark.palette, false);
+        }
+        return out;
+      } catch (const std::exception& e) {
+        kLog.warn("failed to parse community palette '{}': {}", path.string(), e.what());
+        return std::nullopt;
+      }
+    }
+
+  } // namespace
+
   std::optional<ParsedPaletteFile> parsePaletteFile(const std::filesystem::path& path) {
-    try {
-      std::ifstream in(path);
-      if (!in)
-        return std::nullopt;
-      std::stringstream buf;
-      buf << in.rdbuf();
-      auto root = nlohmann::json::parse(buf.str());
-      if (!root.is_object())
-        return std::nullopt;
-      const auto version = paletteJsonVersion(root);
-      if (!version) {
-        kLog.warn("palette '{}': {}", path.string(), version.error());
-        return std::nullopt;
-      }
-      ParsedPaletteFile out{};
-      if (auto it = root.find("dark"); it != root.end() && it->is_object()) {
-        upgradeFixedPaletteModeJson(*it, *version);
-        out.dark.palette = readPaletteJson(*it);
-        if (auto terminal = readModeTerminalJson(*it)) {
-          out.dark.terminal = *terminal;
-        } else {
-          return std::nullopt;
-        }
-      } else {
-        return std::nullopt;
-      }
-      if (auto it = root.find("light"); it != root.end() && it->is_object()) {
-        upgradeFixedPaletteModeJson(*it, *version);
-        out.light.palette = readPaletteJson(*it);
-        if (auto terminal = readModeTerminalJson(*it)) {
-          out.light.terminal = *terminal;
-        } else {
-          return std::nullopt;
-        }
-      } else {
-        out.light = out.dark;
-      }
-      return out;
-    } catch (const std::exception& e) {
-      kLog.warn("failed to parse community palette '{}': {}", path.string(), e.what());
+    return readPaletteFile(path, nullptr);
+  }
+
+  std::optional<UiPaletteFile> parseUiPaletteFile(const std::filesystem::path& path) {
+    UiPaletteFile ui;
+    if (!readPaletteFile(path, &ui))
       return std::nullopt;
+    return ui;
+  }
+
+  bool writePaletteFile(
+      const std::filesystem::path& path, const ::Palette& dark, const ::Palette& light, std::string* errorOut
+  ) {
+    try {
+      nlohmann::json root = {
+          {std::string(kPaletteVersionJsonKey), kPaletteFormatVersion},
+          {"dark", serializePaletteModeJson(dark)},
+          {"light", serializePaletteModeJson(light)},
+      };
+      if (!writeTextFileAtomic(path, root.dump(2) + "\n")) {
+        if (errorOut) {
+          *errorOut = "Failed to write palette file atomically";
+        }
+        return false;
+      }
+      return true;
+    } catch (const std::exception& e) {
+      if (errorOut) {
+        *errorOut = e.what();
+      }
+      return false;
     }
   }
 

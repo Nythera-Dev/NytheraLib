@@ -1,6 +1,7 @@
 #pragma once
 
 #include "theme/builtin_palettes.h"
+#include "ui/palette.h"
 
 #include <expected>
 #include <filesystem>
@@ -33,5 +34,18 @@ namespace nythera::theme {
 
   // Loads a community or custom palette file. Missing colors read as transparent black, as before.
   [[nodiscard]] std::optional<ParsedPaletteFile> parsePaletteFile(const std::filesystem::path& path);
+
+  struct UiPaletteFile {
+    ::Palette dark;
+    ::Palette light;
+  };
+
+  // Reads fixed palettes and preserves any explicitly supplied derived UI roles.
+  [[nodiscard]] std::optional<UiPaletteFile> parseUiPaletteFile(const std::filesystem::path& path);
+
+  // Writes a v2 palette JSON file containing dark and light modes.
+  [[nodiscard]] bool writePaletteFile(
+      const std::filesystem::path& path, const ::Palette& dark, const ::Palette& light, std::string* errorOut = nullptr
+  );
 
 } // namespace nythera::theme
