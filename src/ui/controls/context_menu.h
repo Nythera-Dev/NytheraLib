@@ -28,7 +28,15 @@ struct ContextMenuControlEntry {
   bool hasSubmenu = false;
   bool checkmark = false;
   bool radio = false;
+  // Persistent checkmarks opt in through the existing toggle state so older
+  // clients of the shared library retain the same entry layout.
+  static constexpr std::int32_t PersistentUnchecked = 3;
+  static constexpr std::int32_t PersistentChecked = 4;
   std::int32_t toggleState = -1;
+  [[nodiscard]] bool keepsMenuOpen() const {
+    return checkmark && toggleState >= PersistentUnchecked && toggleState <= PersistentChecked;
+  }
+  [[nodiscard]] bool checked() const { return toggleState == 1 || toggleState == PersistentChecked; }
   // Explicit hierarchy depth; each level adds one medium spacing step before row content.
   std::uint8_t indentLevel = 0;
   // Optional leading visual (dropdown-style rows): a small color dot, or a palette swatch strip.
@@ -59,6 +67,7 @@ public:
 
   ContextMenuControl();
 
+  void flipPersistentCheckmark(std::int32_t id);
   void setEntries(std::vector<ContextMenuControlEntry> entries);
   void setMaxVisible(std::size_t maxVisible);
   void setMenuWidth(float width);
@@ -82,6 +91,7 @@ public:
   [[nodiscard]] bool activateHighlighted();
   [[nodiscard]] bool openHighlightedSubmenu();
   [[nodiscard]] std::size_t highlightedIndex() const noexcept { return m_highlightedIndex; }
+  [[nodiscard]] const std::vector<ContextMenuControlEntry>& entries() const noexcept { return m_entries; }
   [[nodiscard]] std::size_t entryCount() const noexcept { return m_entries.size(); }
   [[nodiscard]] float rowTop(std::size_t index) const noexcept;
   [[nodiscard]] float rowBottom(std::size_t index) const noexcept;

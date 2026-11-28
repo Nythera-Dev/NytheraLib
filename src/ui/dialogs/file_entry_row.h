@@ -34,6 +34,7 @@ public:
 
   void setCallbacks(IndexCallback onClick, IndexCallback onMotion, IndexCallback onEnter, IndexCallback onLeave);
   // Move only the cells. Row highlighting and input stay in the viewport.
+  void setColumnSidePadding(float padding);
   void setColumnViewport(Renderer& renderer, float contentWidth, float scrollOffset);
   [[nodiscard]] static std::string columnText(
       const FileEntry& entry, filemanager::FileColumn column, std::optional<std::uint64_t> folderItems,

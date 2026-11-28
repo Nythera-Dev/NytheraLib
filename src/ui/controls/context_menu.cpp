@@ -82,6 +82,15 @@ namespace {
 
 ContextMenuControl::ContextMenuControl() : Node(NodeType::Base) {}
 
+void ContextMenuControl::flipPersistentCheckmark(std::int32_t id) {
+  const auto entry = std::ranges::find(m_entries, id, &ContextMenuControlEntry::id);
+  if (entry == m_entries.end() || !entry->keepsMenuOpen())
+    return;
+  entry->toggleState =
+      entry->checked() ? ContextMenuControlEntry::PersistentUnchecked : ContextMenuControlEntry::PersistentChecked;
+  applyHighlightVisuals();
+}
+
 void ContextMenuControl::setEntries(std::vector<ContextMenuControlEntry> entries) {
   m_entries = std::move(entries);
   m_highlightedIndex = firstInteractiveIndex();
@@ -511,7 +520,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         marker->setOrientation(SeparatorOrientation::VerticalRule);
         marker->setThickness(2.0F * scale);
         marker->setGradientEdges(true);
-        marker->setColor(colorSpecFromRole(entry.toggleState == 1 ? ColorRole::Primary : ColorRole::OutlineVariant));
+        marker->setColor(colorSpecFromRole(entry.checked() ? ColorRole::Primary : ColorRole::OutlineVariant));
         marker->setSize(2.0F * scale, 20.0F * scale);
         marker->setPosition(8.0F * scale + indent, (rowHeight - 20.0F * scale) * 0.5F);
         row->addChild(std::move(marker));
@@ -686,7 +695,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
     if (rowBgPtr != nullptr && labelPtr != nullptr) {
       visual.apply = [this, rowBgPtr, labelPtr, togglePtr, toggleMarkerPtr, chevronPtr, shortcutPtr, applicationIcon,
                       interactive, separator, splitSubmenu = entry.splitSubmenu, header = entry.header,
-                      toggleState = entry.toggleState](bool highlighted) {
+                      i](bool highlighted) {
         rowBgPtr->setFill(highlighted ? colorSpecFromRole(ColorRole::Hover) : clearColorSpec());
         if (separator || header) {
           labelPtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
@@ -702,9 +711,9 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
                           : (interactive ? enabledItemColor() : disabledItemColor())
           );
         }
-        if (toggleMarkerPtr != nullptr) {
+        if (toggleMarkerPtr != nullptr && i < m_entries.size()) {
           toggleMarkerPtr->setColor(
-              colorSpecFromRole(toggleState == 1 ? ColorRole::Primary : ColorRole::OutlineVariant)
+              colorSpecFromRole(m_entries[i].checked() ? ColorRole::Primary : ColorRole::OutlineVariant)
           );
         }
         if (chevronPtr != nullptr) {

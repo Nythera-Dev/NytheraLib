@@ -199,6 +199,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     }
 
     const bool firstLayout = self->m_menu == nullptr;
+    auto menuEntries = firstLayout ? entries : self->m_menu->entries();
     if (!firstLayout) {
       self->m_highlightedIndex = self->m_menu->highlightedIndex();
     }
@@ -242,8 +243,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     ctrl->setContentScale(contentScale);
     ctrl->setMenuWidth(chrome.contentWidth);
     // Lay out every entry; ScrollView clips to maxVisible viewport height.
-    ctrl->setMaxVisible(entries.size());
-    ctrl->setEntries(entries);
+    ctrl->setMaxVisible(menuEntries.size());
+    ctrl->setEntries(std::move(menuEntries));
     ctrl->setPointerHoverEnabled(self->m_pointerHoverArmed);
     ctrl->setOnPointerHighlight([self](std::size_t idx) { self->handlePointerHighlight(idx); });
     ctrl->setHighlightedIndex(self->m_highlightedIndex);
@@ -283,7 +284,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         // Snapshot the root action directly; closing the chain destroys every
         // intermediate popup and its parent-forwarding callbacks.
         auto callback = root->m_onActivate;
-        root->close();
+        if (!leaf.keepsMenuOpen())
+          root->close();
         if (callback)
           callback(leaf);
       });
@@ -453,7 +455,13 @@ void ContextMenuPopup::deferActivation(ContextMenuControlEntry entry) {
     // color picker for a "Custom" entry); that popup must be created against the
     // now-topmost parent, and this menu cannot be destroyed while it still has a
     // child popup on top. Activating first violates the xdg_popup topmost rule.
-    self->close();
+    if (entry.keepsMenuOpen()) {
+      if (self->m_menu)
+        self->m_menu->flipPersistentCheckmark(entry.id);
+      self->requestVisualUpdate();
+    } else {
+      self->close();
+    }
     if (onActivate) {
       onActivate(entry);
     }

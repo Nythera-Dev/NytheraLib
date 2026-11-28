@@ -212,6 +212,10 @@ void FileEntryRow::setColumns(std::span<const FileColumn> columns, const fileman
   m_columnsConfigured = true;
 }
 
+void FileEntryRow::setColumnSidePadding(float padding) {
+  m_row->setPadding(Style::spaceXs * m_scale, padding * m_scale);
+}
+
 void FileEntryRow::setColumnViewport(Renderer& renderer, float contentWidth, float scrollOffset) {
   setClipChildren(true);
   m_row->setMirrorInRtl(false);

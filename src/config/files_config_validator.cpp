@@ -82,6 +82,7 @@ namespace nythera::config {
     bool validPreference(std::string_view key, const toml::node& node) {
       if (key == "search_grid_view"
           || key == "search_sort_descending"
+          || key == "auto_save_folder_view"
           || key == "grid_view"
           || key == "show_hidden"
           || key == "folders_first"
@@ -190,7 +191,11 @@ namespace nythera::config {
         const auto value = node.value_exact<std::int64_t>();
         return value && std::ranges::any_of(fields, [&](auto field) { return *value == static_cast<int>(field); });
       }
-      if (key == "view_scale" || key == "search_view_scale") {
+      if (key == "list_side_padding") {
+        const auto value = node.value<double>();
+        return value && std::isfinite(*value) && *value >= 0.0 && *value <= 48.0;
+      }
+      if (key == "view_scale" || key == "list_view_scale" || key == "grid_view_scale" || key == "search_view_scale") {
         const auto value = node.value<double>();
         return value
             && std::isfinite(*value)
@@ -211,6 +216,36 @@ namespace nythera::config {
         return array && (array->empty() || array->is_homogeneous(toml::node_type::string));
       }
       return false;
+    }
+
+    std::optional<ConfigKeyPath> invalidFolderView(const toml::node& node) {
+      const auto* folders = node.as_table();
+      if (!folders)
+        return ConfigKeyPath{"files", "folder_views"};
+
+      constexpr std::array<std::string_view, 7> standard{"home",  "desktop",  "documents", "downloads",
+                                                         "music", "pictures", "videos"};
+      constexpr std::array<std::string_view, 11> fields{"grid_view",          "show_hidden",      "folders_first",
+                                                        "hidden_last",        "sort_field",       "sort_descending",
+                                                        "list_view_scale",    "grid_view_scale",  "list_column_widths",
+                                                        "list_column_layout", "list_side_padding"};
+      for (const auto& [id, entry] : *folders) {
+        ConfigKeyPath path{"files", "folder_views", std::string(id.str())};
+        const auto* view = entry.as_table();
+        const fs::path directory(id.str());
+        const bool normalizedAbsolute = directory.is_absolute()
+            && directory.lexically_normal().native() == id.str()
+            && (directory == directory.root_path() || directory.has_filename());
+        if (!view || (!std::ranges::contains(standard, id.str()) && !normalizedAbsolute))
+          return path;
+        for (const auto& [key, value] : *view) {
+          if (!std::ranges::contains(fields, key.str()) || !validPreference(key.str(), value)) {
+            path.emplace_back(key.str());
+            return path;
+          }
+        }
+      }
+      return std::nullopt;
     }
 
     std::optional<ConfigKeyPath> invalidSavedPlace(const toml::node& node) {
@@ -304,8 +339,8 @@ namespace nythera::config {
         return invalid({std::string(section.str())}, std::format("Invalid Files section '{}'", section.str()));
       }
       for (const auto& [key, value] : *table) {
-        if (section == "files" && key == "saved_places") {
-          if (const auto path = invalidSavedPlace(value)) {
+        if (section == "files" && (key == "saved_places" || key == "folder_views")) {
+          if (const auto path = key == "saved_places" ? invalidSavedPlace(value) : invalidFolderView(value)) {
             std::string name;
             for (const auto& segment : *path) {
               name = schema::joinPath(name, segment);
