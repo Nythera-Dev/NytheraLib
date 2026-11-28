@@ -1,4 +1,5 @@
 #include "core/files/directory_scanner.h"
+#include "core/files/file_display_format.h"
 #include "i18n/i18n.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
@@ -442,5 +443,101 @@ int main(int argc, char** argv) {
         assert(nameCell->x() + nameCell->width() <= sizeCell->x());
       }
     }
+  }
+
+  // Stage 3B: FileDisplayFormat & FileEntryRow display format tests
+  {
+    using nythera::files::DateTimeFormat;
+    using nythera::files::FileDisplayFormat;
+    using nythera::files::SizeUnitFormat;
+
+    assert(nythera::files::formatByteSize(0, SizeUnitFormat::Binary) == "0 B");
+    assert(nythera::files::formatByteSize(999, SizeUnitFormat::Decimal) == "999 B");
+    assert(nythera::files::formatByteSize(1000, SizeUnitFormat::Binary) == "1000 B");
+    assert(nythera::files::formatByteSize(1000, SizeUnitFormat::Decimal) == "1.0 kB");
+    assert(nythera::files::formatByteSize(1024, SizeUnitFormat::Binary) == "1.0 KiB");
+    assert(nythera::files::formatByteSize(1024, SizeUnitFormat::Decimal) == "1.0 kB");
+    assert(nythera::files::formatByteSize(1024 * 1024, SizeUnitFormat::Binary, true) == "1.0 MiB");
+    assert(nythera::files::formatByteSize(1'000'000, SizeUnitFormat::Decimal, true) == "1.0 MB");
+
+    const auto scaledBin = nythera::files::scaleByteSize(1536, SizeUnitFormat::Binary);
+    assert(scaledBin.unit == "KiB" && scaledBin.unitIndex == 1 && std::abs(scaledBin.value - 1.5) < 0.001);
+    const auto scaledDec = nythera::files::scaleByteSize(1500, SizeUnitFormat::Decimal);
+    assert(scaledDec.unit == "kB" && scaledDec.unitIndex == 1 && std::abs(scaledDec.value - 1.5) < 0.001);
+    assert(nythera::files::formatCompactByteSize(1536, SizeUnitFormat::Binary) == "1.5 KiB");
+    assert(nythera::files::formatCompactByteSize(1024, SizeUnitFormat::Binary) == "1 KiB");
+    assert(nythera::files::formatCompactByteSize(1500, SizeUnitFormat::Decimal) == "1.5 kB");
+    assert(nythera::files::formatCompactByteSize(1000, SizeUnitFormat::Decimal) == "1 kB");
+    assert(nythera::files::formatFixedByteSize(512, SizeUnitFormat::Binary) == "512 B");
+    assert(nythera::files::formatFixedByteSize(1024, SizeUnitFormat::Binary) == "1.0 KiB");
+    assert(nythera::files::formatFixedByteSize(1'000'000, SizeUnitFormat::Decimal) == "1.0 MB");
+    assert(nythera::files::formatAdaptiveByteSize(512, SizeUnitFormat::Binary) == "512 B");
+    assert(nythera::files::formatAdaptiveByteSize(1536, SizeUnitFormat::Binary) == "1.5 KiB");
+    assert(nythera::files::formatAdaptiveByteSize(12 * 1024, SizeUnitFormat::Binary) == "12 KiB");
+    assert(nythera::files::formatAdaptiveByteSize(12'000, SizeUnitFormat::Decimal) == "12 kB");
+
+    assert(nythera::files::dateTimeFormatNeedsPeriodicRefresh(DateTimeFormat::Adaptive));
+    assert(nythera::files::dateTimeFormatNeedsPeriodicRefresh(DateTimeFormat::Relative));
+    assert(!nythera::files::dateTimeFormatNeedsPeriodicRefresh(DateTimeFormat::Iso));
+    assert(!nythera::files::dateTimeFormatNeedsPeriodicRefresh(DateTimeFormat::Locale));
+    assert(!nythera::files::dateTimeFormatNeedsPeriodicRefresh(DateTimeFormat::Custom));
+
+    assert(nythera::files::isValidCustomDateFormat("%Y-%m-%d"));
+    assert(!nythera::files::isValidCustomDateFormat("   "));
+    assert(!nythera::files::isValidCustomDateFormat("bad\nfmt"));
+
+    // Anchor at a fixed local noon: 2026-06-15 12:00:00 local time.
+    std::tm baseTm{};
+    baseTm.tm_year = 2026 - 1900;
+    baseTm.tm_mon = 5;
+    baseTm.tm_mday = 15;
+    baseTm.tm_hour = 12;
+    baseTm.tm_min = 0;
+    baseTm.tm_sec = 0;
+    baseTm.tm_isdst = -1;
+    const std::int64_t nowSec = static_cast<std::int64_t>(std::mktime(&baseTm));
+    assert(nowSec > 0);
+
+    const FileDisplayFormat adaptive{.dateFormat = DateTimeFormat::Adaptive};
+    assert(nythera::files::formatUnixTimestamp(nowSec - 15, adaptive, nowSec) == "Just now");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 90, adaptive, nowSec) == "1 minute ago");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 42 * 60, adaptive, nowSec) == "42 minutes ago");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 3 * 3600, adaptive, nowSec) == "Today at 09:00");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 24 * 3600, adaptive, nowSec) == "Yesterday at 12:00");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 10 * 86400, adaptive, nowSec) == "2026-06-05 12:00");
+
+    const FileDisplayFormat relative{.dateFormat = DateTimeFormat::Relative};
+    assert(nythera::files::formatUnixTimestamp(nowSec - 20, relative, nowSec) == "Just now");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 120, relative, nowSec) == "2 minutes ago");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 7200, relative, nowSec) == "2 hours ago");
+    assert(nythera::files::formatUnixTimestamp(nowSec - 5 * 86400, relative, nowSec) == "5 days ago");
+    assert(nythera::files::formatUnixTimestamp(nowSec + 180, relative, nowSec) == "In 3 minutes");
+
+    const FileDisplayFormat iso{.dateFormat = DateTimeFormat::Iso};
+    assert(nythera::files::formatUnixTimestamp(nowSec, iso, nowSec) == "2026-06-15 12:00");
+
+    const FileDisplayFormat locale{.dateFormat = DateTimeFormat::Locale};
+    assert(!nythera::files::formatUnixTimestamp(nowSec, locale, nowSec).empty());
+
+    const FileDisplayFormat custom{.dateFormat = DateTimeFormat::Custom, .customDateFormat = "%Y/%m/%d"};
+    assert(nythera::files::formatUnixTimestamp(nowSec, custom, nowSec) == "2026/06/15");
+
+    const FileDisplayFormat customInvalid{.dateFormat = DateTimeFormat::Custom, .customDateFormat = "   "};
+    assert(nythera::files::formatUnixTimestamp(nowSec, customInvalid, nowSec) == "2026-06-15 12:00");
+
+    FileEntry entry{
+        .name = "sample.bin",
+        .absPath = "/tmp/sample.bin",
+        .size = 1500,
+        .created = static_cast<std::uint64_t>(nowSec),
+        .hasCreated = true,
+    };
+    const FileDisplayFormat decimalCustom{
+        .sizeUnits = SizeUnitFormat::Decimal,
+        .dateFormat = DateTimeFormat::Custom,
+        .customDateFormat = "%Y/%m/%d",
+    };
+    assert(FileEntryRow::columnText(entry, FileColumn::Size, std::nullopt, {}, true, decimalCustom) == "1.5 kB");
+    assert(FileEntryRow::columnText(entry, FileColumn::Created, std::nullopt, {}, true, decimalCustom) == "2026/06/15");
   }
 }

@@ -263,7 +263,22 @@
       "two-parts": "{first} {second}"
     },
     "file": {
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "just-now": "Just now",
+      "today-at": "Today at {time}",
+      "yesterday-at": "Yesterday at {time}",
+      "ago": "{span} ago",
+      "in": "In {span}",
+      "minute": "{count} minute",
+      "minute-plural": "{count} minutes",
+      "hour": "{count} hour",
+      "hour-plural": "{count} hours",
+      "day": "{count} day",
+      "day-plural": "{count} days",
+      "month": "{count} month",
+      "month-plural": "{count} months",
+      "year": "{count} year",
+      "year-plural": "{count} years"
     },
     "relative": {
       "days-ago": "{count} day ago",

@@ -49,14 +49,19 @@ namespace ui {
     const float scale = props.scale;
     auto textCol = ui::column({
         .align = FlexAlign::Stretch,
-        .gap = 2.0F * scale,
+        .gap = props.textGap * scale,
         .flexGrow = 1.0F,
+        .configure = [indent = props.labelIndent, scale](Flex& col) {
+          if (indent > 0.0F) {
+            col.setPadding(0.0F, 0.0F, 0.0F, indent * scale);
+          }
+        },
     });
     textCol->addChild(
         ui::label({
             .text = std::move(props.title),
             .fontSize = Style::fontSizeBody * scale,
-            .fontWeight = FontWeight::Medium,
+            .fontWeight = props.titleWeight,
             .color = colorSpecFromRole(ColorRole::OnSurface),
         })
     );
@@ -73,7 +78,7 @@ namespace ui {
 
     auto rightCluster = ui::row({
         .align = FlexAlign::Center,
-        .gap = Style::spaceXs * scale,
+        .gap = props.controlsGap * scale,
     });
     if (props.onReset) {
       auto actions = ui::row(
@@ -114,8 +119,15 @@ namespace ui {
     auto rowNode = ui::row(
         {
             .align = FlexAlign::Center,
-            .gap = Style::spaceMd * scale,
-            .configure = [scale](Flex& row) { row.setPadding(Style::spaceXs * scale, 0.0F); },
+            .justify = props.justify,
+            .gap = props.rowGap * scale,
+            .configure =
+                [scale, paddingV = props.paddingV, minHeight = props.minHeight](Flex& row) {
+                  row.setPadding(paddingV * scale, 0.0F);
+                  if (minHeight > 0.0F) {
+                    row.setMinHeight(minHeight * scale);
+                  }
+                },
         },
         std::move(textCol), std::move(rightCluster)
     );

@@ -2,6 +2,7 @@
 
 #include "core/files/directory_scanner.h"
 #include "core/files/display_text.h"
+#include "core/files/file_display_format.h"
 #include "core/input/key_modifiers.h"
 #include "i18n/i18n.h"
 #include "render/core/color.h"
@@ -28,26 +29,6 @@ namespace {
 
   using filemanager::columnIndex;
   using filemanager::FileColumn;
-
-  std::string formatFileSize(const FileEntry& entry) {
-    static constexpr const char* kUnits[] = {"B", "KB", "MB", "GB", "TB"};
-    auto size = static_cast<double>(entry.size);
-    std::size_t unit = 0;
-    while (size >= 1024.0 && unit + 1 < std::size(kUnits)) {
-      size /= 1024.0;
-      ++unit;
-    }
-
-    std::ostringstream out;
-    if (unit == 0) {
-      out << static_cast<std::uintmax_t>(std::llround(size)) << ' ' << kUnits[unit];
-    } else {
-      out.setf(std::ios::fixed, std::ios::floatfield);
-      out.precision(size >= 10.0 ? 0 : 1);
-      out << size << ' ' << kUnits[unit];
-    }
-    return out.str();
-  }
 
 } // namespace
 
@@ -226,19 +207,19 @@ void FileEntryRow::setColumnViewport(Renderer& renderer, float contentWidth, flo
 
 std::string FileEntryRow::columnText(
     const FileEntry& entry, FileColumn column, std::optional<std::uint64_t> folderItems,
-    std::string_view searchLocation, bool configuredColumns
+    std::string_view searchLocation, bool configuredColumns, const nythera::files::FileDisplayFormat& displayFormat
 ) {
   switch (column) {
   case FileColumn::Name:
     return filemanager::sanitizeFilenameForDisplay(entry.name);
   case FileColumn::Size:
     if (!entry.isDir)
-      return formatFileSize(entry);
+      return nythera::files::formatByteSize(entry.size, displayFormat.sizeUnits, false);
     if (!configuredColumns)
       return i18n::tr("ui.dialogs.file.entry.folder");
     return folderItems ? i18n::trp("ui.dialogs.file.entry.folder-items", static_cast<long>(*folderItems)) : "—";
   case FileColumn::Modified:
-    return formatFileTime(entry.mtime);
+    return nythera::files::formatFileTimestamp(entry.mtime, displayFormat);
   case FileColumn::Type: {
     g_autofree char* description = entry.type.empty() ? nullptr : g_content_type_get_description(entry.type.c_str());
     return description ? description : (entry.type.empty() ? "—" : entry.type);
@@ -247,11 +228,11 @@ std::string FileEntryRow::columnText(
     if (!searchLocation.empty())
       return std::string(searchLocation);
     if (entry.hasCreated)
-      return formatLocalUnixTime(static_cast<std::int64_t>(entry.created), "%Y-%m-%d %H:%M");
+      return nythera::files::formatUnixTimestamp(static_cast<std::int64_t>(entry.created), displayFormat);
     return "—";
   case FileColumn::Accessed:
     if (entry.hasAccessed)
-      return formatLocalUnixTime(static_cast<std::int64_t>(entry.accessed), "%Y-%m-%d %H:%M");
+      return nythera::files::formatUnixTimestamp(static_cast<std::int64_t>(entry.accessed), displayFormat);
     return "—";
   }
   return {};
@@ -301,7 +282,7 @@ void FileEntryRow::bind(
     if (auto* label = m_columnLabels[columnIndex(column)]) {
       if (m_columnsConfigured)
         label->setFontFeatures(filemanager::fileColumnUsesTabularNumerals(column, false) ? "tnum" : "");
-      label->setText(columnText(entry, column, folderItems, {}, m_columnsConfigured));
+      label->setText(columnText(entry, column, folderItems, {}, m_columnsConfigured, m_displayFormat));
     }
   }
 

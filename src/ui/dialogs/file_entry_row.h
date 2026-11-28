@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/files/file_display_format.h"
 #include "filemanager/file_columns.h"
 #include "render/scene/input_area.h"
 #include "ui/palette.h"
@@ -38,8 +39,10 @@ public:
   void setColumnViewport(Renderer& renderer, float contentWidth, float scrollOffset);
   [[nodiscard]] static std::string columnText(
       const FileEntry& entry, filemanager::FileColumn column, std::optional<std::uint64_t> folderItems,
-      std::string_view searchLocation = {}, bool configuredColumns = true
+      std::string_view searchLocation = {}, bool configuredColumns = true,
+      const nythera::files::FileDisplayFormat& displayFormat = {}
   );
+  void setDisplayFormat(const nythera::files::FileDisplayFormat& format) { m_displayFormat = format; }
   void setColumns(std::span<const filemanager::FileColumn> columns, const filemanager::FileColumns& widths);
   void bind(
       Renderer& renderer, const FileEntry& entry, std::size_t index, float width, bool selected, bool hovered,
@@ -86,6 +89,7 @@ private:
   bool m_hidden = false;
   bool m_manageThumbnail = true;
   bool m_allowThumbnailsAndMetadata = true;
+  nythera::files::FileDisplayFormat m_displayFormat{};
   ColorRole m_selectedBackgroundRole = ColorRole::Primary;
   ColorRole m_selectedForegroundRole = ColorRole::OnPrimary;
   Box* m_background = nullptr;

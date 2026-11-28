@@ -275,6 +275,10 @@ namespace paths {
     installPaths() = {std::filesystem::path(prefix), std::filesystem::path(datadir)};
   }
 
+  const std::filesystem::path& installPrefix() noexcept { return installPaths().prefix; }
+
+  const std::filesystem::path& installDatadir() noexcept { return installPaths().datadir; }
+
   void selectFilesAssets() noexcept { s_usingFilesAssets = true; }
 
   bool usingFilesAssets() noexcept { return s_usingFilesAssets; }

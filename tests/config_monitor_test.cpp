@@ -1,6 +1,6 @@
 #include "config/atomic_file.h"
 #include "config/config_monitor.h"
-#include "config/files_config_validator.h"
+#include "config/schema/declarative_schema.h"
 #include "test_isolation.h"
 
 #include <filesystem>
@@ -21,6 +21,35 @@ namespace {
     TEST_CHECK(out << content);
   }
 
+  nythera::config::ApplicationConfigMonitor::Validator testFilesValidator() {
+    static const auto schema = [] {
+      const auto parsed = nythera::config::DeclarativeConfigSchema::parseJson(R"({
+        "schema_version": 1,
+        "app_id": "files",
+        "display_name": "Nythera Files",
+        "error_label": "Files",
+        "sections": {
+          "files": {
+            "fields": {
+              "grid_view": { "type": "bool", "default": false, "category": "files_and_folders" },
+              "show_hidden": { "type": "bool", "default": false, "category": "files_and_folders" },
+              "view_scale": { "type": "number", "min": 0.8, "max": 1.8, "default": 1.0 }
+            }
+          },
+          "theme": {
+            "fields": {
+              "inherit_shell": { "type": "bool", "default": true },
+              "transparency_mode": { "type": "enum", "values": ["solid", "soft", "glass"] }
+            }
+          }
+        }
+      })");
+      TEST_CHECK(parsed.ok());
+      return *parsed.schema;
+    }();
+    return [](const nythera::config::SourcedMergeResult& loaded) { return schema.validate(loaded); };
+  }
+
   void dispatchOnce(PollSource& source) {
     std::vector<pollfd> fds;
     const auto idx = source.addPollFds(fds);
@@ -39,7 +68,7 @@ namespace {
         .appId = "files",
         .displayName = "Nythera Files",
         .configDir = configDir,
-        .validator = nythera::config::validateFilesConfiguration,
+        .validator = testFilesValidator(),
     });
     TEST_CHECK(registry.isMonitoring("files"));
     TEST_CHECK(!registry.isMonitoring("unknown"));
@@ -141,7 +170,7 @@ namespace {
         .appId = "files",
         .displayName = "Nythera Files",
         .configDir = configDir,
-        .validator = nythera::config::validateFilesConfiguration,
+        .validator = testFilesValidator(),
     });
     TEST_CHECK(monitor.activeProblem().has_value());
     int reported = 0;
@@ -163,7 +192,7 @@ namespace {
         .appId = "files",
         .displayName = "Nythera Files",
         .configDir = configDir,
-        .validator = nythera::config::validateFilesConfiguration,
+        .validator = testFilesValidator(),
     });
     int manualReloads = 0;
     monitor.setReloadCallback([&](const auto&, bool manual) { manualReloads += manual ? 1 : 0; });
@@ -211,7 +240,7 @@ namespace {
         .appId = "files",
         .displayName = "Nythera Files",
         .configDir = configDir,
-        .validator = nythera::config::validateFilesConfiguration,
+        .validator = testFilesValidator(),
         .additionalWatchFiles = {searchConfig},
     });
     int manualReloads = 0;

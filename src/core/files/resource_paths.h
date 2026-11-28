@@ -22,6 +22,8 @@ namespace paths {
 
   // Set the application installation paths before resolving assets.
   void setInstallPaths(std::string_view prefix, std::string_view datadir);
+  [[nodiscard]] const std::filesystem::path& installPrefix() noexcept;
+  [[nodiscard]] const std::filesystem::path& installDatadir() noexcept;
 
   // Select before the standalone process first accesses any assets.
   void selectFilesAssets() noexcept;

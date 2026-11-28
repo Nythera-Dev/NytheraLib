@@ -1,6 +1,9 @@
 #pragma once
 
+#include "render/core/renderer.h"
+#include "ui/controls/flex.h"
 #include "ui/palette.h"
+#include "ui/style.h"
 
 #include <functional>
 #include <memory>
@@ -8,7 +11,6 @@
 #include <string_view>
 
 class Button;
-class Flex;
 class Label;
 class Node;
 
@@ -22,6 +24,14 @@ namespace ui {
     bool showReset = false;
     std::string resetTooltip = "Reset to default";
     std::function<void()> onReset = nullptr;
+    FontWeight titleWeight = FontWeight::Medium;
+    FlexJustify justify = FlexJustify::Start;
+    float labelIndent = 0.0F;
+    float textGap = 2.0F;
+    float controlsGap = Style::spaceXs;
+    float rowGap = Style::spaceMd;
+    float paddingV = Style::spaceXs;
+    float minHeight = 0.0F;
   };
 
   struct SettingsStatusBannerProps {

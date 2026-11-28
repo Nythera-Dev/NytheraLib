@@ -77,6 +77,30 @@ int main() {
   TEST_CHECK(body->children().size() == 1);
   TEST_CHECK(row->children().size() == 2);
 
+  auto* customRow = ui::makeSettingsRow(
+      *body,
+      {
+          .title = "Custom styled row",
+          .subtitle = "Indented bold row with custom spacing.",
+          .control = ui::toggle({.checked = false}),
+          .titleWeight = FontWeight::Bold,
+          .justify = FlexJustify::SpaceBetween,
+          .labelIndent = 16.0F,
+          .textGap = 4.0F,
+          .controlsGap = 8.0F,
+          .rowGap = 4.0F,
+          .paddingV = 2.0F,
+          .minHeight = 40.0F,
+      }
+  );
+  TEST_CHECK(customRow != nullptr);
+  TEST_CHECK(body->children().size() == 2);
+  TEST_CHECK(customRow->justify() == FlexJustify::SpaceBetween);
+  auto* customTextCol = dynamic_cast<Flex*>(customRow->children().front().get());
+  TEST_CHECK(customTextCol != nullptr);
+  auto* customTitle = dynamic_cast<Label*>(customTextCol->children().front().get());
+  TEST_CHECK(customTitle != nullptr);
+
   Flex* bannerPtr = nullptr;
   Label* messagePtr = nullptr;
   auto banner = ui::makeSettingsStatusBanner({
