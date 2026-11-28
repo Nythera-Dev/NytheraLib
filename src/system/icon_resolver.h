@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -58,6 +59,8 @@ public:
   static IconThemeWatchPaths themeWatchPaths();
   static std::uint64_t themeGeneration();
   static std::string activeThemeName();
+  static void setOverrideTheme(std::optional<std::string> themeName);
+  [[nodiscard]] static std::vector<std::string> availableThemes();
 
 private:
   void rebuild();

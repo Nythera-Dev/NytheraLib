@@ -25,6 +25,7 @@ struct ToplevelSurfaceConfig {
   xdg_toplevel* parent = nullptr;
   std::string title = "Nythera";
   const char* appId = "dev.nythera.Nythera";
+  bool maximized = false;
 };
 
 class ToplevelSurface : public Surface {
@@ -37,9 +38,14 @@ public:
   bool initialize(wl_output* output, const ToplevelSurfaceConfig& config);
 
   void setClosedCallback(std::function<void()> callback);
+  void setCloseRequestCallback(std::function<bool()> callback);
   void setSuspendedCallback(std::function<void(bool)> callback);
   void setTitle(std::string_view title);
   void setMinSize(std::uint32_t minWidth, std::uint32_t minHeight);
+  void setMaximized(bool maximized);
+  [[nodiscard]] bool isMaximized() const noexcept { return m_maximized; }
+  [[nodiscard]] std::uint32_t floatingWidth() const noexcept { return m_floatingWidth; }
+  [[nodiscard]] std::uint32_t floatingHeight() const noexcept { return m_floatingHeight; }
   // Resize a floating toplevel by committing a new client-selected buffer size.
   void resizeClient(std::uint32_t width, std::uint32_t height);
   struct ModalHintDeleter {
@@ -71,10 +77,14 @@ private:
   xdg_surface* m_xdgSurface = nullptr;
   xdg_toplevel* m_toplevel = nullptr;
   std::function<void()> m_closedCallback;
+  std::function<bool()> m_closeRequestCallback;
   std::function<void(bool)> m_suspendedCallback;
   bool m_suspended = false;
+  bool m_maximized = false;
   std::uint32_t m_pendingWidth = 0;
   std::uint32_t m_pendingHeight = 0;
+  std::uint32_t m_floatingWidth = 0;
+  std::uint32_t m_floatingHeight = 0;
   std::int32_t m_lastToplevelWidth = 0;
   std::int32_t m_lastToplevelHeight = 0;
 };

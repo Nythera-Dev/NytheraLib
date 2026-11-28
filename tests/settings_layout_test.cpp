@@ -1,0 +1,108 @@
+#include "render/core/renderer.h"
+#include "render/core/texture_manager.h"
+#include "test_check.h"
+#include "ui/builders.h"
+#include "ui/controls/button.h"
+#include "ui/controls/flex.h"
+#include "ui/controls/label.h"
+#include "ui/controls/toggle.h"
+#include "ui/settings_layout.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+  class StubRenderer final : public Renderer {
+  public:
+    TextMetrics measureText(
+        std::string_view text, float fontSize, const TextFont&, float maxWidth, int maxLines, TextAlign, TextEllipsize,
+        bool
+    ) override {
+      constexpr float kAdvance = 8.0F;
+      const float natural = static_cast<float>(text.size()) * kAdvance;
+      float width = natural;
+      int lineCount = text.empty() ? 0 : 1;
+      if (maxWidth > 0.0F && natural > maxWidth) {
+        const float perLine = std::floor(maxWidth / kAdvance) * kAdvance;
+        lineCount = perLine > 0.0F ? static_cast<int>(std::ceil(natural / perLine)) : 1;
+        if (maxLines > 0) {
+          lineCount = std::min(lineCount, maxLines);
+        }
+        width = maxWidth;
+      }
+      return TextMetrics{
+          .width = width,
+          .right = width,
+          .bottom = fontSize * static_cast<float>(lineCount),
+          .lineCount = lineCount,
+      };
+    }
+
+    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    void measureTextCursorStops(
+        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+    ) override {}
+    void measureTextCursorStopsWrapped(
+        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+    ) override {}
+    TextMetrics measureGlyph(char32_t, float) override { return {.width = 16.0F, .right = 16.0F, .bottom = 16.0F}; }
+    TextureManager& textureManager() override { std::abort(); }
+    [[nodiscard]] float renderScale() const noexcept override { return 1.0F; }
+  };
+
+} // namespace
+
+int main() {
+  StubRenderer renderer;
+  auto root = ui::column({.align = FlexAlign::Stretch, .width = 640.0F});
+
+  Flex* body = ui::makeSettingsCard(*root, "Appearance", 1.0F);
+  TEST_CHECK(body != nullptr);
+
+  bool resetCalled = false;
+  auto* row = ui::makeSettingsRow(
+      *body,
+      {
+          .title = "Show menu bar",
+          .subtitle = "Display the top application menu bar.",
+          .control = ui::toggle({.checked = true}),
+          .showReset = true,
+          .onReset = [&] { resetCalled = true; },
+      }
+  );
+  TEST_CHECK(row != nullptr);
+  TEST_CHECK(body->children().size() == 1);
+  TEST_CHECK(row->children().size() == 2);
+
+  Flex* bannerPtr = nullptr;
+  Label* messagePtr = nullptr;
+  auto banner = ui::makeSettingsStatusBanner({
+      .message = "Initial error",
+      .error = true,
+      .onDismiss = [] {},
+      .out = &bannerPtr,
+      .messageOut = &messagePtr,
+  });
+  TEST_CHECK(bannerPtr != nullptr && messagePtr != nullptr);
+  TEST_CHECK(bannerPtr->visible());
+  ui::updateSettingsStatusBanner(*bannerPtr, *messagePtr, "", false);
+  TEST_CHECK(!bannerPtr->visible());
+  root->addChild(std::move(banner));
+
+  auto navBtn = ui::makeSettingsSidebarNavButton("settings", "General", 1.0F, true, [] {});
+  TEST_CHECK(navBtn != nullptr);
+  TEST_CHECK(navBtn->variant() == ButtonVariant::TabActive);
+  root->addChild(std::move(navBtn));
+
+  auto emptyState = ui::makeSettingsEmptyCategoryState("General", "Planned for a future update.");
+  TEST_CHECK(emptyState != nullptr);
+  root->addChild(std::move(emptyState));
+
+  root->layout(renderer);
+  TEST_CHECK(root->height() > 0.0F);
+  TEST_CHECK(!resetCalled);
+  return 0;
+}

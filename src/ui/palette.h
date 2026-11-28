@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string_view>
 
@@ -138,6 +139,7 @@ struct Palette {
 
 extern Palette palette;
 
+[[nodiscard]] const Color& colorForRole(const Palette& colors, ColorRole role) noexcept;
 [[nodiscard]] const Color& colorForRole(ColorRole role) noexcept;
 [[nodiscard]] Color colorForRole(ColorRole role, float alpha) noexcept;
 [[nodiscard]] std::optional<ColorRole> colorRoleFromToken(std::string_view token);
@@ -155,6 +157,8 @@ extern Palette palette;
 void setResolvedThemeLight(bool light) noexcept;
 
 void setPalette(const Palette& p);
+void setColorForRole(Palette& p, ColorRole role, const Color& color) noexcept;
+[[nodiscard]] Palette applyColorRoleOverrides(Palette base, const std::map<ColorRole, Color>& overrides);
 
 // Snapshot accessor safe to call from non-main threads (e.g. plugin script workers).
 [[nodiscard]] Color colorForRoleSnapshot(ColorRole role);
