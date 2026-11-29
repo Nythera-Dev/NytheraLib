@@ -110,10 +110,13 @@ namespace {
   OwnedFd openSharedCacheDir(const std::filesystem::path& dir, bool create) {
     const auto ensureOwnerOnly = [](const OwnedFd& fd) {
       struct stat info{};
-      return fd
-          && ::fstat(fd.get(), &info) == 0
-          && info.st_uid == ::geteuid()
-          && ((info.st_mode & 07777) == 0700 || ::fchmod(fd.get(), 0700) == 0);
+      if (!fd || ::fstat(fd.get(), &info) != 0)
+        return false;
+      if (info.st_uid != ::geteuid()) {
+        errno = EACCES;
+        return false;
+      }
+      return (info.st_mode & 07777) == 0700 || ::fchmod(fd.get(), 0700) == 0;
     };
     const auto root = dir.parent_path();
     if (create) {
@@ -440,7 +443,7 @@ struct ThumbnailService::CacheMaintenance {
   bool running = false;
   struct Request {
     bool clear;
-    std::function<void(DiskCacheInfo)> callback;
+    std::function<void(FreedesktopCacheInfo)> callback;
   };
   std::vector<Request> requests;
   std::vector<std::function<void()>> completions;
@@ -476,6 +479,11 @@ void ThumbnailService::scheduleCachePrune() {
 }
 
 void ThumbnailService::requestFreedesktopCacheInfo(bool clear, std::function<void(DiskCacheInfo)> callback) {
+  if (callback)
+    requestFreedesktopCacheDetails(clear, [callback = std::move(callback)](auto info) { callback(info.shared); });
+}
+
+void ThumbnailService::requestFreedesktopCacheDetails(bool clear, std::function<void(FreedesktopCacheInfo)> callback) {
   if (!m_cacheMaintenance || !callback)
     return;
   {
@@ -485,7 +493,7 @@ void ThumbnailService::requestFreedesktopCacheInfo(bool clear, std::function<voi
   m_queueCv.notify_all();
 }
 
-ThumbnailService::DiskCacheInfo ThumbnailService::maintainFreedesktopCache(bool clear, std::size_t budget) {
+ThumbnailService::FreedesktopCacheInfo ThumbnailService::maintainFreedesktopCache(bool clear, std::size_t budget) {
   struct CachedFile {
     int bucket;
     std::string name;
@@ -493,65 +501,126 @@ ThumbnailService::DiskCacheInfo ThumbnailService::maintainFreedesktopCache(bool 
   };
   std::array<OwnedFd, std::size(freedesktop_thumbnail::sizes)> buckets;
   std::vector<CachedFile> files;
-  DiskCacheInfo total;
-  const auto remove = [](const CachedFile& file) {
+  FreedesktopCacheInfo total;
+  const auto sameFile = [](const struct stat& a, const struct stat& b) {
+    return a.st_dev == b.st_dev
+        && a.st_ino == b.st_ino
+        && a.st_size == b.st_size
+        && a.st_ctim.tv_sec == b.st_ctim.tv_sec
+        && a.st_ctim.tv_nsec == b.st_ctim.tv_nsec;
+  };
+  const auto remove = [&](const CachedFile& file) {
     struct stat current{};
     return ::fstatat(file.bucket, file.name.c_str(), &current, AT_SYMLINK_NOFOLLOW) == 0
-        && current.st_dev == file.info.st_dev
-        && current.st_ino == file.info.st_ino
-        && current.st_mtim.tv_sec == file.info.st_mtim.tv_sec
-        && current.st_mtim.tv_nsec == file.info.st_mtim.tv_nsec
+        && sameFile(current, file.info)
         && ::unlinkat(file.bucket, file.name.c_str(), 0) == 0;
+  };
+  const auto ownedByService = [&](const CachedFile& file) {
+    if (file.info.st_uid != ::geteuid())
+      return false;
+    OwnedFd fd(::openat(file.bucket, file.name.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
+    struct stat current{};
+    if (!fd || ::fstat(fd.get(), &current) != 0) {
+      total.failures += errno != ENOENT;
+      return false;
+    }
+    if (!sameFile(current, file.info))
+      return false;
+    std::array<std::uint8_t, 4096> prefix;
+    const auto check = [&](std::span<std::uint8_t> buffer) -> std::optional<bool> {
+      ssize_t count;
+      do {
+        count = ::pread(fd.get(), buffer.data(), buffer.size(), 0);
+      } while (count < 0 && errno == EINTR);
+      if (count < 0) {
+        ++total.failures;
+        return false;
+      }
+      return freedesktop_thumbnail::writtenBy(buffer.first(static_cast<std::size_t>(count)), m_cacheSoftware);
+    };
+    if (const auto owned = check(prefix); owned)
+      return *owned;
+    if (file.info.st_size <= static_cast<off_t>(prefix.size()))
+      return false;
+    std::vector<std::uint8_t> longer(
+        std::min<std::uintmax_t>(file.info.st_size, freedesktop_thumbnail::maxOwnershipPrefix)
+    );
+    return check(longer).value_or(false);
   };
   for (std::size_t i = 0; i < buckets.size() && !m_shutdown.load(); ++i) {
     auto& bucket = buckets[i];
-    bucket = openPrivateCacheDir(false, freedesktop_thumbnail::sizes[i]);
-    if (!bucket)
+    const auto path = thumbnailCacheDir(freedesktop_thumbnail::sizes[i]);
+    if (!path) {
+      ++total.failures;
+      break;
+    }
+    bucket = openSharedCacheDir(*path, false);
+    if (!bucket) {
+      total.failures += errno != ENOENT;
       continue;
+    }
     OwnedFd scanFd(::fcntl(bucket.get(), F_DUPFD_CLOEXEC, 0));
-    if (!scanFd)
+    if (!scanFd) {
+      ++total.failures;
       continue;
+    }
     auto* stream = ::fdopendir(scanFd.get());
-    if (!stream)
+    if (!stream) {
+      ++total.failures;
       continue;
+    }
     (void)scanFd.release();
     while (!m_shutdown.load()) {
+      errno = 0;
       const auto* entry = ::readdir(stream);
-      if (!entry)
+      if (!entry) {
+        total.failures += errno != 0;
         break;
+      }
       const std::string_view name(entry->d_name);
       if (name.size() != 36
           || !name.ends_with(".png")
           || name.substr(0, 32).find_first_not_of("0123456789abcdef") != std::string_view::npos)
         continue;
       CachedFile file{bucket.get(), std::string(name), {}};
-      if (::fstatat(file.bucket, file.name.c_str(), &file.info, AT_SYMLINK_NOFOLLOW) != 0
-          || !S_ISREG(file.info.st_mode)
-          || file.info.st_uid != ::geteuid()
-          || file.info.st_size <= 0)
+      if (::fstatat(file.bucket, file.name.c_str(), &file.info, AT_SYMLINK_NOFOLLOW) != 0) {
+        total.failures += errno != ENOENT;
         continue;
-      if (clear
-          && freedesktop_thumbnail::writtenBy(readCacheEntry(file.bucket, file.name), m_cacheSoftware)
-          && remove(file))
+      }
+      if (!S_ISREG(file.info.st_mode) || file.info.st_size <= 0)
         continue;
-      total.bytes += static_cast<std::uintmax_t>(file.info.st_size);
-      ++total.thumbnails;
-      if (budget)
-        files.push_back(std::move(file));
+      const bool owned = ownedByService(file);
+      if (clear && owned) {
+        if (remove(file))
+          continue;
+        ++total.failures;
+      }
+      const auto bytes = static_cast<std::uintmax_t>(file.info.st_size);
+      total.shared.bytes += bytes;
+      ++total.shared.thumbnails;
+      if (owned) {
+        total.owned.bytes += bytes;
+        ++total.owned.thumbnails;
+        if (budget)
+          files.push_back(std::move(file));
+      }
     }
     ::closedir(stream);
   }
-  if (budget && total.bytes > budget) {
+  if (budget && total.owned.bytes > budget) {
     std::ranges::sort(files, [](const auto& a, const auto& b) {
       return std::pair{a.info.st_mtim.tv_sec, a.info.st_mtim.tv_nsec}
       < std::pair{b.info.st_mtim.tv_sec, b.info.st_mtim.tv_nsec};
     });
     for (const auto& file : files) {
-      if (m_shutdown.load() || total.bytes <= budget)
+      if (m_shutdown.load() || total.owned.bytes <= budget)
         break;
       if (remove(file)) {
-        total.bytes -= static_cast<std::uintmax_t>(file.info.st_size);
-        --total.thumbnails;
+        const auto bytes = static_cast<std::uintmax_t>(file.info.st_size);
+        total.shared.bytes -= bytes;
+        total.owned.bytes -= bytes;
+        --total.shared.thumbnails;
+        --total.owned.thumbnails;
       }
     }
   }

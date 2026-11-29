@@ -164,26 +164,27 @@ namespace freedesktop_thumbnail {
     return Match::Invalid;
   }
 
-  bool writtenBy(std::span<const std::uint8_t> png, std::string_view software) {
+  std::optional<bool> writtenBy(std::span<const std::uint8_t> png, std::string_view software) {
     if (png.size() < 33 || !std::ranges::equal(png.first(8), kSignature))
       return false;
     constexpr std::string_view prefix{"Software\0", 9};
     // The encoder writes this marker before the image data.
-    for (std::size_t offset = 8; png.size() - offset >= 12;) {
+    for (std::size_t offset = 8; png.size() - offset >= 8;) {
       const auto size = read32(png.data() + offset);
-      if (size > png.size() - offset - 12)
-        return false;
       const std::string_view type(reinterpret_cast<const char*>(png.data() + offset + 4), 4);
       if (type == "IDAT" || type == "IEND")
         return false;
+      if (png.size() - offset < 12 || size > png.size() - offset - 12)
+        return std::nullopt;
       if (type == "tEXt") {
         const std::string_view payload(reinterpret_cast<const char*>(png.data() + offset + 8), size);
-        if (payload.starts_with(prefix) && payload.substr(prefix.size()) == software)
-          return crc32(0, png.data() + offset + 4, size + 4) == read32(png.data() + offset + 8 + size);
+        if (payload.starts_with(prefix))
+          return payload.substr(prefix.size()) == software
+              && crc32(0, png.data() + offset + 4, size + 4) == read32(png.data() + offset + 8 + size);
       }
       offset += size + 12;
     }
-    return false;
+    return std::nullopt;
   }
 
   std::vector<std::uint8_t> encode(

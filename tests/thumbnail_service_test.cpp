@@ -226,8 +226,8 @@ int main() {
         std::vector<pollfd> fds;
         const auto pollIndex = service.addPollFds(fds);
         auto inspect = [&](bool clear) {
-          std::optional<ThumbnailService::DiskCacheInfo> info;
-          service.requestFreedesktopCacheInfo(clear, [&](auto result) { info = result; });
+          std::optional<ThumbnailService::FreedesktopCacheInfo> info;
+          service.requestFreedesktopCacheDetails(clear, [&](auto result) { info = result; });
           const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
           while (!info && std::chrono::steady_clock::now() < deadline) {
             (void)poll(fds.data(), fds.size(), 50);
@@ -236,9 +236,33 @@ int main() {
           TEST_CHECK(info.has_value());
           return *info;
         };
-        TEST_CHECK(inspect(false).thumbnails == 2);
-        TEST_CHECK(inspect(true).thumbnails == 1);
-        TEST_CHECK(std::filesystem::exists(foreignLeaf) && !std::filesystem::exists(leaf));
+        namespace fs = std::filesystem;
+        const auto ownedBytes = fs::file_size(leaf);
+        const auto foreignBytes = fs::file_size(foreignLeaf);
+        const auto ownedNewer = cacheDir / (std::string(32, 'e') + ".png");
+        fs::copy_file(leaf, ownedNewer);
+        fs::last_write_time(leaf, fs::file_time_type::clock::now() - std::chrono::hours(24));
+        fs::last_write_time(foreignLeaf, fs::file_time_type::clock::now() - std::chrono::hours(48));
+        const auto webp = root / "nythera" / "thumbnails" / "shell.webp";
+        fs::create_directories(webp.parent_path());
+        write(webp, foreign);
+        const auto before = inspect(false);
+        TEST_CHECK(before.shared.bytes == 2 * ownedBytes + foreignBytes && before.owned.bytes == 2 * ownedBytes);
+        TEST_CHECK(before.shared.thumbnails == 3 && before.owned.thumbnails == 2 && before.failures == 0);
+
+        service.setFreedesktopCacheBudget(ownedBytes);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (fs::exists(leaf) && std::chrono::steady_clock::now() < deadline)
+          (void)poll(nullptr, 0, 20);
+        TEST_CHECK(!fs::exists(leaf) && fs::exists(ownedNewer) && fs::exists(foreignLeaf));
+        TEST_CHECK(inspect(false).owned.bytes == ownedBytes);
+
+        fs::create_directory_symlink(cacheDir, cacheDir.parent_path() / "x-large");
+        const auto after = inspect(true);
+        TEST_CHECK(after.shared.bytes == foreignBytes && after.owned.bytes == 0 && after.failures == 1);
+        TEST_CHECK(after.shared.thumbnails == 1 && after.owned.thumbnails == 0);
+        TEST_CHECK(fs::exists(foreignLeaf) && fs::exists(webp) && !fs::exists(ownedNewer));
+        fs::remove(cacheDir.parent_path() / "x-large");
       }
 
       const auto onlyMemory = root / "memory-only.png";

@@ -82,6 +82,12 @@ public:
     std::uintmax_t bytes = 0;
     std::size_t thumbnails = 0;
   };
+  struct FreedesktopCacheInfo {
+    DiskCacheInfo shared;
+    DiskCacheInfo owned;
+    std::size_t failures = 0;
+  };
+  void requestFreedesktopCacheDetails(bool clear, std::function<void(FreedesktopCacheInfo)> callback);
   // Apply to future requests. A zero cache budget disables automatic pruning.
   void setSourceFileLimit(std::size_t bytes);
   void setFreedesktopCacheBudget(std::size_t bytes);
@@ -185,7 +191,7 @@ private:
   struct CacheMaintenance;
   std::unique_ptr<CacheMaintenance> m_cacheMaintenance;
   void scheduleCachePrune();
-  DiskCacheInfo maintainFreedesktopCache(bool clear, std::size_t budget);
+  FreedesktopCacheInfo maintainFreedesktopCache(bool clear, std::size_t budget);
   int m_eventFd = -1;
   std::vector<std::thread> m_workers;
   std::atomic<bool> m_shutdown{false};

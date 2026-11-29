@@ -349,5 +349,11 @@ namespace nythera::metadata {
           found->second(reply.job->request, reply.values);
   }
 
-  void Service::clearCache() { m_state->cache.clear(); }
+  void Service::clearCache() { m_state->cache.requestInfo(true, {}); }
+
+  void Service::setCacheBudget(std::int64_t bytes) { m_state->cache.setBudget(bytes); }
+
+  void Service::requestCacheInfo(bool clear, std::function<void(CacheInfo)> callback) {
+    m_state->cache.requestInfo(clear, std::move(callback));
+  }
 } // namespace nythera::metadata

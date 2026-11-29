@@ -24,7 +24,9 @@ namespace freedesktop_thumbnail {
   [[nodiscard]] std::string_view directory(int size);
   [[nodiscard]] std::optional<Identity> identify(const std::string& path, const struct stat& source);
   [[nodiscard]] Match match(std::span<const std::uint8_t> png, const Identity& identity, int maxSide);
-  [[nodiscard]] bool writtenBy(std::span<const std::uint8_t> png, std::string_view software);
+  // An incomplete prefix can be retried with more bytes.
+  [[nodiscard]] std::optional<bool> writtenBy(std::span<const std::uint8_t> png, std::string_view software);
+  inline constexpr std::size_t maxOwnershipPrefix = 132 * 1024;
   [[nodiscard]] std::vector<std::uint8_t> encode(
       const std::uint8_t* rgba, int width, int height, const Identity& identity, std::string_view software,
       int renderSize, bool originalSize

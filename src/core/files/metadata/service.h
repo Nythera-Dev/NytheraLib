@@ -90,6 +90,13 @@ namespace nythera::metadata {
     void submit(Client client, std::vector<Request> requests, std::function<void(const Request&, Values)> callback);
     void dispatch();
     void clearCache();
+    struct CacheInfo {
+      std::uintmax_t bytes = 0;
+      bool complete = true;
+    };
+    void setCacheBudget(std::int64_t bytes);
+    // Completion runs on the cache worker.
+    void requestCacheInfo(bool clear, std::function<void(CacheInfo)> callback);
 
   private:
     struct State;

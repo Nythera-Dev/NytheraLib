@@ -9,6 +9,7 @@
 #include <exiv2/exiv2.hpp>
 #include <format>
 #include <fstream>
+#include <future>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <sqlite3.h>
 #include <thread>
@@ -226,6 +227,53 @@ namespace {
     TEST_CHECK(fs::file_size(file) <= limit);
   }
 
+  void cacheManagement(const fs::path& root) {
+    const auto file = root / "managed.sqlite3";
+    Cache cache(file);
+    const auto info = [&](bool clear) {
+      std::promise<Service::CacheInfo> reply;
+      auto result = reply.get_future();
+      cache.requestInfo(clear, [&](auto value) { reply.set_value(value); });
+      TEST_CHECK(result.wait_for(4s) == std::future_status::ready);
+      return result.get();
+    };
+    const auto empty = info(false);
+    TEST_CHECK(empty.complete && empty.bytes == 0 && !fs::exists(file));
+    const auto clearEmpty = info(true);
+    TEST_CHECK(clearEmpty.complete && clearEmpty.bytes == 0 && !fs::exists(file));
+    const Values payload{{Role::Title, std::string(48 * 1024, 'a')}};
+    for (const auto* key : {"oldest", "recent"}) {
+      cache.write(key, "revision", payload, cache.generation());
+      TEST_CHECK(cache.read(key, "revision") == payload);
+      std::this_thread::sleep_for(4ms);
+    }
+    const auto usage = info(false);
+    TEST_CHECK(usage.complete && fs::file_size(file.string() + "-wal") > 0);
+    TEST_CHECK(
+        usage.bytes
+        == fs::file_size(file) + fs::file_size(file.string() + "-wal") + fs::file_size(file.string() + "-shm")
+    );
+    cache.setBudget(72 * 1024);
+    TEST_CHECK(info(false).bytes < usage.bytes);
+    TEST_CHECK(!cache.read("oldest", "revision"));
+    TEST_CHECK(cache.read("recent", "revision") == payload);
+
+    const auto generation = cache.generation();
+    const auto cleared = info(true);
+    TEST_CHECK(cleared.complete && cleared.bytes > 0 && !cache.read("recent", "revision"));
+    cache.write("stale", "revision", payload, generation);
+    TEST_CHECK(!cache.read("stale", "revision"));
+
+    const auto blocked = root / "blocked";
+    write(blocked, "unrelated data");
+    Service unavailable(blocked / "metadata.sqlite3");
+    std::promise<Service::CacheInfo> reply;
+    auto result = reply.get_future();
+    unavailable.requestCacheInfo(true, [&](auto value) { reply.set_value(value); });
+    TEST_CHECK(result.wait_for(4s) == std::future_status::ready);
+    TEST_CHECK(!result.get().complete && fs::file_size(blocked) == 14);
+  }
+
   void cache(const fs::path& root) {
     const auto file = root / "cache.sqlite3";
     {
@@ -258,5 +306,6 @@ int main() {
     schedulingAndRevision(env.work());
     cache(env.work());
     cacheEvictsLeastRecentlyUsed(env.work());
+    cacheManagement(env.work());
   });
 }

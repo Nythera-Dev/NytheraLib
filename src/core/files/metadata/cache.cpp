@@ -10,9 +10,8 @@ namespace nythera::metadata {
     using Json = nlohmann::json;
     using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
-    void execute(sqlite3* db, const char* sql) {
-      if (db)
-        sqlite3_exec(db, sql, nullptr, nullptr, nullptr);
+    bool execute(sqlite3* db, const char* sql) {
+      return db && sqlite3_exec(db, sql, nullptr, nullptr, nullptr) == SQLITE_OK;
     }
     Statement prepare(sqlite3* db, const char* sql) {
       sqlite3_stmt* result = nullptr;
@@ -99,10 +98,10 @@ namespace nythera::metadata {
       m_thread.join();
   }
 
-  void Cache::enqueue(std::function<void(sqlite3*)> task) {
+  void Cache::enqueue(std::function<void(sqlite3*)> task, TaskKind kind) {
     {
       const std::lock_guard lock(m_mutex);
-      m_pending.push_back(std::move(task));
+      m_pending.push_back({std::move(task), kind});
       if (!m_thread.joinable())
         m_thread = std::thread([this] { run(); });
     }
@@ -110,26 +109,35 @@ namespace nythera::metadata {
   }
 
   void Cache::run() {
-    sqlite3* opened = nullptr;
-    std::error_code error;
-    if (!m_path.empty()) {
-      std::filesystem::create_directories(m_path.parent_path(), error);
-      if (!error)
-        sqlite3_open_v2(m_path.c_str(), &opened, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
-    }
-    const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(opened, sqlite3_close);
-    if (db)
+    std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(nullptr, sqlite3_close);
+    const auto openDatabase = [&](bool create) {
+      if (db || m_path.empty())
+        return;
+      if (create) {
+        std::error_code error;
+        std::filesystem::create_directories(m_path.parent_path(), error);
+        if (error)
+          return;
+      }
+      sqlite3* opened = nullptr;
+      if (sqlite3_open_v2(m_path.c_str(), &opened, SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0), nullptr)
+          != SQLITE_OK) {
+        sqlite3_close(opened);
+        return;
+      }
+      db.reset(opened);
       sqlite3_busy_timeout(db.get(), 1500);
-    execute(
-        db.get(),
-        "PRAGMA auto_vacuum=INCREMENTAL; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"
-        "CREATE TABLE IF NOT EXISTS metadata (key BLOB PRIMARY KEY, revision BLOB NOT NULL,"
-        "value BLOB NOT NULL, seen INTEGER NOT NULL)"
-    );
-    prune(db.get(), m_byteLimit);
+      execute(
+          db.get(),
+          "PRAGMA auto_vacuum=INCREMENTAL; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"
+          "CREATE TABLE IF NOT EXISTS metadata (key BLOB PRIMARY KEY, revision BLOB NOT NULL,"
+          "value BLOB NOT NULL, seen INTEGER NOT NULL)"
+      );
+      prune(db.get(), m_byteLimit);
+    };
     auto maintenance = std::chrono::steady_clock::now();
     for (;;) {
-      std::deque<std::function<void(sqlite3*)>> batch;
+      std::deque<Task> batch;
       {
         std::unique_lock lock(m_mutex);
         m_ready.wait(lock, [&] { return m_stopping || !m_pending.empty(); });
@@ -137,16 +145,27 @@ namespace nythera::metadata {
           return;
         batch.swap(m_pending);
       }
-      execute(db.get(), "BEGIN IMMEDIATE");
-      for (auto& task : batch)
-        task(db.get());
+      bool transaction = false;
+      for (auto& task : batch) {
+        if (task.kind != TaskKind::Inspect)
+          openDatabase(task.kind == TaskKind::Data);
+        if (task.kind != TaskKind::Data && transaction) {
+          execute(db.get(), "COMMIT");
+          transaction = false;
+        } else if (task.kind == TaskKind::Data && db && !transaction) {
+          execute(db.get(), "BEGIN IMMEDIATE");
+          transaction = true;
+        }
+        task.run(db.get());
+      }
       const bool overLimit = scalar(db.get(), "PRAGMA page_count") * scalar(db.get(), "PRAGMA page_size") > m_byteLimit;
       const bool maintain = overLimit || std::chrono::steady_clock::now() - maintenance >= std::chrono::seconds(15);
       if (maintain) {
         prune(db.get(), m_byteLimit);
         maintenance = std::chrono::steady_clock::now();
       }
-      execute(db.get(), "COMMIT");
+      if (transaction)
+        execute(db.get(), "COMMIT");
       if (maintain)
         execute(db.get(), "PRAGMA incremental_vacuum; PRAGMA wal_checkpoint(TRUNCATE)");
     }
@@ -203,8 +222,53 @@ namespace nythera::metadata {
     });
   }
 
-  void Cache::clear() {
-    ++m_generation;
-    enqueue([](sqlite3* db) { execute(db, "DELETE FROM metadata; PRAGMA incremental_vacuum"); });
+  void Cache::setBudget(std::int64_t bytes) {
+    if (m_byteLimit.exchange(bytes) == bytes)
+      return;
+    enqueue(
+        [this](sqlite3* db) {
+          prune(db, m_byteLimit);
+          execute(db, "PRAGMA incremental_vacuum; PRAGMA wal_checkpoint(TRUNCATE)");
+        },
+        TaskKind::Maintain
+    );
+  }
+
+  void Cache::requestInfo(bool clear, std::function<void(Service::CacheInfo)> callback) {
+    if (clear)
+      ++m_generation;
+    enqueue(
+        [this, clear, callback = std::move(callback)](sqlite3* db) {
+          Service::CacheInfo info{.complete = !m_path.empty()};
+          if (m_path.empty()) {
+            if (callback)
+              callback(info);
+            return;
+          }
+          if (clear && db) {
+            info.complete = execute(db, "DELETE FROM metadata");
+            info.complete = execute(db, "PRAGMA incremental_vacuum") && info.complete;
+            int logPages = 0;
+            int checkpointedPages = 0;
+            info.complete = db
+                && sqlite3_wal_checkpoint_v2(db, nullptr, SQLITE_CHECKPOINT_TRUNCATE, &logPages, &checkpointedPages)
+                    == SQLITE_OK
+                && info.complete;
+          }
+          for (const auto* suffix : {"", "-wal", "-shm", "-journal"}) {
+            std::error_code error;
+            const auto bytes = std::filesystem::file_size(m_path.string() + suffix, error);
+            if (!error)
+              info.bytes += bytes;
+            else if (error != std::errc::no_such_file_or_directory)
+              info.complete = false;
+          }
+          if (clear && !db && info.bytes != 0)
+            info.complete = false;
+          if (callback)
+            callback(info);
+        },
+        clear ? TaskKind::Maintain : TaskKind::Inspect
+    );
   }
 } // namespace nythera::metadata
