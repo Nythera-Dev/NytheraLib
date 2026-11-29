@@ -69,6 +69,7 @@ namespace nythera::config {
 
       // csv_toggle_permutation
       std::vector<std::string> tokens;
+      std::size_t legacyTokenCount = 0;
       std::string optionalPrefix = "-";
       std::vector<std::string> requiredVisible;
       std::vector<std::string> requiredHidden;
@@ -137,7 +138,7 @@ namespace nythera::config {
           token.remove_prefix(spec.optionalPrefix.size());
         }
         const auto found = std::ranges::find(spec.tokens, token);
-        if (found == spec.tokens.end() || (comma == std::string_view::npos) != (i + 1 == spec.tokens.size())) {
+        if (found == spec.tokens.end() || (comma != std::string_view::npos && i + 1 == spec.tokens.size())) {
           return false;
         }
         const auto idx = static_cast<std::size_t>(found - spec.tokens.begin());
@@ -145,8 +146,16 @@ namespace nythera::config {
           return false;
         seen[idx] = true;
         visibleState[idx] = visible;
-        if (comma != std::string_view::npos)
-          text.remove_prefix(comma + 1);
+        if (comma == std::string_view::npos) {
+          if (i + 1 != spec.tokens.size()
+              && (i + 1 != spec.legacyTokenCount
+                  || !std::ranges::all_of(
+                      seen.begin(), seen.begin() + static_cast<std::ptrdiff_t>(i + 1), [](bool value) { return value; }
+                  )))
+            return false;
+          break;
+        }
+        text.remove_prefix(comma + 1);
       }
       for (const auto& req : spec.requiredVisible) {
         const auto it = std::ranges::find(spec.tokens, req);
@@ -276,27 +285,18 @@ namespace nythera::config {
         if (entryTable == nullptr)
           return entryPath;
 
-        if (!spec.fieldRefs.empty()) {
-          for (const auto& [k, v] : *entryTable) {
-            if (!std::ranges::contains(spec.fieldRefs, k.str())) {
-              entryPath.emplace_back(k.str());
-              return entryPath;
-            }
-            const auto it = section.fieldIndex.find(std::string(k.str()));
-            if (it == section.fieldIndex.end() || !validScalarField(section.fields[it->second], v)) {
-              entryPath.emplace_back(k.str());
-              return entryPath;
-            }
-          }
-          continue;
-        }
-
         for (const auto& [k, v] : *entryTable) {
           const auto member = std::ranges::find(spec.valueFields, k.str(), &FieldSpec::name);
-          if (member == spec.valueFields.end() || !validScalarField(*member, v)) {
-            entryPath.emplace_back(k.str());
-            return entryPath;
+          if (member != spec.valueFields.end()) {
+            if (validScalarField(*member, v))
+              continue;
+          } else if (std::ranges::contains(spec.fieldRefs, k.str())) {
+            const auto it = section.fieldIndex.find(std::string(k.str()));
+            if (it != section.fieldIndex.end() && validScalarField(section.fields[it->second], v))
+              continue;
           }
+          entryPath.emplace_back(k.str());
+          return entryPath;
         }
         for (const auto& req : spec.requiredKeys) {
           if (!entryTable->contains(req))
@@ -472,6 +472,12 @@ namespace nythera::config {
           if (v.is_string())
             out.tokens.push_back(v.get<std::string>());
       }
+      if (const auto it = obj.find("extended_tokens"); it != obj.end() && it->is_array() && !it->empty()) {
+        out.legacyTokenCount = out.tokens.size();
+        for (const auto& v : *it)
+          if (v.is_string())
+            out.tokens.push_back(v.get<std::string>());
+      }
       if (const auto it = obj.find("optional_prefix"); it != obj.end() && it->is_string())
         out.optionalPrefix = it->get<std::string>();
       if (const auto it = obj.find("required_visible"); it != obj.end() && it->is_array()) {
@@ -517,7 +523,8 @@ namespace nythera::config {
           for (const auto& v : *refs)
             if (v.is_string())
               out.fieldRefs.push_back(v.get<std::string>());
-        } else if (const auto vfields = obj.find("value_fields"); vfields != obj.end() && vfields->is_object()) {
+        }
+        if (const auto vfields = obj.find("value_fields"); vfields != obj.end() && vfields->is_object()) {
           for (const auto& [k, v] : vfields->items()) {
             FieldSpec member;
             if (!parseFieldSpec(v, k, member, error))
@@ -529,7 +536,8 @@ namespace nythera::config {
               if (v.is_string())
                 out.requiredKeys.push_back(v.get<std::string>());
           }
-        } else {
+        }
+        if (!out.valueType && out.fieldRefs.empty() && out.valueFields.empty()) {
           error = std::format("table_map field '{}' requires value_type, field_refs, or value_fields", out.name);
           return false;
         }

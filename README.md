@@ -8,6 +8,11 @@ On Arch Linux, build the package from a checkout using `makepkg -si` in `packagi
 
 Local builds require CMake and the system header-only toml11 development package (4.4 or newer within v4) for comment-preserving configuration writes. toml++ remains the parser used by configuration loading, schema validation and StateStore.
 
+Metadata extraction uses GdkPixbuf, Exiv2 (0.28 or newer), FFmpeg (libavformat, libavcodec and libavutil),
+Poppler GLib, libarchive and libxml2. SQLite stores extracted metadata in a caller-owned cache.
+The public service header keeps those dependency APIs private. Text normalization is adapted from
+[Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
+
 For coordinated development, use the repository `justfile`, which defaults to `debugoptimized` in `build-debug/` and installs into `$HOME/.local/opt/nythera-lib` (`libdir=lib`):
 
 ```sh

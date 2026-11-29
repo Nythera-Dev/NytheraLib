@@ -487,7 +487,22 @@ if sanitize
   _nythera_lib_sources += files('src/core/lsan_suppressions.cpp')
 endif
 
-_nythera_system_dependencies = [
+metadata_dependencies = [
+  dependency('gdk-pixbuf-2.0'), dependency('exiv2', version: '>=0.28'),
+  dependency('libavformat'), dependency('libavcodec'), dependency('libavutil'),
+  dependency('poppler-glib'), dependency('libarchive'), dependency('libxml-2.0'),
+  dependency('sqlite3'),
+]
+
+_nythera_lib_sources += files(
+  'src/core/files/metadata/cache.cpp',
+  'src/core/files/metadata/document.cpp',
+  'src/core/files/metadata/extract.cpp',
+  'src/core/files/metadata/media.cpp',
+  'src/core/files/metadata/service.cpp',
+)
+
+_nythera_system_dependencies = metadata_dependencies + [
   wayland_client_dep,
   egl_dep,
   gles2_dep,
@@ -608,6 +623,10 @@ pkg.generate(nythera_lib,
     'assetsdir=${datadir}/nythera-lib/assets',
   ],
 )
+
+install_headers('src/core/files/metadata/service.h', 'src/core/files/metadata/capabilities.h',
+  subdir: 'nythera-lib/core/files/metadata')
+install_data('src/core/files/metadata/LICENSE.luciole', install_dir: get_option('datadir') / 'licenses' / 'nythera-lib')
 
 install_subdir('assets',
   install_dir: get_option('datadir') / 'nythera-lib',
@@ -1116,6 +1135,7 @@ if build_tests
     'surface_haze_render',
     'theme_shell_mode',
     'thumbnail_service',
+    'metadata_service',
     'time_format',
     'toml_persistence',
     'virtual_grid_view_gesture',

@@ -43,6 +43,13 @@ public:
       const nythera::files::FileDisplayFormat& displayFormat = {}
   );
   void setDisplayFormat(const nythera::files::FileDisplayFormat& format) { m_displayFormat = format; }
+  struct Cell {
+    std::optional<filemanager::FileColumn> column;
+    float width;
+    std::string text;
+    bool numeric = false;
+  };
+  void setColumns(std::span<const Cell> columns);
   void setColumns(std::span<const filemanager::FileColumn> columns, const filemanager::FileColumns& widths);
   void bind(
       Renderer& renderer, const FileEntry& entry, std::size_t index, float width, bool selected, bool hovered,

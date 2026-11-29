@@ -193,6 +193,72 @@ void FileEntryRow::setColumns(std::span<const FileColumn> columns, const fileman
   m_columnsConfigured = true;
 }
 
+void FileEntryRow::setColumns(std::span<const Cell> columns) {
+  std::vector<FileColumn> standard;
+  filemanager::FileColumns widths;
+  std::size_t extraCount = 0;
+  for (const auto& cell : columns) {
+    if (cell.column) {
+      standard.push_back(*cell.column);
+      widths[*cell.column] = cell.width;
+    } else {
+      ++extraCount;
+    }
+  }
+  setColumns(standard, widths);
+
+  std::vector<Flex*> extra;
+  for (const auto& child : m_row->children()) {
+    auto* cell = static_cast<Flex*>(child.get());
+    if (!std::ranges::contains(m_cells, cell))
+      extra.push_back(cell);
+  }
+  while (extra.size() > extraCount) {
+    m_row->removeChild(extra.back());
+    extra.pop_back();
+  }
+  while (extra.size() < extraCount) {
+    auto cell = std::make_unique<Flex>();
+    cell->setAlign(FlexAlign::Center);
+    cell->setClipChildren(true);
+    cell->setMirrorInRtl(false);
+    cell->addChild(
+        ui::label({
+            .fontSize = (Style::fontSizeCaption + filemanager::kMetadataFontSizeIncrease) * m_scale,
+            .maxLines = 1,
+            .textAlign = Style::rtl() ? TextAlign::End : TextAlign::Start,
+            .flexGrow = 1.0F,
+        })
+    );
+    extra.push_back(static_cast<Flex*>(m_row->addChild(std::move(cell))));
+  }
+
+  std::vector<Flex*> order;
+  std::size_t nextExtra = 0;
+  for (const auto& column : columns) {
+    auto* cell = column.column ? m_cells[columnIndex(*column.column)] : extra[nextExtra++];
+    if (column.column != FileColumn::Name) {
+      const auto inset = filemanager::fileColumnTextInset(&column == &columns.back(), Style::spaceSm) * m_scale;
+      cell->setPadding(0.0F, 0.0F, 0.0F, inset);
+    }
+    if (!column.column) {
+      cell->setMinWidth(column.width * m_scale);
+      cell->setMaxWidth(column.width * m_scale);
+      auto* label = static_cast<Label*>(cell->children().front().get());
+      label->setFontFeatures(column.numeric ? "tnum" : "");
+      label->setText(column.text);
+    }
+    order.push_back(cell);
+  }
+  std::vector<Node*> current;
+  for (const auto& child : m_row->children())
+    if (child->visible())
+      current.push_back(child.get());
+  if (!std::ranges::equal(current, order))
+    for (auto* cell : order)
+      m_row->addChild(m_row->removeChild(cell));
+}
+
 void FileEntryRow::setColumnSidePadding(float padding) {
   m_row->setPadding(Style::spaceXs * m_scale, padding * m_scale);
 }
@@ -400,4 +466,7 @@ void FileEntryRow::applyVisualState() {
   for (auto* label : m_columnLabels)
     if (label)
       label->setColor(withAlpha(sub, alpha));
+  for (const auto& child : m_row->children())
+    if (!std::ranges::contains(m_cells, static_cast<Flex*>(child.get())))
+      static_cast<Label*>(child->children().front().get())->setColor(withAlpha(sub, alpha));
 }
