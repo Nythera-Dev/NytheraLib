@@ -2,14 +2,14 @@
 
 #include "core/files/metadata/cache.h"
 #include "core/files/metadata/extract.h"
+#include "core/files/work_scheduler.h"
 
 #include <algorithm>
-#include <array>
 #include <condition_variable>
-#include <deque>
 #include <format>
+#include <mutex>
+#include <optional>
 #include <set>
-#include <thread>
 #include <unordered_map>
 #include <utility>
 
@@ -23,13 +23,26 @@ namespace nythera::metadata {
         key += std::format(":{}", static_cast<int>(role));
       return key;
     }
+
     std::string jobKey(const Request& request) {
       return cacheKey(request)
           + std::format(":{}:{}:{}", static_cast<int>(request.scope), request.persistent, request.revision);
     }
+
+    files::WorkPriority toWorkPriority(Priority priority) noexcept {
+      switch (priority) {
+      case Priority::Visible:
+        return files::WorkPriority::Interactive;
+      case Priority::Prefetch:
+        return files::WorkPriority::Prefetch;
+      case Priority::Sort:
+        return files::WorkPriority::Background;
+      }
+      return files::WorkPriority::Background;
+    }
   } // namespace
 
-  struct Service::State {
+  struct Service::State : std::enable_shared_from_this<Service::State> {
     using Callback = std::function<void(const Request&, Values)>;
     struct Job {
       Request request;
@@ -37,58 +50,57 @@ namespace nythera::metadata {
       std::shared_ptr<GCancellable> cancel{g_cancellable_new(), g_object_unref};
       std::optional<Source> source;
       bool running = false;
+      bool queued = false;
       Priority priority = Priority::Sort;
+      files::WorkScheduler::Token token = 0;
     };
     struct Reply {
       std::shared_ptr<Job> job;
       Values values;
     };
-    using Queue = std::array<std::deque<std::shared_ptr<Job>>, 3>;
-    static void enqueue(Queue& queue, const std::shared_ptr<Job>& job) {
-      queue[static_cast<std::size_t>(job->priority)].push_back(job);
-    }
-    static std::shared_ptr<Job> take(Queue& queue) {
-      for (auto& lane : queue) {
-        if (!lane.empty()) {
-          auto job = std::move(lane.front());
-          lane.pop_front();
-          return job;
-        }
-      }
-      return {};
-    }
-    void rebuildQueues() {
-      pending = {};
-      blocked.clear();
-      for (const auto& [key, job] : jobs) {
-        if (!job->running)
-          enqueue(job->source && drives.contains(job->source->drive) ? blocked[job->source->drive] : pending, job);
-      }
-      ready.notify_all();
-    }
-    explicit State(std::filesystem::path path) : cache(std::move(path)) {}
-    ~State() {
+
+    State(std::filesystem::path path, std::shared_ptr<files::WorkScheduler> workScheduler)
+        : cache(std::move(path)),
+          scheduler(workScheduler ? std::move(workScheduler) : std::make_shared<files::WorkScheduler>()) {}
+
+    void stopAndDrain() {
+      std::vector<files::WorkScheduler::Token> tokensToCancel;
       {
         const std::lock_guard lock(mutex);
         stopping = true;
-        for (const auto& [key, job] : jobs)
+        for (const auto& [key, job] : jobs) {
           g_cancellable_cancel(job->cancel.get());
+          if (job->token != 0)
+            tokensToCancel.push_back(std::exchange(job->token, 0));
+          job->queued = false;
+        }
       }
-      ready.notify_all();
-      for (auto& thread : threads)
-        thread.join();
+      for (const auto token : tokensToCancel)
+        scheduler->cancel(token);
+      std::unique_lock lock(mutex);
+      drained.wait(lock, [this] { return runningCount == 0; });
     }
-    void cancel(Client client, const std::set<std::string>& keep = {}) {
+
+    void cancelLocked(
+        Client client, const std::set<std::string>& keep, std::vector<files::WorkScheduler::Token>& tokensToCancel,
+        std::vector<std::pair<std::shared_ptr<Job>, Priority>>& reprioritize
+    ) {
       for (auto it = jobs.begin(); it != jobs.end();) {
         if (!keep.contains(it->first))
           it->second->clients.erase(client);
         if (it->second->clients.empty()) {
           g_cancellable_cancel(it->second->cancel.get());
+          if (it->second->token != 0)
+            tokensToCancel.push_back(std::exchange(it->second->token, 0));
+          it->second->queued = false;
           it = jobs.erase(it);
         } else {
+          const auto oldPriority = it->second->priority;
           it->second->priority = Priority::Sort;
           for (const auto& [id, priority] : it->second->clients)
             it->second->priority = std::min(it->second->priority, priority);
+          if (it->second->priority != oldPriority && it->second->token != 0)
+            reprioritize.emplace_back(it->second, it->second->priority);
           ++it;
         }
       }
@@ -97,137 +109,244 @@ namespace nythera::metadata {
           item.second.job->clients.erase(client);
         return item.second.job->clients.empty();
       });
-      rebuildQueues();
     }
-    void run() {
-      std::unique_lock lock(mutex);
-      while (!stopping) {
-        auto job = take(pending);
-        if (!job) {
-          ready.wait(lock);
-          continue;
+
+    static void scheduleJob(const std::shared_ptr<State>& self, const std::shared_ptr<Job>& job) {
+      Priority priority = Priority::Sort;
+      std::vector<std::string> drives;
+      {
+        const std::lock_guard lock(self->mutex);
+        if (self->stopping
+            || job->clients.empty()
+            || job->running
+            || job->queued
+            || g_cancellable_is_cancelled(job->cancel.get()))
+          return;
+        job->queued = true;
+        priority = job->priority;
+        if (job->source && !job->source->drive.empty())
+          drives.push_back(job->source->drive);
+      }
+
+      const auto token = self->scheduler->submit(
+          toWorkPriority(priority), std::move(drives),
+          [self, job](files::WorkScheduler::Lease& lease) { runJob(self, job, lease); }
+      );
+      if (token == 0) {
+        const std::lock_guard lock(self->mutex);
+        job->queued = false;
+        return;
+      }
+
+      bool cancelToken = false;
+      {
+        const std::lock_guard lock(self->mutex);
+        if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get())) {
+          job->queued = false;
+          cancelToken = true;
+        } else if (job->queued) {
+          job->token = token;
         }
+      }
+      if (cancelToken)
+        self->scheduler->cancel(token);
+    }
+
+    static void
+    runJob(const std::shared_ptr<State>& self, const std::shared_ptr<Job>& job, files::WorkScheduler::Lease& lease) {
+      std::size_t cacheGeneration = 0;
+      {
+        const std::lock_guard lock(self->mutex);
+        job->queued = false;
+        job->token = 0;
+        if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get()))
+          return;
         job->running = true;
-        const auto cacheGeneration = cache.generation();
-        if (!job->source) {
-          lock.unlock();
-          auto source = inspect(job->request, job->cancel.get());
-          lock.lock();
-          job->source.emplace(std::move(source));
-        }
-        const auto& drive = job->source->drive;
-        if (!drive.empty() && !drives.insert(drive).second) {
+        ++self->runningCount;
+        cacheGeneration = self->cache.generation();
+      }
+
+      bool requeue = false;
+      struct RunningGuard {
+        std::shared_ptr<State> state;
+        std::shared_ptr<Job> job;
+        bool completed = false;
+        ~RunningGuard() {
+          const std::lock_guard lock(state->mutex);
           job->running = false;
-          if (!job->clients.empty())
-            enqueue(blocked[drive], job);
-          continue;
+          if (!completed) {
+            if (--state->runningCount == 0)
+              state->drained.notify_all();
+          }
         }
-        lock.unlock();
+      } guard{self, job};
+
+      if (!job->source) {
+        auto source = inspect(job->request, job->cancel.get());
+        const std::lock_guard lock(self->mutex);
+        job->source.emplace(std::move(source));
+      }
+
+      std::string drive;
+      bool allowed = false;
+      std::string revision;
+      {
+        const std::lock_guard lock(self->mutex);
+        if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get()))
+          return;
+        drive = job->source->drive;
+        allowed = job->source->allowed;
+        revision = job->source->revision;
+      }
+
+      if (!drive.empty() && !lease.holdsDrive(drive) && !lease.tryAcquireDrive(drive)) {
+        requeue = true;
+      } else {
         Values values;
-        if (job->source->allowed && !g_cancellable_is_cancelled(job->cancel.get())) {
-          const auto& revision = job->source->revision;
+        if (allowed && !g_cancellable_is_cancelled(job->cancel.get())) {
           const bool persistent = job->request.persistent && !revision.empty();
           const auto key = persistent ? cacheKey(job->request) : std::string{};
-          auto cached = persistent ? cache.read(key, revision) : std::nullopt;
+          auto cached = persistent ? self->cache.read(key, revision) : std::nullopt;
           values = cached ? std::move(*cached) : extract(job->request, job->cancel.get());
           if (!revision.empty() && inspect(job->request, job->cancel.get()).revision != revision)
             values.clear();
           else if (persistent && !cached && !g_cancellable_is_cancelled(job->cancel.get()))
-            cache.write(key, revision, values, cacheGeneration);
+            self->cache.write(key, revision, values, cacheGeneration);
         }
-        lock.lock();
-        if (!drive.empty()) {
-          drives.erase(drive);
-          if (auto waiting = blocked.find(drive); waiting != blocked.end()) {
-            if (auto next = take(waiting->second))
-              enqueue(pending, next);
-            else
-              blocked.erase(waiting);
-          }
-        }
-        if (!job->clients.empty()) {
+
+        const std::lock_guard lock(self->mutex);
+        job->running = false;
+        if (!job->clients.empty() && !self->stopping && !g_cancellable_is_cancelled(job->cancel.get())) {
           auto key = jobKey(job->request);
-          jobs.erase(key);
-          replies.emplace(std::move(key), Reply{job, std::move(values)});
+          self->jobs.erase(key);
+          self->replies.emplace(std::move(key), Reply{job, std::move(values)});
         }
-        ready.notify_all();
+        guard.completed = true;
+        if (--self->runningCount == 0)
+          self->drained.notify_all();
+        return;
+      }
+
+      if (requeue) {
+        {
+          const std::lock_guard lock(self->mutex);
+          job->running = false;
+          guard.completed = true;
+          if (--self->runningCount == 0)
+            self->drained.notify_all();
+        }
+        scheduleJob(self, job);
       }
     }
 
     Cache cache;
+    std::shared_ptr<files::WorkScheduler> scheduler;
     std::mutex mutex;
-    std::condition_variable ready;
+    std::condition_variable drained;
+    std::size_t runningCount = 0;
     bool stopping = false;
     Client nextClient = 0;
     std::unordered_map<Client, Callback> callbacks;
     std::unordered_map<std::string, std::shared_ptr<Job>> jobs;
-    std::set<std::string> drives;
-    Queue pending;
-    std::unordered_map<std::string, Queue> blocked;
     std::unordered_map<std::string, Reply> replies;
-    std::vector<std::thread> threads;
   };
 
-  Service::Service(std::filesystem::path path) : m_state(std::make_unique<State>(std::move(path))) {}
-  Service::~Service() = default;
-  Service::Client Service::addClient() { return ++m_state->nextClient; }
+  Service::Service(std::filesystem::path path) : Service(std::move(path), std::make_shared<files::WorkScheduler>()) {}
+
+  Service::Service(std::filesystem::path path, std::shared_ptr<files::WorkScheduler> scheduler)
+      : m_state(std::make_shared<State>(std::move(path), std::move(scheduler))) {}
+
+  Service::~Service() {
+    if (m_state)
+      m_state->stopAndDrain();
+  }
+
+  Service::Client Service::addClient() {
+    const std::lock_guard lock(m_state->mutex);
+    return ++m_state->nextClient;
+  }
 
   void Service::removeClient(Client client) {
-    const std::lock_guard lock(m_state->mutex);
-    m_state->cancel(client);
-    m_state->callbacks.erase(client);
+    std::vector<files::WorkScheduler::Token> tokensToCancel;
+    std::vector<std::pair<std::shared_ptr<State::Job>, Priority>> reprioritize;
+    {
+      const std::lock_guard lock(m_state->mutex);
+      m_state->cancelLocked(client, {}, tokensToCancel, reprioritize);
+      m_state->callbacks.erase(client);
+    }
+    for (const auto token : tokensToCancel)
+      m_state->scheduler->cancel(token);
+    for (const auto& [job, priority] : reprioritize) {
+      files::WorkScheduler::Token token = 0;
+      {
+        const std::lock_guard lock(m_state->mutex);
+        token = job->token;
+      }
+      if (token != 0)
+        m_state->scheduler->updatePriority(token, toWorkPriority(priority));
+    }
   }
 
   void
   Service::submit(Client client, std::vector<Request> requests, std::function<void(const Request&, Values)> callback) {
-    const std::lock_guard lock(m_state->mutex);
-    auto& state = *m_state;
-    state.callbacks.insert_or_assign(client, std::move(callback));
-    std::set<std::string> wanted;
-    for (auto& request : requests) {
-      std::ranges::sort(request.roles);
-      request.roles.erase(std::unique(request.roles.begin(), request.roles.end()), request.roles.end());
-      auto key = jobKey(request);
-      if (!wanted.insert(key).second)
-        continue;
-      const auto finished = state.replies.find(key);
-      if (finished != state.replies.end()) {
-        finished->second.job->clients.insert_or_assign(client, request.priority);
-        continue;
+    std::vector<std::shared_ptr<State::Job>> toSchedule;
+    std::vector<files::WorkScheduler::Token> tokensToCancel;
+    std::vector<std::pair<std::shared_ptr<State::Job>, Priority>> reprioritize;
+    {
+      const std::lock_guard lock(m_state->mutex);
+      auto& state = *m_state;
+      state.callbacks.insert_or_assign(client, std::move(callback));
+      std::set<std::string> wanted;
+      for (auto& request : requests) {
+        std::ranges::sort(request.roles);
+        request.roles.erase(std::unique(request.roles.begin(), request.roles.end()), request.roles.end());
+        auto key = jobKey(request);
+        if (!wanted.insert(key).second)
+          continue;
+        const auto finished = state.replies.find(key);
+        if (finished != state.replies.end()) {
+          finished->second.job->clients.insert_or_assign(client, request.priority);
+          continue;
+        }
+        auto [it, inserted] = state.jobs.try_emplace(std::move(key));
+        if (inserted) {
+          it->second = std::make_shared<State::Job>();
+          it->second->request = request;
+          toSchedule.push_back(it->second);
+        } else if (!it->second->running && !it->second->queued) {
+          toSchedule.push_back(it->second);
+        }
+        it->second->clients.insert_or_assign(client, request.priority);
       }
-      auto [it, inserted] = state.jobs.try_emplace(std::move(key));
-      if (inserted) {
-        it->second = std::make_shared<State::Job>();
-        it->second->request = request;
-      }
-      it->second->clients.insert_or_assign(client, request.priority);
+      state.cancelLocked(client, wanted, tokensToCancel, reprioritize);
     }
-    state.cancel(client, wanted);
-    const auto maxWorkers = std::max(1U, std::thread::hardware_concurrency() / 2);
-    const auto demand = std::min<std::size_t>(maxWorkers, state.jobs.size());
-    while (state.threads.size() < demand) {
-      try {
-        state.threads.emplace_back([&state] { state.run(); });
-      } catch (const std::system_error&) {
-        break;
+    for (const auto token : tokensToCancel)
+      m_state->scheduler->cancel(token);
+    for (const auto& [job, priority] : reprioritize) {
+      files::WorkScheduler::Token token = 0;
+      {
+        const std::lock_guard lock(m_state->mutex);
+        token = job->token;
       }
+      if (token != 0)
+        m_state->scheduler->updatePriority(token, toWorkPriority(priority));
     }
-    state.ready.notify_all();
+    for (const auto& job : toSchedule)
+      State::scheduleJob(m_state, job);
   }
 
   void Service::dispatch() {
     std::unordered_map<std::string, State::Reply> replies;
+    std::unordered_map<Client, State::Callback> callbacks;
     {
       const std::lock_guard lock(m_state->mutex);
       replies.swap(m_state->replies);
+      callbacks = m_state->callbacks;
     }
     for (auto& [key, reply] : replies)
       for (const auto& [client, priority] : reply.job->clients)
-        if (auto found = m_state->callbacks.find(client); found != m_state->callbacks.end()) {
-          auto callback = found->second;
-          if (callback)
-            callback(reply.job->request, reply.values);
-        }
+        if (auto found = callbacks.find(client); found != callbacks.end() && found->second)
+          found->second(reply.job->request, reply.values);
   }
 
   void Service::clearCache() { m_state->cache.clear(); }

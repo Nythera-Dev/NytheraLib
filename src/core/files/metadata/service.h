@@ -9,6 +9,10 @@
 #include <variant>
 #include <vector>
 
+namespace nythera::files {
+  class WorkScheduler;
+}
+
 namespace nythera::metadata {
 
   enum class Role {
@@ -75,6 +79,7 @@ namespace nythera::metadata {
   public:
     using Client = std::uint64_t;
     explicit Service(std::filesystem::path cachePath);
+    Service(std::filesystem::path cachePath, std::shared_ptr<files::WorkScheduler> scheduler);
     ~Service();
     Service(const Service&) = delete;
     Service& operator=(const Service&) = delete;
@@ -88,6 +93,6 @@ namespace nythera::metadata {
 
   private:
     struct State;
-    std::unique_ptr<State> m_state;
+    std::shared_ptr<State> m_state;
   };
 } // namespace nythera::metadata

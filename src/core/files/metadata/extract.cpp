@@ -1,15 +1,14 @@
 #include "core/files/metadata/extract.h"
 
 #include "core/files/metadata/capabilities.h"
+#include "core/files/storage_identity.h"
 
 #include <algorithm>
 #include <array>
 #include <fcntl.h>
 #include <format>
-#include <fstream>
 #include <gio/gunixmounts.h>
 #include <sys/stat.h>
-#include <sys/sysmacros.h>
 #include <unistd.h>
 #include <utility>
 
@@ -29,31 +28,6 @@ namespace nythera::metadata {
         "time::modified,time::modified-nsec,time::modified-usec,"
         "time::changed,time::changed-nsec,time::changed-usec,id::file,id::filesystem,"
         "etag::value,trash::orig-path,trash::deletion-date,metadata::download-uri,xattr::xdg.origin.url";
-    std::string driveFor(dev_t device) {
-      std::error_code error;
-      auto sys = std::filesystem::canonical(std::format("/sys/dev/block/{}:{}", major(device), minor(device)), error);
-      if (error)
-        return {};
-      if (std::filesystem::exists(sys / "partition", error))
-        sys = sys.parent_path();
-      // Resolve a single physical slave for stacked block devices.
-      for (;;) {
-        std::filesystem::directory_iterator slave(sys / "slaves", error);
-        if (error || slave == std::filesystem::directory_iterator{})
-          break;
-        const auto child = slave->path();
-        if ((slave.increment(error), slave != std::filesystem::directory_iterator{}) || error)
-          return {};
-        sys = std::filesystem::canonical(child, error);
-        if (error)
-          return {};
-        if (std::filesystem::exists(sys / "partition", error))
-          sys = sys.parent_path();
-      }
-      int rotational = 0;
-      std::ifstream(sys / "queue/rotational") >> rotational;
-      return rotational == 1 ? sys.string() : std::string{};
-    }
     struct FileDescriptor {
       int value;
       ~FileDescriptor() {
@@ -147,15 +121,7 @@ namespace nythera::metadata {
         return {};
       if (mount) {
         const std::string_view type = mountType(mount.get());
-        const bool remote = type.starts_with("nfs")
-            || type.starts_with("fuse.")
-            || type == "fuse"
-            || type == "cifs"
-            || type == "smb3"
-            || type == "smbfs"
-            || type == "9p"
-            || type == "ceph";
-        if (remote)
+        if (nythera::files::isRemoteFilesystemType(type))
           return {};
       }
       if (path) {
@@ -184,7 +150,7 @@ namespace nythera::metadata {
     const bool identity = (device && g_file_info_has_attribute(info, "unix::inode")) || (!id.empty() && !fs.empty());
     const bool revision = !etag.empty()
         || (g_file_info_has_attribute(info, "time::modified") && g_file_info_has_attribute(info, "time::changed"));
-    auto drive = path && device ? driveFor(device) : std::string{};
+    auto drive = path && device ? nythera::files::identifyStorageForDevice(device).hddId : std::string{};
     if (drive.empty() && mount) {
       struct stat block{};
       const char* source = mountSource(mount.get());
@@ -192,7 +158,7 @@ namespace nythera::metadata {
           && std::string_view(source).starts_with("/dev/")
           && stat(source, &block) == 0
           && S_ISBLK(block.st_mode))
-        drive = driveFor(block.st_rdev);
+        drive = nythera::files::identifyStorageForDevice(block.st_rdev).hddId;
     }
     return {
         .revision = identity && revision

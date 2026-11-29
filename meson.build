@@ -381,6 +381,8 @@ _nythera_lib_sources = files(
   'src/render/wallpaper_renderer.cpp',
   'src/core/files/directory_scanner.cpp',
   'src/core/files/file_display_format.cpp',
+  'src/core/files/storage_identity.cpp',
+  'src/core/files/work_scheduler.cpp',
   'src/ui/dialogs/color_picker_dialog.cpp',
   'src/ui/dialogs/color_picker_dialog_popup.cpp',
   'src/ui/dialogs/dialog_popup_host.cpp',
@@ -733,6 +735,8 @@ install_headers(
   'src/core/files/file_display_format.h',
   'src/core/files/file_watcher.h',
   'src/core/files/resource_paths.h',
+  'src/core/files/storage_identity.h',
+  'src/core/files/work_scheduler.h',
   subdir: 'nythera-lib/core/files',
 )
 
@@ -1163,6 +1167,7 @@ if build_tests
     'wayland_output_scale',
     'wayland_seat_keyboard',
     'webp_decoder',
+    'work_scheduler',
   ]
 
   foreach test_name : _cpp_test_names
