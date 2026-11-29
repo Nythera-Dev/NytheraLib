@@ -556,10 +556,21 @@ toml_editor = static_library('nythera_toml_editor',
   pic: true,
 )
 
+# The privileged Files helper consumes the same engine without loading a user-prefix shared library.
+checksum_dependencies = [gio_dep, dependency('libblake3'), dependency('libxxhash')]
+checksum_engine = static_library('nythera_checksum',
+  'src/util/checksum_engine.cpp',
+  dependencies: checksum_dependencies,
+  include_directories: include_directories('src'),
+  cpp_args: _nythera_cpp_args,
+  pic: true,
+  install: true,
+)
+
 nythera_lib = shared_library('nythera_lib',
   sources: _nythera_lib_sources + _protocol_sources + _protocol_headers,
-  dependencies: _nythera_system_dependencies + [fzy_dep, mcu_dep],
-  link_whole: toml_editor,
+  dependencies: _nythera_system_dependencies + [fzy_dep, mcu_dep] + checksum_dependencies,
+  link_whole: [toml_editor, checksum_engine],
   include_directories: [include_directories('src', '.')] + _wuffs_inc,
   cpp_args: _nythera_cpp_args,
   version: meson.project_version(),
@@ -610,6 +621,14 @@ else
 endif
 
 pkg = import('pkgconfig')
+pkg.generate(checksum_engine,
+  filebase: 'nythera-checksum',
+  name: 'Nythera checksum engine',
+  description: 'Checksum engine for consumers that cannot load NytheraLib at runtime',
+  subdirs: 'nythera-lib',
+  requires: checksum_dependencies,
+)
+
 pkg.generate(nythera_lib,
   filebase: 'nythera-lib',
   name: 'NytheraLib',
@@ -1029,6 +1048,7 @@ install_headers(
 install_headers(
   'src/util/base64.h',
   'src/util/checksum.h',
+  'src/util/checksum_engine.h',
   'src/util/clamp.h',
   'src/util/file_utils.h',
   'src/util/fuzzy_match.h',
@@ -1092,6 +1112,7 @@ if build_tests
     'cairo_text_renderer',
     'calendar_view_passed_event',
     'capsule_group_reconcile',
+    'checksum_engine',
     'cli_help',
     'cli_parse',
     'cli_schema',

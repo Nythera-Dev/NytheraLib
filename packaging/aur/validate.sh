@@ -43,6 +43,16 @@ fi
 grep -q 'libarchive\.so' /tmp/files-linkage
 grep -q 'libgdk_pixbuf-2\.0\.so' /tmp/files-linkage
 
+pkgconf --exists nythera-checksum libblake3 libxxhash
+helper_linkage=$(ldd -r /usr/lib/nythera-admin-helper)
+if grep -Eq 'not found|undefined symbol|libnythera_lib' <<<"$helper_linkage"; then
+  printf '%s\n' "$helper_linkage" >&2
+  exit 1
+fi
+checksum_linkage=$(ldd -r /usr/lib/libnythera_lib.so.0)
+grep -q 'libblake3\.so' <<<"$checksum_linkage"
+grep -q 'libxxhash\.so' <<<"$checksum_linkage"
+
 test -r /usr/share/nythera-lib/assets/fonts/NytheraDisplay-Regular.ttf
 test -r /usr/share/nythera-lib/assets/fonts/tabler.json
 test -r /usr/share/nythera-lib/assets/translations/en.json

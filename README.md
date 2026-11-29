@@ -13,6 +13,8 @@ Poppler GLib, libarchive and libxml2. SQLite stores extracted metadata in a call
 The public service header keeps those dependency APIs private. Text normalization is adapted from
 [Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
 
+The checksum engine requires GLib, libblake3 and libxxhash. The `nythera-checksum` pkg-config module provides the same implementation as a static archive for the privileged Files helper, which does not load the user-local NytheraLib shared object.
+
 For coordinated development, use the repository `justfile`, which defaults to `debugoptimized` in `build-debug/` and installs into `$HOME/.local/opt/nythera-lib` (`libdir=lib`):
 
 ```sh
