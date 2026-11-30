@@ -51,6 +51,7 @@ namespace {
   constexpr std::chrono::milliseconds kWatchReloadDebounce{150};
 
   constexpr Logger kLog("config");
+  constexpr Logger kInheritanceLog("shell-inheritance");
 
   std::filesystem::path canonicalWatchPath(const std::filesystem::path& path) {
     std::error_code ec;
@@ -483,7 +484,7 @@ void ConfigService::forceReload() {
 }
 
 void ConfigService::fireReloadCallbacks() {
-  if (!nythera::profiling::enabled()) {
+  if (m_settingsAccess == SettingsAccess::InheritanceOnly || !nythera::profiling::enabled()) {
     for (const auto& sub : m_reloadCallbacks) {
       sub.callback();
     }
@@ -693,7 +694,8 @@ void ConfigService::applyPendingWatchReload() {
   const auto oldLast = m_lastWallpaperPath;
   const auto oldMonitors = m_monitorWallpaperPaths;
 
-  kLog.info("config changed, reloading");
+  if (m_settingsAccess != SettingsAccess::InheritanceOnly)
+    kLog.info("config changed, reloading");
   loadAll();
   const bool wallpaperChanged =
       (oldDefault != m_defaultWallpaperPath
@@ -1234,7 +1236,10 @@ void ConfigService::deepMerge(toml::table& base, const toml::table& overlay) {
 }
 
 void ConfigService::loadAll() {
-  nythera::profiling::ScopedTimer parseTimer(kLog, "reload: parse (loadAll)");
+  const bool inheritanceOnly = m_settingsAccess == SettingsAccess::InheritanceOnly;
+  nythera::profiling::ScopedTimer parseTimer(
+      inheritanceOnly ? kInheritanceLog : kLog, inheritanceOnly ? "load inherited settings" : "reload: parse (loadAll)"
+  );
   m_effectiveOverrideCache.clear();
 
   const ActiveConfigLocation location = resolveActiveConfigLocation();
@@ -1243,10 +1248,10 @@ void ConfigService::loadAll() {
   m_legacySettingsPath = location.legacySettingsPath;
   m_usingLegacyConfigDir = location.usingLegacy;
 
-  if (m_settingsAccess == SettingsAccess::InheritanceOnly) {
+  if (inheritanceOnly) {
     if (const std::string stateDir = resolveActiveStateDir(); !stateDir.empty()) {
       m_stateStore.setPath(stateDir + "/state.toml");
-      m_stateStore.loadReadOnly();
+      m_stateStore.loadReadOnly(false);
     }
   }
 
@@ -1288,7 +1293,10 @@ void ConfigService::loadAll() {
                                                     : ConfigProblem{};
 
   if (semanticError.empty() && m_includeLoadedFiles.empty() && !hasLegacySidecar) {
-    kLog.info("no config files found, using defaults");
+    if (inheritanceOnly)
+      kInheritanceLog.debug("No Shell configuration found; using appearance defaults");
+    else
+      kLog.info("no config files found, using defaults");
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
     m_sourceMap = std::move(loaded.sources);
@@ -1335,7 +1343,7 @@ void ConfigService::loadAll() {
   }
   if (semanticError.empty()) {
     try {
-      parseConfigTable(merged, nextConfig, true, false);
+      parseConfigTable(merged, nextConfig, !inheritanceOnly, false);
       restoreInvalidComponents(nextConfig, m_config, diagnostics);
     } catch (const std::exception& e) {
       semanticError = ConfigProblem{{}, e.what()};
@@ -1350,6 +1358,8 @@ void ConfigService::loadAll() {
     m_mergedUserTable = std::move(userTable);
     extractWallpaperFromTable(merged);
     updateLegacyConfigIssues(std::move(legacyIssues));
+    if (inheritanceOnly)
+      kInheritanceLog.debug("Loaded Shell settings for appearance inheritance");
   } else if (m_config.bars.empty()) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();

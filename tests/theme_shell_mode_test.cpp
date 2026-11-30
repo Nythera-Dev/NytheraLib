@@ -4,6 +4,7 @@
 
 #include "config/config_service.h"
 #include "core/deferred_call.h"
+#include "core/log_file.h"
 #include "core/timer_manager.h"
 #include "net/http_client.h"
 #include "tests/test_check.h"
@@ -60,10 +61,58 @@ namespace {
     return result;
   }
 
+  void checkInheritanceLogging() {
+    namespace fs = std::filesystem;
+    const nythera::test::ScopedTestEnv env({.prefix = "nythera-inheritance-logging"});
+    const auto shellConfig = env.config() / "nythera/shell/config.toml";
+    const auto shellState = env.state() / "nythera/shell/state.toml";
+    const auto wallpaper = env.work() / "inherited-wallpaper.png";
+    const auto write = [](const auto& path, std::string_view text) {
+      fs::create_directories(path.parent_path());
+      std::ofstream stream(path);
+      TEST_CHECK(stream << text);
+    };
+    const auto logContents = [] {
+      std::ifstream stream(currentLogFilePath());
+      TEST_CHECK(stream.good());
+      return std::string(std::istreambuf_iterator<char>(stream), {});
+    };
+    write(shellConfig, "[theme]\nshell_mode = 'light'\n[bar.fixture]\n");
+    write(shellState, "[wallpaper]\ndefault = '" + wallpaper.string() + "'\n");
+
+    initLogFile({.application = "files", .basename = "files", .dailyRetentionDays = 7});
+    ConfigService inherited(ConfigService::SettingsAccess::InheritanceOnly);
+    TEST_CHECK(inherited.config().theme.shellMode == ShellThemeMode::Light);
+    TEST_CHECK(inherited.getPaletteWallpaperPath() == wallpaper.string());
+    const auto inheritedLog = logContents();
+    TEST_CHECK(inheritedLog.contains("[shell-inheritance] Loaded Shell settings for appearance inheritance"));
+    TEST_CHECK(!inheritedLog.contains("[state] loading"));
+    TEST_CHECK(!inheritedLog.contains("bar order:") && !inheritedLog.contains("bar(s) defined"));
+    TEST_CHECK(!inheritedLog.contains("idle behaviors=") && !inheritedLog.contains("hooks kinds with commands="));
+
+    initLogFile({.application = "nythera-shell", .basename = "nythera"});
+    ConfigService shell;
+    const auto shellLog = logContents();
+    for (const auto* summary :
+         {"[state] loading", "bar order: fixture", "idle behaviors=", "hooks kinds with commands="})
+      TEST_CHECK(shellLog.contains(summary));
+    TEST_CHECK(!shellLog.contains("[shell-inheritance]"));
+
+    initLogFile({.application = "files", .basename = "files", .dailyRetentionDays = 7});
+    write(shellState, "[wallpaper]\ndefault = [");
+    write(shellConfig, "[theme]\nshell_mode = [");
+    inherited.forceReload();
+    TEST_CHECK(inherited.config().theme.shellMode == ShellThemeMode::Light);
+    const auto invalidLog = logContents();
+    TEST_CHECK(invalidLog.contains("[WRN] [state] parse error in " + shellState.string()));
+    TEST_CHECK(invalidLog.contains("[WRN] [config] parse error in " + shellConfig.string()));
+  }
+
 } // namespace
 
 int main() {
   return nythera::test::runTest([] {
+    checkInheritanceLogging();
     {
       const nythera::test::ScopedTestEnv env({.prefix = "nythera-theme-shell-mode"});
       const std::filesystem::path configPath = env.config() / "nythera" / "shell" / "config.toml";

@@ -1,23 +1,38 @@
-#include "core/log.h"
+#include "core/log_file.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <fcntl.h>
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <sys/file.h>
+#include <sys/stat.h>
 #include <system_error>
+#include <unistd.h>
 
 namespace {
 
+  namespace fs = std::filesystem;
+  using namespace std::chrono;
+
   LogLevel gMinLevel = LogLevel::Info;
+  LogLevel gDiskMinLevel = LogLevel::Debug;
   FILE* gLogFile = nullptr;
   std::mutex gLogMutex;
   std::string gLogPath;
   std::string gBackupLogPath;
+  fs::path gDailyDirectory;
+  std::string gDailyPrefix;
+  std::string gDailyBuffer;
+  year_month_day gDailyDate;
+  unsigned gRetentionDays = 0;
+  int gDailyDirectoryFd = -1;
   std::uintmax_t gLogSizeBytes = 0;
   std::size_t gBufferedFileLogLines = 0;
   std::chrono::steady_clock::time_point gLastFileFlushAt = std::chrono::steady_clock::now();
@@ -28,6 +43,32 @@ namespace {
   constexpr std::size_t kBufferedFileLogFlushLines = 64;
   constexpr auto kBufferedFileLogFlushInterval = std::chrono::milliseconds(500);
   constexpr const char* kLogLevelEnv = "NYTHERA_LOG_LEVEL";
+
+  // Lock the directory inode so each process uses the same lock across rollovers.
+  // Keep each batch of complete records under the lock through the disk write.
+  class DailyLogLock {
+  public:
+    DailyLogLock() {
+      if (gDailyDirectoryFd < 0)
+        return;
+      int result;
+      do {
+        result = flock(gDailyDirectoryFd, LOCK_EX);
+      } while (result < 0 && errno == EINTR);
+      m_locked = result == 0;
+    }
+    ~DailyLogLock() {
+      if (m_locked)
+        (void)flock(gDailyDirectoryFd, LOCK_UN);
+    }
+    DailyLogLock(const DailyLogLock&) = delete;
+    DailyLogLock& operator=(const DailyLogLock&) = delete;
+
+    explicit operator bool() const { return m_locked; }
+
+  private:
+    bool m_locked = false;
+  };
 
   struct CappedLogMessage {
     std::string storage;
@@ -174,6 +215,10 @@ namespace {
     if (gLogFile == nullptr) {
       return;
     }
+    if (!gDailyBuffer.empty()) {
+      (void)std::fwrite(gDailyBuffer.data(), 1, gDailyBuffer.size(), gLogFile);
+      gDailyBuffer.clear();
+    }
     std::fflush(gLogFile);
     gBufferedFileLogLines = 0;
     gLastFileFlushAt = std::chrono::steady_clock::now();
@@ -181,7 +226,9 @@ namespace {
 
   void flushLogFileAtExit() {
     std::scoped_lock lock(gLogMutex);
-    flushLogFileUnlocked();
+    const DailyLogLock dailyLock;
+    if (gDailyDirectoryFd < 0 || dailyLock)
+      flushLogFileUnlocked();
   }
 
   bool shouldFlushLogFile(LogLevel level) {
@@ -200,7 +247,7 @@ namespace {
       return;
     }
 
-    std::fflush(gLogFile);
+    flushLogFileUnlocked();
     std::fclose(gLogFile);
     gLogFile = nullptr;
   }
@@ -238,6 +285,92 @@ namespace {
     ec.clear();
     std::filesystem::rename(gLogPath, gBackupLogPath, ec);
     openLogFileUnlocked();
+  }
+
+  void closeDestinationUnlocked() {
+    {
+      const DailyLogLock dailyLock;
+      closeLogFileUnlocked();
+    }
+    if (gDailyDirectoryFd >= 0) {
+      close(gDailyDirectoryFd);
+      gDailyDirectoryFd = -1;
+    }
+    gLogPath.clear();
+    gDailyDate = {};
+  }
+
+  void registerExitFlushUnlocked() {
+    if (gLogFile != nullptr && !gRegisteredExitFlush)
+      gRegisteredExitFlush = std::atexit(flushLogFileAtExit) == 0;
+  }
+
+  void initSizeLogUnlocked(const fs::path& logPath) {
+    gLogPath = logPath.string();
+    gBackupLogPath = gLogPath + ".1";
+    if (currentLogFileSizeUnlocked() > kMaxLogBytes)
+      rotateLogFileUnlocked();
+    else
+      openLogFileUnlocked();
+    registerExitFlushUnlocked();
+  }
+
+  year_month_day localDate(const std::tm& tm) {
+    return year(tm.tm_year + 1900)
+        / month(static_cast<unsigned>(tm.tm_mon + 1))
+        / day(static_cast<unsigned>(tm.tm_mday));
+  }
+
+  std::string dateString(year_month_day date) {
+    return std::format("{:04}-{:02}-{:02}", int(date.year()), unsigned(date.month()), unsigned(date.day()));
+  }
+
+  void removeExpiredLogsUnlocked(year_month_day today) {
+    const auto cutoff = sys_days(today) - days(gRetentionDays - 1);
+    std::error_code ec;
+    for (fs::directory_iterator it(gDailyDirectory, ec), end; !ec && it != end; it.increment(ec)) {
+      const auto name = it->path().filename().string();
+      if (!name.starts_with(gDailyPrefix) || !name.ends_with(".log") || name.size() != gDailyPrefix.size() + 14)
+        continue;
+      const auto date = std::string_view(name).substr(gDailyPrefix.size(), 10);
+      int yearValue = 0;
+      unsigned monthValue = 0;
+      unsigned dayValue = 0;
+      if (std::sscanf(date.data(), "%4d-%2u-%2u", &yearValue, &monthValue, &dayValue) != 3)
+        continue;
+      const auto candidate = year(yearValue) / month(monthValue) / day(dayValue);
+      if (!candidate.ok() || dateString(candidate) != date || sys_days(candidate) >= cutoff)
+        continue;
+      std::error_code entryError;
+      if (it->symlink_status(entryError).type() == fs::file_type::regular)
+        (void)fs::remove(it->path(), entryError);
+    }
+  }
+
+  void openDailyLogUnlocked(year_month_day today) {
+    if (gLogFile != nullptr && gDailyDate == today)
+      return;
+    closeLogFileUnlocked();
+    if (gDailyDate != today)
+      removeExpiredLogsUnlocked(today);
+    gDailyDate = today;
+    const auto name = gDailyPrefix + dateString(today) + ".log";
+    gLogPath = (gDailyDirectory / name).string();
+    const int fd = openat(
+        gDailyDirectoryFd, name.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600
+    );
+    if (fd < 0)
+      return;
+    struct stat status{};
+    if (fstat(fd, &status) == 0 && S_ISREG(status.st_mode))
+      gLogFile = fdopen(fd, "a");
+    if (gLogFile == nullptr) {
+      close(fd);
+      return;
+    }
+    gBufferedFileLogLines = 0;
+    gLastFileFlushAt = steady_clock::now();
+    registerExitFlushUnlocked();
   }
 
 } // namespace
@@ -291,36 +424,71 @@ void initLogFile() {
     return;
   }
 
-  const std::string logPath = dir + "/nythera.log";
-  const std::string backupPath = dir + "/nythera.log.1";
-
   std::scoped_lock lock(gLogMutex);
-  closeLogFileUnlocked();
-  gLogPath = logPath;
-  gBackupLogPath = backupPath;
+  closeDestinationUnlocked();
+  initSizeLogUnlocked(fs::path(dir) / "nythera.log");
+}
 
-  const auto size = std::filesystem::file_size(gLogPath, ec);
-  if (!ec && size > kMaxLogBytes) {
-    rotateLogFileUnlocked();
-  } else {
-    openLogFileUnlocked();
-  }
+void initLogFile(LogFileOptions options) {
+  const auto validComponent = [](std::string_view value) {
+    return !value.empty() && value != "." && value != ".." && !value.contains('/') && !value.contains('\0');
+  };
+  if (!validComponent(options.application) || !validComponent(options.basename))
+    return;
+  fs::path state;
+  if (const char* value = std::getenv("XDG_STATE_HOME"); value != nullptr && fs::path(value).is_absolute())
+    state = value;
+  else if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0')
+    state = fs::path(home) / ".local/state";
+  else
+    return;
 
-  if (gLogFile != nullptr && !gRegisteredExitFlush) {
-    (void)std::atexit(flushLogFileAtExit);
-    gRegisteredExitFlush = true;
+  const auto directory = state / "nythera" / options.application;
+  std::error_code ec;
+  fs::create_directories(directory, ec);
+  if (ec)
+    return;
+  std::scoped_lock lock(gLogMutex);
+  closeDestinationUnlocked();
+  if (options.dailyRetentionDays == 0) {
+    initSizeLogUnlocked(directory / (std::string(options.basename) + ".log"));
+    return;
   }
+  gDailyDirectoryFd = open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  gDailyDirectory = directory;
+  gDailyPrefix = std::string(options.basename) + '-';
+  gRetentionDays = options.dailyRetentionDays;
+  const DailyLogLock dailyLock;
+  if (!dailyLock)
+    return;
+  const auto now = std::time(nullptr);
+  std::tm tm{};
+  localtime_r(&now, &tm);
+  openDailyLogUnlocked(localDate(tm));
+}
+
+void setDiskLogLevel(LogLevel level) {
+  std::scoped_lock lock(gLogMutex);
+  gDiskMinLevel = level;
+}
+
+std::filesystem::path currentLogFilePath() {
+  std::scoped_lock lock(gLogMutex);
+  const DailyLogLock dailyLock;
+  if (gLogFile == nullptr || (gDailyDirectoryFd >= 0 && !dailyLock))
+    return {};
+  flushLogFileUnlocked();
+  return gLogPath;
 }
 
 namespace detail {
 
   void logMessage(LogLevel level, const char* section, std::string_view msg) {
+    std::scoped_lock lock(gLogMutex);
     std::timespec ts{};
     std::timespec_get(&ts, TIME_UTC);
     std::tm tm{};
     localtime_r(&ts.tv_sec, &tm);
-
-    std::scoped_lock lock(gLogMutex);
 
     // Console: respects gMinLevel, ANSI colours, time only
     if (level >= gMinLevel) {
@@ -329,18 +497,33 @@ namespace detail {
       (void)writeLine(stderr, prefix, capped.text());
     }
 
-    // File: always unfiltered, no ANSI, full date for context
+    if (level < gDiskMinLevel)
+      return;
+
+    const DailyLogLock dailyLock;
+    if (gDailyDirectoryFd >= 0) {
+      if (!dailyLock)
+        return;
+      openDailyLogUnlocked(localDate(tm));
+    }
     if (gLogFile != nullptr) {
       const std::string prefix = filePrefix(tm, ts, level, section);
       const CappedLogMessage capped = capMessageForLine(msg, prefix.size());
       const std::string_view cappedText = capped.text();
-      const std::uintmax_t lineBytes = prefix.size() + cappedText.size() + 1;
-      if (gLogSizeBytes > 0 && gLogSizeBytes + lineBytes > kMaxLogBytes) {
-        rotateLogFileUnlocked();
-      }
-      gLogSizeBytes += writeLine(gLogFile, prefix, cappedText);
-      if (shouldFlushLogFile(level)) {
+      if (gDailyDirectoryFd >= 0) {
+        // A stdio buffer can hold the tail of a line after a write. Assemble
+        // complete records so no other process can append between their parts.
+        gDailyBuffer.append(prefix);
+        gDailyBuffer.append(cappedText);
+        gDailyBuffer.push_back('\n');
         flushLogFileUnlocked();
+      } else {
+        const std::uintmax_t lineBytes = prefix.size() + cappedText.size() + 1;
+        if (gLogSizeBytes > 0 && gLogSizeBytes + lineBytes > kMaxLogBytes)
+          rotateLogFileUnlocked();
+        gLogSizeBytes += writeLine(gLogFile, prefix, cappedText);
+        if (shouldFlushLogFile(level))
+          flushLogFileUnlocked();
       }
     }
   }

@@ -1,11 +1,17 @@
-#include "core/log.h"
+#include "core/log_file.h"
+#include "test_isolation.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <ctime>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <print>
 #include <string>
+#include <sys/wait.h>
 #include <unistd.h>
 
 namespace {
@@ -13,16 +19,13 @@ namespace {
   constexpr std::size_t kMaxLogBytes = 1 * 1024 * 1024;
   constexpr std::size_t kMaxLogLineBytes = 8 * 1024;
 
-  std::filesystem::path makeTempRoot(const char* label) {
-    static int counter = 0;
-    auto path = std::filesystem::temp_directory_path()
-        / (std::string(label) + "-" + std::to_string(getpid()) + "-" + std::to_string(counter++));
-    std::filesystem::remove_all(path);
-    std::filesystem::create_directories(path);
-    return path;
-  }
+  namespace fs = std::filesystem;
+  using namespace std::chrono;
+  using nythera::test::ScopedEnvVar;
+  using nythera::test::ScopedTestEnv;
 
-  bool useCacheHome(const std::filesystem::path& path) { return setenv("XDG_CACHE_HOME", path.c_str(), 1) == 0; }
+  constexpr LogFileOptions kFilesLog{.application = "files", .basename = "files", .dailyRetentionDays = 7};
+  constexpr LogFileOptions kShellLog{.application = "nythera-shell", .basename = "nythera"};
 
   std::string readFile(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -62,10 +65,8 @@ namespace {
   }
 
   bool writesCappedLogLines() {
-    const auto cacheRoot = makeTempRoot("nythera-log-cap");
-    if (!expect(useCacheHome(cacheRoot), "failed to set XDG_CACHE_HOME")) {
-      return false;
-    }
+    const ScopedTestEnv env({.prefix = "nythera-log-cap"});
+    const auto cacheRoot = env.cache();
 
     initLogFile();
     logWarn("{}", std::string(10'000, 'x'));
@@ -79,17 +80,12 @@ namespace {
     const std::string log = readFile(logPath);
     ok = expect(log.contains("truncated, original=10000 bytes"), "missing truncation marker") && ok;
 
-    std::filesystem::remove_all(cacheRoot);
     return ok;
   }
 
   bool rotatesWhileRunning() {
-    const auto cacheRoot = makeTempRoot("nythera-log-rotate");
-    if (!expect(useCacheHome(cacheRoot), "failed to set XDG_CACHE_HOME")) {
-      return false;
-    }
-
-    const auto logDir = cacheRoot / "nythera";
+    const ScopedTestEnv env({.prefix = "nythera-log-rotate"});
+    const auto logDir = env.state() / "nythera/nythera-shell";
     std::filesystem::create_directories(logDir);
 
     const auto logPath = logDir / "nythera.log";
@@ -106,7 +102,7 @@ namespace {
       out.write(tail.data(), static_cast<std::streamsize>(tail.size()));
     }
 
-    initLogFile();
+    initLogFile(kShellLog);
     logWarn("rotate-now");
 
     const auto backupPath = logDir / "nythera.log.1";
@@ -119,13 +115,174 @@ namespace {
     ok = expect(currentLog.contains("rotate-now"), "new log did not receive post-rotation line") && ok;
     ok = expect(currentLog.size() <= kMaxLogLineBytes, "post-rotation log line exceeded 8 KiB") && ok;
 
-    std::filesystem::remove_all(cacheRoot);
+    fs::resize_file(logPath, kMaxLogBytes + 1);
+    initLogFile(kShellLog);
+    ok = expect(fs::file_size(backupPath) == kMaxLogBytes + 1, "startup did not replace the size backup") && ok;
+    ok = expect(fs::file_size(logPath) == 0, "startup did not open an empty size log") && ok;
     return ok;
+  }
+
+  sys_days localDay() {
+    const auto now = std::time(nullptr);
+    std::tm tm{};
+    localtime_r(&now, &tm);
+    return year(tm.tm_year + 1900)
+        / month(static_cast<unsigned>(tm.tm_mon + 1))
+        / day(static_cast<unsigned>(tm.tm_mday));
+  }
+
+  fs::path datedLog(const fs::path& dir, sys_days date) {
+    const year_month_day day(date);
+    return dir
+        / std::format("files-{:04}-{:02}-{:02}.log", int(day.year()), unsigned(day.month()), unsigned(day.day()));
+  }
+
+  void dailyRotationAndPaths() {
+    const ScopedTestEnv env({.prefix = "nythera-log-daily"});
+    const auto resetTimeZone = nythera::test::makeScopeExit([] { tzset(); });
+    const ScopedEnvVar tz("TZ", "UTC+24");
+    tzset();
+    const auto dir = env.state() / "nythera/files";
+    const auto today = localDay();
+    const auto retained = datedLog(dir, today - days(6));
+    const auto expired = datedLog(dir, today - days(7));
+    fs::create_directories(dir);
+    std::ofstream(retained) << "keep until rollover";
+    std::ofstream(expired) << "delete on startup";
+    std::ofstream(dir / "files-2020-02-31.log") << "invalid date";
+    std::ofstream(dir / "other-2020-01-01.log") << "unrelated log";
+    fs::create_symlink(retained, datedLog(dir, today - days(9)));
+
+    initLogFile(kFilesLog);
+    logInfo("before-rollover");
+    const auto oldLog = currentLogFilePath();
+    TEST_CHECK(oldLog == datedLog(dir, today));
+    TEST_CHECK(fs::exists(retained) && !fs::exists(expired));
+    TEST_CHECK(fs::is_symlink(datedLog(dir, today - days(9))));
+    {
+      const ScopedEnvVar later("TZ", "UTC-24");
+      tzset();
+      TEST_CHECK(localDay() > today);
+      TEST_CHECK(currentLogFilePath() == oldLog);
+      logInfo("after-rollover");
+      const auto newLog = currentLogFilePath();
+      TEST_CHECK(newLog == datedLog(dir, localDay()));
+      TEST_CHECK(readFile(oldLog).contains("before-rollover"));
+      TEST_CHECK(!readFile(oldLog).contains("after-rollover"));
+      TEST_CHECK(readFile(newLog).contains("after-rollover"));
+      TEST_CHECK(!fs::exists(retained));
+      TEST_CHECK(fs::exists(dir / "files-2020-02-31.log"));
+      TEST_CHECK(fs::exists(dir / "other-2020-01-01.log"));
+
+      initLogFile(kShellLog);
+      logWarn("shell-destination");
+      TEST_CHECK(currentLogFilePath() == env.state() / "nythera/nythera-shell/nythera.log");
+      TEST_CHECK(!readFile(newLog).contains("shell-destination"));
+      TEST_CHECK(!readFile(currentLogFilePath()).contains("after-rollover"));
+
+      const ScopedEnvVar relative("XDG_STATE_HOME", "invalid-relative-state");
+      initLogFile(kFilesLog);
+      TEST_CHECK(currentLogFilePath() == datedLog(env.home() / ".local/state/nythera/files", localDay()));
+      const ScopedEnvVar unset("XDG_STATE_HOME", nullptr);
+      initLogFile(kShellLog);
+      TEST_CHECK(currentLogFilePath() == env.home() / ".local/state/nythera/nythera-shell/nythera.log");
+    }
+  }
+
+  void independentFilters() {
+    const ScopedTestEnv env({.prefix = "nythera-log-filters"});
+    initLogFile(kFilesLog);
+    setLogLevel(LogLevel::Info);
+    const auto consolePath = env.root() / "stderr.txt";
+    const int console = open(consolePath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+    TEST_CHECK(console >= 0);
+    const int stderrCopy = dup(STDERR_FILENO);
+    TEST_CHECK(stderrCopy >= 0);
+    {
+      const auto restore = nythera::test::makeScopeExit([&] {
+        fflush(stderr);
+        (void)dup2(stderrCopy, STDERR_FILENO);
+        close(stderrCopy);
+        close(console);
+      });
+      TEST_CHECK(dup2(console, STDERR_FILENO) >= 0);
+      logDebug("disk-only");
+      setDiskLogLevel(LogLevel::Warn);
+      logInfo("console-only");
+      logError("shared-error");
+      setDiskLogLevel(LogLevel::Debug);
+    }
+    const auto disk = readFile(currentLogFilePath());
+    const auto stderrText = readFile(consolePath);
+    TEST_CHECK(disk.contains("disk-only") && !stderrText.contains("disk-only"));
+    TEST_CHECK(!disk.contains("console-only") && stderrText.contains("console-only"));
+    TEST_CHECK(disk.contains("shared-error") && stderrText.contains("shared-error"));
+    TEST_CHECK(!disk.contains('\033') && stderrText.contains('\033'));
+  }
+
+  constexpr int kConcurrentLines = 128;
+  constexpr std::size_t kMessageSize = 5'000;
+
+  int dailyWriter(char marker) {
+    initLogFile(kFilesLog);
+    for (int i = 0; i < kConcurrentLines; ++i)
+      logDebug("{}", std::string(kMessageSize, marker));
+    return 0;
+  }
+
+  void concurrentDailyWrites() {
+    const ScopedTestEnv env({.prefix = "nythera-log-concurrent"});
+    const ScopedEnvVar tz("TZ", "UTC");
+    tzset();
+    const auto dir = env.state() / "nythera/files";
+    const auto before = localDay();
+    std::array<pid_t, 2> children{};
+    const auto wait = nythera::test::makeScopeExit([&] {
+      for (const auto child : children)
+        if (child > 0)
+          (void)waitpid(child, nullptr, 0);
+    });
+    for (std::size_t i = 0; i < children.size(); ++i) {
+      const char marker[] = {static_cast<char>('A' + i), '\0'};
+      children[i] = fork();
+      TEST_CHECK(children[i] >= 0);
+      if (children[i] == 0) {
+        execl("/proc/self/exe", "log_test", "--daily-writer", marker, nullptr);
+        _exit(127);
+      }
+    }
+    for (auto& child : children) {
+      int status = 0;
+      const auto finished = waitpid(child, &status, 0);
+      TEST_CHECK(finished == child);
+      child = 0;
+      TEST_CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    }
+    std::array<int, 2> counts{};
+    std::uintmax_t bytes = 0;
+    for (auto day = before, last = localDay(); day <= last; day += days(1)) {
+      const auto path = datedLog(dir, day);
+      if (!fs::exists(path))
+        continue;
+      bytes += fs::file_size(path);
+      std::ifstream in(path);
+      for (std::string line; std::getline(in, line);) {
+        const auto body = line.find("[DBG] ");
+        TEST_CHECK(body != std::string::npos);
+        const auto message = std::string_view(line).substr(body + 6);
+        TEST_CHECK(message == std::string(kMessageSize, 'A') || message == std::string(kMessageSize, 'B'));
+        ++counts[message.front() == 'A' ? 0 : 1];
+      }
+    }
+    TEST_CHECK(bytes > kMaxLogBytes);
+    TEST_CHECK(counts[0] == kConcurrentLines && counts[1] == kConcurrentLines);
   }
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc == 3 && std::string_view(argv[1]) == "--daily-writer")
+    return dailyWriter(argv[2][0]);
   setLogLevel(LogLevel::Error);
 
   bool ok = true;
@@ -133,5 +290,10 @@ int main() {
   ok = readsLogLevelEnvironment() && ok;
   ok = writesCappedLogLines() && ok;
   ok = rotatesWhileRunning() && ok;
-  return ok ? 0 : 1;
+  return ok ? nythera::test::runTest([] {
+    dailyRotationAndPaths();
+    independentFilters();
+    concurrentDailyWrites();
+  })
+            : 1;
 }

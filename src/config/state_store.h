@@ -19,6 +19,7 @@ public:
   void setPath(std::filesystem::path path);
   void load();
   void loadReadOnly();
+  void loadReadOnly(bool logLoad);
 
   [[nodiscard]] const std::filesystem::path& path() const noexcept { return m_path; }
   [[nodiscard]] const std::string& parseError() const noexcept { return m_parseError; }

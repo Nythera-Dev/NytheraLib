@@ -720,6 +720,7 @@ install_headers(
   'src/core/deferred_call.h',
   'src/core/frame_rate_limiter.h',
   'src/core/log.h',
+  'src/core/log_file.h',
   'src/core/random.h',
   'src/core/scoped_timer.h',
   'src/core/text_clipboard.h',
