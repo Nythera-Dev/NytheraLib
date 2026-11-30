@@ -560,11 +560,17 @@ toml_editor = static_library('nythera_toml_editor',
 
 # The privileged Files helper consumes the same engine without loading a user-prefix shared library.
 checksum_dependencies = [gio_dep, dependency('libblake3'), dependency('libxxhash')]
+checksum_cpp_args = _nythera_cpp_args
+if cpp.get_id() == 'gcc'
+  # Arch's makepkg strips LTO sections from installed archives. Keep native code
+  # alongside GCC's LTO bytecode so the packaged archive can still be linked.
+  checksum_cpp_args += ['-ffat-lto-objects']
+endif
 checksum_engine = static_library('nythera_checksum',
   'src/util/checksum_engine.cpp',
   dependencies: checksum_dependencies,
   include_directories: include_directories('src'),
-  cpp_args: _nythera_cpp_args,
+  cpp_args: checksum_cpp_args,
   pic: true,
   install: true,
 )
