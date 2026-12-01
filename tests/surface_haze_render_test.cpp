@@ -73,11 +73,10 @@ int main() {
     style.haze.seed = 31;
     TEST_CHECK(capture(style) != opaque); // independent formations
     style.haze.seed = 0;
-    style.haze.transparent = true;
     style.fill.a = .55F;
     auto transparent = capture(style);
-    TEST_CHECK(transparent[(48 * 128 + 64) * 4 + 3] < 255);
-    TEST_CHECK(transparent[(48 * 128 + 1) * 4 + 1] > 230); // border is untouched
+    TEST_CHECK(transparent[(48 * 128 + 64) * 4 + 3] == 140); // preserves 0.55 backing alpha (~140/255)
+    TEST_CHECK(transparent[(48 * 128 + 1) * 4 + 1] > 230);   // border is untouched
     glClearColor(.2F, .4F, .6F, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
@@ -93,26 +92,22 @@ int main() {
       TEST_CHECK(composed[i + 3] == 255);
     }
     glDisable(GL_BLEND);
-    // Native backing opacity/tint and parent opacity are separate from energy.
-    // In particular, Solid launchers and 97% notification cards must not acquire
-    // an arbitrary 80% cap when transparent haze is selected.
-    auto checkMaterial = [](const auto& energy, const auto& pixels, float alpha, float opacity,
+    // Native backing opacity/tint and parent opacity are preserved: haze never
+    // modifies the surface's alpha channel.
+    auto checkMaterial = [](const auto& reference, const auto& pixels, float alpha, float opacity,
                             const std::array<float, 3>& tint, std::size_t i) {
-      const float hazeAlpha = energy[i + 3] / 255.0F;
-      const float expectedAlpha = (hazeAlpha + alpha * (1 - hazeAlpha)) * opacity * 255;
+      const float expectedAlpha = alpha * opacity * 255.0F;
       TEST_CHECK(std::abs(pixels[i + 3] - expectedAlpha) <= 2);
       for (int c = 0; c < 3; ++c) {
-        // Reference energy is rendered over zero backing; its colour must not
-        // be multiplied by the backing alpha. Allow 8-bit dither/rounding error.
-        const float expected = tint[c] * expectedAlpha + energy[i + c] * opacity;
+        const float expected = std::clamp(tint[c] + reference[i + c] / 255.0F, 0.0F, 1.0F) * expectedAlpha;
         TEST_CHECK(std::abs(pixels[i + c] - expected) <= 3);
       }
     };
     {
       RoundedRectStyle material;
-      material.haze = {.enabled = true, .transparent = true};
-      material.fill = rgba(0, 0, 0, 0);
-      const auto energy = capture(material);
+      material.haze = {.enabled = true};
+      material.fill = rgba(0, 0, 0, 1);
+      const auto reference = capture(material);
       constexpr std::array<float, 3> tint{.12F, .24F, .32F};
       for (float alpha : {1.0F, .97F, .8F, .55F}) {
         for (float opacity : {1.0F, .45F}) {
@@ -121,7 +116,7 @@ int main() {
           const auto pixels = capture(material);
           for (int y = 16; y < 80; ++y)
             for (int x = 16; x < 112; ++x)
-              checkMaterial(energy, pixels, alpha, opacity, tint, (y * 128 + x) * 4);
+              checkMaterial(reference, pixels, alpha, opacity, tint, (y * 128 + x) * 4);
         }
       }
       // A captured backdrop is already resolved/tinted before haze composition.
@@ -138,7 +133,7 @@ int main() {
       material.backdrop.source = {0, 0, 128, 96};
       material.backdrop.opacity = .97F;
       const auto pixels = capture(material);
-      checkMaterial(energy, pixels, .97F, 1, {.16F, .32F, .48F}, (48 * 128 + 64) * 4);
+      checkMaterial(reference, pixels, .97F, 1, {.16F, .32F, .48F}, (48 * 128 + 64) * 4);
       glDeleteTextures(1, &texture);
     }
     // Every existing corner shape uses precisely the same coverage as the base material.
@@ -146,7 +141,6 @@ int main() {
       style.fill.a = 1;
       style.corners = {shape, shape, shape, shape};
       style.logicalInset = shape == CornerShape::Concave ? RectInsets{8, 8, 8, 8} : RectInsets{};
-      style.haze.transparent = false;
       style.haze.enabled = false;
       auto base = capture(style);
       style.haze.enabled = true;
@@ -193,15 +187,15 @@ int main() {
       }
     TEST_CHECK(changed);
     tool.borderWidth = 0;
-    tool.haze = {.enabled = true, .transparent = true};
-    tool.fill = rgba(0, 0, 0, 0);
-    const auto frameEnergy = captureFrame();
+    tool.haze = {.enabled = true};
+    tool.fill = rgba(0, 0, 0, 1);
+    const auto frameReference = captureFrame();
     for (float alpha : {1.0F, .97F, .55F}) {
       for (float opacity : {1.0F, .45F}) {
         tool.fill = rgba(.12F, .24F, .32F, alpha * opacity);
         tool.haze.opacity = opacity;
         const auto pixels = captureFrame();
-        checkMaterial(frameEnergy, pixels, alpha, opacity, {.12F, .24F, .32F}, (48 * 128 + 64) * 4);
+        checkMaterial(frameReference, pixels, alpha, opacity, {.12F, .24F, .32F}, (48 * 128 + 64) * 4);
       }
     }
     rect.destroy();

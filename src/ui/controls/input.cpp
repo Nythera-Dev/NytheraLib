@@ -440,13 +440,14 @@ Input::Input() {
     notifyTextInputStateChanged(TextInputChangeCause::Other);
     return true;
   });
-  area->setOnKeyDown(
-      [this](const InputArea::KeyData& k) { handleKey(k.sym, k.utf32, k.modifiers, k.preedit, k.repeat); }
-  );
+  area->setOnKeyDown([this](const InputArea::KeyData& k) {
+    handleKey(k.sym, k.utf32, k.modifiers, k.preedit, k.repeat);
+  });
   m_inputArea = static_cast<InputArea*>(addChild(std::move(area)));
 
   // Optional clear button, kept above the full-field input area for hit-testing.
   auto clearButtonArea = std::make_unique<InputArea>();
+  clearButtonArea->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
   clearButtonArea->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyVisualState(); });
   clearButtonArea->setOnLeave([this] { applyVisualState(); });
   clearButtonArea->setOnClick([this](const InputArea::PointerData& data) {
@@ -533,6 +534,19 @@ void Input::setClearButtonEnabled(bool enabled) {
   m_clearButtonEnabled = enabled;
   markLayoutDirty();
 }
+
+void Input::setClearButtonTooltip(std::string tooltip) {
+  if (m_clearButtonArea == nullptr) {
+    return;
+  }
+  if (tooltip.empty()) {
+    m_clearButtonArea->clearTooltip();
+  } else {
+    m_clearButtonArea->setTooltip(std::move(tooltip));
+  }
+}
+
+void Input::setOnClear(std::function<void()> callback) { m_onClear = std::move(callback); }
 
 Label* Input::trailingLabel() const noexcept {
   // The optional decoration is owned by the input hit area, outside the editable clip.
@@ -1408,9 +1422,10 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
 
   const bool copyShortcut = ctrl && !shift && noAltSuper && (KeySymbol::isInsert(sym) || sym == 'c' || sym == 'C');
   const bool cutShortcut = noAltSuper
-      && ((ctrl && !shift && (sym == 'x' || sym == 'X')) || (!ctrl && shift && KeySymbol::isDelete(sym) && hasSelection()));
-  const bool pasteShortcut = noAltSuper
-      && ((ctrl && !shift && (sym == 'v' || sym == 'V')) || (!ctrl && shift && KeySymbol::isInsert(sym)));
+      && ((ctrl && !shift && (sym == 'x' || sym == 'X'))
+          || (!ctrl && shift && KeySymbol::isDelete(sym) && hasSelection()));
+  const bool pasteShortcut =
+      noAltSuper && ((ctrl && !shift && (sym == 'v' || sym == 'V')) || (!ctrl && shift && KeySymbol::isInsert(sym)));
   const bool selectAllShortcut = ctrl && !shift && noAltSuper && (sym == 'a' || sym == 'A');
 
   if (undoShortcut) {
@@ -1950,6 +1965,9 @@ void Input::clearFromButton() {
   notifyTextInputStateChanged(TextInputChangeCause::Other);
   if (m_onChange) {
     m_onChange(m_value);
+  }
+  if (m_onClear) {
+    m_onClear();
   }
 }
 

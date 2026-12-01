@@ -11,12 +11,12 @@ void SurfaceHaze::registerProfile(std::string_view id) {
   if (!id.empty())
     m_profiles.try_emplace(std::string(id), true);
 }
-void SurfaceHaze::configure(bool enabled, bool animated, bool transparent, std::map<std::string, bool> surfaces) {
-  if (m_enabled == enabled && m_animated == animated && m_transparent == transparent && m_surfaces == surfaces)
+void SurfaceHaze::configure(bool enabled, bool animated, std::map<std::string, bool> surfaces, bool defaultAllow) {
+  if (m_enabled == enabled && m_animated == animated && m_defaultAllow == defaultAllow && m_surfaces == surfaces)
     return;
   m_enabled = enabled;
   m_animated = animated;
-  m_transparent = transparent;
+  m_defaultAllow = defaultAllow;
   m_surfaces = std::move(surfaces);
   // Work on owner keys: callbacks may attach or detach other native surfaces.
   std::vector<const void*> owners;
@@ -34,12 +34,8 @@ void SurfaceHaze::configure(bool enabled, bool animated, bool transparent, std::
 }
 SurfaceHazeStyle SurfaceHaze::style(std::string_view id, float time, float seed) const {
   const auto it = m_surfaces.find(std::string(id));
-  return {
-      .enabled = m_enabled && !id.empty() && (it == m_surfaces.end() || it->second),
-      .transparent = m_transparent,
-      .time = time,
-      .seed = seed
-  };
+  const bool surfaceAllowed = (it != m_surfaces.end()) ? it->second : m_defaultAllow;
+  return {.enabled = m_enabled && !id.empty() && surfaceAllowed, .time = time, .seed = seed};
 }
 bool SurfaceHaze::animated(std::string_view id) const { return m_animated && style(id, 0, 0).enabled; }
 void SurfaceHaze::attach(

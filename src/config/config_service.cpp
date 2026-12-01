@@ -1299,6 +1299,7 @@ void ConfigService::loadAll() {
       kLog.info("no config files found, using defaults");
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
+    m_hasLoadedConfig = false;
     m_sourceMap = std::move(loaded.sources);
     m_mergedUserTable = toml::table{};
     extractWallpaperFromTable(toml::table{});
@@ -1354,6 +1355,7 @@ void ConfigService::loadAll() {
   if (semanticError.empty()) {
     m_lastChange = computeConfigChangeSet(m_config, nextConfig);
     m_config = std::move(nextConfig);
+    m_hasLoadedConfig = true;
     m_sourceMap = std::move(loaded.sources);
     m_mergedUserTable = std::move(userTable);
     extractWallpaperFromTable(merged);
@@ -1363,6 +1365,7 @@ void ConfigService::loadAll() {
   } else if (m_config.bars.empty()) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
+    m_hasLoadedConfig = false;
     m_sourceMap = nythera::config::ConfigSourceMap{};
     m_mergedUserTable = toml::table{};
     extractWallpaperFromTable(toml::table{});

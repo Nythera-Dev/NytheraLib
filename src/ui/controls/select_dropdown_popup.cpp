@@ -4,6 +4,7 @@
 #include "ui/controls/context_menu.h"
 #include "ui/popup_parent.h"
 #include "ui/style.h"
+#include "wayland/wayland_seat.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -120,7 +121,23 @@ void SelectDropdownPopup::closeSelectDropdown() { m_popup.close(); }
 
 bool SelectDropdownPopup::isSelectDropdownOpen() const { return m_popup.isOpen(); }
 
-bool SelectDropdownPopup::onPointerEvent(const PointerEvent& event) { return m_popup.onPointerEvent(event); }
+bool SelectDropdownPopup::onPointerEvent(const PointerEvent& event) {
+  if (!isSelectDropdownOpen()) {
+    return false;
+  }
+  if (m_popup.onPointerEvent(event)) {
+    return true;
+  }
+  if (event.type == PointerEvent::Type::Button && event.pressed) {
+    closeSelectDropdown();
+    return true;
+  }
+  if (event.type == PointerEvent::Type::Axis) {
+    closeSelectDropdown();
+    return false;
+  }
+  return false;
+}
 
 void SelectDropdownPopup::onKeyboardEvent(const KeyboardEvent& event) { m_popup.onKeyboardEvent(event); }
 

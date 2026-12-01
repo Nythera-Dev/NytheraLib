@@ -179,8 +179,8 @@ void main() {
       && p.x < u_haze_bounds.x + u_haze_bounds.z && p.y < u_haze_bounds.y + u_haze_bounds.w);
   if (u_haze.x > 0.0 && inHaze) {
     // Keep the same resolved native material policy as the rectangle path.
-    float backing = u_haze.w > 0.5 ? fill.a / max(u_haze.x, 0.001) : 1.0;
-    vec3 base = u_haze.w > 0.5 ? fill.rgb / max(fill.a, 0.001) : vec3(0.025, 0.028, 0.030);
+    float backing = fill.a / max(u_haze.x, 0.001);
+    vec3 base = fill.rgb / max(fill.a, 0.001);
     vec2 hazeSize = u_haze_bounds.z > 0.0 ? u_haze_bounds.zw : u_haze_size;
     vec2 hazeUv = u_haze_bounds.z > 0.0 ? (p - u_haze_bounds.xy) / hazeSize : v_local / hazeSize;
     fill = nebulaBackground(hazeUv, hazeSize, u_haze.y, u_haze.z, backing, base) * u_haze.x;
@@ -244,9 +244,14 @@ void ScreenFrameProgram::ensureInitialized() {
       || m_bandMetaLocation < 0
       || m_bandSpansLocation < 0
       || m_bandFillLocation < 0
-      || m_bandBorderLocation < 0 || m_bandNeckLocation < 0 || m_bandChamferLocation < 0
-      || m_backdropLocation < 0 || m_backdropSourceLocation < 0 || m_backdropBoundsLocation < 0
-      || m_hasBackdropLocation < 0 || m_backdropOpacityLocation < 0)
+      || m_bandBorderLocation < 0
+      || m_bandNeckLocation < 0
+      || m_bandChamferLocation < 0
+      || m_backdropLocation < 0
+      || m_backdropSourceLocation < 0
+      || m_backdropBoundsLocation < 0
+      || m_hasBackdropLocation < 0
+      || m_backdropOpacityLocation < 0)
     throw std::runtime_error("failed to query screen-frame shader locations");
 }
 
@@ -268,10 +273,7 @@ void ScreenFrameProgram::draw(
   glUseProgram(m_program.id());
   glUniform4fv(m_hazeBoundsLocation, 1, style.hazeBounds.data());
   glUniform2f(m_hazeSizeLocation, width, height);
-  glUniform4f(
-      m_hazeLocation, style.haze.enabled ? style.haze.opacity : 0.0F, style.haze.time, style.haze.seed,
-      style.haze.transparent ? 1.0F : 0.0F
-  );
+  glUniform4f(m_hazeLocation, style.haze.enabled ? style.haze.opacity : 0.0F, style.haze.time, style.haze.seed, 0.0F);
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, style.backdrop.texture.value());
   glUniform1i(m_backdropLocation, 0);

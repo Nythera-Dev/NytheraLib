@@ -109,6 +109,7 @@ public:
   [[nodiscard]] const nythera::config::LegacyConfigIssues& legacyConfigIssues() const noexcept {
     return m_legacyConfigIssues;
   }
+  [[nodiscard]] bool hasLoadedConfig() const noexcept { return m_hasLoadedConfig; }
 
   // The optional label is used only for opt-in reload profiling (NYTHERA_PROFILE);
   // unlabeled subscribers are reported by registration index.
@@ -310,6 +311,7 @@ private:
   // Read-only legacy state-dir settings.toml overlay when running on unmigrated live configuration.
   std::string m_legacySettingsPath;
   bool m_usingLegacyConfigDir = false;
+  bool m_hasLoadedConfig = false;
   nythera::config::ConfigSourceMap m_sourceMap;
   toml::table m_mergedUserTable;
 

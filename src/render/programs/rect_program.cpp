@@ -332,11 +332,9 @@ void main() {
         fill_base = vec4(mix(captured, fill_base.rgb, fill_base.a), u_backdrop_opacity);
     }
     if (u_haze.x > 0.0 && u_fill_mode != 0) {
-        // Transparent haze inherits the resolved native material, including its
-        // snapshot backing. Do not impose a second surface-opacity policy here.
-        float backing = u_haze.w > 0.5 ? fill_base.a / max(u_haze.x, 0.001) : 1.0;
-        vec3 base = u_haze.w > 0.5 ? fill_base.rgb : vec3(0.025, 0.028, 0.030);
-        vec4 haze = nebulaBackground(uv, u_rect_size, u_haze.y, u_haze.z, backing, base) * u_haze.x;
+        // Inherit the resolved native material opacity and colour without overriding alpha.
+        float backing = fill_base.a / max(u_haze.x, 0.001);
+        vec4 haze = nebulaBackground(uv, u_rect_size, u_haze.y, u_haze.z, backing, fill_base.rgb) * u_haze.x;
         fill_base = vec4(haze.rgb / max(haze.a, 0.0001), haze.a);
     }
     if (u_border_width <= 0.0 || u_border_color.a <= 0.0) {
@@ -468,8 +466,10 @@ void RectProgram::ensureInitialized() {
       || m_shadowExclusionLogicalInsetLocation < 0
       || m_shadowExclusionRadiiLocation < 0
       || m_transformLocation < 0
-      || m_backdropLocation < 0 || m_backdropSourceLocation < 0
-      || m_backdropOpacityLocation < 0 || m_hasBackdropLocation < 0) {
+      || m_backdropLocation < 0
+      || m_backdropSourceLocation < 0
+      || m_backdropOpacityLocation < 0
+      || m_hasBackdropLocation < 0) {
     throw std::runtime_error("failed to query rounded-rect shader locations");
   }
 }
@@ -529,10 +529,7 @@ void RectProgram::draw(
   const Mat3 quadTransform = transform * Mat3::translation(-padding, -padding);
 
   glUseProgram(m_program.id());
-  glUniform4f(
-      m_hazeLocation, style.haze.enabled ? style.haze.opacity : 0.0F, style.haze.time, style.haze.seed,
-      style.haze.transparent ? 1.0F : 0.0F
-  );
+  glUniform4f(m_hazeLocation, style.haze.enabled ? style.haze.opacity : 0.0F, style.haze.time, style.haze.seed, 0.0F);
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, style.backdrop.texture.value());
   glUniform1i(m_backdropLocation, 0);

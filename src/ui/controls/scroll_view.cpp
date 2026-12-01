@@ -5,6 +5,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/rect_node.h"
 #include "ui/controls/scrollbar.h"
+#include "ui/controls/select_popup_context.h"
 #include "ui/palette.h"
 #include "ui/scroll_into_view.h"
 #include "ui/style.h"
@@ -253,6 +254,9 @@ void ScrollView::applyScrollOffsetValue(float offset) {
   const float clamped = clampOffset(offset);
   if (std::abs(clamped - m_scrollOffset) < 0.001F) {
     return;
+  }
+  if (auto* ctx = popupContext(); ctx != nullptr && ctx->isSelectDropdownOpen()) {
+    ctx->closeSelectDropdown();
   }
   m_scrollOffset = clamped;
   if (m_boundState != nullptr) {

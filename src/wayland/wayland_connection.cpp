@@ -6,9 +6,9 @@
 #include "fractional-scale-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include "viewporter-client-protocol.h"
-#include "wayland/native_data_transfer.h"
 #include "wayland/hyprland/focus_grab_service.h"
 #include "wayland/layer_surface.h"
+#include "wayland/native_data_transfer.h"
 #include "wayland/text_input_service.h"
 #include "xdg-activation-v1-client-protocol.h"
 #include "xdg-output-unstable-v1-client-protocol.h"
@@ -605,7 +605,8 @@ bool WaylandConnection::connect() {
     throw std::runtime_error(std::format("failed during Wayland output discovery roundtrip: {}", detail));
   }
 
-  if (m_extension) (this->*m_extension->connected)();
+  if (m_extension)
+    (this->*m_extension->connected)();
   return true;
 }
 
@@ -829,7 +830,8 @@ void WaylandConnection::setKeyboardLayoutChangeCallback(WaylandSeat::KeyboardLay
 }
 
 void WaylandConnection::setNativeDataTransfer(NativeDataTransfer* transfer) {
-  if (m_nativeDataTransfer) m_nativeDataTransfer->cleanup();
+  if (m_nativeDataTransfer)
+    m_nativeDataTransfer->cleanup();
   m_nativeDataTransfer = transfer;
   bindNativeDataTransfer();
 }
@@ -850,16 +852,15 @@ void WaylandConnection::syncKeyboardFocusCallback() {
     m_seatHandler.setKeyboardFocusCallback({});
     return;
   }
-  m_seatHandler.setKeyboardFocusCallback(
-      [textInput = m_textInputService, userCb = m_userKeyboardFocusCallback](wl_surface* surface, bool entered) {
-        if (textInput != nullptr) {
-          textInput->onKeyboardFocusSurface(surface, entered);
-        }
-        if (userCb) {
-          userCb(surface, entered);
-        }
-      }
-  );
+  m_seatHandler.setKeyboardFocusCallback([textInput = m_textInputService,
+                                          userCb = m_userKeyboardFocusCallback](wl_surface* surface, bool entered) {
+    if (textInput != nullptr) {
+      textInput->onKeyboardFocusSurface(surface, entered);
+    }
+    if (userCb) {
+      userCb(surface, entered);
+    }
+  });
 }
 
 int WaylandConnection::repeatPollTimeoutMs() const { return m_seatHandler.repeatPollTimeoutMs(); }
@@ -949,13 +950,26 @@ std::string WaylandConnection::requestActivationToken(wl_surface* surface) const
   return tokenData.token;
 }
 
-void WaylandConnection::activateSurface(wl_surface* surface) {
+void WaylandConnection::activateSurface(wl_surface* surface) { activateSurface(surface, {}); }
+
+void WaylandConnection::activateSurface(wl_surface* surface, std::string_view token) {
   if (m_xdgActivation == nullptr || surface == nullptr) {
     return;
   }
-  auto token = requestActivationToken(surface);
   if (!token.empty()) {
-    xdg_activation_v1_activate(m_xdgActivation, token.c_str(), surface);
+    const std::string owned(token);
+    xdg_activation_v1_activate(m_xdgActivation, owned.c_str(), surface);
+    if (m_display != nullptr) {
+      wl_display_flush(m_display);
+    }
+    return;
+  }
+  auto minted = requestActivationToken(surface);
+  if (!minted.empty()) {
+    xdg_activation_v1_activate(m_xdgActivation, minted.c_str(), surface);
+    if (m_display != nullptr) {
+      wl_display_flush(m_display);
+    }
   }
 }
 
@@ -1192,6 +1206,7 @@ void WaylandConnection::bindGlobal(
       && interfaceName != xdg_wm_base_interface.name
       && interfaceName != zxdg_output_manager_v1_interface.name
       && interfaceName != wp_cursor_shape_manager_v1_interface.name
+      && interfaceName != xdg_activation_v1_interface.name
       && interfaceName != wp_fractional_scale_manager_v1_interface.name
       && interfaceName != wp_viewporter_interface.name
       && interfaceName != zwp_text_input_manager_v3_interface.name) {
@@ -1201,7 +1216,8 @@ void WaylandConnection::bindGlobal(
   if (m_purpose == Purpose::Screencopy
       && interfaceName != wl_shm_interface.name
       && interfaceName != wl_output_interface.name) {
-    if (m_extension) (this->*m_extension->bind)(registry, name, interface, version);
+    if (m_extension)
+      (this->*m_extension->bind)(registry, name, interface, version);
     return;
   }
 
@@ -1213,7 +1229,8 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == wl_data_device_manager_interface.name) {
     m_dataDeviceManager = static_cast<wl_data_device_manager*>(
-        wl_registry_bind(registry, name, &wl_data_device_manager_interface, std::min(version, 3U)));
+        wl_registry_bind(registry, name, &wl_data_device_manager_interface, std::min(version, 3U))
+    );
     bindNativeDataTransfer();
     return;
   }
@@ -1223,7 +1240,8 @@ void WaylandConnection::bindGlobal(
     m_seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, bindVersion));
     m_seatHandler.bind(m_seat);
     bindNativeDataTransfer();
-    if (m_extension) (this->*m_extension->seatReady)();
+    if (m_extension)
+      (this->*m_extension->seatReady)();
     bindTextInputService();
     notifyIdleCapabilitiesReady();
     return;
@@ -1322,7 +1340,8 @@ void WaylandConnection::bindGlobal(
     }
     return;
   }
-  if (m_extension) (this->*m_extension->bind)(registry, name, interface, version);
+  if (m_extension)
+    (this->*m_extension->bind)(registry, name, interface, version);
 }
 
 void WaylandConnection::bindTextInputService() {
@@ -1336,8 +1355,10 @@ void WaylandConnection::bindTextInputService() {
 }
 
 void WaylandConnection::cleanup() {
-  if (m_extension) (this->*m_extension->cleanup)();
-  if (m_nativeDataTransfer) m_nativeDataTransfer->cleanup();
+  if (m_extension)
+    (this->*m_extension->cleanup)();
+  if (m_nativeDataTransfer)
+    m_nativeDataTransfer->cleanup();
   if (m_dataDeviceManager) {
     wl_data_device_manager_destroy(m_dataDeviceManager);
     m_dataDeviceManager = nullptr;

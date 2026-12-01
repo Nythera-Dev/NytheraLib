@@ -53,7 +53,7 @@ inline constexpr HazeSurfaceDescriptor kHazeSurfaces[] = {
 class SurfaceHaze {
 public:
   static SurfaceHaze& instance();
-  void configure(bool enabled, bool animated, bool transparent, std::map<std::string, bool> surfaces);
+  void configure(bool enabled, bool animated, std::map<std::string, bool> surfaces = {}, bool defaultAllow = true);
   void registerProfile(std::string_view id);
   void attach(const void* owner, std::string id, std::function<void(float)> tick, std::function<void()> changed);
   void detach(const void* owner);
@@ -78,5 +78,5 @@ private:
   std::vector<const void*> m_tickOwners;
   Timer m_timer;
   std::chrono::steady_clock::time_point m_lastTick{};
-  bool m_enabled = false, m_animated = true, m_transparent = false;
+  bool m_enabled = false, m_animated = true, m_defaultAllow = true;
 };

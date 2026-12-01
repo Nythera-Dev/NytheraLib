@@ -57,15 +57,10 @@ vec4 nebulaBackground(vec2 hazeUv, vec2 hazeSize, float hazeTime, float hazeSeed
     float envelope = exp(-p.y * p.y * 0.7);
     float haze = (sheets * 0.75 + filaments) * broken * envelope * 0.97;
     vec3 red = vec3(0.34, 0.025, 0.045);
-    // Composite the haze over the dark backing independently. Lowering the
-    // backing's opacity must not attenuate the crimson contribution or content.
-    float hazeAlpha = clamp(haze * 0.65, 0.0, 1.0);
-    float alpha = hazeAlpha + backingAlpha * (1.0 - hazeAlpha);
-    // Fixed, neutral, triangular dither before 8-bit quantisation. Never animate
-    // this noise: even the static mode must remain pixel-stable, without sparkle.
+    // Composite the haze over the dark backing without altering its opacity.
     float dither = (hazeHash(gl_FragCoord.xy) - hazeHash(gl_FragCoord.yx + 37.2)) / 255.0;
-    vec3 premultiplied = (base + dither) * alpha + red * haze;
-    return vec4(clamp(premultiplied, 0.0, alpha), alpha);
+    vec3 color = clamp(base + dither + red * haze, 0.0, 1.0);
+    return vec4(color * backingAlpha, backingAlpha);
 }
 
 )";

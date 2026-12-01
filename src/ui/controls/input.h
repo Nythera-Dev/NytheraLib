@@ -39,6 +39,8 @@ public:
   void setControlHeight(float height);
   void setHorizontalPadding(float padding);
   void setClearButtonEnabled(bool enabled);
+  void setClearButtonTooltip(std::string tooltip);
+  void setOnClear(std::function<void()> callback);
   void setTrailingLabel(std::unique_ptr<Label> label);
   void setPasswordMode(bool enabled);
   /// Shows a password-mode value as plain text. Display only: the field keeps password semantics (no
@@ -124,7 +126,8 @@ private:
 
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
-  void handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit = false, bool repeat = false);
+  void
+  handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit = false, bool repeat = false);
   void notifyTextInputStateChanged(TextInputChangeCause cause);
   bool removePreeditText();
   bool deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afterLength);
@@ -256,6 +259,7 @@ private:
   Timer m_cursorBlinkTimer;
 
   std::function<void(const std::string&)> m_onChange;
+  std::function<void()> m_onClear;
   std::function<void(const std::string&)> m_onSubmit;
   std::function<bool(std::uint32_t, std::uint32_t)> m_onKeyEvent;
   std::function<void()> m_onFocusLoss;

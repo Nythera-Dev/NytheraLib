@@ -1077,12 +1077,6 @@ constexpr EnumOption<PanelHazeMode> kPanelHazeModes[] = {
     {PanelHazeMode::Animated, "animated", "settings.options.shell.panel-haze-mode.animated"},
 };
 
-enum class PanelHazeBackground : std::uint8_t { Opaque, Transparent };
-constexpr EnumOption<PanelHazeBackground> kPanelHazeBackgrounds[] = {
-    {PanelHazeBackground::Opaque, "opaque", "settings.options.shell.panel-haze-background.opaque"},
-    {PanelHazeBackground::Transparent, "transparent", "settings.options.shell.panel-haze-background.transparent"},
-};
-
 constexpr EnumOption<PanelPlacement> kPanelPlacements[] = {
     {PanelPlacement::Attached, "attached", "settings.options.shell.panel-placement.attached"},
     {PanelPlacement::Floating, "floating", "settings.options.shell.panel-placement.floating"},
@@ -1232,7 +1226,6 @@ struct ShellConfig {
     bool hazeEnabled = true;
     std::map<std::string, bool> hazeSurfaces;
     PanelHazeMode hazeMode = PanelHazeMode::Animated;
-    PanelHazeBackground hazeBackground = PanelHazeBackground::Opaque;
     bool snapshotBlur = true;
     float snapshotBlurStrength = 12.0F;
     bool borders = true; // outline on floating panel surfaces

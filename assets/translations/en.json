@@ -144,10 +144,6 @@
           "static": "Static",
           "animated": "Animated"
         },
-        "panel-haze-background": {
-          "opaque": "Opaque",
-          "transparent": "Transparent"
-        },
         "password-style": {
           "filled-circles": "Filled Circles",
           "random-icons": "Random Icons"

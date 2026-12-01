@@ -1517,7 +1517,6 @@ namespace nythera::config::schema {
               }
           ),
           enumField(&ShellConfig::PanelConfig::hazeMode, "haze_mode", kPanelHazeModes),
-          enumField(&ShellConfig::PanelConfig::hazeBackground, "haze_background", kPanelHazeBackgrounds),
           field(&ShellConfig::PanelConfig::snapshotBlur, "snapshot_blur"),
           field(
               &ShellConfig::PanelConfig::snapshotBlurStrength, "snapshot_blur_strength", kPanelSnapshotBlurStrengthRange
