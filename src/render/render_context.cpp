@@ -11,6 +11,7 @@
 #include "render/gl_shared_context.h"
 #include "render/render_target.h"
 #include "render/scene/audio_spectrum_node.h"
+#include "render/scene/awakening_glyph_node.h"
 #include "render/scene/countdown_ring_node.h"
 #include "render/scene/effect_node.h"
 #include "render/scene/fancy_audio_visualizer_node.h"
@@ -23,6 +24,7 @@
 #include "render/scene/screen_corner_node.h"
 #include "render/scene/screen_frame_node.h"
 #include "render/scene/spinner_node.h"
+#include "render/scene/standard_toggle_visual.h"
 #include "render/scene/text_node.h"
 #include "render/scene/wallpaper_node.h"
 
@@ -474,6 +476,25 @@ void RenderContext::renderNode(
           }
       );
     }
+    break;
+  }
+  case NodeType::AwakeningGlyph:
+  case NodeType::StandardToggleVisual: {
+    auto& textures = m_backend->textureManager();
+    const auto texture = node->type() == NodeType::AwakeningGlyph
+        ? static_cast<const AwakeningGlyphNode*>(node)->textureForDraw(textures, renderScale)
+        : static_cast<const StandardToggleVisual*>(node)->textureForDraw(textures, renderScale);
+    m_backend->drawGlyph(
+        RenderGlyphDraw{
+            .texture = texture,
+            .surfaceWidth = sw,
+            .surfaceHeight = sh,
+            .width = node->width(),
+            .height = node->height(),
+            .opacity = effectiveOpacity,
+            .transform = worldTransform,
+        }
+    );
     break;
   }
   case NodeType::Glyph: {

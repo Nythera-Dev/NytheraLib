@@ -49,6 +49,19 @@ Meson installs these files under the specified prefix:
 - `include/nythera-lib/`, with shared C++ and Wayland protocol headers
 - `share/nythera-lib/assets/`, with shared fonts (`NytheraDisplay-Regular.ttf`, `nythera-tabler.ttf`), Tabler glyph metadata (`tabler.json`), and shared library component translations (`translations/*.json`)
 
+## Awakening preview
+
+Build and run the standalone Wayland preview from the NytheraLib checkout.
+
+```sh
+meson compile -C build-debug -j2 awakening-preview
+NYTHERA_LIB_ASSETS_DIR="$PWD/assets" ./build-debug/awakening-preview
+```
+
+The preview shows the horizontal switch and radial toggle at enlarged and compact sizes. Pass `--checked` to start with the full glyph visible. Click or use Tab and Space to activate a control. Press D to toggle disabled states and Esc to close the preview.
+
+Consumers can include `ui/controls/awakening_toggle.h` and attach an `AwakeningToggle` to their scene. Both variants use the current palette and the scene's animation manager. Set custom geometry with `setDimensions` and the duration in milliseconds with `setAnimationDuration`.
+
 ## Coordinated development and rebuild discipline (`0.1.x`)
 
 The Shell and Files packages currently require NytheraLib `0.1.x`. Keep coordinated development on `dev`. AUR snapshots use `testing`, and `main` is reserved for future stable releases. An incompatible binary interface outside coordinated `dev` iteration requires bumping `VERSION` (e.g., `0.2.0`) and `soversion`.

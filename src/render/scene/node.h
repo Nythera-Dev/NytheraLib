@@ -27,6 +27,8 @@ enum class NodeType : std::uint8_t {
   Wallpaper,
   LockscreenTransition,
   RenderProxy,
+  AwakeningGlyph,
+  StandardToggleVisual,
 };
 
 enum class NodeInvalidation : std::uint8_t {

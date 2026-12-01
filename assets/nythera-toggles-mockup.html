@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nythera Standard Toggle Controls — Interactive Mockup</title>
+<style>
+  :root {
+    --bg-canvas: #0b0e14;
+    --bg-surface: #131720;
+    --bg-container: #1b202b;
+    --bg-elevated: #232936;
+    --border-subtle: rgba(86, 91, 102, 0.35);
+    --border-muted: #424854;
+    --text-primary: #d1d1c7;
+    --text-secondary: #8e959e;
+    --accent: #e04f5f;
+    --accent-bright: #f07178;
+    --accent-glow: rgba(224, 79, 95, 0.18);
+    --accent-tint: rgba(224, 79, 95, 0.12);
+    --duration: 350ms;
+    --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+    padding: 32px 24px 64px;
+  }
+
+  .page {
+    max-width: 980px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .title-group h1 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-primary);
+  }
+
+  .title-group p {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    background: var(--bg-container);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 150ms ease, border-color 150ms ease;
+  }
+
+  .btn:hover {
+    background: var(--bg-elevated);
+    border-color: var(--border-muted);
+  }
+
+  .btn.active {
+    background: var(--accent-tint);
+    border-color: var(--accent);
+    color: var(--accent-bright);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 20px;
+  }
+
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .card-header h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .badge {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    background: var(--bg-container);
+    border: 1px solid var(--border-subtle);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .preview-stage {
+    background: var(--bg-canvas);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+
+  .stage-label {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+  }
+
+  .state-readout {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .state-readout span {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  .state-readout.is-on span {
+    color: var(--accent-bright);
+  }
+
+  .compact-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .compact-row {
+    background: var(--bg-container);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .compact-row .meta {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .compact-row .meta strong {
+    font-size: 0.84rem;
+    font-weight: 500;
+  }
+
+  .compact-row .meta small {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+  }
+
+  /* Toolbar simulation */
+  .toolbar-sim {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .toolbar-sim h3 {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .toolbar-bar {
+    background: var(--bg-container);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .toolbar-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toolbar-item:hover {
+    color: var(--text-primary);
+  }
+
+  /* =========================================================
+     NYTHERA TOGGLE BASE & SHARED TRANSITIONS
+     ========================================================= */
+  .ny-toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ny-toggle svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .ny-toggle:focus-visible svg {
+    filter: drop-shadow(0 0 3px var(--accent-glow));
+  }
+
+  /* --- Horizontal Switch --- */
+  .ny-switch-enlarged {
+    width: 132px;
+    height: 68px;
+  }
+
+  .ny-switch-compact {
+    width: 40px;
+    height: 22px;
+  }
+
+  .ny-switch-housing-bg {
+    fill: #151922;
+    stroke: #3b414d;
+    stroke-width: 1.5;
+    transition: fill var(--duration) var(--ease), stroke var(--duration) var(--ease);
+  }
+
+  .ny-switch[aria-checked="true"] .ny-switch-housing-bg {
+    fill: #1b151a;
+    stroke: rgba(224, 79, 95, 0.25);
+  }
+
+  /* Bidirectional progressive accent stroke (emerges from left midpoint, meets at right) */
+  .ny-switch-housing-accent {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-dasharray: 0 100 0;
+    stroke-dashoffset: 0.01;
+    opacity: 0;
+    filter: drop-shadow(0 0 1.5px var(--accent-glow));
+    transition:
+      stroke-dasharray var(--duration) var(--ease),
+      opacity var(--duration) steps(1, end);
+  }
+
+  .ny-switch[aria-checked="true"] .ny-switch-housing-accent {
+    stroke-dasharray: 50 0 50;
+    opacity: 1;
+    transition:
+      stroke-dasharray var(--duration) var(--ease),
+      opacity var(--duration) steps(1, start);
+  }
+
+  /* Solid, subtly shaded circular sliding thumb */
+  .ny-switch-thumb-group {
+    transform: translateX(0px);
+    transition: transform var(--duration) var(--ease);
+  }
+
+  .ny-switch[aria-checked="true"] .ny-switch-thumb-group {
+    transform: translateX(30px);
+  }
+
+  .ny-switch-thumb-solid {
+    stroke: #4c5362;
+    stroke-width: 1.1;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+    transition: stroke var(--duration) var(--ease);
+  }
+
+  .ny-switch[aria-checked="true"] .ny-switch-thumb-solid {
+    stroke: #697182;
+  }
+
+  /* --- Radial Toggle --- */
+  .ny-radial-enlarged {
+    width: 72px;
+    height: 72px;
+  }
+
+  .ny-radial-compact {
+    width: 24px;
+    height: 24px;
+  }
+
+  .ny-radial-housing-bg {
+    fill: #151922;
+    stroke: #3b414d;
+    stroke-width: 1.5;
+    transition: fill var(--duration) var(--ease), stroke var(--duration) var(--ease);
+  }
+
+  .ny-radial[aria-checked="true"] .ny-radial-housing-bg {
+    fill: #1b151a;
+    stroke: rgba(224, 79, 95, 0.25);
+  }
+
+  /* Bidirectional progressive accent ring around circumference */
+  .ny-radial-accent-ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-dasharray: 0 100 0;
+    stroke-dashoffset: 0.01;
+    opacity: 0;
+    filter: drop-shadow(0 0 1.5px var(--accent-glow));
+    transition:
+      stroke-dasharray var(--duration) var(--ease),
+      opacity var(--duration) steps(1, end);
+  }
+
+  .ny-radial[aria-checked="true"] .ny-radial-accent-ring {
+    stroke-dasharray: 50 0 50;
+    opacity: 1;
+    transition:
+      stroke-dasharray var(--duration) var(--ease),
+      opacity var(--duration) steps(1, start);
+  }
+
+  /* Stationary solid, subtly shaded circular centre */
+  .ny-radial-centre-solid {
+    stroke: #4c5362;
+    stroke-width: 1.1;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+    transition: stroke var(--duration) var(--ease);
+  }
+
+  .ny-radial[aria-checked="true"] .ny-radial-centre-solid {
+    stroke: rgba(240, 113, 120, 0.55);
+  }
+</style>
+</head>
+<body>
+  <!-- Shared SVG gradients for subtly shaded solid thumbs/centres -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <linearGradient id="ny-thumb-grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#363d4c" />
+        <stop offset="100%" stop-color="#222732" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div class="page">
+    <header>
+      <div class="title-group">
+        <h1>Nythera Standard Toggle Controls</h1>
+        <p>Standalone visual acceptance mockup — 350 ms bidirectional progressive accent illumination</p>
+      </div>
+      <div class="controls-bar">
+        <button class="btn" id="btn-toggle-all" type="button">Toggle All</button>
+        <button class="btn" id="btn-slowmo" type="button">Slow-Mo (0.25×)</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- HORIZONTAL SWITCH CARD -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Horizontal Switch</h2>
+          <span class="badge">Pill housing + solid sliding thumb</span>
+        </div>
+
+        <div class="preview-stage">
+          <span class="stage-label">Enlarged Preview (2×)</span>
+          <button class="ny-toggle ny-switch ny-switch-enlarged" role="switch" aria-checked="false" aria-label="Enlarged horizontal switch">
+            <svg viewBox="0 0 66 34" width="100%" height="100%">
+              <rect class="ny-switch-housing-bg" x="2" y="2" width="62" height="30" rx="15" />
+              <!-- Pill path starting at left midpoint (2, 17) -->
+              <path class="ny-switch-housing-accent" pathLength="100"
+                d="M 2 17 A 15 15 0 0 1 17 2 H 49 A 15 15 0 0 1 64 17 A 15 15 0 0 1 49 32 H 17 A 15 15 0 0 1 2 17 Z" />
+              <g class="ny-switch-thumb-group">
+                <circle class="ny-switch-thumb-solid" cx="17" cy="17" r="11" fill="url(#ny-thumb-grad)" />
+              </g>
+            </svg>
+          </button>
+          <div class="state-readout">State: <span>Disabled</span></div>
+        </div>
+
+        <div class="compact-section">
+          <div class="compact-row">
+            <div class="meta">
+              <strong>Compact — Disabled</strong>
+              <small>40 × 22 px toolbar scale</small>
+            </div>
+            <button class="ny-toggle ny-switch ny-switch-compact" role="switch" aria-checked="false" aria-label="Compact horizontal switch off">
+              <svg viewBox="0 0 66 34" width="100%" height="100%">
+                <rect class="ny-switch-housing-bg" x="2" y="2" width="62" height="30" rx="15" />
+                <path class="ny-switch-housing-accent" pathLength="100"
+                  d="M 2 17 A 15 15 0 0 1 17 2 H 49 A 15 15 0 0 1 64 17 A 15 15 0 0 1 49 32 H 17 A 15 15 0 0 1 2 17 Z" />
+                <g class="ny-switch-thumb-group">
+                  <circle class="ny-switch-thumb-solid" cx="17" cy="17" r="11" fill="url(#ny-thumb-grad)" />
+                </g>
+              </svg>
+            </button>
+          </div>
+
+          <div class="compact-row">
+            <div class="meta">
+              <strong>Compact — Enabled</strong>
+              <small>40 × 22 px toolbar scale</small>
+            </div>
+            <button class="ny-toggle ny-switch ny-switch-compact" role="switch" aria-checked="true" aria-label="Compact horizontal switch on">
+              <svg viewBox="0 0 66 34" width="100%" height="100%">
+                <rect class="ny-switch-housing-bg" x="2" y="2" width="62" height="30" rx="15" />
+                <path class="ny-switch-housing-accent" pathLength="100"
+                  d="M 2 17 A 15 15 0 0 1 17 2 H 49 A 15 15 0 0 1 64 17 A 15 15 0 0 1 49 32 H 17 A 15 15 0 0 1 2 17 Z" />
+                <g class="ny-switch-thumb-group">
+                  <circle class="ny-switch-thumb-solid" cx="17" cy="17" r="11" fill="url(#ny-thumb-grad)" />
+                </g>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RADIAL TOGGLE CARD -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Radial Toggle</h2>
+          <span class="badge">Circular housing + stationary centre</span>
+        </div>
+
+        <div class="preview-stage">
+          <span class="stage-label">Enlarged Preview (2×)</span>
+          <button class="ny-toggle ny-radial ny-radial-enlarged" role="switch" aria-checked="false" aria-label="Enlarged radial toggle">
+            <svg viewBox="0 0 36 36" width="100%" height="100%">
+              <circle class="ny-radial-housing-bg" cx="18" cy="18" r="15" />
+              <circle class="ny-radial-accent-ring" pathLength="100" cx="18" cy="18" r="15" transform="rotate(180 18 18)" />
+              <circle class="ny-radial-centre-solid" cx="18" cy="18" r="7.5" fill="url(#ny-thumb-grad)" />
+            </svg>
+          </button>
+          <div class="state-readout">State: <span>Disabled</span></div>
+        </div>
+
+        <div class="compact-section">
+          <div class="compact-row">
+            <div class="meta">
+              <strong>Compact — Disabled</strong>
+              <small>24 × 24 px toolbar scale</small>
+            </div>
+            <button class="ny-toggle ny-radial ny-radial-compact" role="switch" aria-checked="false" aria-label="Compact radial toggle off">
+              <svg viewBox="0 0 36 36" width="100%" height="100%">
+                <circle class="ny-radial-housing-bg" cx="18" cy="18" r="15" />
+                <circle class="ny-radial-accent-ring" pathLength="100" cx="18" cy="18" r="15" transform="rotate(180 18 18)" />
+                <circle class="ny-radial-centre-solid" cx="18" cy="18" r="7.5" fill="url(#ny-thumb-grad)" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="compact-row">
+            <div class="meta">
+              <strong>Compact — Enabled</strong>
+              <small>24 × 24 px toolbar scale</small>
+            </div>
+            <button class="ny-toggle ny-radial ny-radial-compact" role="switch" aria-checked="true" aria-label="Compact radial toggle on">
+              <svg viewBox="0 0 36 36" width="100%" height="100%">
+                <circle class="ny-radial-housing-bg" cx="18" cy="18" r="15" />
+                <circle class="ny-radial-accent-ring" pathLength="100" cx="18" cy="18" r="15" transform="rotate(180 18 18)" />
+                <circle class="ny-radial-centre-solid" cx="18" cy="18" r="7.5" fill="url(#ny-thumb-grad)" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- PRACTICAL TOOLBAR CONTEXT -->
+    <section class="toolbar-sim">
+      <h3>Practical Toolbar Assessment</h3>
+      <div class="toolbar-bar">
+        <div class="toolbar-group">
+          <label class="toolbar-item">
+            <button class="ny-toggle ny-switch ny-switch-compact" role="switch" aria-checked="true">
+              <svg viewBox="0 0 66 34" width="100%" height="100%">
+                <rect class="ny-switch-housing-bg" x="2" y="2" width="62" height="30" rx="15" />
+                <path class="ny-switch-housing-accent" pathLength="100"
+                  d="M 2 17 A 15 15 0 0 1 17 2 H 49 A 15 15 0 0 1 64 17 A 15 15 0 0 1 49 32 H 17 A 15 15 0 0 1 2 17 Z" />
+                <g class="ny-switch-thumb-group">
+                  <circle class="ny-switch-thumb-solid" cx="17" cy="17" r="11" fill="url(#ny-thumb-grad)" />
+                </g>
+              </svg>
+            </button>
+            <span>Show Hidden</span>
+          </label>
+
+          <label class="toolbar-item">
+            <button class="ny-toggle ny-switch ny-switch-compact" role="switch" aria-checked="false">
+              <svg viewBox="0 0 66 34" width="100%" height="100%">
+                <rect class="ny-switch-housing-bg" x="2" y="2" width="62" height="30" rx="15" />
+                <path class="ny-switch-housing-accent" pathLength="100"
+                  d="M 2 17 A 15 15 0 0 1 17 2 H 49 A 15 15 0 0 1 64 17 A 15 15 0 0 1 49 32 H 17 A 15 15 0 0 1 2 17 Z" />
+                <g class="ny-switch-thumb-group">
+                  <circle class="ny-switch-thumb-solid" cx="17" cy="17" r="11" fill="url(#ny-thumb-grad)" />
+                </g>
+              </svg>
+            </button>
+            <span>Split View</span>
+          </label>
+        </div>
+
+        <div class="toolbar-group">
+          <label class="toolbar-item">
+            <button class="ny-toggle ny-radial ny-radial-compact" role="switch" aria-checked="true">
+              <svg viewBox="0 0 36 36" width="100%" height="100%">
+                <circle class="ny-radial-housing-bg" cx="18" cy="18" r="15" />
+                <circle class="ny-radial-accent-ring" pathLength="100" cx="18" cy="18" r="15" transform="rotate(180 18 18)" />
+                <circle class="ny-radial-centre-solid" cx="18" cy="18" r="7.5" fill="url(#ny-thumb-grad)" />
+              </svg>
+            </button>
+            <span>Preview</span>
+          </label>
+
+          <label class="toolbar-item">
+            <button class="ny-toggle ny-radial ny-radial-compact" role="switch" aria-checked="false">
+              <svg viewBox="0 0 36 36" width="100%" height="100%">
+                <circle class="ny-radial-housing-bg" cx="18" cy="18" r="15" />
+                <circle class="ny-radial-accent-ring" pathLength="100" cx="18" cy="18" r="15" transform="rotate(180 18 18)" />
+                <circle class="ny-radial-centre-solid" cx="18" cy="18" r="7.5" fill="url(#ny-thumb-grad)" />
+              </svg>
+            </button>
+            <span>Filter</span>
+          </label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const toggles = document.querySelectorAll('.ny-toggle');
+    const btnToggleAll = document.getElementById('btn-toggle-all');
+    const btnSlowmo = document.getElementById('btn-slowmo');
+
+    function syncReadout(toggle) {
+      const stage = toggle.closest('.preview-stage');
+      if (!stage) return;
+      const readout = stage.querySelector('.state-readout');
+      if (!readout) return;
+      const isOn = toggle.getAttribute('aria-checked') === 'true';
+      readout.classList.toggle('is-on', isOn);
+      readout.querySelector('span').textContent = isOn ? 'Enabled' : 'Disabled';
+    }
+
+    toggles.forEach((toggle) => {
+      syncReadout(toggle);
+      toggle.addEventListener('click', (e) => {
+        e.preventDefault();
+        const next = toggle.getAttribute('aria-checked') !== 'true';
+        toggle.setAttribute('aria-checked', String(next));
+        syncReadout(toggle);
+      });
+    });
+
+    btnToggleAll.addEventListener('click', () => {
+      const anyOff = Array.from(toggles).some(t => t.getAttribute('aria-checked') !== 'true');
+      toggles.forEach((t) => {
+        t.setAttribute('aria-checked', String(anyOff));
+        syncReadout(t);
+      });
+    });
+
+    let slowmo = false;
+    btnSlowmo.addEventListener('click', () => {
+      slowmo = !slowmo;
+      btnSlowmo.classList.toggle('active', slowmo);
+      document.documentElement.style.setProperty('--duration', slowmo ? '1400ms' : '350ms');
+    });
+  </script>
+</body>
+</html>

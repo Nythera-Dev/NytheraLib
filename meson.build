@@ -371,6 +371,8 @@ _nythera_lib_sources = files(
   'src/render/scene/input_area.cpp',
   'src/render/scene/input_dispatcher.cpp',
   'src/render/scene/fancy_audio_visualizer_node.cpp',
+  'src/render/scene/awakening_glyph_node.cpp',
+  'src/render/scene/standard_toggle_visual.cpp',
   'src/render/scene/graph_node.cpp',
   'src/render/scene/node.cpp',
   'src/render/text/cairo_text_renderer.cpp',
@@ -440,6 +442,8 @@ _nythera_lib_sources = files(
   'src/ui/controls/spacer.cpp',
   'src/ui/controls/spinner.cpp',
   'src/ui/controls/stepper.cpp',
+  'src/ui/controls/awakening_toggle.cpp',
+  'src/ui/controls/standard_toggle.cpp',
   'src/ui/controls/toggle.cpp',
   'src/ui/controls/virtual_grid_view.cpp',
   'src/ui/controls/virtual_list_view.cpp',
@@ -575,8 +579,14 @@ checksum_engine = static_library('nythera_checksum',
   install: true,
 )
 
+awakening_glyph_data = custom_target('awakening-glyph-data',
+  input: 'assets/nythera-glyph-vector.svg',
+  output: 'awakening_glyph_data.inc',
+  command: [find_program('python3'), files('tools/generate-awakening-glyph.py'), '@INPUT@', '@OUTPUT@'],
+)
+
 nythera_lib = shared_library('nythera_lib',
-  sources: _nythera_lib_sources + _protocol_sources + _protocol_headers,
+  sources: _nythera_lib_sources + _protocol_sources + _protocol_headers + [awakening_glyph_data],
   dependencies: _nythera_system_dependencies + [fzy_dep, mcu_dep] + checksum_dependencies,
   link_whole: [toml_editor, checksum_engine],
   include_directories: [include_directories('src', '.')] + _wuffs_inc,
@@ -584,6 +594,15 @@ nythera_lib = shared_library('nythera_lib',
   version: meson.project_version(),
   soversion: '0',
   install: true,
+)
+
+executable('awakening-preview',
+  'tools/awakening-preview.cpp',
+  link_with: nythera_lib,
+  dependencies: _nythera_system_dependencies,
+  include_directories: include_directories('src'),
+  cpp_args: _nythera_cpp_args,
+  build_by_default: false,
 )
 
 # Shell's template renderer also uses the library's Material Color Utilities.
@@ -1017,6 +1036,8 @@ install_headers(
   'src/ui/controls/spinner.h',
   'src/ui/controls/stepper.h',
   'src/ui/controls/surface_background.h',
+  'src/ui/controls/awakening_toggle.h',
+  'src/ui/controls/standard_toggle.h',
   'src/ui/controls/toggle.h',
   'src/ui/controls/virtual_grid_view.h',
   'src/ui/controls/virtual_list_view.h',
@@ -1118,6 +1139,7 @@ if build_tests
   _cpp_test_names = [
     'animation_manager',
     'application_paths',
+    'awakening_toggle',
     'button_layout',
     'cairo_glyph_renderer',
     'cairo_text_renderer',
@@ -1161,6 +1183,7 @@ if build_tests
     'scrollbar_geometry',
     'search_picker_selection',
     'settings_layout',
+    'standard_toggle',
     'state_store',
     'string_utils',
     'surface_blur_region',
