@@ -66,7 +66,7 @@ namespace {
     toggle.layout(renderer);
     TEST_CHECK(toggle.width() == (horizontal ? 66 : 36));
     TEST_CHECK(toggle.height() == (horizontal ? 34 : 36));
-    auto& visual = static_cast<StandardToggleVisual&>(*toggle.children().front());
+    auto& visual = static_cast<StandardToggleVisual&>(*toggle.children()[1]);
     const auto draw = [&] { TEST_CHECK(visual.textureForDraw(textures, 2).valid()); };
 
     draw();

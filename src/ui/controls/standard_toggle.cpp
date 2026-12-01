@@ -39,16 +39,16 @@ StandardToggle::StandardToggle(StandardToggleVariant variant, StandardToggleSize
 
   setAlign(FlexAlign::Center);
   setGap(Style::spaceSm);
-  auto visual = std::make_unique<StandardToggleVisual>(horizontal, visualSize);
-  m_visual = visual.get();
-  addChild(std::move(visual));
-
   auto label = std::make_unique<Label>();
   label->setFontSize(compact ? Style::fontSizeCaption : Style::fontSizeBody);
   label->setVisible(false);
   label->setParticipatesInLayout(false);
   m_label = label.get();
   addChild(std::move(label));
+
+  auto visual = std::make_unique<StandardToggleVisual>(horizontal, visualSize);
+  m_visual = visual.get();
+  addChild(std::move(visual));
 
   auto input = std::make_unique<InputArea>();
   input->setParticipatesInLayout(false);
