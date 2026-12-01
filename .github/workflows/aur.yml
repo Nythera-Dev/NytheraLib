@@ -47,6 +47,8 @@ jobs:
         run: |
           inputs=$(mktemp -d)
           trap 'rm -rf -- "$inputs"' EXIT
+          metadata="$RUNNER_TEMP/aur-metadata"
+          mkdir -p "$metadata"
           for project in lib files; do
             mkdir "$inputs/$project"
             git -C "$project" bundle create "$inputs/$project/source.bundle" HEAD
@@ -54,8 +56,17 @@ jobs:
           done
           docker run --rm --pull=always \
             --mount "type=bind,src=$inputs,dst=/inputs,readonly" \
+            --mount "type=bind,src=$metadata,dst=/outputs" \
             --mount "type=bind,src=$PWD/lib/packaging/aur/validate.sh,dst=/validate.sh,readonly" \
             archlinux:base-devel bash /validate.sh
+
+      - name: Upload validated package metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-metadata
+          path: ${{ runner.temp }}/aur-metadata/
+          if-no-files-found: error
+          retention-days: 1
 
   publish:
     needs: validate
@@ -67,6 +78,11 @@ jobs:
         with:
           persist-credentials: false
           path: source
+      - name: Download validated package metadata
+        uses: actions/download-artifact@v4
+        with:
+          name: aur-metadata
+          path: metadata
       - name: Publish changed metadata
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
@@ -78,8 +94,8 @@ jobs:
             exit 0
           fi
           case "${GITHUB_REPOSITORY,,}" in
-            nythera-dev/nytheralib) package=nythera-lib-git ;;
-            nythera-dev/nythera-files) package=nythera-files-git ;;
+            nythera-dev/nytheralib) package=nythera-lib-git project=lib ;;
+            nythera-dev/nythera-files) package=nythera-files-git project=files ;;
             *) echo "Unsupported repository: $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac
 
@@ -96,7 +112,7 @@ jobs:
           unset AUR_SSH_PRIVATE_KEY AUR_SSH_KNOWN_HOSTS
           export GIT_SSH_COMMAND="ssh -i '$work/key' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$work/known_hosts'"
           git clone --branch master "ssh://aur@aur.archlinux.org/$package.git" "$work/aur"
-          cp source/packaging/aur/{PKGBUILD,.SRCINFO} "$work/aur/"
+          cp "metadata/$project/"{PKGBUILD,.SRCINFO} "$work/aur/"
           cd "$work/aur"
           git add -- PKGBUILD .SRCINFO
           if git diff --cached --quiet; then
