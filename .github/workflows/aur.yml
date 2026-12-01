@@ -66,6 +66,7 @@ jobs:
           name: aur-metadata
           path: ${{ runner.temp }}/aur-metadata/
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 1
 
   publish:
