@@ -182,12 +182,10 @@ bool SearchPickerPopup::openNativeWindow(
     output = m_wayland->findOutputByWl(m_wayland->lastPointerOutput());
   if (output == nullptr && !m_wayland->outputs().empty())
     output = &m_wayland->outputs().front();
-  const std::uint32_t outputWidth = output != nullptr
-      ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalWidth()))
-      : width;
-  const std::uint32_t outputHeight = output != nullptr
-      ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalHeight()))
-      : height;
+  const std::uint32_t outputWidth =
+      output != nullptr ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalWidth())) : width;
+  const std::uint32_t outputHeight =
+      output != nullptr ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalHeight())) : height;
   const std::uint32_t minWidth = std::min(static_cast<std::uint32_t>(400.0F * m_scale), outputWidth);
   const std::uint32_t minHeight = std::min(static_cast<std::uint32_t>(360.0F * m_scale), outputHeight);
   const std::uint32_t windowWidth = std::clamp(width, minWidth, outputWidth);
@@ -384,12 +382,31 @@ bool SearchPickerPopup::onPointerEvent(const PointerEvent& event) {
   case PointerEvent::Type::Motion:
     m_inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
     break;
-  case PointerEvent::Type::Button:
-    m_inputDispatcher.pointerButton(
-        static_cast<float>(event.sx), static_cast<float>(event.sy), event.button, event.pressed, event.serial,
-        event.time, event.touch
-    );
+  case PointerEvent::Type::Button: {
+    const float x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
+    if (event.pressed
+        && event.button == BTN_LEFT
+        && event.serial
+        && m_wayland->seat()
+        && !m_inputDispatcher.pointerCaptured()
+        && m_root
+        && !m_root->children().empty()) {
+      // The header is the first row populated in the sheet, above the search field.
+      const auto* header = m_root->children().front().get();
+      float localX = 0.0F, localY = 0.0F;
+      if (Node::mapFromScene(header, x, y, localX, localY)
+          && localX >= 0.0F
+          && localX < header->width()
+          && localY >= 0.0F
+          && localY < header->height()
+          && m_inputDispatcher.inputAreaAt(x, y) == nullptr) {
+        m_nativeWindow->beginMove(event.serial);
+        return true;
+      }
+    }
+    m_inputDispatcher.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
     break;
+  }
   case PointerEvent::Type::Axis:
     m_inputDispatcher.pointerAxis(
         static_cast<float>(event.sx), static_cast<float>(event.sy), event.axis, event.axisSource, event.axisValue,
@@ -407,7 +424,10 @@ void SearchPickerPopup::onKeyboardEvent(const KeyboardEvent& event) {
   }
   if (m_wayland == nullptr || m_wayland->lastKeyboardSurface() != m_nativeWindow->wlSurface())
     return;
-  if (!event.repeat && event.pressed && !event.preedit && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
+  if (!event.repeat
+      && event.pressed
+      && !event.preedit
+      && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
     close();
     return;
   }
