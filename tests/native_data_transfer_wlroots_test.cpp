@@ -310,7 +310,7 @@ namespace {
     unsigned m_waitCount = 0;
   };
 
-  void testWlrootsRoundTrip() {
+  void testWlrootsRoundTrip(bool deferred = false, bool cancel = false) {
     WlrootsServer server;
     auto& sourceClient = server.sourceClient();
     auto& targetClient = server.targetClient();
@@ -335,8 +335,10 @@ namespace {
     std::optional<bool> targetFinished;
     bool targetMotion = false;
     target.setDragHandlers(
-        [&targetClient, &targetMotion](wl_surface* surface, float, float, std::uint32_t actions) {
+        [&targetClient, &targetMotion, deferred](wl_surface* surface, float, float, std::uint32_t actions) {
           targetMotion = true;
+          if (deferred)
+            TEST_CHECK(!(actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE));
           return surface == targetClient.surface && (actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
               ? static_cast<std::uint32_t>(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
               : 0U;
@@ -346,14 +348,17 @@ namespace {
           TEST_CHECK(action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
           return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, auto finish) {
             received = std::move(payload);
-            finish(true);
-            targetFinished = true;
+            const bool success = received && !received->at("text/uri-list").empty();
+            finish(success);
+            targetFinished = success;
           });
         },
         {}
     );
 
-    const NativeDataTransfer::Payload payload{{"text/uri-list", "file:///tmp/wlroots-private-test\r\n"}};
+    const NativeDataTransfer::Payload payload{
+        {"text/uri-list", "file:///tmp/wlroots-private-test\r\nfile:///tmp/nested%20folder\r\n"}
+    };
     const NativeDataTransfer::DragIconImage icon{
         .width = 4,
         .height = 4,
@@ -377,7 +382,17 @@ namespace {
             0xFFFFFFFF,
         },
     };
-    TEST_CHECK(source.startDrag(payload, sourceClient.surface, serial, &icon));
+    NativeDataTransfer::SendFileUris sendUris;
+    wl_surface* externalIcon = nullptr;
+    if (deferred) {
+      externalIcon = wl_compositor_create_surface(sourceClient.compositor);
+      TEST_CHECK(externalIcon != nullptr);
+      TEST_CHECK(source.startFileDrag(
+          [&](auto reply) { sendUris = std::move(reply); }, sourceClient.surface, serial, externalIcon
+      ));
+    } else {
+      TEST_CHECK(source.startDrag(payload, sourceClient.surface, serial, &icon));
+    }
     server.pumpUntil([&server] { return server.dragStarted(); });
     server.pumpUntil([&server] { return server.dragIconCreated(); });
     TEST_CHECK(server.dragOrigin() == server.sourceSurface());
@@ -389,13 +404,22 @@ namespace {
     server.pumpUntil([&server] { return server.dragAcceptedCopy(); });
     wlr_seat_pointer_notify_button(server.seat(), 3, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
     wlr_seat_pointer_notify_frame(server.seat());
+    if (deferred) {
+      server.pumpUntil([&] { return static_cast<bool>(sendUris); });
+      TEST_CHECK(!targetFinished && !received);
+      if (cancel)
+        source.cancelDrag();
+      TEST_CHECK(sendUris(payload.at("text/uri-list")) == !cancel);
+    }
     server.pumpUntil([&targetFinished] { return targetFinished.has_value(); });
     server.pumpUntil([&sourceFinished] { return sourceFinished.has_value(); });
     server.pumpUntil([&server] { return server.dragEnded(); });
-    TEST_CHECK(*targetFinished && *sourceFinished);
+    TEST_CHECK(*targetFinished == !cancel && *sourceFinished == !cancel);
     TEST_CHECK(!source.dragging() && !source.busy());
     TEST_CHECK(received.has_value());
-    TEST_CHECK(received->at("text/uri-list") == payload.at("text/uri-list"));
+    TEST_CHECK(received->at("text/uri-list") == (cancel ? "" : payload.at("text/uri-list")));
+    if (externalIcon)
+      wl_surface_destroy(externalIcon);
   }
 
   void testWlrootsIconCancel() {
@@ -569,6 +593,8 @@ namespace {
 
 int main() {
   testWlrootsRoundTrip();
+  testWlrootsRoundTrip(true);
+  testWlrootsRoundTrip(true, true);
   testWlrootsIconCancel();
   testWlrootsBorrowedIconLifecycle();
   testWlrootsBorrowedIconCancel();

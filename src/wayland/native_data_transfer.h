@@ -26,6 +26,10 @@ public:
   };
   using Payload = std::map<std::string, std::string>;
   using ReadCallback = std::function<void(std::optional<Payload>)>;
+  // The reply queues a URI list, or closes the request on an empty list. Its
+  // return value indicates whether a live request accepted the data.
+  using SendFileUris = std::function<bool(std::string)>;
+  using ReadFileUris = std::function<void(SendFileUris)>;
   using FinishDrop = std::function<void(bool)>;
   using DropReceiver = std::function<void(std::optional<Payload>, FinishDrop)>;
   // Motion returns one supported action, or zero to reject the target.
@@ -59,6 +63,9 @@ public:
       Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon = nullptr,
       wl_surface* externalIcon = nullptr
   );
+  // Starts a copy-only file drag. The provider may reply asynchronously on
+  // the Wayland event-loop thread once the referenced files are readable.
+  bool startFileDrag(ReadFileUris reader, wl_surface* origin, std::uint32_t pressSerial, wl_surface* externalIcon);
   void cancelDrag();
   [[nodiscard]] bool dragging() const;
   [[nodiscard]] bool dragDropped() const;
@@ -73,6 +80,10 @@ public:
   [[nodiscard]] int pollTimeoutMs() const override;
 
 private:
+  bool startDragSource(
+      Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon,
+      wl_surface* externalIcon, ReadFileUris reader
+  );
   void doAddPollFds(std::vector<pollfd>& fds) override;
   struct Impl;
   std::unique_ptr<Impl> m_impl;

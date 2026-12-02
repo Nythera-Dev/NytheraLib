@@ -17,6 +17,7 @@ namespace {
   constexpr std::size_t kMaximumPayload = 16 * 1024 * 1024;
   constexpr std::array kTextSelectionMimes{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain"};
   constexpr auto kTransferTimeout = std::chrono::seconds(10);
+  constexpr auto kDropReadTimeout = std::chrono::minutes(2);
   // A target can close a pipe at any time. Do not change process-wide signal policy.
   ssize_t writePipe(int fd, const char* data, std::size_t size) {
     sigset_t mask, previous, pending;
@@ -62,6 +63,13 @@ struct NativeDataTransfer::Impl {
         wl_buffer_destroy(buffer);
     }
   };
+  struct PendingSend {
+    int fd = -1;
+    ~PendingSend() {
+      if (fd >= 0)
+        close(fd);
+    }
+  };
   struct Source {
     Impl* owner;
     wl_data_source* proxy;
@@ -70,6 +78,8 @@ struct NativeDataTransfer::Impl {
     bool drag = false;
     std::unique_ptr<DragIcon> icon;
     wl_surface* externalIcon = nullptr;
+    ReadFileUris readFileUris;
+    std::vector<std::shared_ptr<PendingSend>> pendingSends;
     ~Source() { wl_data_source_destroy(proxy); }
   };
   struct Read {
@@ -283,6 +293,9 @@ struct NativeDataTransfer::Impl {
         }
     };
     request.selectionRequest = false;
+    // Copy-only sources may have to materialise virtual files before sending.
+    if (offer->sourceActions == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
+      request.deadline = std::chrono::steady_clock::now() + kDropReadTimeout;
     receive(request, "text/uri-list");
     requests.push_back(std::move(request));
   }
@@ -326,7 +339,27 @@ const wl_data_source_listener NativeDataTransfer::Impl::sourceListener = {
             close(fd);
             return;
           }
-          source.owner->writes.push_back({fd, it->second});
+          if (!source.readFileUris) {
+            source.owner->writes.push_back({fd, it->second});
+            return;
+          }
+          auto pending = std::make_shared<PendingSend>();
+          pending->fd = fd;
+          const std::weak_ptr<PendingSend> weak = pending;
+          source.pendingSends.push_back(std::move(pending));
+          source.readFileUris([&source, weak](std::string uris) {
+            const auto request = weak.lock();
+            if (!request || request->fd < 0)
+              return false;
+            const int pipe = std::exchange(request->fd, -1);
+            std::erase(source.pendingSends, request);
+            if (uris.empty()) {
+              close(pipe);
+              return false;
+            }
+            source.owner->writes.push_back({pipe, std::move(uris)});
+            return true;
+          });
         },
     .cancelled = [](void* data,
                     wl_data_source* proxy) { static_cast<Source*>(data)->owner->finishSource(proxy, false); },
@@ -550,12 +583,23 @@ void NativeDataTransfer::setDragIconResources(wl_compositor* compositor, wl_shm*
 bool NativeDataTransfer::startDrag(
     Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon, wl_surface* externalIcon
 ) {
+  return startDragSource(std::move(payload), origin, pressSerial, icon, externalIcon, {});
+}
+bool NativeDataTransfer::startFileDrag(
+    ReadFileUris reader, wl_surface* origin, std::uint32_t pressSerial, wl_surface* externalIcon
+) {
+  return reader && startDragSource({{"text/uri-list", ""}}, origin, pressSerial, nullptr, externalIcon, std::move(reader));
+}
+bool NativeDataTransfer::startDragSource(
+    Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon, wl_surface* externalIcon,
+    ReadFileUris reader
+) {
   if (!available()
       || (dragging() && !dragDropped())
       || !origin
       || !pressSerial
       || !payload.contains("text/uri-list")
-      || payload.at("text/uri-list").empty()
+      || (!reader && payload.at("text/uri-list").empty())
       || wl_data_device_manager_get_version(m_impl->manager) < 3)
     return false;
   auto source = std::make_unique<Impl::Source>(
@@ -565,12 +609,14 @@ bool NativeDataTransfer::startDrag(
   for (const auto& [mime, bytes] : source->payload)
     wl_data_source_offer(source->proxy, mime.c_str());
   source->drag = true;
+  source->readFileUris = std::move(reader);
   source->externalIcon = externalIcon;
   if (!externalIcon)
     source->icon = m_impl->createIcon(icon);
-  wl_data_source_set_actions(
-      source->proxy, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE
-  );
+  const auto actions = source->readFileUris
+      ? WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY
+      : WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+  wl_data_source_set_actions(source->proxy, actions);
   m_impl->dragReleased = false;
   m_impl->dragSource = source->proxy;
   wl_data_device_start_drag(
