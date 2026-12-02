@@ -73,6 +73,7 @@ namespace {
       TEST_CHECK(stream << text);
     };
     const auto logContents = [] {
+      flushLogFile();
       std::ifstream stream(currentLogFilePath());
       TEST_CHECK(stream.good());
       return std::string(std::istreambuf_iterator<char>(stream), {});
@@ -93,8 +94,7 @@ namespace {
     initLogFile({.application = "nythera-shell", .basename = "nythera"});
     ConfigService shell;
     const auto shellLog = logContents();
-    for (const auto* summary :
-         {"[state] loading", "bar order: fixture", "idle behaviors=", "hooks kinds with commands="})
+    for (const auto* summary : {"bar order: fixture", "idle behaviors=", "hooks kinds with commands="})
       TEST_CHECK(shellLog.contains(summary));
     TEST_CHECK(!shellLog.contains("[shell-inheritance]"));
 

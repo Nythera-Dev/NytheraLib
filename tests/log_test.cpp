@@ -8,10 +8,13 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <glib.h>
 #include <iterator>
 #include <print>
+#include <stdexcept>
 #include <string>
 #include <sys/wait.h>
+#include <thread>
 #include <unistd.h>
 
 namespace {
@@ -218,6 +221,8 @@ namespace {
     TEST_CHECK(!disk.contains("console-only") && stderrText.contains("console-only"));
     TEST_CHECK(disk.contains("shared-error") && stderrText.contains("shared-error"));
     TEST_CHECK(!disk.contains('\033') && stderrText.contains('\033'));
+    const std::string pidTag = std::format("[{}]", static_cast<int>(::getpid()));
+    TEST_CHECK(disk.contains(pidTag) && stderrText.contains(pidTag));
   }
 
   constexpr int kConcurrentLines = 128;
@@ -278,11 +283,108 @@ namespace {
     TEST_CHECK(counts[0] == kConcurrentLines && counts[1] == kConcurrentLines);
   }
 
+  void bufferingAndFlushingPolicy() {
+    const ScopedTestEnv env({.prefix = "nythera-log-flush"});
+    initLogFile(kFilesLog);
+    const auto path = currentLogFilePath();
+    TEST_CHECK(!path.empty());
+
+    // Info is buffered until Warn flushes immediately (including prior buffered messages).
+    logInfo("buffered-info");
+    TEST_CHECK(!readFile(path).contains("buffered-info"));
+    logWarn("immediate-warn");
+    const auto afterWarn = readFile(path);
+    TEST_CHECK(afterWarn.contains("buffered-info") && afterWarn.contains("immediate-warn"));
+
+    // Debug is buffered until 64 messages accumulate.
+    for (int i = 0; i < 63; ++i)
+      logDebug("batch-line-{}", i);
+    TEST_CHECK(!readFile(path).contains("batch-line-0"));
+    logDebug("batch-line-63");
+    const auto afterBatch = readFile(path);
+    TEST_CHECK(afterBatch.contains("batch-line-0") && afterBatch.contains("batch-line-63"));
+
+    // Buffered message flushes when a new message arrives >= 500ms after the last flush.
+    logInfo("timer-buffered");
+    TEST_CHECK(!readFile(path).contains("timer-buffered"));
+    std::this_thread::sleep_for(std::chrono::milliseconds(520));
+    logInfo("timer-trigger");
+    const auto afterTimer = readFile(path);
+    TEST_CHECK(afterTimer.contains("timer-buffered") && afterTimer.contains("timer-trigger"));
+  }
+
+  void throwUnhandled() { throw std::runtime_error("boom-unhandled"); }
+
+  [[noreturn]] void triggerTerminate() noexcept {
+    throwUnhandled();
+    std::abort();
+  }
+
+  int crashChild(std::string_view mode) {
+    initLogFile(kFilesLog);
+    installCrashDiagnostics();
+    installGlibLogHandler();
+    if (mode == "--child-glib") {
+      g_warning("glib-warning-captured");
+      return 0;
+    }
+    if (mode == "--child-terminate") {
+      triggerTerminate();
+    }
+    if (mode == "--child-sigsegv") {
+      (void)::raise(SIGSEGV);
+      return 1;
+    }
+    return 2;
+  }
+
+  void crashAndGlibDiagnostics() {
+    const ScopedTestEnv env({.prefix = "nythera-log-crash"});
+    const ScopedEnvVar tz("TZ", "UTC");
+    tzset();
+    const auto dir = env.state() / "nythera/files";
+    const auto before = localDay();
+
+    const auto runChild = [](const char* flag) {
+      const pid_t pid = fork();
+      TEST_CHECK(pid >= 0);
+      if (pid == 0) {
+        execl("/proc/self/exe", "log_test", flag, nullptr);
+        _exit(127);
+      }
+      int status = 0;
+      TEST_CHECK(waitpid(pid, &status, 0) == pid);
+      return status;
+    };
+
+    const int glibStatus = runChild("--child-glib");
+    TEST_CHECK(WIFEXITED(glibStatus) && WEXITSTATUS(glibStatus) == 0);
+
+    const int termStatus = runChild("--child-terminate");
+    TEST_CHECK(WIFSIGNALED(termStatus) && WTERMSIG(termStatus) == SIGABRT);
+
+    const int segvStatus = runChild("--child-sigsegv");
+    TEST_CHECK(WIFSIGNALED(segvStatus) && WTERMSIG(segvStatus) == SIGSEGV);
+
+    std::string combined;
+    for (auto day = before, last = localDay(); day <= last; day += days(1)) {
+      const auto path = datedLog(dir, day);
+      if (fs::exists(path))
+        combined += readFile(path);
+    }
+    TEST_CHECK(combined.contains("glib-warning-captured"));
+    TEST_CHECK(combined.contains("boom-unhandled"));
+    TEST_CHECK(combined.contains("SIGABRT"));
+    TEST_CHECK(combined.contains("SIGSEGV"));
+  }
+
 } // namespace
 
 int main(int argc, char** argv) {
   if (argc == 3 && std::string_view(argv[1]) == "--daily-writer")
     return dailyWriter(argv[2][0]);
+  if (argc == 2 && std::string_view(argv[1]).starts_with("--child-"))
+    return crashChild(argv[1]);
   setLogLevel(LogLevel::Error);
 
   bool ok = true;
@@ -294,6 +396,8 @@ int main(int argc, char** argv) {
     dailyRotationAndPaths();
     independentFilters();
     concurrentDailyWrites();
+    bufferingAndFlushingPolicy();
+    crashAndGlibDiagnostics();
   })
             : 1;
 }

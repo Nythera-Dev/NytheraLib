@@ -14,4 +14,7 @@ struct LogFileOptions {
 
 void initLogFile(LogFileOptions options);
 void setDiskLogLevel(LogLevel level);
+void flushLogFile();
+void installCrashDiagnostics();
+void installGlibLogHandler();
 [[nodiscard]] std::filesystem::path currentLogFilePath();

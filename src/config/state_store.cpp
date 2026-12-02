@@ -66,7 +66,7 @@ void StateStore::load() {
 
 void StateStore::loadReadOnly() { loadReadOnly(true); }
 
-void StateStore::loadReadOnly(bool logLoad) {
+void StateStore::loadReadOnly(bool /*logLoad*/) {
   m_state = toml::table{};
   m_parseError.clear();
 
@@ -74,9 +74,6 @@ void StateStore::loadReadOnly(bool logLoad) {
     return;
   }
 
-  if (logLoad) {
-    kLog.info("loading {}", m_path.string());
-  }
   try {
     m_state = toml::parse_file(m_path.string());
   } catch (const toml::parse_error& e) {

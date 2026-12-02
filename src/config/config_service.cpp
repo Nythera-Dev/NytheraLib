@@ -1294,7 +1294,7 @@ void ConfigService::loadAll() {
 
   if (semanticError.empty() && m_includeLoadedFiles.empty() && !hasLegacySidecar) {
     if (inheritanceOnly)
-      kInheritanceLog.debug("No Shell configuration found; using appearance defaults");
+      kInheritanceLog.info("No Shell configuration found; using appearance defaults");
     else
       kLog.info("no config files found, using defaults");
     m_lastChange = ConfigChangeSet{};
@@ -1324,7 +1324,9 @@ void ConfigService::loadAll() {
             if (semanticError.empty()) {
               semanticError = ConfigProblem::from(entry);
             }
-            kLog.warn("{}", entry.describe());
+            if (!inheritanceOnly) {
+              kLog.warn("{}", entry.describe());
+            }
             continue;
           }
           ++errorCount;
@@ -1332,14 +1334,20 @@ void ConfigService::loadAll() {
             diagnosticError = ConfigProblem::from(entry);
           }
         }
-        kLog.warn("{}", entry.describe());
+        if (!inheritanceOnly) {
+          kLog.warn("{}", entry.describe());
+        }
       }
       if (errorCount > 1) {
         diagnosticError.message += std::format(" (and {} more config errors)", errorCount - 1);
       }
     } catch (const std::exception& e) {
       semanticError = ConfigProblem{{}, e.what()};
-      kLog.warn("config validation error: {}", e.what());
+      if (inheritanceOnly) {
+        kInheritanceLog.warn("Shell inheritance validation error: {}", e.what());
+      } else {
+        kLog.warn("config validation error: {}", e.what());
+      }
     }
   }
   if (semanticError.empty()) {
@@ -1348,7 +1356,11 @@ void ConfigService::loadAll() {
       restoreInvalidComponents(nextConfig, m_config, diagnostics);
     } catch (const std::exception& e) {
       semanticError = ConfigProblem{{}, e.what()};
-      kLog.warn("config parse error: {}", e.what());
+      if (inheritanceOnly) {
+        kInheritanceLog.warn("Shell inheritance parse error: {}", e.what());
+      } else {
+        kLog.warn("config parse error: {}", e.what());
+      }
     }
   }
 
@@ -1361,7 +1373,7 @@ void ConfigService::loadAll() {
     extractWallpaperFromTable(merged);
     updateLegacyConfigIssues(std::move(legacyIssues));
     if (inheritanceOnly)
-      kInheritanceLog.debug("Loaded Shell settings for appearance inheritance");
+      kInheritanceLog.info("Loaded Shell settings for appearance inheritance");
   } else if (m_config.bars.empty()) {
     m_lastChange = ConfigChangeSet{};
     m_config = makeDefaultConfig();
@@ -1467,7 +1479,9 @@ void ConfigService::parseConfigTable(
         config.widgets[widgetName] = std::move(wc);
       } catch (const std::exception& e) {
         config.widgets.erase(widgetName);
-        kLog.warn("widget.{}: {}", widgetName, e.what());
+        if (logSummary) {
+          kLog.warn("widget.{}: {}", widgetName, e.what());
+        }
       }
     }
   }

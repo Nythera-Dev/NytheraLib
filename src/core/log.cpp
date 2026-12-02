@@ -1,15 +1,20 @@
 #include "core/log_file.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <exception>
 #include <fcntl.h>
 #include <filesystem>
+#include <glib.h>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -37,6 +42,7 @@ namespace {
   std::size_t gBufferedFileLogLines = 0;
   std::chrono::steady_clock::time_point gLastFileFlushAt = std::chrono::steady_clock::now();
   bool gRegisteredExitFlush = false;
+  std::atomic<int> gCrashLogFd{-1};
 
   constexpr std::size_t kMaxLogBytes = 1 * 1024 * 1024; // 1 MB
   constexpr std::size_t kMaxLogLineBytes = 8 * 1024;    // 8 KiB
@@ -160,10 +166,10 @@ namespace {
   }
 
   std::string consolePrefix(const std::tm& tm, const std::timespec& ts, LogLevel level, const char* section) {
-    char buffer[96];
+    char buffer[112];
     const int length = std::snprintf(
-        buffer, sizeof(buffer), "%02d:%02d:%02d.%03ld [%s]", tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1'000'000,
-        levelTagAnsi(level)
+        buffer, sizeof(buffer), "%02d:%02d:%02d.%03ld [%d] [%s]", tm.tm_hour, tm.tm_min, tm.tm_sec,
+        ts.tv_nsec / 1'000'000, static_cast<int>(::getpid()), levelTagAnsi(level)
     );
 
     std::string prefix(buffer, formattedPrefixLength(length, sizeof(buffer)));
@@ -177,10 +183,11 @@ namespace {
   }
 
   std::string filePrefix(const std::tm& tm, const std::timespec& ts, LogLevel level, const char* section) {
-    char buffer[128];
+    char buffer[144];
     const int length = std::snprintf(
-        buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d:%02d.%03ld [%s]", tm.tm_year + 1900, tm.tm_mon + 1,
-        tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1'000'000, levelTagPlain(level)
+        buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d:%02d.%03ld [%d] [%s]", tm.tm_year + 1900, tm.tm_mon + 1,
+        tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1'000'000, static_cast<int>(::getpid()),
+        levelTagPlain(level)
     );
 
     std::string prefix(buffer, formattedPrefixLength(length, sizeof(buffer)));
@@ -248,6 +255,7 @@ namespace {
     }
 
     flushLogFileUnlocked();
+    gCrashLogFd.store(-1, std::memory_order_release);
     std::fclose(gLogFile);
     gLogFile = nullptr;
   }
@@ -268,6 +276,7 @@ namespace {
     }
 
     gLogFile = std::fopen(gLogPath.c_str(), "a");
+    gCrashLogFd.store(gLogFile != nullptr ? ::fileno(gLogFile) : -1, std::memory_order_release);
     gLogSizeBytes = gLogFile == nullptr ? 0 : currentLogFileSizeUnlocked();
     gBufferedFileLogLines = 0;
     gLastFileFlushAt = std::chrono::steady_clock::now();
@@ -368,9 +377,121 @@ namespace {
       close(fd);
       return;
     }
+    gCrashLogFd.store(fd, std::memory_order_release);
     gBufferedFileLogLines = 0;
     gLastFileFlushAt = steady_clock::now();
     registerExitFlushUnlocked();
+  }
+
+  const char* fatalSignalMessage(int sig) noexcept {
+    switch (sig) {
+    case SIGSEGV:
+      return "\n[ERR] [crash] Fatal signal SIGSEGV (11) received; terminating\n";
+    case SIGABRT:
+      return "\n[ERR] [crash] Fatal signal SIGABRT (6) received; terminating\n";
+    case SIGBUS:
+      return "\n[ERR] [crash] Fatal signal SIGBUS (7) received; terminating\n";
+    case SIGFPE:
+      return "\n[ERR] [crash] Fatal signal SIGFPE (8) received; terminating\n";
+    case SIGILL:
+      return "\n[ERR] [crash] Fatal signal SIGILL (4) received; terminating\n";
+    default:
+      return "\n[ERR] [crash] Fatal signal received; terminating\n";
+    }
+  }
+
+  void writeAllAsyncSafe(int fd, const char* data, std::size_t size) noexcept {
+    std::size_t written = 0;
+    while (written < size) {
+      const ssize_t rc = ::write(fd, data + written, size - written);
+      if (rc > 0) {
+        written += static_cast<std::size_t>(rc);
+      } else if (rc < 0 && errno == EINTR) {
+        continue;
+      } else {
+        break;
+      }
+    }
+  }
+
+  void fatalSignalHandler(int sig) noexcept {
+    const char* msg = fatalSignalMessage(sig);
+    const std::size_t len = std::char_traits<char>::length(msg);
+    writeAllAsyncSafe(STDERR_FILENO, msg, len);
+    const int crashFd = gCrashLogFd.load(std::memory_order_acquire);
+    if (crashFd >= 0) {
+      writeAllAsyncSafe(crashFd, msg, len);
+    }
+    (void)::raise(sig);
+  }
+
+  void terminateHandler() noexcept {
+    static std::atomic_flag inTerminate = ATOMIC_FLAG_INIT;
+    if (inTerminate.test_and_set()) {
+      std::abort();
+    }
+    try {
+      if (const auto ex = std::current_exception()) {
+        std::rethrow_exception(ex);
+      }
+      Logger("crash").error("std::terminate called without an active exception");
+    } catch (const std::exception& error) {
+      Logger("crash").error("Unhandled exception causing termination: {}", error.what());
+    } catch (...) {
+      Logger("crash").error("Unhandled non-standard exception causing termination");
+    }
+    flushLogFile();
+    std::abort();
+  }
+
+  LogLevel mapGlibLogLevel(GLogLevelFlags level) noexcept {
+    if ((level & (G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL)) != 0) {
+      return LogLevel::Error;
+    }
+    if ((level & G_LOG_LEVEL_WARNING) != 0) {
+      return LogLevel::Warn;
+    }
+    if ((level & (G_LOG_LEVEL_MESSAGE | G_LOG_LEVEL_INFO)) != 0) {
+      return LogLevel::Info;
+    }
+    return LogLevel::Debug;
+  }
+
+  GLogWriterOutput glibLogWriter(GLogLevelFlags logLevel, const GLogField* fields, gsize nFields, gpointer) {
+    const char* domain = nullptr;
+    const char* message = nullptr;
+    for (gsize i = 0; i < nFields; ++i) {
+      if (fields[i].key == nullptr || fields[i].value == nullptr) {
+        continue;
+      }
+      const std::string_view key(fields[i].key);
+      if (key == "GLIB_DOMAIN" && fields[i].length < 0) {
+        domain = static_cast<const char*>(fields[i].value);
+      } else if (key == "MESSAGE" && fields[i].length < 0) {
+        message = static_cast<const char*>(fields[i].value);
+      }
+    }
+    std::string formatted;
+    if (message == nullptr) {
+      if (gchar* text = g_log_writer_format_fields(logLevel, fields, nFields, FALSE); text != nullptr) {
+        formatted = text;
+        g_free(text);
+        message = formatted.c_str();
+      }
+    }
+    if (message != nullptr && message[0] != '\0') {
+      const char* section = (domain != nullptr && domain[0] != '\0') ? domain : "glib";
+      detail::logMessage(mapGlibLogLevel(logLevel), section, message);
+    }
+    return G_LOG_WRITER_HANDLED;
+  }
+
+  void glibDefaultLogHandler(const gchar* logDomain, GLogLevelFlags logLevel, const gchar* message, gpointer) {
+    if (message == nullptr || message[0] == '\0') {
+      return;
+    }
+    const char* section = (logDomain != nullptr && logDomain[0] != '\0') ? logDomain : "glib";
+    detail::logMessage(mapGlibLogLevel(logLevel), section, message);
   }
 
 } // namespace
@@ -481,6 +602,36 @@ std::filesystem::path currentLogFilePath() {
   return gLogPath;
 }
 
+void flushLogFile() {
+  std::scoped_lock lock(gLogMutex);
+  const DailyLogLock dailyLock;
+  if (gDailyDirectoryFd >= 0 && !dailyLock)
+    return;
+  flushLogFileUnlocked();
+}
+
+void installCrashDiagnostics() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    std::set_terminate(terminateHandler);
+    struct sigaction action{};
+    action.sa_handler = fatalSignalHandler;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESETHAND;
+    for (const int sig : {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL}) {
+      (void)::sigaction(sig, &action, nullptr);
+    }
+  });
+}
+
+void installGlibLogHandler() {
+  static std::once_flag once;
+  std::call_once(once, [] {
+    g_log_set_default_handler(glibDefaultLogHandler, nullptr);
+    g_log_set_writer_func(glibLogWriter, nullptr, nullptr);
+  });
+}
+
 namespace detail {
 
   void logMessage(LogLevel level, const char* section, std::string_view msg) {
@@ -500,31 +651,43 @@ namespace detail {
     if (level < gDiskMinLevel)
       return;
 
-    const DailyLogLock dailyLock;
     if (gDailyDirectoryFd >= 0) {
-      if (!dailyLock)
-        return;
-      openDailyLogUnlocked(localDate(tm));
-    }
-    if (gLogFile != nullptr) {
-      const std::string prefix = filePrefix(tm, ts, level, section);
-      const CappedLogMessage capped = capMessageForLine(msg, prefix.size());
-      const std::string_view cappedText = capped.text();
-      if (gDailyDirectoryFd >= 0) {
+      const auto today = localDate(tm);
+      std::optional<DailyLogLock> dailyLock;
+      if (gLogFile == nullptr || gDailyDate != today) {
+        dailyLock.emplace();
+        if (!*dailyLock)
+          return;
+        openDailyLogUnlocked(today);
+      }
+      if (gLogFile != nullptr) {
+        const std::string prefix = filePrefix(tm, ts, level, section);
+        const CappedLogMessage capped = capMessageForLine(msg, prefix.size());
+        const std::string_view cappedText = capped.text();
         // A stdio buffer can hold the tail of a line after a write. Assemble
         // complete records so no other process can append between their parts.
         gDailyBuffer.append(prefix);
         gDailyBuffer.append(cappedText);
         gDailyBuffer.push_back('\n');
-        flushLogFileUnlocked();
-      } else {
-        const std::uintmax_t lineBytes = prefix.size() + cappedText.size() + 1;
-        if (gLogSizeBytes > 0 && gLogSizeBytes + lineBytes > kMaxLogBytes)
-          rotateLogFileUnlocked();
-        gLogSizeBytes += writeLine(gLogFile, prefix, cappedText);
-        if (shouldFlushLogFile(level))
-          flushLogFileUnlocked();
+        if (shouldFlushLogFile(level)) {
+          if (!dailyLock) {
+            dailyLock.emplace();
+          }
+          if (*dailyLock) {
+            flushLogFileUnlocked();
+          }
+        }
       }
+    } else if (gLogFile != nullptr) {
+      const std::string prefix = filePrefix(tm, ts, level, section);
+      const CappedLogMessage capped = capMessageForLine(msg, prefix.size());
+      const std::string_view cappedText = capped.text();
+      const std::uintmax_t lineBytes = prefix.size() + cappedText.size() + 1;
+      if (gLogSizeBytes > 0 && gLogSizeBytes + lineBytes > kMaxLogBytes)
+        rotateLogFileUnlocked();
+      gLogSizeBytes += writeLine(gLogFile, prefix, cappedText);
+      if (shouldFlushLogFile(level))
+        flushLogFileUnlocked();
     }
   }
 
