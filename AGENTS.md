@@ -2,22 +2,11 @@
 
 Repository-specific guidance supplementing global agent instructions. Follow global rules alongside this document; do not treat this file as replacing them.
 
-## Engineering Philosophy
+See the [Nythera Knowledge Base](https://github.com/Nythera-Dev/NytheraKnowledgeBase) for shared decisions and context. This file remains authoritative for this repository’s agent workflow.
 
-**Practical engineering and acceptable risk.**
+## Engineering philosophy
 
-Nythera is designed to be lightweight, responsive, reliable and maintainable. It is not an enterprise-grade security product.
-
-- Prefer established, proven approaches over unnecessarily complex custom solutions.
-- Evaluate safeguards against realistic risks, not every theoretically possible edge case.
-- Balance safety against performance, compatibility, complexity and maintenance costs.
-- Prefer stronger guarantees where readily available, with practical fallbacks where appropriate.
-- Do not sacrifice everyday functionality to eliminate exceedingly rare risks without clear justification.
-- Treat explicitly accepted risks as settled engineering decisions, not outstanding defects.
-- Benchmark potentially expensive safeguards before recommending or implementing them.
-- Do not expand agreed safety requirements without approval.
-
-The objective is reliable software for everyday use, not absolute guarantees at any cost.
+Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven approaches and practical fallbacks to unnecessary complexity. Judge safeguards against realistic risks and their costs to performance, compatibility, usability and maintenance; benchmark potentially expensive ones. Respect accepted risks and do not expand agreed safeguards without approval.
 
 ## Common development rules
 
@@ -39,7 +28,7 @@ The objective is reliable software for everyday use, not absolute guarantees at 
 
 - **Runtime compatibility during coordinated changes:** Before changing shared assets, resource layouts, public library interfaces or other files consumed at runtime, account for currently running applications and any subprocesses/helpers they may launch. Preserve compatibility with the active runtime until the coordinated build, installation and authorised restart are complete. If compatibility cannot be maintained, stop before the incompatible change and agree a safe transition and recovery plan with the maintainer. Validate affected runtime paths, including security-critical helpers where relevant, before removing temporary compatibility measures. Never weaken authentication or other safety checks to conceal a deployment mismatch.
 
-- **Shell restart safety (NoNewPrivs):** Before any authorised live Nythera Shell restart, including coordinated downstream restarts, check `NoNewPrivs` in `/proc/<pid>/status` for the actual launching process/environment. Never launch or restart live Shell from an environment with `NoNewPrivs: 1`; this restriction is inherited and cannot be cleared by exec or disown. If the launch environment is restricted or cannot be verified, leave the restart to the maintainer from an unrestricted terminal or use an explicitly authorised, verified unrestricted launch mechanism. After restarting, verify `NoNewPrivs: 0` in `/proc/<nythera-pid>/status` for the actual running Shell before declaring deployment successful or asking the maintainer to test locking. On 26 November 2026, an agent-launched Shell with `NoNewPrivs: 1` failed lock-screen PAM authentication with “Authentication service cannot access authentication info”; restarting from the maintainer's unrestricted terminal restored `NoNewPrivs: 0` and successful lock/unlock. Do not change PAM or authentication permissions to work around this deployment problem.
+- **Shell restart safety (NoNewPrivs):** Before any authorised live Nythera Shell restart, including coordinated downstream restarts, check `NoNewPrivs` in `/proc/<pid>/status` for the actual launching process/environment. Never launch or restart live Shell from an environment with `NoNewPrivs: 1`; this restriction is inherited and cannot be cleared by exec or disown. If the launch environment is restricted or cannot be verified, leave the restart to the maintainer from an unrestricted terminal or use an explicitly authorised, verified unrestricted launch mechanism. After restarting, verify `NoNewPrivs: 0` in `/proc/<nythera-pid>/status` for the actual running Shell before declaring deployment successful or asking the maintainer to test locking. Do not change PAM or authentication permissions to work around this deployment problem.
 
 ### Authorisation and Git safety
 
@@ -83,7 +72,8 @@ The objective is reliable software for everyday use, not absolute guarantees at 
 ## Cross-repository coordination (`0.1.x`)
 
 - **Downstream consumers:** `nythera-shell` and `nythera-files` dynamically link `libnythera_lib.so.0` and include installed headers from `include/nythera-lib/`.
-- **Build and install order:** Always build and install `nythera-lib` (`just build` then `just install debug` when authorised to update the dev prefix) before building or testing `nythera-shell` or `nythera-files` against library changes.
+- **Lib-only work:** Run incremental `just build` and the applicable targeted Lib tests. A Lib-only check does not require installing the library or rebuilding either app. Visual and manual acceptance, including standalone previews, is maintainer-only.
+- **Build and install order for coordinated app work:** Run `just build` in Lib, then `just install debug` when authorised to update the user-local dev prefix. Do this before building or testing Shell or Files against the changed library. Without the prefix update, do not report downstream builds or tests as verifying the changed Lib.
 - **Implementation-only (`.cpp`) changes** preserving binary compatibility only require rebuilding and reinstalling `nythera-lib`; running consumer processes must be restarted (only when explicitly authorised) to map the updated shared library.
 - **Public header (`.h`), layout, vtable, inline/template, or ABI-affecting option changes** (such as `debug`/`debugoptimized` vs `release`, sanitizers, or C++ toolchain/stdlib upgrades) require rebuilding and reinstalling `nythera-lib` and then rebuilding **both** `nythera-shell` and `nythera-files`. See `README.md` for full details.
 
