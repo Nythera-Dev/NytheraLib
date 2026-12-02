@@ -287,28 +287,59 @@ int main(int argc, char** argv) {
   assert(menu.moveHighlight(-1) && menu.highlightedIndex() == 3);
 
   // An asynchronously configured submenu can flip direction while a
-  // stationary pointer is pressing a different row in the same menu.
+  // stationary pointer is pressing a different row in the same menu, and only
+  // the open submenu row's chevron reverses until cleared.
   {
     ContextMenuControl viewMenu;
     viewMenu.setMenuWidth(240.0F);
     viewMenu.setEntries(
         {{.id = 100, .label = "Sort By", .submenuEntries = {{.label = "Name"}}},
-         {.id = 50, .label = "Show Hidden Files", .checkmark = true, .toggleState = 0}}
+         {.id = 50, .label = "Show Hidden Files", .checkmark = true, .toggleState = 0},
+         {.id = 200,
+          .label = "Columns",
+          .submenuEntries = {
+              {.id = 201,
+               .label = "Document",
+               .submenuEntries = {
+                   {.id = 202,
+                    .label = "Author",
+                    .checkmark = true,
+                    .toggleState = ContextMenuControlEntry::PersistentUnchecked},
+               }}
+          }}}
     );
     viewMenu.layout(renderer);
     int activated = 0;
     viewMenu.setOnActivate([&](const auto& entry) { activated = entry.id; });
+    auto chevronCodepoint = [&](std::size_t rowIndex) {
+      const auto& chevron = *viewMenu.children().at(rowIndex)->children().back();
+      const auto* arrow = dynamic_cast<const GlyphNode*>(chevron.children().front().get());
+      assert(arrow != nullptr);
+      return arrow->codepoint();
+    };
+    const auto rightChevron = GlyphRegistry::lookup("chevron-right");
+    const auto leftChevron = GlyphRegistry::lookup("chevron-left");
+    assert(chevronCodepoint(0) == rightChevron);
+    assert(chevronCodepoint(2) == rightChevron);
+
     InputDispatcher pointer;
     pointer.setSceneRoot(&viewMenu);
     const float rowY = (viewMenu.rowTop(1) + viewMenu.rowBottom(1)) * 0.5F;
     assert(pointer.pointerButton(60, rowY, BTN_LEFT, true, 1, 1, false));
-    viewMenu.setSubmenuDirection(ContextSubmenuDirection::Left);
+    viewMenu.setOpenSubmenuDirection(100, ContextSubmenuDirection::Left);
     viewMenu.layout(renderer);
-    const auto& chevron = *viewMenu.children().front()->children().back();
-    const auto* arrow = dynamic_cast<const GlyphNode*>(chevron.children().front().get());
-    assert(arrow != nullptr && arrow->codepoint() == GlyphRegistry::lookup("chevron-left"));
+    assert(chevronCodepoint(0) == leftChevron);
+    assert(chevronCodepoint(2) == rightChevron);
     (void)pointer.pointerButton(60, rowY, BTN_LEFT, false, 2, 2, false);
     assert(activated == 50);
+
+    viewMenu.clearOpenSubmenuDirection();
+    viewMenu.layout(renderer);
+    assert(chevronCodepoint(0) == rightChevron);
+    assert(chevronCodepoint(2) == rightChevron);
+
+    viewMenu.flipPersistentCheckmark(202);
+    assert(viewMenu.entries().at(2).submenuEntries.at(0).submenuEntries.at(0).checked());
   }
 
   renderer.actionGlyphAvailable = true;

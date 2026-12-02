@@ -129,6 +129,9 @@ private:
   popup_chrome::Geometry m_chrome{};
   std::int32_t m_childEntryId = 0;
   ContextSubmenuDirection m_submenuDirection = ContextSubmenuDirection::Right;
+  ContextSubmenuDirection m_openedDirection = ContextSubmenuDirection::Right;
+  std::optional<std::int32_t> m_openSubmenuEntryId;
+  ContextSubmenuDirection m_openSubmenuDirection = ContextSubmenuDirection::Right;
   std::uint32_t m_grabSerial = 0;
   std::uint64_t m_openGeneration = 0;
 

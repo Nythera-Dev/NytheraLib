@@ -42,12 +42,13 @@ public:
   // buffer. Committing here with the previous buffer still attached makes the compositor scale
   // that stale buffer to the new geometry (visible as a stretched popup on NVIDIA).
   bool resize(std::uint32_t width, std::uint32_t height, bool commit = true);
-  bool repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit = true);
+  bool repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit = true, bool waitForConfigure = false);
   // Optionally wait for the compositor's reposition configure before the caller maps content.
   bool repositionOffsetX(std::int32_t offsetX, bool commit = true, bool waitForConfigure = false);
 
   void setDismissedCallback(std::function<void()> callback);
 
+  [[nodiscard]] const PopupSurfaceConfig& config() const noexcept { return m_config; }
   [[nodiscard]] xdg_surface* xdgSurface() const noexcept { return m_xdgSurface; }
   [[nodiscard]] std::int32_t configuredX() const noexcept { return m_configuredX; }
   [[nodiscard]] std::int32_t configuredY() const noexcept { return m_configuredY; }

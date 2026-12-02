@@ -38,8 +38,12 @@ namespace {
     // Reserve one shared column regardless of checked state, including across separators.
     const bool hasToggle = std::ranges::any_of(entries, [](const ContextMenuControlEntry& entry) {
       return !entry.separator
-          && (entry.checkmark || entry.radio || !entry.actionIconNames.empty() || !entry.actionGlyph.empty()
-              || !entry.gutterIconNames.empty() || !entry.gutterFallbackGlyph.empty());
+          && (entry.checkmark
+              || entry.radio
+              || !entry.actionIconNames.empty()
+              || !entry.actionGlyph.empty()
+              || !entry.gutterIconNames.empty()
+              || !entry.gutterFallbackGlyph.empty());
     });
     return (reserve || hasToggle) ? kToggleSlot * scale : 0.0F;
   }
@@ -78,16 +82,27 @@ namespace {
     return entry.toggleState == 1 ? "check" : "";
   }
 
+  bool flipPersistentCheckmarkRecursive(std::vector<ContextMenuControlEntry>& entries, std::int32_t id) {
+    for (auto& entry : entries) {
+      if (entry.id == id && entry.keepsMenuOpen()) {
+        entry.toggleState =
+            entry.checked() ? ContextMenuControlEntry::PersistentUnchecked : ContextMenuControlEntry::PersistentChecked;
+        return true;
+      }
+      if (!entry.submenuEntries.empty() && flipPersistentCheckmarkRecursive(entry.submenuEntries, id)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
 } // namespace
 
 ContextMenuControl::ContextMenuControl() : Node(NodeType::Base) {}
 
 void ContextMenuControl::flipPersistentCheckmark(std::int32_t id) {
-  const auto entry = std::ranges::find(m_entries, id, &ContextMenuControlEntry::id);
-  if (entry == m_entries.end() || !entry->keepsMenuOpen())
+  if (!flipPersistentCheckmarkRecursive(m_entries, id))
     return;
-  entry->toggleState =
-      entry->checked() ? ContextMenuControlEntry::PersistentUnchecked : ContextMenuControlEntry::PersistentChecked;
   applyHighlightVisuals();
 }
 
@@ -136,6 +151,29 @@ void ContextMenuControl::setSubmenuDirection(ContextSubmenuDirection direction) 
   // A submenu can be configured while a pointer press holds a row.
   // Update its chevrons in place so that release still reaches that row.
   applyHighlightVisuals();
+}
+
+void ContextMenuControl::setOpenSubmenuDirection(std::int32_t entryId, ContextSubmenuDirection direction) {
+  if (m_openSubmenuEntryId == entryId && m_openSubmenuDirection == direction)
+    return;
+  m_openSubmenuEntryId = entryId;
+  m_openSubmenuDirection = direction;
+  applyHighlightVisuals();
+}
+
+void ContextMenuControl::clearOpenSubmenuDirection() {
+  if (!m_openSubmenuEntryId.has_value() && m_openSubmenuDirection == ContextSubmenuDirection::Right)
+    return;
+  m_openSubmenuEntryId.reset();
+  m_openSubmenuDirection = ContextSubmenuDirection::Right;
+  applyHighlightVisuals();
+}
+
+ContextSubmenuDirection ContextMenuControl::chevronDirectionFor(const ContextMenuControlEntry& entry) const noexcept {
+  if (m_openSubmenuEntryId.has_value()) {
+    return entry.id == *m_openSubmenuEntryId ? m_openSubmenuDirection : ContextSubmenuDirection::Right;
+  }
+  return entry.splitSubmenu ? ContextSubmenuDirection::Right : m_submenuDirection;
 }
 
 void ContextMenuControl::setOnActivate(std::function<void(const ContextMenuControlEntry&)> onActivate) {
@@ -253,8 +291,8 @@ bool ContextMenuControl::moveHighlightByPage(int direction, std::size_t step) {
     nextIndex = direction > 0 ? interactive.front() : interactive.back();
   } else {
     const auto pos = static_cast<std::size_t>(it - interactive.begin());
-    const std::size_t nextPos =
-        direction > 0 ? std::min(interactive.size() - 1, pos + clampedStep) : (pos > clampedStep ? pos - clampedStep : 0);
+    const std::size_t nextPos = direction > 0 ? std::min(interactive.size() - 1, pos + clampedStep)
+                                              : (pos > clampedStep ? pos - clampedStep : 0);
     nextIndex = interactive[nextPos];
   }
   m_highlightedIndex = nextIndex;
@@ -591,8 +629,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         }
         if (actionIcon) {
           actionIcon->setPosition(
-              indent + (8.0F + kToggleSlot - kActionIconSize) * scale * 0.5F,
-              std::round((rowHeight - iconSize) * 0.5F)
+              indent + (8.0F + kToggleSlot - kActionIconSize) * scale * 0.5F, std::round((rowHeight - iconSize) * 0.5F)
           );
           row->addChild(std::move(actionIcon));
         }
@@ -642,9 +679,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       if (hasSubmenu) {
         auto chevron = ui::glyph({
             .out = &chevronPtr,
-            .glyph = entry.splitSubmenu || m_submenuDirection == ContextSubmenuDirection::Right
-                ? "chevron-right"
-                : "chevron-left",
+            .glyph = chevronDirectionFor(entry) == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left",
             .glyphSize = kMenuGlyphSize * scale,
             .color = entry.enabled ? enabledItemColor() : disabledItemColor(),
         });
@@ -694,8 +729,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
     };
     if (rowBgPtr != nullptr && labelPtr != nullptr) {
       visual.apply = [this, rowBgPtr, labelPtr, togglePtr, toggleMarkerPtr, chevronPtr, shortcutPtr, applicationIcon,
-                      interactive, separator, splitSubmenu = entry.splitSubmenu, header = entry.header,
-                      i](bool highlighted) {
+                      interactive, separator, header = entry.header, i](bool highlighted) {
         rowBgPtr->setFill(highlighted ? colorSpecFromRole(ColorRole::Hover) : clearColorSpec());
         if (separator || header) {
           labelPtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
@@ -716,9 +750,9 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
               colorSpecFromRole(m_entries[i].checked() ? ColorRole::Primary : ColorRole::OutlineVariant)
           );
         }
-        if (chevronPtr != nullptr) {
+        if (chevronPtr != nullptr && i < m_entries.size()) {
           (void)chevronPtr->setGlyph(
-              splitSubmenu || m_submenuDirection == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left"
+              chevronDirectionFor(m_entries[i]) == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left"
           );
           chevronPtr->setColor(
               highlighted ? colorSpecFromRole(ColorRole::OnHover)
@@ -732,7 +766,9 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         }
         if (applicationIcon != nullptr)
           applicationIcon->setColor(resolveColorSpec(
-              highlighted ? colorSpecFromRole(ColorRole::OnHover) : interactive ? enabledItemColor() : disabledItemColor()
+              highlighted       ? colorSpecFromRole(ColorRole::OnHover)
+                  : interactive ? enabledItemColor()
+                                : disabledItemColor()
           ));
       };
 
@@ -753,15 +789,17 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       if (entry.splitSubmenu) {
         const float arrowWidth = kSubmenuArrowWidth * scale;
         const float splitX = std::max(0.0F, rowWidth - arrowWidth);
-        row->addChild(ui::separator({
-            .orientation = SeparatorOrientation::VerticalRule,
-            .width = scale,
-            .height = rowHeight * 0.6F,
-            .configure = [=](Separator& divider) {
-              divider.setPosition(splitX, rowHeight * 0.2F);
-              divider.setColor(colorSpecFromRole(ColorRole::OutlineVariant));
-            },
-        }));
+        row->addChild(
+            ui::separator({
+                .orientation = SeparatorOrientation::VerticalRule,
+                .width = scale,
+                .height = rowHeight * 0.6F,
+                .configure = [=](Separator& divider) {
+                  divider.setPosition(splitX, rowHeight * 0.2F);
+                  divider.setColor(colorSpecFromRole(ColorRole::OutlineVariant));
+                },
+            })
+        );
         auto main = std::make_unique<InputArea>();
         auto arrow = std::make_unique<InputArea>();
         main->setFrameSize(splitX, rowHeight);

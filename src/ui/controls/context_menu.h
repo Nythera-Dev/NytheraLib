@@ -74,6 +74,8 @@ public:
   void setContentScale(float scale);
   void setReserveToggleSpace(bool reserve);
   void setSubmenuDirection(ContextSubmenuDirection direction);
+  void setOpenSubmenuDirection(std::int32_t entryId, ContextSubmenuDirection direction);
+  void clearOpenSubmenuDirection();
   void setOnActivate(std::function<void(const ContextMenuControlEntry&)> onActivate);
   void setOnSubmenuOpen(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> onSubmenuOpen);
   void setOnRowHover(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> onRowHover);
@@ -119,6 +121,7 @@ private:
   void activateEntry(const ContextMenuControlEntry& entry, float rowCenterY);
   void handleRowPointerHover(std::size_t index);
   void applyHighlightVisuals();
+  [[nodiscard]] ContextSubmenuDirection chevronDirectionFor(const ContextMenuControlEntry& entry) const noexcept;
   [[nodiscard]] std::size_t firstInteractiveIndex() const noexcept;
 
   std::vector<ContextMenuControlEntry> m_entries;
@@ -129,6 +132,8 @@ private:
   float m_menuWidth = 246.0F;
   float m_contentScale = 1.0F;
   ContextSubmenuDirection m_submenuDirection = ContextSubmenuDirection::Right;
+  std::optional<std::int32_t> m_openSubmenuEntryId;
+  ContextSubmenuDirection m_openSubmenuDirection = ContextSubmenuDirection::Right;
   bool m_needsRebuild = true;
   bool m_reserveToggleSpace = false;
   bool m_pointerHoverEnabled = true;

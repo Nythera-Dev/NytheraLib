@@ -114,7 +114,11 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   m_scrollState = {};
   m_scrollView = nullptr;
   m_menu = nullptr;
+  m_childEntryId = 0;
   m_submenuDirection = ContextSubmenuDirection::Right;
+  m_openedDirection = ContextSubmenuDirection::Right;
+  m_openSubmenuEntryId.reset();
+  m_openSubmenuDirection = ContextSubmenuDirection::Right;
   const auto initialRow = request.initialHighlight < request.entries.size() ? request.initialHighlight : 0;
   m_highlightedIndex = m_highlightOnOpen ? initialRow : ContextMenuControl::NoHighlight;
   m_highlightSource = m_highlightOnOpen ? HighlightSource::Initial : HighlightSource::None;
@@ -169,8 +173,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     self->m_surface->requestLayout();
   });
 
-  m_surface->setPrepareFrameCallback([self, entries = std::move(request.entries), requestedChrome, contentScale, initialRow,
-                                      fitAvailableHeight = request.fitAvailableHeight](bool /*needsUpdate*/, bool needsLayout) {
+  m_surface->setPrepareFrameCallback([self, entries = std::move(request.entries), requestedChrome, contentScale,
+                                      initialRow,
+                                      fitAvailableHeight =
+                                          request.fitAvailableHeight](bool /*needsUpdate*/, bool needsLayout) {
     if (self->m_surface == nullptr) {
       return;
     }
@@ -248,7 +254,11 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     ctrl->setPointerHoverEnabled(self->m_pointerHoverArmed);
     ctrl->setOnPointerHighlight([self](std::size_t idx) { self->handlePointerHighlight(idx); });
     ctrl->setHighlightedIndex(self->m_highlightedIndex);
-    ctrl->setSubmenuDirection(self->m_submenuDirection);
+    if (self->m_openSubmenuEntryId.has_value()) {
+      ctrl->setOpenSubmenuDirection(*self->m_openSubmenuEntryId, self->m_openSubmenuDirection);
+    } else {
+      ctrl->clearOpenSubmenuDirection();
+    }
     self->m_highlightedIndex = ctrl->highlightedIndex();
     if (self->m_highlightedIndex == ContextMenuControl::NoHighlight) {
       self->m_highlightSource = HighlightSource::None;
@@ -258,7 +268,18 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         self->m_surface->requestRedraw();
     });
     ctrl->setOnActivate([self](const ContextMenuControlEntry& e) { self->deferActivation(e); });
-    auto submenuHandler = [self, contentScale](const ContextMenuControlEntry& entry, float rowCenterY) {
+    auto clearOpenSubmenuVisuals = [self] {
+      self->m_childEntryId = 0;
+      self->m_openSubmenuEntryId.reset();
+      self->m_openSubmenuDirection = ContextSubmenuDirection::Right;
+      self->m_submenuDirection = ContextSubmenuDirection::Right;
+      if (self->m_menu != nullptr) {
+        self->m_menu->clearOpenSubmenuDirection();
+        self->requestVisualUpdate();
+      }
+    };
+    auto submenuHandler = [self, contentScale,
+                           clearOpenSubmenuVisuals](const ContextMenuControlEntry& entry, float rowCenterY) {
       if (self->m_surface == nullptr)
         return;
       if (entry.submenuEntries.empty() || !entry.enabled || entry.separator || entry.header) {
@@ -269,14 +290,24 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       if (self->m_child != nullptr && self->m_child->isOpen() && self->m_childEntryId == entry.id)
         return;
       if (self->m_child != nullptr) {
+        self->m_child->setOnDismissed({});
         self->m_child->close();
         self->m_child.reset();
+        clearOpenSubmenuVisuals();
       }
       self->m_child = std::make_unique<ContextMenuPopup>(self->m_wayland, self->m_renderContext);
       self->m_child->setShadowConfig(self->m_shadowConfig);
       self->m_child->setHazeProfile(self->m_hazeProfile);
       self->m_child->setHighlightOnOpen(self->m_keyboardOpeningSubmenu);
       self->m_childEntryId = entry.id;
+      ContextMenuPopup* childPtr = self->m_child.get();
+      self->m_child->setOnDismissed([self, alive = std::weak_ptr<bool>(self->m_alive), childPtr,
+                                     clearOpenSubmenuVisuals] {
+        const auto token = alive.lock();
+        if (token == nullptr || !*token || self->m_child.get() != childPtr)
+          return;
+        clearOpenSubmenuVisuals();
+      });
       self->m_child->setOnActivate([self](const ContextMenuControlEntry& leaf) {
         ContextMenuPopup* root = self;
         while (root->m_parentPopup != nullptr)
@@ -289,6 +320,9 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         if (callback)
           callback(leaf);
       });
+      const ContextSubmenuDirection preferredDirection = self->m_openedDirection == ContextSubmenuDirection::Left
+          ? ContextSubmenuDirection::Left
+          : ContextSubmenuDirection::Right;
       ContextMenuPopupRequest child{};
       child.entries = entry.submenuEntries;
       child.contentScale = contentScale;
@@ -311,38 +345,66 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
           .width = std::max(1, static_cast<std::int32_t>(std::lround(self->m_chrome.contentWidth))),
           .height = static_cast<std::int32_t>(std::lround(Style::controlHeightSm * contentScale)),
       };
-      child.placement = ContextMenuPopupPlacement{
-          .anchor = XDG_POSITIONER_ANCHOR_TOP_RIGHT,
-          .gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT,
-          // Keep the content edges adjacent; the linked xdg_popup grab remains
-          // continuous while the pointer crosses from this row into the child.
-          .offsetX = 0,
-          .chromeAttachment = {
-              .horizontal = popup_chrome::HorizontalAttachment::Left, .vertical = popup_chrome::VerticalAttachment::Top
-          },
-      };
+      if (preferredDirection == ContextSubmenuDirection::Right) {
+        child.placement = ContextMenuPopupPlacement{
+            .anchor = XDG_POSITIONER_ANCHOR_TOP_RIGHT,
+            .gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT,
+            .offsetX = 0,
+            .chromeAttachment = {
+                .horizontal = popup_chrome::HorizontalAttachment::Left,
+                .vertical = popup_chrome::VerticalAttachment::Top
+            },
+        };
+      } else {
+        child.placement = ContextMenuPopupPlacement{
+            .anchor = XDG_POSITIONER_ANCHOR_TOP_LEFT,
+            .gravity = XDG_POSITIONER_GRAVITY_BOTTOM_LEFT,
+            .offsetX = 0,
+            .chromeAttachment = {
+                .horizontal = popup_chrome::HorizontalAttachment::Right,
+                .vertical = popup_chrome::VerticalAttachment::Top,
+            },
+        };
+      }
       self->m_child->open(std::move(child));
+      if (!self->m_child->isOpen()) {
+        self->m_child.reset();
+        clearOpenSubmenuVisuals();
+        return;
+      }
       self->m_child->m_parentPopup = self;
       if (self->m_child->m_surface != nullptr) {
-        const float childCenter = static_cast<float>(self->m_child->m_surface->configuredX())
-            + static_cast<float>(self->m_child->m_surface->width()) * 0.5F;
-        self->m_submenuDirection = childCenter < self->m_chrome.contentX() + self->m_chrome.contentWidth * 0.5F
-            ? ContextSubmenuDirection::Left
-            : ContextSubmenuDirection::Right;
-        if (entry.attachSubmenuContent && self->m_submenuDirection == ContextSubmenuDirection::Left) {
-          // The original right-side placement subtracts the child's left shadow
-          // bleed. After a flip, add the right bleed instead so the card edges
-          // meet without leaving a shadow-sized gap.
-          const auto rightAttachmentOffset = popup_chrome::adjustedOffsetX(
-              0, self->m_child->m_chrome, popup_chrome::HorizontalAttachment::Right
-          );
+        const float childContentCenter = static_cast<float>(self->m_child->m_surface->configuredX())
+            + self->m_child->m_chrome.contentX()
+            + self->m_child->m_chrome.contentWidth * 0.5F;
+        const float parentContentCenter = self->m_chrome.contentX() + self->m_chrome.contentWidth * 0.5F;
+        const ContextSubmenuDirection actualDirection =
+            childContentCenter < parentContentCenter ? ContextSubmenuDirection::Left : ContextSubmenuDirection::Right;
+        if (actualDirection != preferredDirection) {
+          PopupSurfaceConfig updated = self->m_child->m_surface->config();
+          updated.constraintAdjustment &= ~static_cast<std::uint32_t>(XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X);
+          if (actualDirection == ContextSubmenuDirection::Left) {
+            updated.anchor = XDG_POSITIONER_ANCHOR_TOP_LEFT;
+            updated.gravity = XDG_POSITIONER_GRAVITY_BOTTOM_LEFT;
+            updated.offsetX =
+                popup_chrome::adjustedOffsetX(0, self->m_child->m_chrome, popup_chrome::HorizontalAttachment::Right);
+          } else {
+            updated.anchor = XDG_POSITIONER_ANCHOR_TOP_RIGHT;
+            updated.gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT;
+            updated.offsetX =
+                popup_chrome::adjustedOffsetX(0, self->m_child->m_chrome, popup_chrome::HorizontalAttachment::Left);
+          }
           const auto alive = self->m_alive;
-          (void)self->m_child->m_surface->repositionOffsetX(rightAttachmentOffset, true, true);
+          (void)self->m_child->m_surface->repositionAnchor(updated, true, true);
           if (!*alive)
             return;
         }
+        self->m_child->m_openedDirection = actualDirection;
+        self->m_submenuDirection = actualDirection;
+        self->m_openSubmenuEntryId = entry.id;
+        self->m_openSubmenuDirection = actualDirection;
         if (self->m_menu != nullptr) {
-          self->m_menu->setSubmenuDirection(self->m_submenuDirection);
+          self->m_menu->setOpenSubmenuDirection(entry.id, actualDirection);
           self->requestVisualUpdate();
         }
       }
@@ -410,9 +472,15 @@ void ContextMenuPopup::close() {
     m_wayland.stopKeyRepeat();
   }
   if (m_child != nullptr) {
+    m_child->setOnDismissed({});
     m_child->close();
     m_child.reset();
   }
+  m_childEntryId = 0;
+  m_submenuDirection = ContextSubmenuDirection::Right;
+  m_openedDirection = ContextSubmenuDirection::Right;
+  m_openSubmenuEntryId.reset();
+  m_openSubmenuDirection = ContextSubmenuDirection::Right;
   if (s_openMenu == this) {
     s_openMenu = m_parentPopup != nullptr && m_parentPopup->isOpen() ? m_parentPopup : nullptr;
   }
@@ -456,8 +524,11 @@ void ContextMenuPopup::deferActivation(ContextMenuControlEntry entry) {
     // now-topmost parent, and this menu cannot be destroyed while it still has a
     // child popup on top. Activating first violates the xdg_popup topmost rule.
     if (entry.keepsMenuOpen()) {
-      if (self->m_menu)
-        self->m_menu->flipPersistentCheckmark(entry.id);
+      for (auto* p = self; p != nullptr; p = p->m_parentPopup) {
+        if (p->m_menu != nullptr) {
+          p->m_menu->flipPersistentCheckmark(entry.id);
+        }
+      }
       self->requestVisualUpdate();
     } else {
       self->close();
@@ -686,7 +757,7 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
   if (mods == 0U && (moveLeft || moveRight)) {
     if (event.repeat)
       return;
-    if (moveRight == (m_submenuDirection == ContextSubmenuDirection::Right)) {
+    if (moveRight == (m_openedDirection == ContextSubmenuDirection::Right)) {
       markKeyboardNavigation();
       m_keyboardOpeningSubmenu = true;
       const bool opened = m_menu->openHighlightedSubmenu();
@@ -719,8 +790,9 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
       ensureRowVisible(m_highlightedIndex);
       requestVisualUpdate();
     }
-  } else if (KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)
-             || (KeySymbol::isSpace(sym) && mods == 0U)) {
+  } else if (
+      KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers) || (KeySymbol::isSpace(sym) && mods == 0U)
+  ) {
     if (!event.repeat) {
       markKeyboardNavigation();
       m_keyboardOpeningSubmenu = true;
@@ -756,8 +828,9 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
       ensureRowVisible(m_highlightedIndex);
       requestVisualUpdate();
     }
-  } else if ((modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0U && event.utf32 > 0x20U
-             && event.utf32 != 0x7FU) {
+  } else if (
+      (modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0U && event.utf32 > 0x20U && event.utf32 != 0x7FU
+  ) {
     const auto now = std::chrono::steady_clock::now();
     constexpr auto kTypeaheadTimeout = std::chrono::milliseconds(800);
     const std::string ch = StringUtils::utf32ToUtf8(event.utf32);

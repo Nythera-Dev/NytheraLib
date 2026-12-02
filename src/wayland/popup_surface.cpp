@@ -212,7 +212,7 @@ bool PopupSurface::resize(std::uint32_t width, std::uint32_t height, bool commit
   return true;
 }
 
-bool PopupSurface::repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit) {
+bool PopupSurface::repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit, bool waitForConfigure) {
   if (m_popup == nullptr) {
     return false;
   }
@@ -239,18 +239,6 @@ bool PopupSurface::repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool
     wl_surface_commit(m_surface);
     wl_display_flush(m_connection.display());
   }
-  return true;
-}
-
-bool PopupSurface::repositionOffsetX(std::int32_t offsetX, bool commit, bool waitForConfigure) {
-  if (m_popup == nullptr) {
-    return false;
-  }
-  PopupSurfaceConfig updated = m_config;
-  updated.offsetX = offsetX;
-  if (!repositionAnchor(updated, commit)) {
-    return false;
-  }
   if (!waitForConfigure) {
     return true;
   }
@@ -261,6 +249,15 @@ bool PopupSurface::repositionOffsetX(std::int32_t offsetX, bool commit, bool wai
   auto alive = m_alive;
   wl_display* const display = m_connection.display();
   return wl_display_roundtrip(display) >= 0 && *alive;
+}
+
+bool PopupSurface::repositionOffsetX(std::int32_t offsetX, bool commit, bool waitForConfigure) {
+  if (m_popup == nullptr) {
+    return false;
+  }
+  PopupSurfaceConfig updated = m_config;
+  updated.offsetX = offsetX;
+  return repositionAnchor(updated, commit, waitForConfigure);
 }
 
 void PopupSurface::handleXdgSurfaceConfigure(void* data, xdg_surface* surface, std::uint32_t serial) {
