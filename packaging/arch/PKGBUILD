@@ -1,7 +1,7 @@
 # Build from a NytheraLib checkout: cd packaging/arch && makepkg -s
 pkgname=nythera-lib
 pkgver=$(cat ../../VERSION)
-pkgrel=2
+pkgrel=1
 pkgdesc='Shared infrastructure for Nythera Shell and Files'
 arch=(x86_64 aarch64)
 url='https://github.com/Nythera-Dev/NytheraLib'

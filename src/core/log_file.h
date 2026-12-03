@@ -13,6 +13,7 @@ struct LogFileOptions {
 };
 
 void initLogFile(LogFileOptions options);
+void initLogFile(LogFileOptions options, std::filesystem::path directory);
 void setDiskLogLevel(LogLevel level);
 void flushLogFile();
 void installCrashDiagnostics();

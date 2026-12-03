@@ -550,7 +550,9 @@ void initLogFile() {
   initSizeLogUnlocked(fs::path(dir) / "nythera.log");
 }
 
-void initLogFile(LogFileOptions options) {
+void initLogFile(LogFileOptions options) { initLogFile(options, {}); }
+
+void initLogFile(LogFileOptions options, fs::path directory) {
   const auto validComponent = [](std::string_view value) {
     return !value.empty() && value != "." && value != ".." && !value.contains('/') && !value.contains('\0');
   };
@@ -564,7 +566,8 @@ void initLogFile(LogFileOptions options) {
   else
     return;
 
-  const auto directory = state / "nythera" / options.application;
+  if (directory.empty())
+    directory = state / "nythera" / options.application;
   std::error_code ec;
   fs::create_directories(directory, ec);
   if (ec)

@@ -189,6 +189,9 @@ namespace {
       const ScopedEnvVar unset("XDG_STATE_HOME", nullptr);
       initLogFile(kShellLog);
       TEST_CHECK(currentLogFilePath() == env.home() / ".local/state/nythera/nythera-shell/nythera.log");
+      const auto customDirectory = env.state() / "nythera/files/logs";
+      initLogFile(kFilesLog, customDirectory);
+      TEST_CHECK(currentLogFilePath() == datedLog(customDirectory, localDay()));
     }
   }
 
