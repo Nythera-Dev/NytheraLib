@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Reuse the validated package from a trusted push to Lib's workflow."""
+
+import argparse
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+import zipfile
+
+LIB = "Nythera-Dev/NytheraLib"
+CONSUMERS = ("Nythera-Dev/Nythera-Files", "Nythera-Dev/Nythera-Shell")
+API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+
+
+def request(repo, path, authenticated=True):
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    req = Request(f"{API}/repos/{repo}{path}", headers=headers)
+    if authenticated and (token := os.environ.get("GH_TOKEN")):
+        # Do not forward the token to the signed artifact storage URL.
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        return urlopen(req, timeout=30)
+    except HTTPError as error:
+        if error.code in (401, 403, 404) and req.has_header("Authorization"):
+            return request(repo, path, authenticated=False)
+        raise
+
+
+def query(repo, path):
+    with request(repo, path) as response:
+        return json.load(response)
+
+
+def download(repo, artifact, key, destination):
+    if artifact["expired"] or artifact["name"] != key:
+        return False
+    try:
+        with request(repo, f"/actions/artifacts/{artifact['id']}/zip") as response:
+            archive = response.read()
+    except HTTPError as error:
+        if error.code in (401, 403, 404, 410):
+            print("Artifact unavailable. Check retention and cross-repository Actions read access.")
+            return False
+        raise
+    digest = artifact.get("digest")
+    if digest and digest != f"sha256:{hashlib.sha256(archive).hexdigest()}":
+        raise ValueError("Lib artifact checksum differs from GitHub's recorded digest")
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        metadata = {"metadata/lib/.SRCINFO", "metadata/lib/PKGBUILD"}
+        names = set(bundle.namelist())
+        packages = names - metadata
+        if len(packages) != 1 or not metadata <= names or len(bundle.namelist()) != len(names):
+            raise ValueError("Unexpected Lib artifact contents")
+        package, = packages
+        if Path(package).name != package or not package.startswith("nythera-lib-git-") or not package.endswith(".pkg.tar.zst"):
+            raise ValueError("Unexpected Lib package name")
+        for name in names:
+            output = destination / name
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_bytes(bundle.read(name))
+    print(f"Reused {key} from {repo}")
+    return True
+
+
+def reuse_consumer_build(key, destination):
+    # Allow subsequent runs to reuse a fallback build, including older published
+    # Lib revisions that predate the producer workflow. PR artifacts stay local.
+    for repo in CONSUMERS:
+        results = query(repo, f"/actions/artifacts?name={key}&per_page=100")["artifacts"]
+        for artifact in results:
+            origin = artifact.get("workflow_run")
+            if artifact["expired"] or not origin or origin["head_repository_id"] != origin["repository_id"]:
+                continue
+            run_id = origin["id"]
+            run = query(repo, f"/actions/runs/{run_id}")
+            if (run["event"] != "push" or run["head_branch"] not in ("dev", "testing")
+                    or run["path"] not in (".github/workflows/aur.yml", ".github/workflows/ci.yml")):
+                continue
+            jobs = query(repo, f"/actions/runs/{run_id}/jobs?per_page=100")["jobs"]
+            if any(job["name"].endswith(" / Acquire NytheraLib") and job["conclusion"] == "success"
+                   for job in jobs) and download(repo, artifact, key, destination):
+                return
+
+
+def reuse(revision, key, destination, dev_only=False):
+    try:
+        runs = query(LIB, f"/actions/workflows/aur.yml/runs?head_sha={revision}&event=push&per_page=100")
+    except HTTPError as error:
+        if error.code != 404:
+            raise
+        runs = {"workflow_runs": []}
+    branches = ("dev",) if dev_only else ("dev", "testing")
+    eligible = [run for run in runs["workflow_runs"] if run["head_branch"] in branches]
+    job_name = f"Build NytheraLib ({key.rsplit('-', 1)[-1]})"
+    while eligible:
+        pending = False
+        failed = False
+        for run in eligible:
+            run_id = run["id"]
+            jobs = query(LIB, f"/actions/runs/{run_id}/jobs?per_page=100")["jobs"]
+            builds = [job for job in jobs if job["name"].startswith("Build NytheraLib (")]
+            if not builds:
+                pending |= query(LIB, f"/actions/runs/{run_id}")["status"] != "completed"
+                continue
+            build = next((job for job in builds if job["name"] == job_name), None)
+            if build is None:
+                continue
+            if build["status"] != "completed":
+                pending = True
+                continue
+            if build["conclusion"] != "success":
+                failed |= build["conclusion"] in ("failure", "timed_out", "action_required")
+                continue
+
+            artifacts = query(LIB, f"/actions/runs/{run_id}/artifacts?name={key}")["artifacts"]
+            if any(download(LIB, artifact, key, destination) for artifact in artifacts):
+                return
+        if not pending:
+            if failed:
+                raise SystemExit("Required NytheraLib validation failed. Fix or re-run the Lib build first.")
+            break
+        print(f"Waiting for the NytheraLib package job for {revision}", flush=True)
+        time.sleep(20)
+    reuse_consumer_build(key, destination)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("revision")
+    parser.add_argument("key")
+    parser.add_argument("destination", type=Path)
+    parser.add_argument("--dev-only", action="store_true")
+    args = parser.parse_args()
+    reuse(args.revision, args.key, args.destination, args.dev_only)

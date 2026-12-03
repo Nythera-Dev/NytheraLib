@@ -1,0 +1,169 @@
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import plan
+import reuse
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        fixture = tempfile.TemporaryDirectory()
+        self.addCleanup(fixture.cleanup)
+        self.source = Path(fixture.name)
+        self.aur = self.source / "packaging/aur"
+        self.aur.mkdir(parents=True)
+        self.output = self.source / "output"
+        (self.source / "VERSION").write_text("0.2.0\n")
+
+    def resolve(self, project, release, library_ref=""):
+        snapshots = {
+            "lib": {"revision": "a" * 40},
+            "files": {"revision": "b" * 40},
+            "shell": {"revision": "c" * 40},
+        }
+
+        def git(*args):
+            if args[0] == "-C":
+                return "d" * 40
+            return f"{'e' * 40}\trefs/heads/dev"
+
+        with (
+            patch.dict(os.environ, {"GITHUB_OUTPUT": str(self.output)}),
+            patch.object(plan, "git", side_effect=git),
+            patch.object(plan, "published", side_effect=lambda key, _: snapshots[key]) as read,
+        ):
+            plan.plan(project, self.source, self.source, release, library_ref)
+        result = dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+        return result, read
+
+    def test_development_build_only_validates_triggering_consumer(self):
+        result, read = self.resolve("files", False)
+        read.assert_not_called()
+        self.assertEqual(result["lib"], "e" * 40)
+        self.assertEqual([job["project"] for job in json.loads(result["matrix"])["include"]], ["files"])
+
+    def test_consumer_release_uses_the_published_lib_and_tracks_minimum_revision(self):
+        (self.aur / "lib-revision").write_text("f" * 40)
+        result, _ = self.resolve("shell", True, "dev")
+        self.assertEqual(result["lib"], "a" * 40)
+        self.assertEqual(result["required"], "f" * 40)
+        self.assertEqual(set(json.loads(result["aur"])), {"lib", "shell"})
+
+    def test_lib_publication_uses_only_the_explicit_coordinated_successor(self):
+        (self.aur / "coordination.json").write_text(json.dumps({
+            "version": "0.2.0",
+            "consumers": {"files": "f" * 40},
+        }))
+        result, _ = self.resolve("lib", True)
+        matrix = {job["project"]: job for job in json.loads(result["matrix"])["include"]}
+        self.assertEqual(matrix["files"]["sha"], "f" * 40)
+        self.assertEqual(matrix["files"]["published"], "b" * 40)
+        self.assertEqual(matrix["shell"]["sha"], "c" * 40)
+
+
+class PromotionTests(unittest.TestCase):
+    def test_first_coordinated_publication_accepts_validated_revision(self):
+        with patch.object(plan, "git", return_value="a" * 40):
+            plan.verify_promotion("source", "a" * 40, "")
+
+    def test_first_coordinated_publication_rejects_unvalidated_successor(self):
+        result = subprocess.CompletedProcess([], 1)
+        with (patch.object(plan, "git", return_value="b" * 40),
+              patch.object(plan.subprocess, "run", return_value=result),
+              self.assertRaisesRegex(SystemExit, "Publish the validated consumer commit")):
+            plan.verify_promotion("source", "a" * 40, "c" * 40)
+
+    def test_later_publication_can_follow_validated_revision(self):
+        result = subprocess.CompletedProcess([], 0)
+        with (patch.object(plan, "git", return_value="b" * 40),
+              patch.object(plan.subprocess, "run", return_value=result) as ancestry):
+            plan.verify_promotion("source", "a" * 40, "c" * 40)
+        self.assertEqual(ancestry.call_args.args[0][-2:], ["a" * 40, "c" * 40])
+
+
+class ReuseTests(unittest.TestCase):
+    def test_download_keeps_the_package_and_hidden_publication_metadata(self):
+        data = io.BytesIO()
+        files = {
+            "nythera-lib-git-0.1.0.r1.gaaaaaaaaaaaa-1-x86_64.pkg.tar.zst": b"package",
+            "metadata/lib/PKGBUILD": b"recipe",
+            "metadata/lib/.SRCINFO": b"metadata",
+        }
+        with zipfile.ZipFile(data, "w") as archive:
+            for name, contents in files.items():
+                archive.writestr(name, contents)
+        artifact = {"id": 1, "name": "lib-artifact", "expired": False,
+                    "digest": f"sha256:{hashlib.sha256(data.getvalue()).hexdigest()}"}
+        data.seek(0)
+        with tempfile.TemporaryDirectory() as destination, patch.object(reuse, "request", return_value=data):
+            self.assertTrue(reuse.download(reuse.LIB, artifact, "lib-artifact", Path(destination)))
+            for name, contents in files.items():
+                self.assertEqual(Path(destination, name).read_bytes(), contents)
+
+    def simulate(self, jobs, artifacts=()):
+        def query(repo, path):
+            if "workflows" in path:
+                return {"workflow_runs": [{"id": 1, "head_branch": "dev"}]}
+            if "jobs" in path:
+                return {"jobs": [next(jobs)]}
+            if "artifacts" in path:
+                return {"artifacts": artifacts}
+            return {"status": "completed"}
+
+        return (
+            patch.object(reuse, "query", side_effect=query),
+            patch.object(reuse, "download", return_value=bool(artifacts)),
+            patch.object(reuse, "reuse_consumer_build"),
+            patch.object(reuse.time, "sleep"),
+        )
+
+    def test_waits_for_pending_lib_job_then_reuses_artifact(self):
+        running = {"name": "Build NytheraLib (artifact)", "status": "in_progress"}
+        success = {"name": "Build NytheraLib (artifact)", "status": "completed", "conclusion": "success"}
+        api, fetch, fallback, sleep = self.simulate(iter([running, success]), [{"id": 2}])
+        with api, fetch as download, fallback as search, sleep as wait, patch("sys.stdout", io.StringIO()):
+            reuse.reuse("a" * 40, "lib-artifact", Path("."))
+        wait.assert_called_once()
+        download.assert_called_once()
+        search.assert_not_called()
+
+    def test_failed_required_library_does_not_fall_back(self):
+        failed = {"name": "Build NytheraLib (artifact)", "status": "completed", "conclusion": "failure"}
+        api, fetch, fallback, sleep = self.simulate(iter([failed]))
+        with api, fetch, fallback as search, sleep, self.assertRaises(SystemExit):
+            reuse.reuse("a" * 40, "lib-artifact", Path("."))
+        search.assert_not_called()
+
+    def test_testing_producer_only_waits_for_dev(self):
+        runs = {"workflow_runs": [{"id": 1, "head_branch": "testing"}]}
+        with (patch.object(reuse, "query", return_value=runs) as api,
+              patch.object(reuse, "reuse_consumer_build") as search):
+            reuse.reuse("a" * 40, "lib-artifact", Path("."), dev_only=True)
+        api.assert_called_once()
+        search.assert_called_once()
+
+    def test_incompatible_lib_build_failure_allows_fallback(self):
+        failed = {"name": "Build NytheraLib (old-toolchain)", "status": "completed", "conclusion": "failure"}
+        api, fetch, fallback, sleep = self.simulate(iter([failed]))
+        with api, fetch, fallback as search, sleep:
+            reuse.reuse("a" * 40, "lib-artifact", Path("."))
+        search.assert_called_once()
+
+    def test_missing_artifact_searches_validated_fallback_builds(self):
+        success = {"name": "Build NytheraLib (artifact)", "status": "completed", "conclusion": "success"}
+        api, fetch, fallback, sleep = self.simulate(iter([success]))
+        with api, fetch, fallback as search, sleep:
+            reuse.reuse("a" * 40, "lib-artifact", Path("."))
+        search.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

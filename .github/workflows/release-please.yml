@@ -1,0 +1,52 @@
+name: Version PRs
+
+on:
+  push:
+    branches: [dev]
+  workflow_call:
+    secrets:
+      RELEASE_PLEASE_TOKEN:
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: version-pr-dev
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out development history
+        uses: actions/checkout@v6
+        with:
+          ref: dev
+          fetch-depth: 0
+          persist-credentials: false
+          path: source
+      - name: Check out the shared version script
+        uses: actions/checkout@v6
+        with:
+          repository: Nythera-Dev/NytheraLib
+          ref: dev
+          persist-credentials: false
+          path: pipeline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Release Please
+        run: npm install --prefix "$RUNNER_TEMP/version-tool" --ignore-scripts --no-audit --no-fund release-please@17.6.0
+      - name: Test version checkpoint and PR handling
+        env:
+          NODE_PATH: ${{ runner.temp }}/version-tool/node_modules
+        run: node --test pipeline/.github/scripts/version-pr.test.cjs
+      - name: Open or update the development version PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          NODE_PATH: ${{ runner.temp }}/version-tool/node_modules
+        run: node pipeline/.github/scripts/version-pr.cjs source

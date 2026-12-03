@@ -1,6 +1,6 @@
 # Nythera AUR testing packages
 
-`nythera-lib-git` and `nythera-files-git` build from their respective GitHub `testing` branches. The recipes are adapted from the checkout builds under `packaging/arch`. The AUR packages target x86_64 Arch Linux and CachyOS.
+The AUR packages `nythera-lib-git`, `nythera-files-git` and `nythera-git` use approved snapshots from their GitHub `testing` branches. Published recipes track `#branch=testing` so Yay and Paru can continue checking for development updates. The recipes are adapted from the checkout builds under `packaging/arch` and target x86_64 Arch Linux and CachyOS.
 
 ## Install, update and remove
 
@@ -17,60 +17,46 @@ Files includes its own artwork, desktop entry, archive backend, image preview su
 
 Remove Files with `sudo pacman -Rns nythera-files-git`. To remove both packages together, run `sudo pacman -Rns nythera-files-git nythera-lib-git`. Keep the library installed while any other packaged consumer requires it.
 
-## One-time maintainer setup
+## Maintainer setup
 
-These steps require the maintainer's AUR and GitHub accounts.
+Roll out the validation workflows and recipes on `dev` in all three repositories after authorisation. The application `main` branches stay untouched. Deploy the shared Lib workflow on `testing` before testing callers use its new inputs. Each push to `testing` already has publication consequences under the workflow on that branch. Stage and authorise those promotions separately.
 
-1. Create or sign in to an [AUR account][aur-account]. Create a dedicated, passphrase-free SSH key for the unattended runner and add its **public** key in the AUR account settings.
+For cross-repository downloads, create a fine-grained GitHub token owned by `Nythera-Dev`. Select NytheraLib, Nythera Files and Nythera Shell under repository access, grant repository **Actions: Read-only**, and complete any organisation approval. In each repository that needs cross-repository downloads, go to **Settings → Secrets and variables → Actions → New repository secret** and save it as `NYTHERA_ARTIFACT_TOKEN`. Files and Shell need the secret to download Lib's artefacts. Lib can use it to download a fallback artefact from either consumer. A run can build the exact Lib source itself if a suitable artefact is unavailable.
 
-   ```sh
-   ssh-keygen -t ed25519 -N '' -C nythera-aur-ci -f ~/.ssh/nythera-aur
-   ssh-keyscan -t ed25519 aur.archlinux.org > ~/.ssh/nythera-aur-known-hosts
-   ssh-keygen -lf ~/.ssh/nythera-aur-known-hosts
-   ```
+Enable release PR creation in each repository. If the repository's default Actions token suppresses CI on created PRs, set `RELEASE_PLEASE_TOKEN` to an authorised fine-grained token with Contents and Pull requests write access. Review the required Shell check names when switching to the shared Arch workflow.
 
-   Compare the fingerprint with the Ed25519 fingerprint on the [AUR homepage][aur] before trusting or uploading the host key file.
+For Shell AUR publishing, confirm ownership and availability of `nythera-git`. Give the AUR automation account write access or use it to register the new package on its first approved publication. Add its dedicated SSH public key to the AUR account and store the corresponding private key in the Shell repository's `AUR_SSH_PRIVATE_KEY` Actions secret. Verify the AUR host-key fingerprint against the official AUR homepage before storing the known-hosts entry in `AUR_SSH_KNOWN_HOSTS`. The first approved Shell `testing` push can submit the validated recipe to the AUR. See the [AUR submission guidelines][aur-submission].
 
-2. After approving the initial snapshots, merge the reviewed `dev` into the local `testing` in both repositories and push each `testing` ref to GitHub. If setting up from a clone without a local `testing`, create it from the approved `dev` first. Once both remote branches exist, inspect the **Build and install both packages on Arch Linux** step in Actions before registering the packages. Initial runs can fail if the counterpart branch is still missing or publishing is attempted before AUR registration and secret setup.
+## Build validation
 
-3. Recheck name availability in the AUR. For each package, register it by cloning its empty AUR Git repository over SSH, copying the matching `PKGBUILD` and `.SRCINFO` from the approved `testing` checkout, committing both files and pushing to AUR `master`. Register NytheraLib first. The initial push claims the package name. See the [AUR submission guidelines][aur-submission].
+Pull requests targeting `dev` and pushes to `dev` run development validation. Files and Shell use the shared Lib workflow at `@dev`. Their AUR callers use `@testing` on `testing` pushes. Consumer development builds use Lib's `dev` by default. Set the optional `NYTHERA_LIB_REF` repository variable to a branch, tag or commit SHA when validating coordinated changes. Testing validation and publication use the published baseline regardless of this variable.
 
-   Example for NytheraLib, from its approved checkout:
+Lib builds once and validates Files and Shell in parallel. Consumer-only runs look for the exact Lib package and build the triggering consumer. The artefact key covers the Lib Git SHA, Arch container digest, weekly Arch package snapshot, architecture and validation scripts. The workflow waits for a matching Lib package job. Failed Lib validation blocks the dependent workflow. Missing, expired or inaccessible artefacts fall back to a fresh build of the same source. A trusted consumer push can supply a previously validated fallback package. A Lib `testing` push can reuse the same snapshot built on `dev`.
 
-   ```sh
-   env GIT_SSH_COMMAND="ssh -i $HOME/.ssh/nythera-aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/nythera-aur-known-hosts" git -c init.defaultBranch=master clone ssh://aur@aur.archlinux.org/nythera-lib-git.git
-   cp packaging/aur/PKGBUILD packaging/aur/.SRCINFO nythera-lib-git/
-   git -C nythera-lib-git add -- PKGBUILD .SRCINFO
-   git -C nythera-lib-git commit -m 'Register nythera-lib-git'
-   env GIT_SSH_COMMAND="ssh -i $HOME/.ssh/nythera-aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/nythera-aur-known-hosts" git -C nythera-lib-git push origin master
-   ```
+Shell development CI uses the shared Arch Lib package for the debug build, tests and clang-tidy. Formatting and the Fedora 44 build remain in Shell CI. Fedora builds its own Lib with the Fedora toolchain. Lib compatibility runs and Shell `testing` build and install the Shell Arch package.
 
-   Repeat from the Files checkout with `nythera-files-git` in place of `nythera-lib-git`.
+### Hosted verification before publication
 
-4. In **Settings → Secrets and variables → Actions** in both GitHub repositories, set `AUR_SSH_PRIVATE_KEY` to the full contents of `~/.ssh/nythera-aur` and `AUR_SSH_KNOWN_HOSTS` to the verified contents of `~/.ssh/nythera-aur-known-hosts`. The AUR account for that key must have write access to both packages. Re-run the latest `testing` workflows if necessary to verify the setup. With identical recipes, publication reports that the metadata is already current.
+1. After the validation workflows are deployed to `dev`, use an approved Lib `dev` push to produce the shared package. The reuse search selects eligible push runs. Record the successful producer job's head SHA and full artefact name.
+2. Set `NYTHERA_LIB_REF` in Files and Shell to that same Lib SHA or verify Lib's `dev` still points to it. Run CI through a PR targeting `dev` from a branch in the same repository so the Actions token is available. An approved consumer `dev` push also runs CI. Use the same Arch image digest, archive week and validator revision as the producer.
+3. In each consumer's **Acquire NytheraLib** log, verify the `Reused … from Nythera-Dev/NytheraLib` line with the exact artefact name from step 1. Ensure **Build and validate Lib if needed** did not compile a fallback. In Shell CI, also verify **Build (Fedora 44)**. These events do not invoke the AUR publish job. Leave `testing` unchanged throughout these checks.
 
-## Ongoing distribution and rebuilds
+## Versioning and publication
 
-Develop on `dev`. Merge approved commits into `testing` manually. Keep `testing` history moving forward so the Git revision count in the package version stays monotonic. Reserve `main` for future stable releases.
+Release Please proposes independent `VERSION` updates on `dev`. Use Conventional Commit messages on `dev` or for squash merges. A `fix:` increments the patch, a `feat:` increments the minor, and a breaking change increments the minor while the version is below 1.0. Documentation alone leaves the version unchanged. The merged version change establishes the next calculation's checkpoint. The automation opens and updates version PRs. Shell retains its separate tag-triggered archive workflow, which needs a separately authorised tag.
 
-A push to either `testing` branch builds that snapshot against the other repository's current `testing` in a disposable Arch container. The job installs the library package before building Files, then installs Files and checks its linkage, assets and Polkit installation. During validation, `makepkg` runs the recipe's `pkgver()` against the full testing history, resets `pkgrel` to 1 when that version changes, and regenerates `.SRCINFO`. Only after validation succeeds does the publishing job compare and publish this metadata to AUR `master`; repeat runs with the same snapshot produce no extra AUR commit. Normal `yay -Syu` and `paru -Syu` checks can then see the advertised version. For packaging changes, edit the recipe in `packaging/aur`; manual `pkgrel` bumps are needed when a packaging-only change requires a rebuild.
+Keep the manifest aligned with each project's `VERSION` on `dev`, and keep the bootstrap SHA in its first-parent development history. At the initial rollout the intended Lib `dev` seed is `0.1.1` with the Files #30 work. The deployed Lib and existing AUR snapshot are still `0.1.0`. Include the approved Lib version change when enabling the `0.1.1` seed. The Files and Shell semantic seeds are `0.1.0`. Release Please leaves Files' AI patch notes and scheduled recovery to the existing AUR workflows.
 
-- For a binary-compatible library change, promote NytheraLib normally. Users rebuild the library through their helper's development package updates.
-- For changes that require recompiling Files, prevalidate the two proposed snapshots together. Publish compatible library extensions first when possible, then promote Files. Include a `pkgrel` bump in the Files snapshot if its source has no changes or the unchanged SONAME would otherwise leave users on an old build. Users should rebuild NytheraLib first and then Files. If a helper misses the Files rebuild, explicitly target Files for a fresh build using `yay -S --rebuild nythera-files-git` or `paru -S --rebuild nythera-files-git`.
-- For a breaking ABI change, bump NytheraLib's Meson `soversion` and update the package/Meson version constraints if needed. Arch's versioned shared-library dependency stops pacman from replacing the old SONAME while an installed Files package still needs it. If the helper cannot stage the pair, build the library first, build Files in an isolated Arch build environment with the new library package installed, then install both resulting package files together with `sudo pacman -U path/to/nythera-lib-git-….pkg.tar.zst path/to/nythera-files-git-….pkg.tar.zst`. Include any other affected consumers in the transition.
+Promote approved snapshots from `dev` to `testing` manually. A `testing` push can publish only its own validated recipe and `.SRCINFO` after package, install and linkage checks pass. The validator redirects the recipe's Git URL to a local `testing` branch at the exact candidate SHA. `makepkg` calculates the existing `VERSION.r<count>.g<hash>` version, resets `pkgrel` to 1 when that version changes and retains it for the same version. The publication job rechecks the `testing` SHA and captured AUR baseline before updating changed metadata.
 
-The two `testing` branches update independently. Git-based packages see their branch as soon as a push lands, and Actions validates afterward. Plan cross-repository changes so intermediate snapshots remain compatible where possible. A successful build checks the submitted pair and linkage. It cannot detect every ABI break under an unchanged SONAME or rebuild already installed packages.
+The published recipe continues to follow `testing`. AUR helpers may see a newly pushed branch commit before the AUR metadata has been updated. Promote only approved snapshots and wait for each publication to complete. A consumer publication validates against the exact Lib revision advertised by the AUR and stops if Lib's `testing` head and published metadata disagree. Re-run it after the Lib metadata is published. An independent Lib publication rebuilds the published consumer sources. For a consumer that has yet to publish, it validates its `dev` snapshot.
 
-## Diagnose failed Actions runs
+## Coordinated releases
 
-- **Checkout:** Confirm both public GitHub `testing` branches exist and contain their recipes. Files calls the reusable workflow from NytheraLib's `testing` branch.
-- **Metadata:** Regenerate `.SRCINFO` with `makepkg --printsrcinfo` after editing a recipe. The build log shows any difference.
-- **Package build or install:** Check the first failed command. A dependency or link error can come from incompatible `testing` snapshots. Correct the affected code or packaging on `dev`, validate it, then merge the fix into `testing`.
-- **Publishing:** Confirm the packages have been registered on AUR `master`, the key's account can write to them, and both secrets are set. For a host-key failure, verify the new fingerprint against the AUR homepage before replacing the known-hosts secret. After fixing transient or credential errors, re-run the latest workflow. Superseded runs skip publishing.
-
-[aur]: https://aur.archlinux.org/
-
-[aur-account]: https://aur.archlinux.org/register
+1. Review compatibility with installed binaries as well as source. Rebuilding consumers does not establish ABI compatibility for old installations. Bump Lib's SONAME when the ABI changes and plan a paired upgrade of affected installed packages. A Lib move to `0.2.0` also crosses the current `<0.2.0` bounds. Update the affected Meson, Arch and AUR constraints together. Files #30's `>=0.1.1` requirement already means that release must follow Lib `0.1.1` or a compatible later Lib.
+2. When a release needs coordinated successors, add `packaging/aur/coordination.json` to the Lib candidate. Specify Lib's candidate `version` and provide the full SHA of each reviewed Files or Shell successor under `consumers` using `files` and `shell` as keys. A successor must descend from that consumer's published revision. Leave unrelated consumers off the list.
+3. When a consumer needs a particular Lib change, put the minimum required full Lib commit SHA in its `packaging/aur/lib-revision`. The workflow checks the published Lib's history. Keep the package version and SONAME constraints accurate for users and pacman as well.
+4. Prevalidate the whole transition. Promote Lib first and wait for successful AUR publication before touching affected consumers' `testing` branches. Promote the exact consumer SHAs validated with Lib. The consumer's first publication while the plan applies checks for that exact SHA. Once AUR records that SHA or its descendant, later publications can proceed normally. Keep the plan in the Lib snapshot until the affected consumers are published. If a candidate needs correction, revalidate the new successor before promotion. The separate repositories do not have a shared publication transaction, so sequence the promotions and wait for the AUR baseline to settle.
 
 [aur-submission]: https://wiki.archlinux.org/title/AUR_submission_guidelines
 

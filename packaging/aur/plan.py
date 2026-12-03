@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Resolve exact revisions and capture the AUR state a publication depends on."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from urllib.request import urlopen
+
+REPOSITORIES = {
+    "lib": "Nythera-Dev/NytheraLib",
+    "files": "Nythera-Dev/Nythera-Files",
+    "shell": "Nythera-Dev/Nythera-Shell",
+}
+PACKAGES = {"lib": "nythera-lib-git", "files": "nythera-files-git", "shell": "nythera-git"}
+SHA = r"[0-9a-f]{40}"
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+
+def recipe_hash(path):
+    recipe = re.sub(r"^pkg(?:ver|rel)=.*$", "", Path(path).read_text(), flags=re.M)
+    return hashlib.sha256(recipe.encode()).hexdigest()
+
+
+def published(project, target):
+    with tempfile.TemporaryDirectory() as checkout:
+        url = f"https://aur.archlinux.org/{PACKAGES[project]}.git"
+        git("clone", "--quiet", "--depth=1", url, checkout)
+        metadata = Path(checkout, ".SRCINFO")
+        if not metadata.exists():
+            if project == "shell" and not git("-C", checkout, "rev-list", "--all"):
+                return None
+            raise ValueError(f"{PACKAGES[project]} has no published .SRCINFO")
+        info = metadata.read_text()
+        version_field = re.search(r"^\s*pkgver = ((?:\d+\.){2}\d+\.r\d+\.g([0-9a-f]{12}))$", info, re.M)
+        origin = f"https://github.com/{REPOSITORIES[project]}.git"
+        source = re.search(rf"^\s*source = .*::git\+{re.escape(origin)}#branch=testing$", info, re.M)
+        if not version_field or not source:
+            raise ValueError(f"Unexpected published metadata for {PACKAGES[project]}")
+        version, suffix = version_field.groups()
+        revision = git("ls-remote", "--exit-code", origin, "refs/heads/testing").split()[0]
+        if not revision.startswith(suffix):
+            if project != target:
+                raise ValueError(f"{PACKAGES[project]} testing HEAD differs from its AUR metadata; wait for its publication")
+            # The triggering branch may already point at the new candidate.
+            with urlopen(f"https://api.github.com/repos/{REPOSITORIES[project]}/commits/{suffix}",
+                         timeout=30) as response:
+                revision = json.load(response)["sha"]
+        if not revision.startswith(suffix):
+            raise ValueError(f"Published {PACKAGES[project]} source disagrees with pkgver")
+        return {"revision": revision, "version": version, "aur": git("-C", checkout, "rev-parse", "HEAD"),
+                "recipe": recipe_hash(Path(checkout, "PKGBUILD"))}
+
+
+def coordinated_consumers(source):
+    config_path = Path(source, "packaging/aur/coordination.json")
+    if not config_path.is_file():
+        return {}
+    config = json.loads(config_path.read_text())
+    if config["version"] != Path(source, "VERSION").read_text().strip():
+        return {}
+    consumers = config["consumers"]
+    if not consumers or any(key not in ("files", "shell") or not re.fullmatch(SHA, value)
+                            for key, value in consumers.items()):
+        raise ValueError("coordination.json requires full Files/Shell commit SHAs")
+    return consumers
+
+
+def verify_promotion(source, expected, published_revision):
+    if git("-C", source, "rev-parse", "HEAD") == expected:
+        return
+    if published_revision:
+        result = subprocess.run(
+            ["git", "-C", source, "merge-base", "--is-ancestor", expected, published_revision],
+            check=False,
+        )
+        if result.returncode == 0:
+            return
+        if result.returncode != 1:
+            result.check_returncode()
+    sys.exit(f"Publish the validated consumer commit {expected} before publishing successors")
+
+
+def plan(project, source, settings, release, library_ref):
+    refs = {project: git("-C", source, "rev-parse", "HEAD")}
+    tracked = REPOSITORIES if project == "lib" else (project, "lib")
+    state = {key: published(key, project) for key in tracked} if release else {}
+    required = ""
+    if project == "lib":
+        overrides = coordinated_consumers(source)
+        for key in ("files", "shell"):
+            if key in overrides:
+                refs[key] = overrides[key]
+            elif state.get(key):
+                refs[key] = state[key]["revision"]
+            else:
+                refs[key] = "dev"
+    elif release:
+        dependency_pin = Path(source, "packaging/aur/lib-revision")
+        refs["lib"] = state["lib"]["revision"]
+        if dependency_pin.is_file():
+            required = dependency_pin.read_text().strip()
+            if not re.fullmatch(SHA, required):
+                raise ValueError("lib-revision must contain a full NytheraLib commit SHA")
+    else:
+        refs["lib"] = library_ref or "dev"
+
+    # Resolve branch refs once. Every build subsequently checks out the recorded SHA.
+    for key, ref in refs.items():
+        if not re.fullmatch(SHA, ref):
+            matches = git("ls-remote", "--exit-code", f"https://github.com/{REPOSITORIES[key]}.git",
+                          f"refs/heads/{ref}", f"refs/tags/{ref}", f"refs/tags/{ref}^{{}}")
+            revisions = {name: sha for sha, name in map(str.split, matches.splitlines())}
+            refs[key] = next(revisions[name] for name in
+                             (f"refs/heads/{ref}", f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}")
+                             if name in revisions)
+    matrix = [{"project": key, "repository": REPOSITORIES[key], "sha": sha,
+               "published": (state.get(key) or {}).get("revision", "")}
+              for key, sha in refs.items() if key != "lib"]
+    with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print(f"lib={refs['lib']}", file=output)
+        print(f"required={required}", file=output)
+        print(f"matrix={json.dumps({'include': matrix}, separators=(',', ':'))}", file=output)
+        print(f"aur={json.dumps(state, separators=(',', ':'))}", file=output)
+        print(f"pipeline={git('-C', settings, 'rev-parse', 'HEAD')}", file=output)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "verify":
+        state = json.loads(sys.argv[2])
+        for project, expected in state.items():
+            if published(project, sys.argv[3]) != expected:
+                sys.exit(f"Published {project} changed during validation. Re-run against the new AUR state.")
+    elif sys.argv[1] == "successor":
+        print(coordinated_consumers(sys.argv[2]).get(sys.argv[3], ""))
+    elif sys.argv[1] == "promotion":
+        verify_promotion(*sys.argv[2:])
+    elif sys.argv[1] == "recipe":
+        _, _, path, fingerprint, published_version = sys.argv
+        repo = Path(path)
+        if recipe_hash(repo / "packaging/aur/PKGBUILD") != fingerprint:
+            sys.exit("The published AUR recipe differs from the validated source recipe")
+        version = (repo / "VERSION").read_text().strip()
+        count = git("-C", path, "rev-list", "--count", "HEAD")
+        short_sha = git("-C", path, "rev-parse", "--short=12", "HEAD")
+        if f"{version}.r{count}.g{short_sha}" != published_version:
+            sys.exit("The checked out source does not match the published AUR snapshot version")
+    else:
+        _, project, source, settings, release, library_ref = sys.argv
+        plan(project, source, settings, release == "true", library_ref)

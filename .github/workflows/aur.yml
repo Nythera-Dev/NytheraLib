@@ -1,76 +1,257 @@
-name: AUR testing packages
+name: Arch packages
 
 on:
   push:
-    branches: [testing]
+    branches: [dev, testing]
+  pull_request:
+    branches: [dev]
   workflow_call:
+    inputs:
+      project:
+        required: true
+        type: string
+      shell_checks:
+        type: boolean
+        default: false
     secrets:
       AUR_SSH_PRIVATE_KEY:
-        required: true
+        required: false
       AUR_SSH_KNOWN_HOSTS:
-        required: true
+        required: false
+      NYTHERA_ARTIFACT_TOKEN:
+        required: false
 
 defaults:
   run:
     shell: bash
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
-  group: aur-testing
-  cancel-in-progress: false
+  group: shared-arch-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/testing' }}
+
+env:
+  PROJECT: ${{ inputs.project || 'lib' }}
+  PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/testing' }}
+  TESTING: ${{ github.ref == 'refs/heads/testing' }}
 
 jobs:
-  validate:
-    if: github.ref == 'refs/heads/testing'
+  plan:
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/testing' || (github.event_name == 'pull_request' && github.base_ref == 'dev')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
+    outputs:
+      lib: ${{ steps.plan.outputs.lib }}
+      required: ${{ steps.plan.outputs.required }}
+      pipeline: ${{ steps.plan.outputs.pipeline }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      aur: ${{ steps.plan.outputs.aur }}
+      image: ${{ steps.toolchain.outputs.image }}
+      archive: ${{ steps.toolchain.outputs.archive }}
+      toolchain: ${{ steps.toolchain.outputs.key }}
+      artifact: nythera-lib-${{ steps.plan.outputs.lib }}-${{ steps.toolchain.outputs.key }}
     steps:
-      - name: Check out NytheraLib
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          path: source
+      - uses: actions/checkout@v6
+        with:
+          repository: Nythera-Dev/NytheraLib
+          ref: ${{ github.repository == 'Nythera-Dev/NytheraLib' && github.sha || (github.ref == 'refs/heads/testing' && 'testing' || 'dev') }}
+          persist-credentials: false
+          path: pipeline
+      - name: Test release and artifact selection
+        run: python3 -m unittest discover -s pipeline/packaging/aur -p 'test_workflow.py'
+      - name: Resolve source revisions and publication baseline
+        id: plan
+        env:
+          NYTHERA_LIB_REF: ${{ vars.NYTHERA_LIB_REF }}
+        run: python3 pipeline/packaging/aur/plan.py "$PROJECT" source pipeline "$TESTING" "$NYTHERA_LIB_REF"
+      - name: Resolve the Arch toolchain
+        id: toolchain
+        run: |
+          # Use the previous UTC Sunday for a consistent dependency set across jobs and runs.
+          archive=$(date -u -d "$(date -u +%F) - $(date -u +%u) days" +%Y/%m/%d)
+          digest=$(docker buildx imagetools inspect archlinux:base-devel --format '{{json .Manifest}}' | jq -er '.digest')
+          image="archlinux:base-devel@$digest"
+          validator=$(sha256sum pipeline/packaging/aur/{build.sh,validate.sh,reuse.py})
+          key=$(printf '%s\n' "$image" "$archive" x86_64 "$validator" | sha256sum | cut -c1-24)
+          {
+            echo "image=$image"
+            echo "archive=$archive"
+            echo "key=$key"
+          } >> "$GITHUB_OUTPUT"
+
+  library:
+    name: ${{ github.repository == 'Nythera-Dev/NytheraLib' && format('Build NytheraLib ({0})', needs.plan.outputs.toolchain) || 'Acquire NytheraLib' }}
+    needs: plan
+    outputs:
+      handoff: ${{ steps.published.outputs.handoff }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - &checkout-pipeline
         uses: actions/checkout@v6
         with:
           repository: Nythera-Dev/NytheraLib
-          ref: ${{ github.repository == 'Nythera-Dev/NytheraLib' && github.sha || 'testing' }}
+          ref: ${{ needs.plan.outputs.pipeline }}
+          persist-credentials: false
+          path: pipeline
+      - name: Check out exact Lib source
+        uses: actions/checkout@v6
+        with:
+          repository: Nythera-Dev/NytheraLib
+          ref: ${{ needs.plan.outputs.lib }}
           fetch-depth: 0
           persist-credentials: false
           path: lib
-      - name: Check out Nythera Files
-        uses: actions/checkout@v6
-        with:
-          repository: Nythera-Dev/Nythera-Files
-          ref: ${{ github.repository == 'Nythera-Dev/Nythera-Files' && github.sha || 'testing' }}
-          fetch-depth: 0
-          persist-credentials: false
-          path: files
-      - name: Build and install both packages on Arch Linux
+      - name: Check recipe against the published library
+        id: published
+        if: env.TESTING == 'true' && env.PROJECT != 'lib'
+        env:
+          RECIPE_HASH: ${{ fromJSON(needs.plan.outputs.aur).lib.recipe }}
+          PUBLISHED_VERSION: ${{ fromJSON(needs.plan.outputs.aur).lib.version }}
+          REQUIRED_LIB: ${{ needs.plan.outputs.required }}
         run: |
-          inputs=$(mktemp -d)
-          trap 'rm -rf -- "$inputs"' EXIT
-          metadata="$RUNNER_TEMP/aur-metadata"
-          mkdir -p "$metadata"
-          for project in lib files; do
-            mkdir "$inputs/$project"
-            git -C "$project" bundle create "$inputs/$project/source.bundle" HEAD
-            cp "$project/packaging/aur/"{PKGBUILD,.SRCINFO} "$inputs/$project/"
-          done
-          docker run --rm --pull=always \
-            --mount "type=bind,src=$inputs,dst=/inputs,readonly" \
-            --mount "type=bind,src=$metadata,dst=/outputs" \
-            --mount "type=bind,src=$PWD/lib/packaging/aur/validate.sh,dst=/validate.sh,readonly" \
-            archlinux:base-devel bash /validate.sh
-
-      - name: Upload validated package metadata
+          if [[ -n "$REQUIRED_LIB" ]] && ! git -C lib merge-base --is-ancestor "$REQUIRED_LIB" HEAD; then
+            echo "::error::Publish NytheraLib containing $REQUIRED_LIB before publishing this consumer."
+            exit 1
+          fi
+          python3 pipeline/packaging/aur/plan.py recipe lib "$RECIPE_HASH" "$PUBLISHED_VERSION"
+          handoff=$(python3 pipeline/packaging/aur/plan.py successor lib "$PROJECT")
+          echo "handoff=$handoff" >> "$GITHUB_OUTPUT"
+      - name: Reuse a validated package for the exact Lib build
+        if: env.PROJECT != 'lib' || env.TESTING == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.NYTHERA_ARTIFACT_TOKEN || github.token }}
+          REVISION: ${{ needs.plan.outputs.lib }}
+          ARTIFACT: ${{ needs.plan.outputs.artifact }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/lib-package"
+          options=()
+          if [[ $PROJECT == lib ]]; then
+            # Testing may reuse dev's build. Dev never waits on testing.
+            options+=(--dev-only)
+          fi
+          python3 pipeline/packaging/aur/reuse.py "$REVISION" "$ARTIFACT" "$RUNNER_TEMP/lib-package" "${options[@]}"
+      - name: Build and validate Lib if needed
+        env:
+          IMAGE: ${{ needs.plan.outputs.image }}
+          ARCHIVE: ${{ needs.plan.outputs.archive }}
+        run: |
+          output="$RUNNER_TEMP/lib-package"
+          if ! compgen -G "$output/*.pkg.tar.zst" > /dev/null; then
+            bash pipeline/packaging/aur/build.sh lib lib "$PWD/pipeline" "$output" "$ARCHIVE" "$IMAGE"
+          fi
+      - name: Upload the validated Lib package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ needs.plan.outputs.artifact }}
+          path: |
+            ${{ runner.temp }}/lib-package/*.pkg.tar.zst
+            ${{ runner.temp }}/lib-package/metadata/lib/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+          compression-level: 0
+          overwrite: true
+      - name: Upload Lib publication metadata
+        if: env.PUBLISH == 'true' && env.PROJECT == 'lib'
         uses: actions/upload-artifact@v4
         with:
           name: aur-metadata
-          path: ${{ runner.temp }}/aur-metadata/
+          path: ${{ runner.temp }}/lib-package/metadata/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 1
+          overwrite: true
+
+  validate:
+    name: Validate ${{ matrix.project }}
+    needs: [plan, library]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - *checkout-pipeline
+      - name: Check out exact consumer source
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: consumer
+      - name: Verify the consumer used for Lib publication
+        if: env.TESTING == 'true' && env.PROJECT == 'lib' && matrix.published != ''
+        env:
+          REVISION: ${{ matrix.sha }}
+          PUBLISHED: ${{ matrix.published }}
+          RECIPE_HASH: ${{ fromJSON(needs.plan.outputs.aur)[matrix.project].recipe }}
+          PUBLISHED_VERSION: ${{ fromJSON(needs.plan.outputs.aur)[matrix.project].version }}
+        run: |
+          if [[ "$REVISION" == "$PUBLISHED" ]]; then
+            python3 pipeline/packaging/aur/plan.py recipe consumer "$RECIPE_HASH" "$PUBLISHED_VERSION"
+          else
+            git -C consumer merge-base --is-ancestor "$PUBLISHED" "$REVISION"
+            echo "::notice::Validating the coordinated successor of the published consumer."
+          fi
+      - name: Check the first coordinated promotion
+        if: needs.library.outputs.handoff != ''
+        env:
+          EXPECTED: ${{ needs.library.outputs.handoff }}
+          PUBLISHED: ${{ matrix.published }}
+        run: python3 pipeline/packaging/aur/plan.py promotion consumer "$EXPECTED" "$PUBLISHED"
+      - name: Download the validated Lib package
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.plan.outputs.artifact }}
+          path: ${{ runner.temp }}/lib-package
+      - name: Restore Shell's Arch compiler cache
+        if: inputs.shell_checks
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-arch-${{ github.sha }}
+          restore-keys: ccache-arch-
+      - name: Build and validate the consumer
+        env:
+          CONSUMER: ${{ matrix.project }}
+          IMAGE: ${{ needs.plan.outputs.image }}
+          ARCHIVE: ${{ needs.plan.outputs.archive }}
+          SHELL_CHECKS: ${{ inputs.shell_checks && matrix.project == 'shell' }}
+        run: |
+          bash pipeline/packaging/aur/build.sh "$CONSUMER" consumer "$PWD/pipeline" \
+            "$RUNNER_TEMP/consumer-package" "$ARCHIVE" "$IMAGE" "$RUNNER_TEMP/lib-package" "$SHELL_CHECKS"
+      - name: Save Shell's Arch compiler cache
+        if: inputs.shell_checks && github.event_name == 'push'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-arch-${{ github.sha }}
+      - name: Upload validated consumer publication metadata
+        if: env.PUBLISH == 'true' && env.PROJECT == matrix.project
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-metadata
+          path: ${{ runner.temp }}/consumer-package/metadata/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+          overwrite: true
 
   publish:
-    needs: validate
+    needs: [plan, library, validate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/testing'
+    concurrency:
+      group: aur-testing
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -79,6 +260,13 @@ jobs:
         with:
           persist-credentials: false
           path: source
+      - name: Check out shared workflow scripts
+        uses: actions/checkout@v6
+        with:
+          repository: Nythera-Dev/NytheraLib
+          ref: ${{ needs.plan.outputs.pipeline }}
+          persist-credentials: false
+          path: pipeline
       - name: Download validated package metadata
         uses: actions/download-artifact@v4
         with:
@@ -86,6 +274,7 @@ jobs:
           path: metadata
       - name: Publish changed metadata
         env:
+          AUR_STATE: ${{ needs.plan.outputs.aur }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           AUR_SSH_KNOWN_HOSTS: ${{ secrets.AUR_SSH_KNOWN_HOSTS }}
         run: |
@@ -97,6 +286,7 @@ jobs:
           case "${GITHUB_REPOSITORY,,}" in
             nythera-dev/nytheralib) package=nythera-lib-git project=lib ;;
             nythera-dev/nythera-files) package=nythera-files-git project=files ;;
+            nythera-dev/nythera-shell) package=nythera-git project=shell ;;
             *) echo "Unsupported repository: $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac
 
@@ -112,7 +302,12 @@ jobs:
           )
           unset AUR_SSH_PRIVATE_KEY AUR_SSH_KNOWN_HOSTS
           export GIT_SSH_COMMAND="ssh -i '$work/key' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$work/known_hosts'"
-          git clone --branch master "ssh://aur@aur.archlinux.org/$package.git" "$work/aur"
+          git -c init.defaultBranch=master clone "ssh://aur@aur.archlinux.org/$package.git" "$work/aur"
+          if git -C "$work/aur" rev-parse --verify HEAD > /dev/null 2>&1; then
+            git -C "$work/aur" checkout master
+          else
+            git -C "$work/aur" symbolic-ref HEAD refs/heads/master
+          fi
           cp "metadata/$project/"{PKGBUILD,.SRCINFO} "$work/aur/"
           cd "$work/aur"
           git add -- PKGBUILD .SRCINFO
@@ -124,4 +319,10 @@ jobs:
           git -c user.name='Nythera AUR automation' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "Update $package packaging"
+          python3 "$GITHUB_WORKSPACE/pipeline/packaging/aur/plan.py" verify "$AUR_STATE" "$project"
+          remote=$(git -C "$GITHUB_WORKSPACE/source" ls-remote origin refs/heads/testing)
+          if [[ ${remote%%$'\t'*} != "$GITHUB_SHA" ]]; then
+            echo 'A newer testing snapshot superseded this run'
+            exit 0
+          fi
           git push origin HEAD:refs/heads/master
