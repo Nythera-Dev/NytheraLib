@@ -138,23 +138,24 @@ namespace {
     return bucket;
   }
 
-  OwnedFd openPrivateCacheDir(bool create, int pngSize = 0) {
+  OwnedFd openFreedesktopCacheDir(bool create, int pngSize) {
     const auto dir = thumbnailCacheDir(pngSize);
-    if (!dir.has_value()) {
+    return dir ? openSharedCacheDir(*dir, create) : OwnedFd{};
+  }
+
+  OwnedFd openPrivateCacheDir(const std::filesystem::path& dir, bool create) {
+    if (!dir.is_absolute()) {
       return {};
     }
 
-    if (pngSize != 0)
-      return openSharedCacheDir(*dir, create);
-
     if (create) {
       std::error_code ec;
-      if (!FileUtils::createPrivateDirectories(*dir, ec)) {
+      if (!FileUtils::createPrivateDirectories(dir, ec)) {
         return {};
       }
     }
 
-    OwnedFd dirFd(::open(dir->c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+    OwnedFd dirFd(::open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
     if (!dirFd) {
       return {};
     }
@@ -631,7 +632,19 @@ ThumbnailService::ThumbnailService() : ThumbnailService(CacheBackend::PrivateWeb
 
 ThumbnailService::ThumbnailService(CacheBackend backend) : ThumbnailService(backend, {}) {}
 
+ThumbnailService::ThumbnailService(std::filesystem::path privateCacheDir)
+    : ThumbnailService(CacheBackend::PrivateWebP, {}, "NytheraLib", std::move(privateCacheDir)) {}
+
 ThumbnailService::ThumbnailService(CacheBackend backend, Provider provider, std::string cacheSoftware)
+    : ThumbnailService(
+          backend, std::move(provider), std::move(cacheSoftware),
+          backend == CacheBackend::PrivateWebP ? thumbnailCacheDir().value_or(std::filesystem::path{})
+                                               : std::filesystem::path{}
+      ) {}
+
+ThumbnailService::ThumbnailService(
+    CacheBackend backend, Provider provider, std::string cacheSoftware, std::filesystem::path privateCacheDir
+)
     : m_cacheBackend(backend), m_provider(std::move(provider)), m_cacheSoftware(std::move(cacheSoftware)),
       m_cacheMaintenance(backend == CacheBackend::FreedesktopPng ? std::make_unique<CacheMaintenance>() : nullptr) {
   m_eventFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -644,7 +657,7 @@ ThumbnailService::ThumbnailService(CacheBackend backend, Provider provider, std:
   const std::size_t n = std::clamp<std::size_t>(suggested, kMinWorkers, kMaxWorkers);
   m_workers.reserve(n);
   for (std::size_t i = 0; i < n; ++i) {
-    m_workers.emplace_back([this] { workerLoop(); });
+    m_workers.emplace_back([this, privateCacheDir] { workerLoop(privateCacheDir); });
   }
   kLog.info("spawned {} decode worker(s)", n);
 }
@@ -1058,7 +1071,7 @@ void ThumbnailService::notifyReady(const RequestKey& key, TextureHandle handle) 
   }
 }
 
-void ThumbnailService::workerLoop() {
+void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) {
   while (true) {
     RequestKey key;
     std::vector<CacheMaintenance::Request> maintenance;
@@ -1137,7 +1150,7 @@ void ThumbnailService::workerLoop() {
     const int pngSize = key.diskCache && m_cacheBackend == CacheBackend::FreedesktopPng
         ? freedesktop_thumbnail::sizeClass(key.targetPx)
         : 0;
-    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(false) : OwnedFd{}; cacheDir) {
+    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(privateCacheDir, false) : OwnedFd{}; cacheDir) {
       const std::string leaf = cacheLeafForStat(path, inspectedStat, key.targetPx);
       auto cachedBytes = readCacheEntry(cacheDir.get(), leaf);
       if (!cachedBytes.empty()) {
@@ -1190,7 +1203,7 @@ void ThumbnailService::workerLoop() {
       std::rotate(cacheSizes.begin(), bucket, cacheSizes.end());
       bool satisfied = false;
       for (const int side : cacheSizes) {
-        const auto directory = openPrivateCacheDir(false, side);
+        const auto directory = openFreedesktopCacheDir(false, side);
         if (!directory)
           continue;
         const auto bytes = readCacheEntry(directory.get(), pngIdentity->leaf);
@@ -1469,7 +1482,7 @@ void ThumbnailService::workerLoop() {
       continue;
     }
 
-    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(true) : OwnedFd{}; cacheDir) {
+    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(privateCacheDir, true) : OwnedFd{}; cacheDir) {
       const std::string leaf = cacheLeafForStat(path, openedStat, key.targetPx);
       std::uint8_t* encoded = nullptr;
       const std::size_t encodedSize = WebPEncodeRGBA(pixels.data(), w, h, w * 4, kThumbnailWebPQuality, &encoded);
@@ -1496,7 +1509,7 @@ void ThumbnailService::workerLoop() {
           && encoded.size() <= kMaxCacheFileBytes
           && !isCanceledOrShuttingDown(key)
           && sourceStillCurrent(path, openedStat)) {
-        if (const auto directory = openPrivateCacheDir(true, pngSize);
+        if (const auto directory = openFreedesktopCacheDir(true, pngSize);
             directory && writeCacheEntryAtomic(directory.get(), pngIdentity->leaf, encoded.data(), encoded.size()))
           scheduleCachePrune();
       }

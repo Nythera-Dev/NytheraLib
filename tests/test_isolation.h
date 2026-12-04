@@ -289,6 +289,7 @@ namespace nythera::test {
       m_env.emplace_back("XDG_STATE_HOME", m_state.string());
       m_env.emplace_back("NYTHERA_DATA_HOME", m_data.string());
       m_env.emplace_back("XDG_DATA_HOME", m_data.string());
+      m_env.emplace_back("NYTHERA_CACHE_HOME", nullptr);
       m_env.emplace_back("XDG_CACHE_HOME", m_cache.string());
       m_env.emplace_back("XDG_RUNTIME_DIR", m_runtime.string());
 

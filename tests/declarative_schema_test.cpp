@@ -285,6 +285,25 @@ namespace {
     );
   }
 
+  void testUserSchemaDiscovery() {
+    const nythera::test::ScopedTestEnv env({.prefix = "declarative-schema-user"});
+    using nythera::test::ScopedEnvVar;
+    const auto filename = "storage-path-test.json";
+    const auto relative = fs::path("nythera/shared/config-schemas") / filename;
+    const auto xdg = env.work() / "xdg";
+    const auto overrideDir = env.work() / "schemas";
+    writeFile(xdg / relative, "{}");
+    writeFile(env.data() / relative, "{}");
+    writeFile(overrideDir / filename, "{}");
+    const ScopedEnvVar xdgData("XDG_DATA_HOME", xdg.string());
+    const ScopedEnvVar schemaOverride("NYTHERA_CONFIG_SCHEMAS_DIR", overrideDir.string());
+    TEST_CHECK(discoverAppConfigSchemaPath("storage-path-test") == overrideDir / filename);
+    const ScopedEnvVar noSchemaOverride("NYTHERA_CONFIG_SCHEMAS_DIR", nullptr);
+    TEST_CHECK(discoverAppConfigSchemaPath("storage-path-test") == env.data() / relative);
+    const ScopedEnvVar noDataOverride("NYTHERA_DATA_HOME", nullptr);
+    TEST_CHECK(discoverAppConfigSchemaPath("storage-path-test") == xdg / relative);
+  }
+
   void testRuntimeInstallPathDiscoveryAndLiveReload() {
     const nythera::test::ScopedTestEnv env({.prefix = "declarative-schema-install"});
     const fs::path origPrefix = paths::installPrefix();
@@ -345,6 +364,7 @@ int main() {
     testFieldTypesDefaultsCategoriesAndValidation();
     testLiveReloadAndInstalledVsMissingBehavior();
     testSchemaDiscoveryPrecedence();
+    testUserSchemaDiscovery();
     testRuntimeInstallPathDiscoveryAndLiveReload();
   });
 }

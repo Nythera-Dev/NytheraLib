@@ -170,12 +170,12 @@ int main() {
       TEST_CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == legacyToml);
     }
 
-    // Shared ~/.config/nythera/theme.toml + ~/.config/nythera/palettes/, Shell override precedence,
+    // Shared ~/.config/nythera/shared/theme.toml + ~/.config/nythera/shared/palettes/, Shell override precedence,
     // and live inotify reload when theme.toml is created or updated externally.
     {
       const nythera::test::ScopedTestEnv env({.prefix = "nythera-shared-theme"});
       const std::filesystem::path nytheraDir = env.config() / "nythera";
-      const std::filesystem::path sharedThemePath = nytheraDir / "theme.toml";
+      const std::filesystem::path sharedThemePath = nytheraDir / "shared" / "theme.toml";
       const std::filesystem::path shellConfigPath = nytheraDir / "shell" / "config.toml";
 
       const Resolution sharedOnly = resolve(sharedThemePath, "[theme]\nmode = \"light\"\nshell_mode = \"dark\"\n");
@@ -189,7 +189,7 @@ int main() {
       TEST_CHECK(ayu != nullptr && nytheraDefault != nullptr);
       const nythera::theme::GeneratedPalette ayuGenerated = nythera::theme::expandBuiltinPalette(*ayu);
       TEST_CHECK(nythera::theme::saveCustomPaletteFromGenerated("shared-custom", ayuGenerated));
-      TEST_CHECK(std::filesystem::exists(nytheraDir / "palettes" / "shared-custom.json"));
+      TEST_CHECK(std::filesystem::exists(nytheraDir / "shared" / "palettes" / "shared-custom.json"));
 
       const Resolution customRes = resolve(
           sharedThemePath,
@@ -234,7 +234,7 @@ int main() {
       TEST_CHECK(latestMode == "dark");
       watched.addReloadCallback([&theme] { theme.onConfigReload(); }, "theme-test");
 
-      std::filesystem::create_directories(nytheraDir);
+      std::filesystem::create_directories(sharedThemePath.parent_path());
       {
         std::ofstream out(sharedThemePath, std::ios::trunc);
         TEST_CHECK(out << "[theme]\nmode = \"light\"\nshell_mode = \"follow\"\n");

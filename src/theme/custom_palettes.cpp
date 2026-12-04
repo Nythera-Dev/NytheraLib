@@ -1,5 +1,6 @@
 #include "theme/custom_palettes.h"
 
+#include "config/application_paths.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
 #include "util/file_utils.h"
@@ -191,7 +192,7 @@ namespace nythera::theme {
   } // namespace
 
   std::filesystem::path customPaletteDir() {
-    const std::string dir = FileUtils::configDir();
+    const std::string dir = FileUtils::sharedConfigDir();
     return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir) / "palettes";
   }
 

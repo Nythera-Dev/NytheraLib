@@ -1,5 +1,6 @@
 #include "theme/community_palettes.h"
 
+#include "config/application_paths.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "net/http_client.h"
@@ -163,7 +164,7 @@ namespace nythera::theme {
   // Stored under the state dir (not XDG cache): app-managed, re-fetchable data that
   // should persist between sessions and not be auto-reclaimed by cache cleaners.
   std::filesystem::path communityPaletteCacheDir() {
-    const std::string state = FileUtils::stateDir();
+    const std::string state = FileUtils::sharedStateDir();
     if (!state.empty()) {
       return std::filesystem::path(state) / "community-palettes";
     }

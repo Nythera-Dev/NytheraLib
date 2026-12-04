@@ -8,6 +8,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -67,6 +68,7 @@ public:
 
   ThumbnailService();
   explicit ThumbnailService(CacheBackend backend);
+  explicit ThumbnailService(std::filesystem::path privateCacheDir);
 
   // Optional worker-side fallback for formats owned by an application. The
   // source descriptor is borrowed and pinned; providers must honour cancellation
@@ -157,7 +159,10 @@ private:
     bool failed = false;
   };
 
-  void workerLoop();
+  ThumbnailService(
+      CacheBackend backend, Provider provider, std::string cacheSoftware, std::filesystem::path privateCacheDir
+  );
+  void workerLoop(const std::filesystem::path& privateCacheDir);
   void signalMain();
   void pushResult(DecodedJob job);
   void deleteAllTextures();

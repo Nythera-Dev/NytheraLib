@@ -1,4 +1,5 @@
 #include "core/log_file.h"
+#include "util/file_utils.h"
 
 #include <algorithm>
 #include <atomic>
@@ -558,16 +559,12 @@ void initLogFile(LogFileOptions options, fs::path directory) {
   };
   if (!validComponent(options.application) || !validComponent(options.basename))
     return;
-  fs::path state;
-  if (const char* value = std::getenv("XDG_STATE_HOME"); value != nullptr && fs::path(value).is_absolute())
-    state = value;
-  else if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0')
-    state = fs::path(home) / ".local/state";
-  else
-    return;
-
-  if (directory.empty())
-    directory = state / "nythera" / options.application;
+  if (directory.empty()) {
+    const std::string state = FileUtils::stateDir(true);
+    if (state.empty())
+      return;
+    directory = fs::path(state) / options.application / "logs";
+  }
   std::error_code ec;
   fs::create_directories(directory, ec);
   if (ec)

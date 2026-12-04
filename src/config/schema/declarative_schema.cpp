@@ -1,5 +1,6 @@
 #include "config/schema/declarative_schema.h"
 
+#include "config/application_paths.h"
 #include "config/schema/diagnostics.h"
 #include "core/files/file_display_format.h"
 #include "core/files/resource_paths.h"
@@ -812,7 +813,9 @@ namespace nythera::config {
     return out;
   }
 
-  fs::path discoverAppConfigSchemaPath(std::string_view appId, const SchemaDiscoveryContext& context) {
+  static fs::path discoverAppConfigSchemaPath(
+      std::string_view appId, const SchemaDiscoveryContext& context, const fs::path& userDataDir
+  ) {
     if (appId.empty())
       return {};
     const std::string filename = std::format("{}.json", appId);
@@ -824,6 +827,8 @@ namespace nythera::config {
       candidates.push_back(exeDir / "config-schemas" / filename);
       candidates.push_back(exeDir / ".." / "share" / "nythera" / "config-schemas" / filename);
     }
+    if (!userDataDir.empty())
+      candidates.push_back(userDataDir / "config-schemas" / filename);
     for (const auto& dir : context.xdgDataDirs) {
       if (!dir.empty())
         candidates.push_back(dir / "nythera" / "config-schemas" / filename);
@@ -847,22 +852,22 @@ namespace nythera::config {
     return {};
   }
 
+  fs::path discoverAppConfigSchemaPath(std::string_view appId, const SchemaDiscoveryContext& context) {
+    return discoverAppConfigSchemaPath(appId, context, {});
+  }
+
   fs::path discoverAppConfigSchemaPath(std::string_view appId) {
     SchemaDiscoveryContext ctx;
     if (const char* envDir = std::getenv("NYTHERA_CONFIG_SCHEMAS_DIR"); envDir && envDir[0] != '\0')
       ctx.envOverrideDir = envDir;
     ctx.executablePath = currentExecutablePath();
-    if (const char* xdgHome = std::getenv("XDG_DATA_HOME"); xdgHome && xdgHome[0] != '\0')
-      ctx.xdgDataDirs.emplace_back(xdgHome);
-    else if (const char* home = std::getenv("HOME"); home && home[0] != '\0')
-      ctx.xdgDataDirs.push_back(fs::path(home) / ".local" / "share");
     if (const char* xdgDirs = std::getenv("XDG_DATA_DIRS"); xdgDirs && xdgDirs[0] != '\0') {
       for (auto& dir : splitColonPaths(xdgDirs))
         ctx.xdgDataDirs.push_back(std::move(dir));
     }
     ctx.installPrefix = paths::installPrefix();
     ctx.installDatadir = paths::installDatadir();
-    return discoverAppConfigSchemaPath(appId, ctx);
+    return discoverAppConfigSchemaPath(appId, ctx, FileUtils::sharedDataDir());
   }
 
   bool isExecutableInstalled(

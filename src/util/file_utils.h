@@ -372,83 +372,39 @@ namespace FileUtils {
     return text;
   }
 
+  namespace detail {
+    [[nodiscard]] inline std::string
+    nytheraDir(const char* overrideName, const char* xdgName, const char* homeSubdir, bool requireAbsolute = false) {
+      const auto valid = [requireAbsolute](const char* value) {
+        return value != nullptr && *value != '\0' && (!requireAbsolute || std::filesystem::path(value).is_absolute());
+      };
+      if (const char* value = std::getenv(overrideName); valid(value)) {
+        return std::string(value) + "/nythera";
+      }
+      if (const char* value = std::getenv(xdgName); valid(value)) {
+        return std::string(value) + "/nythera";
+      }
+      if (const char* home = std::getenv("HOME"); valid(home)) {
+        return std::string(home) + '/' + homeSubdir + "/nythera";
+      }
+      return {};
+    }
+  } // namespace detail
+
   [[nodiscard]] inline std::string configDir() {
-    const char* nythera = std::getenv("NYTHERA_CONFIG_HOME");
-    if (nythera != nullptr && nythera[0] != '\0') {
-      return std::string(nythera) + "/nythera";
-    }
-    const char* xdg = std::getenv("XDG_CONFIG_HOME");
-    if (xdg != nullptr && xdg[0] != '\0') {
-      return std::string(xdg) + "/nythera";
-    }
-    const char* home = std::getenv("HOME");
-    if (home != nullptr && home[0] != '\0') {
-      return std::string(home) + "/.config/nythera";
-    }
-    return {};
+    return detail::nytheraDir("NYTHERA_CONFIG_HOME", "XDG_CONFIG_HOME", ".config");
   }
 
-  [[nodiscard]] inline std::string stateDir() {
-    const char* nythera = std::getenv("NYTHERA_STATE_HOME");
-    if (nythera != nullptr && nythera[0] != '\0') {
-      return std::string(nythera) + "/nythera";
-    }
-    const char* xdg = std::getenv("XDG_STATE_HOME");
-    if (xdg != nullptr && xdg[0] != '\0') {
-      return std::string(xdg) + "/nythera";
-    }
-    const char* home = std::getenv("HOME");
-    if (home != nullptr && home[0] != '\0') {
-      return std::string(home) + "/.local/state/nythera";
-    }
-    return {};
+  [[nodiscard]] inline std::string stateDir(bool requireAbsolute = false) {
+    return detail::nytheraDir("NYTHERA_STATE_HOME", "XDG_STATE_HOME", ".local/state", requireAbsolute);
+  }
+
+  [[nodiscard]] inline std::string cacheDir() {
+    return detail::nytheraDir("NYTHERA_CACHE_HOME", "XDG_CACHE_HOME", ".cache");
   }
 
   [[nodiscard]] inline std::string dataDir() {
-    const char* nythera = std::getenv("NYTHERA_DATA_HOME");
-    if (nythera != nullptr && nythera[0] != '\0') {
-      return std::string(nythera) + "/nythera";
-    }
-    const char* xdg = std::getenv("XDG_DATA_HOME");
-    if (xdg != nullptr && xdg[0] != '\0') {
-      return std::string(xdg) + "/nythera";
-    }
-    const char* home = std::getenv("HOME");
-    if (home != nullptr && home[0] != '\0') {
-      return std::string(home) + "/.local/share/nythera";
-    }
-    return {};
-  }
-
-  // Git-source repo caches. Host-managed, re-fetchable, so they live under the
-  // state dir — never config.
-  [[nodiscard]] inline std::string pluginSourcesDir() {
-    const std::string base = stateDir();
-    if (base.empty()) {
-      return {};
-    }
-    return base + "/plugins/sources";
-  }
-
-  // Exported runtime files for enabled git-source plugins. Re-derivable from
-  // source repos; path sources and local dev plugins do not use this directory.
-  [[nodiscard]] inline std::string pluginMaterializedDir() {
-    const std::string base = stateDir();
-    if (base.empty()) {
-      return {};
-    }
-    return base + "/plugins/materialized";
-  }
-
-  // Persistent per-plugin data directory. Survives plugin updates (unlike the
-  // materialized runtime dir) and honors the NYTHERA_STATE_HOME override.
-  // Caller is responsible for creating it. Empty if no state home resolves.
-  [[nodiscard]] inline std::string pluginDataDir(const std::string& pluginId) {
-    const std::string base = stateDir();
-    if (base.empty() || pluginId.empty()) {
-      return {};
-    }
-    return base + "/plugins/data/" + pluginId;
+    return detail::nytheraDir("NYTHERA_DATA_HOME", "XDG_DATA_HOME", ".local/share");
   }
 
   [[nodiscard]] inline std::vector<std::uint8_t> readBinaryFile(const std::string& path) {

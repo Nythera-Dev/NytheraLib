@@ -363,6 +363,18 @@ int main() {
       TEST_CHECK(predicate());
     };
 
+    {
+      const auto cacheDir = root / "nythera/shell/thumbnails";
+      RecordingTextures textures;
+      ThumbnailService service(cacheDir);
+      TEST_CHECK(service.acquire(edgePath.string(), 2).id == 0);
+      pumpUntil(service, textures, [&] { return service.peek(edgePath.string(), 2).id != 0; });
+      TEST_CHECK(std::ranges::any_of(std::filesystem::directory_iterator(cacheDir), [](const auto& entry) {
+        return entry.path().extension() == ".webp";
+      }));
+      service.release(edgePath.string(), 2);
+    }
+
     // F-05.1: Private cache permissions (0700 dir, 0600 files).
     {
       const auto cacheDir = root / "nythera" / "thumbnails";

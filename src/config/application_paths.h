@@ -6,19 +6,46 @@ namespace FileUtils {
 
   enum class Application { Shell, Files };
 
-  [[nodiscard]] inline std::string applicationConfigDir(Application application) {
-    const std::string base = configDir();
-    return base.empty() ? base : base + (application == Application::Shell ? "/shell" : "/files");
-  }
+  namespace detail {
+    [[nodiscard]] inline std::string scopedDir(std::string base, Application application) {
+      if (!base.empty()) {
+        base += application == Application::Shell ? "/shell" : "/files";
+      }
+      return base;
+    }
 
-  [[nodiscard]] inline std::string sharedThemeConfigPath() {
-    const std::string base = configDir();
-    return base.empty() ? base : base + "/theme.toml";
+    [[nodiscard]] inline std::string sharedDir(std::string base) {
+      if (!base.empty()) {
+        base += "/shared";
+      }
+      return base;
+    }
+  } // namespace detail
+
+  [[nodiscard]] inline std::string applicationConfigDir(Application application) {
+    return detail::scopedDir(configDir(), application);
   }
 
   [[nodiscard]] inline std::string applicationStateDir(Application application) {
-    const std::string base = stateDir();
-    return base.empty() ? base : base + (application == Application::Shell ? "/shell" : "/files");
+    return detail::scopedDir(stateDir(), application);
+  }
+
+  [[nodiscard]] inline std::string applicationCacheDir(Application application) {
+    return detail::scopedDir(cacheDir(), application);
+  }
+
+  [[nodiscard]] inline std::string applicationDataDir(Application application) {
+    return detail::scopedDir(dataDir(), application);
+  }
+
+  [[nodiscard]] inline std::string sharedConfigDir() { return detail::sharedDir(configDir()); }
+  [[nodiscard]] inline std::string sharedStateDir() { return detail::sharedDir(stateDir()); }
+  [[nodiscard]] inline std::string sharedCacheDir() { return detail::sharedDir(cacheDir()); }
+  [[nodiscard]] inline std::string sharedDataDir() { return detail::sharedDir(dataDir()); }
+
+  [[nodiscard]] inline std::string sharedThemeConfigPath() {
+    const std::string base = sharedConfigDir();
+    return base.empty() ? base : base + "/theme.toml";
   }
 
 } // namespace FileUtils

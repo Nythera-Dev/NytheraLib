@@ -54,7 +54,7 @@ public:
   explicit ConfigService(MergedConfigValidator validator = {}, OverrideEffectivenessChecker effectiveness = {});
   struct ActiveConfigLocation {
     std::string configDir;
-    std::string sharedThemePath;    // ~/.config/nythera/theme.toml when running on split config layout
+    std::string sharedThemePath;    // ~/.config/nythera/shared/theme.toml when running on split config layout
     std::string legacySettingsPath; // non-empty only when using unmigrated legacy config and settings.toml exists
     bool usingLegacy = false;
   };
@@ -306,7 +306,7 @@ private:
 
   // Authoritative Shell config directory (~/.config/nythera/shell, or legacy ~/.config/nythera while unmigrated).
   std::string m_configDir;
-  // Shared global theme configuration (~/.config/nythera/theme.toml when not in legacy mode).
+  // Shared global theme configuration (~/.config/nythera/shared/theme.toml when not in legacy mode).
   std::string m_sharedThemePath;
   // Read-only legacy state-dir settings.toml overlay when running on unmigrated live configuration.
   std::string m_legacySettingsPath;

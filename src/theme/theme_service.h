@@ -58,7 +58,7 @@ namespace nythera::theme {
 
     void registerIpc(IpcService& ipc);
 
-    // Writes the current wallpaper-generated palette to ~/.config/nythera/palettes/
+    // Writes the current wallpaper-generated palette to ~/.config/nythera/shared/palettes/
     // and switches palette source to custom.
     [[nodiscard]] bool saveWallpaperPaletteAsCustom(std::string* paletteNameOut, std::string* errorOut = nullptr);
 

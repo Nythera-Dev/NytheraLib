@@ -410,8 +410,13 @@ std::string ConfigService::resolveActiveStateDir() {
   if (shellStateDir.empty()) {
     return {};
   }
+  const std::filesystem::path shellState(shellStateDir);
   std::error_code ec;
-  if (std::filesystem::exists(shellStateDir, ec) || !resolveActiveConfigLocation().usingLegacy) {
+  // Logs and plugin files can create shell/ before a legacy profile is moved.
+  // An existing state file or setup marker still identifies a split state profile.
+  if (std::filesystem::exists(shellState / "state.toml", ec)
+      || std::filesystem::exists(shellState / ".setup-complete", ec)
+      || !resolveActiveConfigLocation().usingLegacy) {
     return shellStateDir;
   }
   return FileUtils::stateDir();

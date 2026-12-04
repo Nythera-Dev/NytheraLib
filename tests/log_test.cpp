@@ -28,7 +28,7 @@ namespace {
   using nythera::test::ScopedTestEnv;
 
   constexpr LogFileOptions kFilesLog{.application = "files", .basename = "files", .dailyRetentionDays = 7};
-  constexpr LogFileOptions kShellLog{.application = "nythera-shell", .basename = "nythera"};
+  constexpr LogFileOptions kShellLog{.application = "shell", .basename = "nythera"};
 
   std::string readFile(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -88,7 +88,7 @@ namespace {
 
   bool rotatesWhileRunning() {
     const ScopedTestEnv env({.prefix = "nythera-log-rotate"});
-    const auto logDir = env.state() / "nythera/nythera-shell";
+    const auto logDir = env.state() / "nythera/shell/logs";
     std::filesystem::create_directories(logDir);
 
     const auto logPath = logDir / "nythera.log";
@@ -145,7 +145,7 @@ namespace {
     const auto resetTimeZone = nythera::test::makeScopeExit([] { tzset(); });
     const ScopedEnvVar tz("TZ", "UTC+24");
     tzset();
-    const auto dir = env.state() / "nythera/files";
+    const auto dir = env.state() / "nythera/files/logs";
     const auto today = localDay();
     const auto retained = datedLog(dir, today - days(6));
     const auto expired = datedLog(dir, today - days(7));
@@ -179,17 +179,22 @@ namespace {
 
       initLogFile(kShellLog);
       logWarn("shell-destination");
-      TEST_CHECK(currentLogFilePath() == env.state() / "nythera/nythera-shell/nythera.log");
+      TEST_CHECK(currentLogFilePath() == env.state() / "nythera/shell/logs/nythera.log");
       TEST_CHECK(!readFile(newLog).contains("shell-destination"));
       TEST_CHECK(!readFile(currentLogFilePath()).contains("after-rollover"));
 
+      const ScopedEnvVar overrideState("NYTHERA_STATE_HOME", (env.root() / "override-state").string());
+      initLogFile(kFilesLog);
+      TEST_CHECK(currentLogFilePath() == datedLog(env.root() / "override-state/nythera/files/logs", localDay()));
+
+      const ScopedEnvVar unsetOverride("NYTHERA_STATE_HOME", nullptr);
       const ScopedEnvVar relative("XDG_STATE_HOME", "invalid-relative-state");
       initLogFile(kFilesLog);
-      TEST_CHECK(currentLogFilePath() == datedLog(env.home() / ".local/state/nythera/files", localDay()));
+      TEST_CHECK(currentLogFilePath() == datedLog(env.home() / ".local/state/nythera/files/logs", localDay()));
       const ScopedEnvVar unset("XDG_STATE_HOME", nullptr);
       initLogFile(kShellLog);
-      TEST_CHECK(currentLogFilePath() == env.home() / ".local/state/nythera/nythera-shell/nythera.log");
-      const auto customDirectory = env.state() / "nythera/files/logs";
+      TEST_CHECK(currentLogFilePath() == env.home() / ".local/state/nythera/shell/logs/nythera.log");
+      const auto customDirectory = env.work() / "explicit-logs";
       initLogFile(kFilesLog, customDirectory);
       TEST_CHECK(currentLogFilePath() == datedLog(customDirectory, localDay()));
     }
@@ -242,7 +247,7 @@ namespace {
     const ScopedTestEnv env({.prefix = "nythera-log-concurrent"});
     const ScopedEnvVar tz("TZ", "UTC");
     tzset();
-    const auto dir = env.state() / "nythera/files";
+    const auto dir = env.state() / "nythera/files/logs";
     const auto before = localDay();
     std::array<pid_t, 2> children{};
     const auto wait = nythera::test::makeScopeExit([&] {
@@ -345,7 +350,7 @@ namespace {
     const ScopedTestEnv env({.prefix = "nythera-log-crash"});
     const ScopedEnvVar tz("TZ", "UTC");
     tzset();
-    const auto dir = env.state() / "nythera/files";
+    const auto dir = env.state() / "nythera/files/logs";
     const auto before = localDay();
 
     const auto runChild = [](const char* flag) {
