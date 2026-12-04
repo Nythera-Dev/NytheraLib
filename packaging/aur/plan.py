@@ -124,8 +124,26 @@ def plan(project, source, settings, release, library_ref):
     matrix = [{"project": key, "repository": REPOSITORIES[key], "sha": sha,
                "published": (state.get(key) or {}).get("revision", "")}
               for key, sha in refs.items() if key != "lib"]
+    write_plan(refs["lib"], required, matrix, state, settings)
+
+
+def plan_release(raw, settings):
+    selection = json.loads(raw)
+    library = selection["lib"]
+    consumers = selection["consumers"]
+    if not re.fullmatch(SHA, library) or not consumers or any(
+        entry["project"] not in ("files", "shell") or not re.fullmatch(SHA, entry["sha"])
+        for entry in consumers
+    ):
+        raise ValueError("Release validation requires exact Lib and consumer SHAs")
+    matrix = [{**entry, "repository": REPOSITORIES[entry["project"]], "published": ""}
+              for entry in consumers]
+    write_plan(library, "", matrix, {}, settings)
+
+
+def write_plan(library, required, matrix, state, settings):
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-        print(f"lib={refs['lib']}", file=output)
+        print(f"lib={library}", file=output)
         print(f"required={required}", file=output)
         print(f"matrix={json.dumps({'include': matrix}, separators=(',', ':'))}", file=output)
         print(f"aur={json.dumps(state, separators=(',', ':'))}", file=output)
@@ -133,7 +151,9 @@ def plan(project, source, settings, release, library_ref):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "verify":
+    if sys.argv[1] == "release-validation":
+        plan_release(*sys.argv[2:])
+    elif sys.argv[1] == "verify":
         state = json.loads(sys.argv[2])
         for project, expected in state.items():
             if published(project, sys.argv[3]) != expected:

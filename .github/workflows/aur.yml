@@ -13,6 +13,9 @@ on:
       shell_checks:
         type: boolean
         default: false
+      release_validation:
+        type: string
+        default: ''
     secrets:
       AUR_SSH_PRIVATE_KEY:
         required: false
@@ -70,7 +73,14 @@ jobs:
         id: plan
         env:
           NYTHERA_LIB_REF: ${{ vars.NYTHERA_LIB_REF }}
-        run: python3 pipeline/packaging/aur/plan.py "$PROJECT" source pipeline "$TESTING" "$NYTHERA_LIB_REF"
+          RELEASE_VALIDATION: ${{ inputs.release_validation }}
+        run: |
+          if [[ -n $RELEASE_VALIDATION ]]; then
+            [[ $GITHUB_EVENT_NAME == workflow_dispatch && $GITHUB_REF == refs/heads/dev ]]
+            python3 pipeline/packaging/aur/plan.py release-validation "$RELEASE_VALIDATION" pipeline
+          else
+            python3 pipeline/packaging/aur/plan.py "$PROJECT" source pipeline "$TESTING" "$NYTHERA_LIB_REF"
+          fi
       - name: Resolve the Arch toolchain
         id: toolchain
         run: |
@@ -125,7 +135,7 @@ jobs:
           handoff=$(python3 pipeline/packaging/aur/plan.py successor lib "$PROJECT")
           echo "handoff=$handoff" >> "$GITHUB_OUTPUT"
       - name: Reuse a validated package for the exact Lib build
-        if: env.PROJECT != 'lib' || env.TESTING == 'true'
+        if: env.PROJECT != 'lib' || env.TESTING == 'true' || inputs.release_validation != ''
         env:
           GH_TOKEN: ${{ secrets.NYTHERA_ARTIFACT_TOKEN || github.token }}
           REVISION: ${{ needs.plan.outputs.lib }}
@@ -171,7 +181,7 @@ jobs:
           overwrite: true
 
   validate:
-    name: Validate ${{ matrix.project }}
+    name: Validate ${{ matrix.project }}${{ inputs.release_validation != '' && format(' ({0})', matrix.sha) || '' }}
     needs: [plan, library]
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -214,12 +224,26 @@ jobs:
           name: ${{ needs.plan.outputs.artifact }}
           path: ${{ runner.temp }}/lib-package
       - name: Restore Shell's Arch compiler cache
-        if: inputs.shell_checks
+        if: inputs.shell_checks && matrix.project == 'shell' && inputs.release_validation == ''
         uses: actions/cache/restore@v4
         with:
           path: .ccache
           key: ccache-arch-${{ github.sha }}
           restore-keys: ccache-arch-
+      - name: Check palette role alpha against the exact Lib snapshot
+        if: inputs.release_validation != '' && matrix.project == 'shell'
+        uses: actions/checkout@v6
+        with:
+          repository: Nythera-Dev/NytheraLib
+          ref: ${{ needs.plan.outputs.lib }}
+          persist-credentials: false
+          path: palette-lib
+      - name: Run Shell's palette role alpha checks
+        if: inputs.release_validation != '' && matrix.project == 'shell'
+        working-directory: consumer
+        run: |
+          python3 -m unittest discover -s tools -p 'test_role_alpha_check.py'
+          python3 tools/role-alpha-check.py --library-source "$GITHUB_WORKSPACE/palette-lib"
       - name: Build and validate the consumer
         env:
           CONSUMER: ${{ matrix.project }}

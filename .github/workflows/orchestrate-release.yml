@@ -1,0 +1,83 @@
+name: Nythera release
+run-name: Release ${{ inputs.projects }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: 'Authorised projects (comma-separated lib, files, shell)'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: nythera-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'Nythera-Dev/NytheraLib' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      release: ${{ steps.prepare.outputs.release }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test release orchestration
+        run: python3 -m unittest discover -s packaging/aur -p 'test_release.py'
+      - name: Resolve the release and merge version PRs
+        id: prepare
+        env:
+          GH_TOKEN: ${{ secrets.NYTHERA_RELEASE_TOKEN }}
+          RELEASE_PROJECTS: ${{ inputs.projects }}
+        run: |
+          : "${GH_TOKEN:?Set NYTHERA_RELEASE_TOKEN}"
+          python3 packaging/aur/release.py prepare
+
+  validate:
+    needs: prepare
+    uses: ./.github/workflows/aur.yml
+    with:
+      project: lib
+      shell_checks: true
+      release_validation: ${{ toJSON(fromJSON(needs.prepare.outputs.release).validation) }}
+    secrets:
+      NYTHERA_ARTIFACT_TOKEN: ${{ secrets.NYTHERA_ARTIFACT_TOKEN }}
+
+  publish-lib:
+    needs: [prepare, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 185
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Promote and confirm NytheraLib publication
+        env:
+          GH_TOKEN: ${{ secrets.NYTHERA_RELEASE_TOKEN }}
+          RELEASE_PLAN: ${{ needs.prepare.outputs.release }}
+        run: python3 packaging/aur/release.py promote --project lib
+
+  publish-consumers:
+    needs: [prepare, publish-lib]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 185
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [files, shell]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Promote and confirm publication
+        env:
+          GH_TOKEN: ${{ secrets.NYTHERA_RELEASE_TOKEN }}
+          RELEASE_PLAN: ${{ needs.prepare.outputs.release }}
+          PROJECT: ${{ matrix.project }}
+        run: python3 packaging/aur/release.py promote --project "$PROJECT"

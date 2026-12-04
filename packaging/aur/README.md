@@ -19,7 +19,7 @@ Remove Files with `sudo pacman -Rns nythera-files-git`. To remove both packages 
 
 ## Maintainer setup
 
-Roll out the validation workflows and recipes on `dev` in all three repositories after authorisation. The application `main` branches stay untouched. Deploy the shared Lib workflow on `testing` before testing callers use its new inputs. Each push to `testing` already has publication consequences under the workflow on that branch. Stage and authorise those promotions separately.
+Deploy validation and orchestration on `dev` in the three repositories. After explicit release authorisation, use the [shared release workflow][release-process]. It promotes and publishes Lib first when a consumer needs the shared Lib workflow on `testing`. Application `main` branches stay untouched.
 
 For cross-repository downloads, create a fine-grained GitHub token owned by `Nythera-Dev`. Select NytheraLib, Nythera Files and Nythera Shell under repository access, grant repository **Actions: Read-only**, and complete any organisation approval. In each repository that needs cross-repository downloads, go to **Settings → Secrets and variables → Actions → New repository secret** and save it as `NYTHERA_ARTIFACT_TOKEN`. Files and Shell need the secret to download Lib's artefacts. Lib can use it to download a fallback artefact from either consumer. A run can build the exact Lib source itself if a suitable artefact is unavailable.
 
@@ -33,13 +33,13 @@ Pull requests targeting `dev` and pushes to `dev` run development validation. Fi
 
 Lib builds once and validates Files and Shell in parallel. Consumer-only runs look for the exact Lib package and build the triggering consumer. The artefact key covers the Lib Git SHA, Arch container digest, weekly Arch package snapshot, architecture and validation scripts. The workflow waits for a matching Lib package job. Failed Lib validation blocks the dependent workflow. Missing, expired or inaccessible artefacts fall back to a fresh build of the same source. A trusted consumer push can supply a previously validated fallback package. A Lib `testing` push can reuse the same snapshot built on `dev`.
 
-Shell development CI uses the shared Arch Lib package for the debug build, tests and clang-tidy. Formatting and the Fedora 44 build remain in Shell CI. Fedora builds its own Lib with the Fedora toolchain. Lib compatibility runs and Shell `testing` build and install the Shell Arch package.
+Shell development CI uses the shared Arch Lib package for the debug build, tests and clang-tidy. A separate palette-role alpha job checks the Shell and Lib sources. Lib compatibility runs and Shell `testing` build and install the Shell Arch package.
 
 ### Hosted verification before publication
 
 1. After the validation workflows are deployed to `dev`, use an approved Lib `dev` push to produce the shared package. The reuse search selects eligible push runs. Record the successful producer job's head SHA and full artefact name.
 2. Set `NYTHERA_LIB_REF` in Files and Shell to that same Lib SHA or verify Lib's `dev` still points to it. Run CI through a PR targeting `dev` from a branch in the same repository so the Actions token is available. An approved consumer `dev` push also runs CI. Use the same Arch image digest, archive week and validator revision as the producer.
-3. In each consumer's **Acquire NytheraLib** log, verify the `Reused … from Nythera-Dev/NytheraLib` line with the exact artefact name from step 1. Ensure **Build and validate Lib if needed** did not compile a fallback. In Shell CI, also verify **Build (Fedora 44)**. These events do not invoke the AUR publish job. Leave `testing` unchanged throughout these checks.
+3. In each consumer's **Acquire NytheraLib** log, verify the `Reused … from Nythera-Dev/NytheraLib` line with the exact artefact name from step 1. Ensure **Build and validate Lib if needed** did not compile a fallback. In Shell CI, also verify **Palette role alpha** and the shared Arch debug tests and clang-tidy. These events do not invoke the AUR publish job. Leave `testing` unchanged throughout these checks.
 
 ## Versioning and publication
 
@@ -61,3 +61,5 @@ The published recipe continues to follow `testing`. AUR helpers may see a newly 
 [aur-submission]: https://wiki.archlinux.org/title/AUR_submission_guidelines
 
 [files-install]: https://github.com/Nythera-Dev/Nythera-Files/blob/testing/README.md#installation-conventions-development-packaged-and-unprivileged
+
+[release-process]: https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md
