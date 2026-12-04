@@ -1,3 +1,4 @@
+from email.message import Message
 import hashlib
 import io
 import json
@@ -7,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 import zipfile
 
 import plan
@@ -113,7 +115,10 @@ class ReuseTests(unittest.TestCase):
             if "workflows" in path:
                 return {"workflow_runs": [{"id": 1, "head_branch": "dev"}]}
             if "jobs" in path:
-                return {"jobs": [next(jobs)]}
+                job = next(jobs)
+                if isinstance(job, HTTPError):
+                    raise job
+                return {"jobs": [job]}
             if "artifacts" in path:
                 return {"artifacts": artifacts}
             return {"status": "completed"}
@@ -133,6 +138,39 @@ class ReuseTests(unittest.TestCase):
             reuse.reuse("a" * 40, "lib-artifact", Path("."))
         wait.assert_called_once()
         download.assert_called_once()
+        search.assert_not_called()
+
+    def test_transient_producer_jobs_errors_retry_then_reuse_artifact(self):
+        jobs = iter([
+            HTTPError(None, 502, "Bad Gateway", None, io.BytesIO()),
+            HTTPError(None, 503, "Service Unavailable", None, io.BytesIO()),
+            {"name": "Build NytheraLib (artifact)", "status": "completed", "conclusion": "success"},
+        ])
+        artifact = {"id": 2, "name": "lib-artifact"}
+        api, fetch, fallback, sleep = self.simulate(jobs, [artifact])
+        with api as query, fetch as download, fallback as search, sleep as wait, patch("sys.stdout", io.StringIO()):
+            reuse.reuse("a" * 40, "lib-artifact", Path("."))
+        self.assertEqual([call.args for call in query.call_args_list[1:4]], [
+            (reuse.LIB, "/actions/runs/1/jobs?per_page=100")
+        ] * 3)
+        self.assertEqual([call.args for call in wait.call_args_list], [(2,), (4,)])
+        download.assert_called_once_with(reuse.LIB, artifact, "lib-artifact", Path("."))
+        search.assert_not_called()
+
+    def test_exhausted_producer_jobs_retries_report_endpoint_and_request_id(self):
+        headers = Message()
+        headers["X-GitHub-Request-Id"] = "example-request-id"
+        jobs = (HTTPError(None, 502, "Bad Gateway", headers, io.BytesIO()) for _ in range(5))
+        api, fetch, fallback, sleep = self.simulate(jobs)
+        with (api as query, fetch as download, fallback as search, sleep as wait,
+              patch("sys.stdout", io.StringIO()), self.assertRaises(RuntimeError) as failure):
+            reuse.reuse("a" * 40, "lib-artifact", Path("."))
+        self.assertIn("Nythera-Dev/NytheraLib producer run 1 after five attempts", str(failure.exception))
+        self.assertIn(f"GET {reuse.API}/repos/{reuse.LIB}/actions/runs/1/jobs?per_page=100", str(failure.exception))
+        self.assertIn("HTTP 502 (GitHub request ID: example-request-id)", str(failure.exception))
+        self.assertEqual(query.call_count, 6)
+        self.assertEqual([call.args for call in wait.call_args_list], [(2,), (4,), (8,), (16,)])
+        download.assert_not_called()
         search.assert_not_called()
 
     def test_failed_required_library_does_not_fall_back(self):

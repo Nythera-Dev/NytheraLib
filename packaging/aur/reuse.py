@@ -36,6 +36,30 @@ def query(repo, path):
         return json.load(response)
 
 
+def producer_jobs(run_id):
+    path = f"/actions/runs/{run_id}/jobs?per_page=100"
+    endpoint = f"{API}/repos/{LIB}{path}"
+    for delay in (2, 4, 8, 16, None):
+        try:
+            return query(LIB, path)["jobs"]
+        except HTTPError as error:
+            if error.code not in (500, 502, 503, 504):
+                raise
+            error.close()
+            if delay is None:
+                request_id = error.headers.get("X-GitHub-Request-Id") if error.headers else None
+                request_note = f" (GitHub request ID: {request_id})" if request_id else ""
+                raise RuntimeError(
+                    f"Could not list jobs for {LIB} producer run {run_id} after five attempts. "
+                    f"GET {endpoint} returned HTTP {error.code}{request_note}"
+                ) from error
+            print(
+                f"GitHub returned HTTP {error.code} for {LIB} producer run {run_id}; retrying in {delay}s",
+                flush=True,
+            )
+            time.sleep(delay)
+
+
 def download(repo, artifact, key, destination):
     if artifact["expired"] or artifact["name"] != key:
         return False
@@ -102,7 +126,7 @@ def reuse(revision, key, destination, dev_only=False):
         failed = False
         for run in eligible:
             run_id = run["id"]
-            jobs = query(LIB, f"/actions/runs/{run_id}/jobs?per_page=100")["jobs"]
+            jobs = producer_jobs(run_id)
             builds = [job for job in jobs if job["name"].startswith("Build NytheraLib (")]
             if not builds:
                 pending |= query(LIB, f"/actions/runs/{run_id}")["status"] != "completed"
