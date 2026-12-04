@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       projects:
-        description: 'Authorised projects (comma-separated lib, files, shell)'
+        description: 'Authorised projects (comma-separated lib, files)'
         required: true
         type: string
 

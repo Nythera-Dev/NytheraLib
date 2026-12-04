@@ -43,7 +43,11 @@ env:
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/testing' || (github.event_name == 'pull_request' && github.base_ref == 'dev')
+    # Shell testing publication stays dormant until Shell joins the AUR release process.
+    if: >-
+      github.ref == 'refs/heads/dev' ||
+      (github.ref == 'refs/heads/testing' && inputs.project != 'shell') ||
+      (github.event_name == 'pull_request' && github.base_ref == 'dev')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -101,7 +105,7 @@ jobs:
           archive=$(date -u -d "$(date -u +%F) - $(date -u +%u) days" +%Y/%m/%d)
           digest=$(docker buildx imagetools inspect archlinux:base-devel --format '{{json .Manifest}}' | jq -er '.digest')
           image="archlinux:base-devel@$digest"
-          validator=$(sha256sum pipeline/packaging/aur/{build.sh,validate.sh,reuse.py})
+          validator=$(sha256sum pipeline/packaging/aur/{build.sh,validate.sh,reuse.py,participation.py})
           key=$(printf '%s\n' "$image" "$archive" x86_64 "$validator" | sha256sum | cut -c1-24)
           {
             echo "image=$image"
@@ -167,7 +171,7 @@ jobs:
             # Testing may reuse dev's build. Dev never waits on testing.
             options+=(--dev-only)
           fi
-          python3 pipeline/packaging/aur/reuse.py "$REVISION" "$ARTIFACT" "$RUNNER_TEMP/lib-package" "${options[@]}"
+          python3 pipeline/packaging/aur/reuse.py "$REVISION" "$ARTIFACT" "$RUNNER_TEMP/lib-package" --project "$PROJECT" "${options[@]}"
       - name: Build and validate Lib if needed
         env:
           IMAGE: ${{ needs.plan.outputs.image }}

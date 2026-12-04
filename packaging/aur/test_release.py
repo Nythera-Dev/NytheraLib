@@ -42,38 +42,56 @@ class SelectionTests(unittest.TestCase):
                 release.prepare({"files"})
         checkpoint.assert_not_called()
 
-    def test_missing_coordinated_shell_blocks_before_merging_versions(self):
-        self.next["shell"] = self.dev["shell"]
+    def test_missing_coordinated_files_blocks_before_merging_versions(self):
+        self.next["files"] = self.dev["files"]
         with patch.object(release, "checkpoint") as checkpoint:
-            with self.assertRaisesRegex(ValueError, "Explicitly authorise the required coordinated successors: shell"):
-                release.prepare({"lib", "files"})
+            with self.assertRaisesRegex(ValueError, "Explicitly authorise the required coordinated successors: files"):
+                release.prepare({"lib"})
         checkpoint.assert_not_called()
 
-    def test_release_validates_only_authorised_targets(self):
-        for requested in [
-            {"lib"}, {"files"}, {"lib", "files"}, {"shell"}, {"lib", "shell"}, {"lib", "files", "shell"},
-        ]:
+    def test_dormant_shell_cannot_be_added_to_a_release(self):
+        for requested in ({"shell"}, {"lib", "shell"}, {"files", "shell"}):
+            with self.subTest(requested=requested), patch.object(release, "checkpoint") as checkpoint:
+                with self.assertRaisesRegex(ValueError, "AUR release participation is disabled for: shell"):
+                    release.prepare(requested)
+                checkpoint.assert_not_called()
+        release.state.assert_not_called()
+        release.published.assert_not_called()
+
+    def test_release_validates_only_authorised_active_targets(self):
+        self.active["shell"] = "a" * 40
+        self.next["shell"] = self.dev["shell"]
+        for requested in ({"lib"}, {"files"}, {"lib", "files"}):
             with self.subTest(requested=requested):
                 release.state.reset_mock()
+                release.published.reset_mock()
                 result = release.prepare(requested)
                 self.assertEqual(set(result["promotions"]), requested)
                 self.assertEqual(result["validation"]["lib"], self.dev["lib"] if "lib" in requested else self.testing["lib"])
-                self.assertEqual(result["validation"]["consumers"], [
-                    {"project": key, "sha": self.dev[key]} for key in release.CONSUMERS if key in requested
-                ])
+                self.assertEqual([entry["project"] for entry in result["validation"]["consumers"]],
+                                 ["files"] if "files" in requested else [])
                 self.assertEqual(set(result["validation"]["aur"]), requested | {"lib"})
-                if "shell" not in requested:
-                    self.assertNotIn(call("shell"), release.state.call_args_list)
+                self.assertNotIn(call("shell"), release.state.call_args_list)
+                self.assertNotIn(call("shell", "shell"), release.published.call_args_list)
+
+    def test_consumer_release_requires_current_publication_workflow(self):
+        with (
+            patch.object(release, "read", return_value=None),
+            patch.object(release, "checkpoint") as checkpoint,
+            self.assertRaisesRegex(ValueError, "Lib testing needs the active-project publication workflow"),
+        ):
+            release.prepare({"files"})
+        checkpoint.assert_not_called()
 
     def test_merged_coordinated_successor_is_recorded_before_validation(self):
-        self.next["files"] = self.dev["files"]
+        self.next = {"files": self.dev["files"], "shell": self.dev["shell"]}
         merged, coordinated = "a" * 40, "b" * 40
         with (
             patch.object(release, "checkpoint", side_effect=[self.dev["lib"], merged]),
             patch.object(release, "record_successors", return_value=coordinated) as record,
         ):
             result = release.prepare({"lib", "files"})
-        record.assert_called_once_with(self.dev["lib"], {"files": merged})
+        record.assert_called_once_with(self.dev["lib"], {"files": merged, "shell": self.dev["shell"]})
         self.assertEqual(result["validation"]["lib"], coordinated)
         self.assertEqual(result["promotions"]["files"]["sha"], merged)
         self.assertEqual(result["validation"]["consumers"][0], {"project": "files", "sha": merged})
@@ -191,20 +209,24 @@ class TransitionTests(unittest.TestCase):
             release.promote(release_plan, "lib")
         publish.assert_not_called()
 
-    def test_unpublished_selected_shell_testing_must_still_match_validated_baseline(self):
+    def test_dormant_shell_baseline_is_ignored_during_lib_promotion(self):
+        baseline = {"revision": "old-lib"}
+        promotion = {"sha": "approved"}
         release_plan = {
-            "validation": {"lib": "approved", "aur": {"lib": {"revision": "old-lib"}, "shell": None}},
-            "promotions": {"lib": {"sha": "approved"}, "shell": {"sha": "shell", "previous": "old-shell"}},
+            "validation": {"lib": "approved", "aur": {"lib": baseline, "shell": None}},
+            "promotions": {"lib": promotion, "shell": {"sha": "shell", "previous": "old-shell"}},
         }
         with (
             patch.object(release, "state", return_value=("old-lib", "old-lib")),
-            patch.object(release, "tip", return_value="moved-shell") as tip,
+            patch.object(release, "tip") as tip,
+            patch.object(release, "published", return_value=baseline) as published,
             patch.object(release, "publish") as publish,
-            self.assertRaisesRegex(ValueError, "shell testing changed during Lib validation"),
         ):
             release.promote(release_plan, "lib")
-        tip.assert_called_once_with("shell", "testing")
-        publish.assert_not_called()
+            release.promote(release_plan, "shell")
+        tip.assert_not_called()
+        published.assert_called_once_with("lib", "lib")
+        publish.assert_called_once_with("lib", promotion, "approved", {"lib": baseline})
 
     def test_successful_workflow_without_matching_aur_revision_blocks_publication(self):
         with (
@@ -268,8 +290,8 @@ class ValidationPlanTests(unittest.TestCase):
             output = Path(fixture, "output")
             plan_json = json.dumps({
                 "lib": "a" * 40,
-                "consumers": [{"project": "files", "sha": "b" * 40}],
-                "aur": {},
+                "consumers": [{"project": "files", "sha": "b" * 40}, {"project": "shell", "sha": "unused"}],
+                "aur": {"shell": None},
             })
             with (
                 patch.dict(plan.os.environ, GITHUB_OUTPUT=str(output)),

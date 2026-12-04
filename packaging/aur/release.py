@@ -14,9 +14,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from handoff import artifact_prefix, tag_name, validate_handoff
-from plan import REPOSITORIES, SHA, git, published
+from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
+from plan import REPOSITORIES, SHA, active_aur_state, coordination_pins, git, published
 
-CONSUMERS = ("files", "shell")
 COORDINATION = "packaging/aur/coordination.json"
 VERSION_FILES = {"VERSION", ".release-please-manifest.json"}
 
@@ -140,14 +140,7 @@ def coordination(revision, version=None):
     raw = read("lib", revision, COORDINATION, optional=True)
     if raw is None:
         return {}
-    config = json.loads(raw)
-    if config["version"] != (version or read("lib", revision, "VERSION")):
-        return {}
-    consumers = config["consumers"]
-    if not consumers or any(key not in CONSUMERS or not re.fullmatch(SHA, sha)
-                            for key, sha in consumers.items()):
-        raise ValueError("coordination.json requires full Files/Shell commit SHAs")
-    return consumers
+    return coordination_pins(raw, version or read("lib", revision, "VERSION"))
 
 
 def state(project):
@@ -193,11 +186,13 @@ def history_parent(project, target):
 
 
 def resolve(requested):
+    if inactive := requested - set(ACTIVE_PROJECTS):
+        raise ValueError("AUR release participation is disabled for: " + ", ".join(sorted(inactive)))
     library_testing, library_published = state("lib")
     active = coordination(library_published)
     pending = pending_successors(active)
     targets = {project: select(project, pending.get(project), fixed=project in pending)
-               for project in CONSUMERS if project in requested}
+               for project in ACTIVE_CONSUMERS if project in requested}
     if "lib" in requested:
         targets["lib"] = select("lib")
         library = targets["lib"]["source"]
@@ -219,21 +214,24 @@ def resolve(requested):
             raise ValueError("Lib testing is ahead of its AUR metadata")
     for project, target in targets.items():
         target["parent"] = history_parent(project, target)
-        if project in CONSUMERS:
+        if project in ACTIVE_CONSUMERS:
             lib_pr = targets.get("lib", {}).get("pr")
             if needs_lib(project, target["source"], lib_pr["head"]["sha"] if lib_pr else library,
                          published_library=True):
                 if "lib" not in requested:
                     raise ValueError(f"{project} requires a compatible Lib. Explicitly authorise Lib in this release.")
                 raise ValueError(f"{project} requires a Lib revision outside this release")
-    if read("lib", library, "packaging/aur/handoff.py", optional=True) is None:
-        raise ValueError("Lib testing needs the retained-publication workflow. Explicitly authorise Lib in this release.")
+    if read("lib", library, "packaging/aur/participation.py", optional=True) is None:
+        raise ValueError("Lib testing needs the active-project publication workflow. Explicitly authorise an updated Lib.")
     return targets, library, successors
 
 
 def pending_successors(successors):
     pending = {}
-    for project, pinned in successors.items():
+    for project in ACTIVE_CONSUMERS:
+        if project not in successors:
+            continue
+        pinned = successors[project]
         _, baseline = state(project)
         if not baseline or not ancestor(project, pinned, baseline):
             pending[project] = pinned
@@ -297,7 +295,7 @@ def prepare(requested):
         if exact != successors:
             library = revisions["lib"] = record_successors(library, exact)
     consumers = []
-    for project in CONSUMERS:
+    for project in ACTIVE_CONSUMERS:
         if project in revisions:
             if needs_lib(project, revisions[project], library):
                 raise ValueError(f"{project} requires a Lib revision outside this release")
@@ -323,7 +321,7 @@ def register_handoff(project, promotion, library, aur, *, retry=False):
         record = json.loads(obj["message"])
         tag_sha = ref["object"]["sha"]
         validate_handoff(record, project, revision, promotion["previous"])
-        if record["lib"] != library or record["aur"] != aur:
+        if record["lib"] != library or active_aur_state(record["aur"]) != aur:
             raise ValueError(f"Retained handoff for {project} {revision} has a different Lib or AUR baseline")
     else:
         if retry:
@@ -398,17 +396,17 @@ def publish(project, promotion, library, aur):
 
 def promote(release, project):
     validated_lib = release["validation"]["lib"]
-    if project not in release["promotions"]:
+    if project not in ACTIVE_PROJECTS or project not in release["promotions"]:
         return
     promotion = release["promotions"][project]
     if state(project) == (promotion["sha"], promotion["sha"]):
         return
     if project == "lib":
-        for consumer in CONSUMERS:
+        for consumer in ACTIVE_CONSUMERS:
             selected = release["promotions"].get(consumer)
             if selected and tip(consumer, "testing") != selected["previous"]:
                 raise ValueError(f"{consumer} testing changed during Lib validation")
-    captured = release["validation"]["aur"]
+    captured = active_aur_state(release["validation"]["aur"])
     tracked = captured if project == "lib" else {project: captured[project], "lib": captured["lib"]}
     aur = {key: published(key, project) for key in tracked}
     for key, expected in tracked.items():
@@ -425,7 +423,7 @@ def promote(release, project):
 def parse_projects(raw):
     projects = {part.strip().lower() for part in raw.split(",")}
     if not projects or projects - REPOSITORIES.keys():
-        raise ValueError("Choose a comma-separated subset of lib, files, shell")
+        raise ValueError("Choose a comma-separated subset of " + ", ".join(ACTIVE_PROJECTS))
     return projects
 
 

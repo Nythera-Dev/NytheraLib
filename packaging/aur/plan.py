@@ -11,6 +11,8 @@ import sys
 import tempfile
 from urllib.request import urlopen
 
+from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS, CONSUMERS
+
 REPOSITORIES = {
     "lib": "Nythera-Dev/NytheraLib",
     "files": "Nythera-Dev/Nythera-Files",
@@ -63,14 +65,25 @@ def coordinated_consumers(source):
     config_path = Path(source, "packaging/aur/coordination.json")
     if not config_path.is_file():
         return {}
-    config = json.loads(config_path.read_text())
-    if config["version"] != Path(source, "VERSION").read_text().strip():
+    return coordination_pins(config_path.read_text(), Path(source, "VERSION").read_text().strip())
+
+
+def coordination_pins(raw, version):
+    config = json.loads(raw)
+    if config["version"] != version:
         return {}
     consumers = config["consumers"]
-    if not consumers or any(key not in ("files", "shell") or not re.fullmatch(SHA, value)
-                            for key, value in consumers.items()):
-        raise ValueError("coordination.json requires full Files/Shell commit SHAs")
+    if not consumers or consumers.keys() - set(CONSUMERS) or any(
+        not isinstance(consumers[key], str) or not re.fullmatch(SHA, consumers[key])
+        for key in ACTIVE_CONSUMERS if key in consumers
+    ):
+        raise ValueError("coordination.json requires full commit SHAs for active consumers")
+    # Keep dormant entries unchanged when the orchestrator records active successors.
     return consumers
+
+
+def active_aur_state(state):
+    return {project: state[project] for project in ACTIVE_PROJECTS if project in state}
 
 
 def verify_promotion(source, expected, published_revision):
@@ -89,13 +102,15 @@ def verify_promotion(source, expected, published_revision):
 
 
 def plan(project, source, settings, release, library_ref):
+    if release and project not in ACTIVE_PROJECTS:
+        raise ValueError(f"AUR publication is disabled for {project}")
     refs = {project: git("-C", source, "rev-parse", "HEAD")}
-    tracked = REPOSITORIES if project == "lib" else (project, "lib")
+    tracked = ACTIVE_PROJECTS if project == "lib" else (project, "lib")
     state = {key: published(key, project) for key in tracked} if release else {}
     required = ""
     if project == "lib":
         overrides = coordinated_consumers(source)
-        for key in ("files", "shell"):
+        for key in ACTIVE_CONSUMERS:
             if key in overrides:
                 refs[key] = overrides[key]
             elif state.get(key):
@@ -131,14 +146,13 @@ def plan_release(raw, settings):
     selection = json.loads(raw)
     library = selection["lib"]
     consumers = selection["consumers"]
-    if not re.fullmatch(SHA, library) or any(
-        entry["project"] not in ("files", "shell") or not re.fullmatch(SHA, entry["sha"])
-        for entry in consumers
-    ):
+    if not re.fullmatch(SHA, library) or any(entry["project"] not in CONSUMERS for entry in consumers):
         raise ValueError("Release validation requires exact Lib and consumer SHAs")
     matrix = [{**entry, "repository": REPOSITORIES[entry["project"]], "published": ""}
-              for entry in consumers]
-    state = selection["aur"]
+              for entry in consumers if entry["project"] in ACTIVE_CONSUMERS]
+    if any(not re.fullmatch(SHA, entry["sha"]) for entry in matrix):
+        raise ValueError("Release validation requires exact Lib and consumer SHAs")
+    state = active_aur_state(selection["aur"])
     for project, expected in state.items():
         if published(project, project) != expected:
             raise ValueError(f"Published {project} changed before validation")
@@ -170,12 +184,13 @@ if __name__ == "__main__":
     if sys.argv[1] == "release-validation":
         plan_release(*sys.argv[2:])
     elif sys.argv[1] == "verify":
-        state = json.loads(sys.argv[2])
+        state = active_aur_state(json.loads(sys.argv[2]))
         for project, expected in state.items():
             if published(project, sys.argv[3]) != expected:
                 sys.exit(f"Published {project} changed during validation. Re-run against the new AUR state.")
     elif sys.argv[1] == "successor":
-        print(coordinated_consumers(sys.argv[2]).get(sys.argv[3], ""))
+        project = sys.argv[3]
+        print(coordinated_consumers(sys.argv[2]).get(project, "") if project in ACTIVE_CONSUMERS else "")
     elif sys.argv[1] == "promotion":
         verify_promotion(*sys.argv[2:])
     elif sys.argv[1] == "recipe":

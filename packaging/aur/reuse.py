@@ -12,8 +12,10 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import zipfile
 
-LIB = "Nythera-Dev/NytheraLib"
-CONSUMERS = ("Nythera-Dev/Nythera-Files", "Nythera-Dev/Nythera-Shell")
+from participation import ACTIVE_CONSUMERS, CONSUMERS
+from plan import REPOSITORIES
+
+LIB = REPOSITORIES["lib"]
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 
 
@@ -91,10 +93,14 @@ def download(repo, artifact, key, destination):
     return True
 
 
-def reuse_consumer_build(key, destination):
+def reuse_consumer_build(key, destination, project="lib"):
     # Allow subsequent runs to reuse a fallback build, including older published
     # Lib revisions that predate the producer workflow. PR artifacts stay local.
-    for repo in CONSUMERS:
+    candidates = ACTIVE_CONSUMERS
+    if project in CONSUMERS and project not in candidates:
+        candidates = (*candidates, project)
+    for consumer in candidates:
+        repo = REPOSITORIES[consumer]
         results = query(repo, f"/actions/artifacts?name={key}&per_page=100")["artifacts"]
         for artifact in results:
             origin = artifact.get("workflow_run")
@@ -111,7 +117,7 @@ def reuse_consumer_build(key, destination):
                 return
 
 
-def reuse(revision, key, destination, dev_only=False):
+def reuse(revision, key, destination, dev_only=False, project="lib"):
     try:
         runs = query(LIB, f"/actions/workflows/aur.yml/runs?head_sha={revision}&event=push&per_page=100")
     except HTTPError as error:
@@ -150,7 +156,7 @@ def reuse(revision, key, destination, dev_only=False):
             break
         print(f"Waiting for the NytheraLib package job for {revision}", flush=True)
         time.sleep(20)
-    reuse_consumer_build(key, destination)
+    reuse_consumer_build(key, destination, project)
 
 
 if __name__ == "__main__":
@@ -159,5 +165,6 @@ if __name__ == "__main__":
     parser.add_argument("key")
     parser.add_argument("destination", type=Path)
     parser.add_argument("--dev-only", action="store_true")
+    parser.add_argument("--project", choices=REPOSITORIES, default="lib")
     args = parser.parse_args()
-    reuse(args.revision, args.key, args.destination, args.dev_only)
+    reuse(args.revision, args.key, args.destination, args.dev_only, args.project)

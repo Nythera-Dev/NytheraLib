@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 from urllib.error import HTTPError
 import zipfile
 
@@ -54,21 +54,39 @@ class PlanTests(unittest.TestCase):
 
     def test_consumer_release_uses_the_published_lib_and_tracks_minimum_revision(self):
         (self.aur / "lib-revision").write_text("f" * 40)
-        result, _ = self.resolve("shell", True, "dev")
+        result, read = self.resolve("files", True, "dev")
         self.assertEqual(result["lib"], "a" * 40)
         self.assertEqual(result["required"], "f" * 40)
-        self.assertEqual(set(json.loads(result["aur"])), {"lib", "shell"})
+        self.assertEqual(set(json.loads(result["aur"])), {"lib", "files"})
+        self.assertEqual(read.call_args_list, [call("files", "files"), call("lib", "files")])
+
+    def test_shell_development_ci_keeps_its_own_validation(self):
+        result, read = self.resolve("shell", False)
+        read.assert_not_called()
+        self.assertEqual([job["project"] for job in json.loads(result["matrix"])["include"]], ["shell"])
+
+    def test_shell_testing_publication_is_disabled(self):
+        with patch.object(plan, "published") as read, self.assertRaisesRegex(ValueError, "disabled for shell"):
+            plan.plan("shell", self.source, self.source, True, "")
+        read.assert_not_called()
+
+    def test_lib_dev_build_targets_files_only(self):
+        result, read = self.resolve("lib", False)
+        read.assert_not_called()
+        self.assertEqual([job["project"] for job in json.loads(result["matrix"])["include"]], ["files"])
 
     def test_lib_publication_uses_only_the_explicit_coordinated_successor(self):
         (self.aur / "coordination.json").write_text(json.dumps({
             "version": "0.2.0",
-            "consumers": {"files": "f" * 40},
+            "consumers": {"files": "f" * 40, "shell": "dormant"},
         }))
-        result, _ = self.resolve("lib", True)
+        result, read = self.resolve("lib", True)
         matrix = {job["project"]: job for job in json.loads(result["matrix"])["include"]}
         self.assertEqual(matrix["files"]["sha"], "f" * 40)
         self.assertEqual(matrix["files"]["published"], "b" * 40)
-        self.assertEqual(matrix["shell"]["sha"], "c" * 40)
+        self.assertEqual(set(matrix), {"files"})
+        self.assertEqual(read.call_args_list, [call("lib", "lib"), call("files", "lib")])
+        self.assertEqual(set(json.loads(result["aur"])), {"lib", "files"})
 
 
 class PromotionTests(unittest.TestCase):
@@ -92,6 +110,12 @@ class PromotionTests(unittest.TestCase):
 
 
 class ReuseTests(unittest.TestCase):
+    def test_lib_and_files_artifact_fallback_does_not_query_shell(self):
+        for project in ("lib", "files"):
+            with self.subTest(project=project), patch.object(reuse, "query", return_value={"artifacts": []}) as query:
+                reuse.reuse_consumer_build("artifact", Path("."), project)
+            query.assert_called_once_with(reuse.REPOSITORIES["files"], "/actions/artifacts?name=artifact&per_page=100")
+
     def test_download_keeps_the_package_and_hidden_publication_metadata(self):
         data = io.BytesIO()
         files = {
