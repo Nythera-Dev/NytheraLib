@@ -46,7 +46,15 @@ Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven a
   3. Run `git push gitgud dev`.
   4. Verify both remote `dev` branches match local `dev`.
 - If a push fails, investigate the failure before retrying. Preserve history and use the same commit on both remotes; never force-push without explicit authorisation.
-- Keep manual acceptance testing and release approval separate from `dev` publication. The maintainer manually promotes approved NytheraLib and Nythera Files snapshots to `testing` for the existing AUR workflow. Update `main` or `testing` only with separate release authorisation.
+- Use Conventional Commits for development changes: `fix` produces a patch increment, `feat` a minor increment, breaking changes a minor increment while pre-1.0, and documentation-only changes no increment. Release Please manages independent version checkpoints through PRs targeting `dev`; do not manually bump versions for routine releases.
+
+#### CI/CD and release authorisation
+
+- Follow the shared [release process in the Nythera Knowledge Base](https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md). Development validation runs on pushes and PRs targeting `dev`; AUR publication targets `testing`. Leave application `main` untouched.
+- Keep manual acceptance and release authorisation separate from ordinary development publication. A maintainer's explicit instruction to release a project is the release decision; normal development approval is not release approval.
+- The agreed automated release process must handle version-PR merging, validation, dependency coordination, promotion to `testing` and AUR publication after that single release authorisation. Independent releases are preferred where compatible; publish Lib before dependent consumers when required, and coordinate affected consumers when Lib changes break compatibility.
+- **Rollout status:** version PR creation, shared validation and dependency-aware publication are implemented on `dev`; automated version-PR merging and coordinated promotion are still outstanding. Do not assume a release entry point exists until verified. Do not substitute manual version-PR merges, branch promotions or AUR publication for the missing orchestration. Once implemented, invoke the verified release entry point only on explicit maintainer release authorisation.
+- Implementation validation must not publish to AUR or push to `testing`. Report actual hosted CI results separately from local checks and successful Git pushes.
 
 ### Baseline test isolation and data safety
 
@@ -61,7 +69,7 @@ Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven a
 ## NytheraLib context and invariants
 
 - **NytheraLib** provides the shared C++23 infrastructure (`libnythera_lib.so.0.1.0`, `SONAME: libnythera_lib.so.0`, pkg-config module `nythera-lib`) for **Nythera Shell** and **Nythera Files**, built with **Meson/Ninja** and orchestrated by `just`.
-- Development builds install under `$HOME/.local/opt/nythera-lib` with `libdir=lib` (`lib/pkgconfig/nythera-lib.pc`, `include/nythera-lib/**`, `share/nythera-lib/assets/**`). Both downstream applications require `nythera-lib` at `>=0.1.0, <0.2.0`.
+- Development builds install under `$HOME/.local/opt/nythera-lib` with `libdir=lib` (`lib/pkgconfig/nythera-lib.pc`, `include/nythera-lib/**`, `share/nythera-lib/assets/**`). Files requires `nythera-lib` at `>=0.1.1, <0.2.0`; Shell requires `>=0.1.0, <0.2.0`.
 - Keep `nythera-lib` application-agnostic: do not add build-time or runtime dependencies on `nythera-shell` or `nythera-files`, hardcode application IDs in shared components, or assume a single application's private asset bundle or configuration ownership.
 - Keep application-specific serialization, namespaces and UI semantics in the owning application. Reuse shared helpers and consolidate duplicated infrastructure internally. Preserve public interfaces and ABI where possible.
 - Decompose cohesive implementations only when the change demonstrably improves maintainability, correctness, testability or reuse. File size alone does not justify extraction.
