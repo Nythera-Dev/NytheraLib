@@ -53,8 +53,9 @@ Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven a
 - Follow the shared [release process in the Nythera Knowledge Base](https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md). Development validation and Release Please version PRs target `dev`. AUR publication targets `testing`. Leave application `main` untouched.
 - A maintainer's explicit instruction to release one or more projects authorises the release. Normal development publication and manual acceptance are separate.
 - After authorisation and once the entry point is deployed, dispatch `orchestrate-release.yml` on NytheraLib's `dev` using `gh workflow run orchestrate-release.yml -R Nythera-Dev/NytheraLib --ref dev -f projects=files`. Supply the authorised project keys as a comma-separated list from `lib`, `files` and `shell`. Follow the resulting run through publication.
-- The workflow resolves dependencies, merges applicable Release Please PRs, validates exact revisions and promotes them to `testing`. The existing AUR workflows publish each project. Dependent consumer promotions wait for confirmed Lib publication. Use the shared workflow for releases.
-- **Rollout status.** Orchestration is implemented in the workflow source. Deployment, default-branch registration, credentials and verification through a separately authorised release are tracked in the release guide.
+- The workflow validates and promotes only explicitly authorised projects. If a dependency or pending coordinated successor also needs a release, obtain explicit authorisation for it before proceeding. The workflow merges applicable Release Please PRs and validates the exact revisions before promoting to `testing`. Dependent consumer promotions wait for confirmed Lib publication.
+- Orchestrated `testing` pushes publish from the retained validation artefacts. Retry failed orchestration jobs to reuse the same artefacts. Ordinary `testing` pushes continue through the full shared validation path.
+- The release guide tracks deployment of the retained-publication workflow and verification through a separately authorised release.
 - Implementation validation must leave `testing` and AUR untouched. Report local checks, hosted CI and actual release verification separately.
 
 ### Baseline test isolation and data safety

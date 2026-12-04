@@ -131,20 +131,36 @@ def plan_release(raw, settings):
     selection = json.loads(raw)
     library = selection["lib"]
     consumers = selection["consumers"]
-    if not re.fullmatch(SHA, library) or not consumers or any(
+    if not re.fullmatch(SHA, library) or any(
         entry["project"] not in ("files", "shell") or not re.fullmatch(SHA, entry["sha"])
         for entry in consumers
     ):
         raise ValueError("Release validation requires exact Lib and consumer SHAs")
     matrix = [{**entry, "repository": REPOSITORIES[entry["project"]], "published": ""}
               for entry in consumers]
-    write_plan(library, "", matrix, {}, settings)
+    state = selection["aur"]
+    for project, expected in state.items():
+        if published(project, project) != expected:
+            raise ValueError(f"Published {project} changed before validation")
+    write_plan(library, "", matrix, state, settings)
+
+
+def verify_recipe(source, fingerprint, published_version):
+    repo = Path(source)
+    if recipe_hash(repo / "packaging/aur/PKGBUILD") != fingerprint:
+        sys.exit("The AUR recipe differs from the validated source recipe")
+    version = (repo / "VERSION").read_text().strip()
+    count = git("-C", source, "rev-list", "--count", "HEAD")
+    short_sha = git("-C", source, "rev-parse", "--short=12", "HEAD")
+    if f"{version}.r{count}.g{short_sha}" != published_version:
+        sys.exit("The checked out source does not match the AUR snapshot version")
 
 
 def write_plan(library, required, matrix, state, settings):
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print(f"lib={library}", file=output)
         print(f"required={required}", file=output)
+        print(f"has_consumers={str(bool(matrix)).lower()}", file=output)
         print(f"matrix={json.dumps({'include': matrix}, separators=(',', ':'))}", file=output)
         print(f"aur={json.dumps(state, separators=(',', ':'))}", file=output)
         print(f"pipeline={git('-C', settings, 'rev-parse', 'HEAD')}", file=output)
@@ -163,15 +179,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "promotion":
         verify_promotion(*sys.argv[2:])
     elif sys.argv[1] == "recipe":
-        _, _, path, fingerprint, published_version = sys.argv
-        repo = Path(path)
-        if recipe_hash(repo / "packaging/aur/PKGBUILD") != fingerprint:
-            sys.exit("The published AUR recipe differs from the validated source recipe")
-        version = (repo / "VERSION").read_text().strip()
-        count = git("-C", path, "rev-list", "--count", "HEAD")
-        short_sha = git("-C", path, "rev-parse", "--short=12", "HEAD")
-        if f"{version}.r{count}.g{short_sha}" != published_version:
-            sys.exit("The checked out source does not match the published AUR snapshot version")
+        verify_recipe(*sys.argv[2:])
     else:
         _, project, source, settings, release, library_ref = sys.argv
         plan(project, source, settings, release == "true", library_ref)

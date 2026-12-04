@@ -19,7 +19,8 @@ class SelectionTests(unittest.TestCase):
             "tip": lambda project, branch: (self.dev if branch == "dev" else self.testing)[project],
             "state": lambda project: (self.testing[project], self.testing[project]),
             "coordination": lambda sha, version=None: self.active if sha == self.testing["lib"] else self.next,
-            "read": lambda *_: "0.1.2",
+            "read": lambda *_, **kwargs: "0.1.2",
+            "published": lambda key, _: {"revision": self.testing[key]},
             "needs_lib": lambda project, _, library, **kwargs:
                 project in self.requires_lib and library == self.testing["lib"],
             "ancestor": lambda project, earlier, later: earlier == later or later == self.dev[project],
@@ -34,28 +35,35 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(set(targets), {"files"})
         self.assertEqual(library, self.testing["lib"])
 
-    def test_unpublished_requirement_adds_lib_and_affected_consumer(self):
+    def test_unpublished_lib_requirement_needs_explicit_authorisation(self):
         self.requires_lib.add("files")
+        with patch.object(release, "checkpoint") as checkpoint:
+            with self.assertRaisesRegex(ValueError, "Explicitly authorise Lib"):
+                release.prepare({"files"})
+        checkpoint.assert_not_called()
+
+    def test_missing_coordinated_shell_blocks_before_merging_versions(self):
         self.next["shell"] = self.dev["shell"]
-        targets, library, pins = release.resolve({"files"})
-        self.assertEqual(set(targets), {"files", "lib", "shell"})
-        self.assertEqual(library, self.dev["lib"])
-        self.assertEqual(pins, self.next)
+        with patch.object(release, "checkpoint") as checkpoint:
+            with self.assertRaisesRegex(ValueError, "Explicitly authorise the required coordinated successors: shell"):
+                release.prepare({"lib", "files"})
+        checkpoint.assert_not_called()
 
-    def test_independent_lib_validates_published_consumers(self):
-        result = release.prepare({"lib"})
-        self.assertEqual(set(result["promotions"]), {"lib"})
-        self.assertEqual(result["validation"]["consumers"], [
-            {"project": key, "sha": self.testing[key]} for key in release.CONSUMERS
-        ])
-
-    def test_release_validates_new_and_published_consumer_when_not_coordinated(self):
-        result = release.prepare({"lib", "files"})
-        self.assertEqual(result["validation"]["consumers"], [
-            {"project": "files", "sha": self.dev["files"]},
-            {"project": "files", "sha": self.testing["files"]},
-            {"project": "shell", "sha": self.testing["shell"]},
-        ])
+    def test_release_validates_only_authorised_targets(self):
+        for requested in [
+            {"lib"}, {"files"}, {"lib", "files"}, {"shell"}, {"lib", "shell"}, {"lib", "files", "shell"},
+        ]:
+            with self.subTest(requested=requested):
+                release.state.reset_mock()
+                result = release.prepare(requested)
+                self.assertEqual(set(result["promotions"]), requested)
+                self.assertEqual(result["validation"]["lib"], self.dev["lib"] if "lib" in requested else self.testing["lib"])
+                self.assertEqual(result["validation"]["consumers"], [
+                    {"project": key, "sha": self.dev[key]} for key in release.CONSUMERS if key in requested
+                ])
+                self.assertEqual(set(result["validation"]["aur"]), requested | {"lib"})
+                if "shell" not in requested:
+                    self.assertNotIn(call("shell"), release.state.call_args_list)
 
     def test_merged_coordinated_successor_is_recorded_before_validation(self):
         self.next["files"] = self.dev["files"]
@@ -64,7 +72,7 @@ class SelectionTests(unittest.TestCase):
             patch.object(release, "checkpoint", side_effect=[self.dev["lib"], merged]),
             patch.object(release, "record_successors", return_value=coordinated) as record,
         ):
-            result = release.prepare({"lib"})
+            result = release.prepare({"lib", "files"})
         record.assert_called_once_with(self.dev["lib"], {"files": merged})
         self.assertEqual(result["validation"]["lib"], coordinated)
         self.assertEqual(result["promotions"]["files"]["sha"], merged)
@@ -81,6 +89,12 @@ class SelectionTests(unittest.TestCase):
         self.active["files"] = "a" * 40
         with self.assertRaisesRegex(ValueError, "Complete the current Lib handoff"):
             release.resolve({"lib"})
+
+
+def publication_job(conclusion="success", retained=True):
+    return {"name": "aur / publish", "conclusion": conclusion, "steps": [
+        {"name": "Restore retained validation outputs", "conclusion": "success" if retained else "skipped"},
+    ]}
 
 
 class TransitionTests(unittest.TestCase):
@@ -130,24 +144,66 @@ class TransitionTests(unittest.TestCase):
         api.assert_called_once_with("files", "pulls/4/merge", "PUT", {"sha": "head", "merge_method": "merge"})
 
     def test_consumer_promotion_requires_exact_published_lib(self):
-        release_plan = {"validation": {"lib": "approved"}, "promotions": {"files": {"sha": "files"}}}
-        with patch.object(release, "state", return_value=("approved", "previous")), patch.object(release, "publish") as publish:
-            with self.assertRaisesRegex(ValueError, "current published Lib"):
-                release.promote(release_plan, "files")
-        publish.assert_not_called()
-
-    def test_changed_compatibility_baseline_blocks_lib_promotion(self):
         release_plan = {
-            "validation": {"lib": "approved"},
-            "promotions": {"lib": {"sha": "approved"}},
-            "compatibility_baselines": {"files": {"testing": "previous", "published": "previous", "fallback": None}},
+            "validation": {"lib": "approved", "aur": {"files": {}, "lib": {"revision": "previous"}}},
+            "promotions": {"files": {"sha": "files"}},
         }
         with (
-            patch.object(release, "state", side_effect=[("changed", "changed"), ("old-lib", "old-lib")]),
+            patch.object(release, "state", return_value=("old-files", "old-files")),
+            patch.object(release, "published", side_effect=[{}, {"revision": "previous"}]),
             patch.object(release, "publish") as publish,
-            self.assertRaisesRegex(ValueError, "changed during Lib validation"),
+            self.assertRaisesRegex(ValueError, "current published Lib"),
+        ):
+            release.promote(release_plan, "files")
+        publish.assert_not_called()
+
+    def test_consumer_promotion_uses_the_newly_published_exact_lib(self):
+        baseline = {"files": {"revision": "previous"}, "lib": {"revision": "old-lib"}}
+        promotion = {"sha": "files"}
+        release_plan = {
+            "validation": {"lib": "approved", "aur": baseline},
+            "promotions": {"lib": {"sha": "approved"}, "files": promotion},
+        }
+        approved = {"revision": "approved", "recipe": "current recipe"}
+        with (
+            patch.object(release, "state", return_value=("previous", "previous")),
+            patch.object(release, "published", side_effect=[baseline["files"], approved]),
+            patch.object(release, "publish") as publish,
+        ):
+            release.promote(release_plan, "files")
+        publish.assert_called_once_with("files", promotion, "approved", {"files": baseline["files"], "lib": approved})
+
+    def test_changed_selected_consumer_baseline_blocks_lib_promotion(self):
+        release_plan = {
+            "validation": {"lib": "approved", "aur": {
+                "lib": {"revision": "old-lib"}, "files": {"revision": "previous", "recipe": "old-recipe"},
+            }},
+            "promotions": {"lib": {"sha": "approved"}},
+        }
+        with (
+            patch.object(release, "state", return_value=("old-lib", "old-lib")),
+            patch.object(release, "published", side_effect=[
+                {"revision": "old-lib"}, {"revision": "previous", "recipe": "changed"},
+            ]),
+            patch.object(release, "publish") as publish,
+            self.assertRaisesRegex(ValueError, "Published files changed during validation"),
         ):
             release.promote(release_plan, "lib")
+        publish.assert_not_called()
+
+    def test_unpublished_selected_shell_testing_must_still_match_validated_baseline(self):
+        release_plan = {
+            "validation": {"lib": "approved", "aur": {"lib": {"revision": "old-lib"}, "shell": None}},
+            "promotions": {"lib": {"sha": "approved"}, "shell": {"sha": "shell", "previous": "old-shell"}},
+        }
+        with (
+            patch.object(release, "state", return_value=("old-lib", "old-lib")),
+            patch.object(release, "tip", return_value="moved-shell") as tip,
+            patch.object(release, "publish") as publish,
+            self.assertRaisesRegex(ValueError, "shell testing changed during Lib validation"),
+        ):
+            release.promote(release_plan, "lib")
+        tip.assert_called_once_with("shell", "testing")
         publish.assert_not_called()
 
     def test_successful_workflow_without_matching_aur_revision_blocks_publication(self):
@@ -155,11 +211,13 @@ class TransitionTests(unittest.TestCase):
             patch.object(release, "state", side_effect=[("previous", "previous"), ("candidate", "previous")]),
             patch.object(release, "tip", return_value="candidate"),
             patch.object(release, "update_ref") as update,
+            patch.object(release, "register_handoff") as register,
             patch.object(release, "runs", return_value=[{"status": "completed", "id": 9, "html_url": "run"}]),
-            patch.object(release, "api", return_value={"jobs": [{"name": "aur / publish", "conclusion": "success"}]}),
+            patch.object(release, "api", return_value={"jobs": [publication_job()]}),
             self.assertRaisesRegex(ValueError, "publication did not complete"),
         ):
-            release.publish("lib", {"sha": "candidate", "previous": "previous"})
+            release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
+        register.assert_called_once_with("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {}, retry=False)
         update.assert_called_once_with("lib", "testing", "candidate", "previous")
 
     def test_retry_reruns_exact_testing_sha_and_confirms_aur(self):
@@ -167,15 +225,41 @@ class TransitionTests(unittest.TestCase):
         with (
             patch.object(release, "state", side_effect=[("candidate", "previous"), ("candidate", "candidate")]),
             patch.object(release, "tip", return_value="candidate"),
+            patch.object(release, "register_handoff"),
+            patch.object(release, "update_ref") as update,
             patch.object(release, "runs", return_value=[run]),
             patch.object(release.time, "sleep"),
             patch.object(release, "api", side_effect=[
-                {"jobs": [{"name": "publish", "conclusion": "failure"}]}, None,
-                {"jobs": [{"name": "publish", "conclusion": "success"}]},
+                {"jobs": [publication_job("failure")]}, None,
+                {"jobs": [publication_job()]},
             ]) as api,
         ):
-            release.publish("lib", {"sha": "candidate", "previous": "previous"})
-        self.assertIn(call("lib", "actions/runs/9/rerun", "POST"), api.call_args_list)
+            release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
+        update.assert_not_called()
+        self.assertIn(call("lib", "actions/runs/9/rerun-failed-jobs", "POST"), api.call_args_list)
+
+    def test_ordinary_publisher_cannot_confirm_an_orchestrated_promotion(self):
+        with (
+            patch.object(release, "state", return_value=("previous", "previous")),
+            patch.object(release, "tip", return_value="candidate"),
+            patch.object(release, "register_handoff"),
+            patch.object(release, "update_ref"),
+            patch.object(release, "runs", return_value=[{"status": "completed", "id": 9, "html_url": "run"}]),
+            patch.object(release, "api", return_value={"jobs": [publication_job(retained=False)]}),
+            self.assertRaisesRegex(ValueError, "publication did not complete"),
+        ):
+            release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
+
+    def test_superseded_promotion_blocks_before_handoff_or_workflow_retry(self):
+        with (
+            patch.object(release, "state", return_value=("superseded", "previous")),
+            patch.object(release, "register_handoff") as register,
+            patch.object(release, "update_ref") as update,
+            self.assertRaisesRegex(ValueError, "testing moved during validation"),
+        ):
+            release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
+        register.assert_not_called()
+        update.assert_not_called()
 
 
 class ValidationPlanTests(unittest.TestCase):
@@ -184,7 +268,8 @@ class ValidationPlanTests(unittest.TestCase):
             output = Path(fixture, "output")
             plan_json = json.dumps({
                 "lib": "a" * 40,
-                "consumers": [{"project": "files", "sha": "b" * 40}, {"project": "files", "sha": "c" * 40}],
+                "consumers": [{"project": "files", "sha": "b" * 40}],
+                "aur": {},
             })
             with (
                 patch.dict(plan.os.environ, GITHUB_OUTPUT=str(output)),
@@ -196,4 +281,18 @@ class ValidationPlanTests(unittest.TestCase):
             result = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(result["lib"], "a" * 40)
         self.assertEqual(result["aur"], "{}")
-        self.assertEqual([item["sha"] for item in json.loads(result["matrix"])["include"]], ["b" * 40, "c" * 40])
+        self.assertEqual([item["sha"] for item in json.loads(result["matrix"])["include"]], ["b" * 40])
+
+    def test_lib_only_has_no_consumer_matrix_jobs(self):
+        with TemporaryDirectory() as fixture:
+            output = Path(fixture, "output")
+            selection = {"lib": "a" * 40, "consumers": [], "aur": {"lib": {"revision": "b" * 40}}}
+            with (
+                patch.dict(plan.os.environ, GITHUB_OUTPUT=str(output)),
+                patch.object(plan, "git", return_value="c" * 40),
+                patch.object(plan, "published", return_value=selection["aur"]["lib"]),
+            ):
+                plan.plan_release(json.dumps(selection), fixture)
+            result = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        self.assertEqual(result["has_consumers"], "false")
+        self.assertEqual(json.loads(result["matrix"]), {"include": []})

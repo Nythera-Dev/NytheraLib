@@ -24,12 +24,13 @@ jobs:
     timeout-minutes: 45
     outputs:
       release: ${{ steps.prepare.outputs.release }}
+      consumers: ${{ steps.prepare.outputs.consumers }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Test release orchestration
-        run: python3 -m unittest discover -s packaging/aur -p 'test_release.py'
+        run: python3 -m unittest discover -s packaging/aur -p 'test_*.py'
       - name: Resolve the release and merge version PRs
         id: prepare
         env:
@@ -58,6 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Promote and confirm NytheraLib publication
+        if: fromJSON(needs.prepare.outputs.release).promotions.lib != null
         env:
           GH_TOKEN: ${{ secrets.NYTHERA_RELEASE_TOKEN }}
           RELEASE_PLAN: ${{ needs.prepare.outputs.release }}
@@ -65,12 +67,13 @@ jobs:
 
   publish-consumers:
     needs: [prepare, publish-lib]
+    if: needs.prepare.outputs.consumers != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 185
     strategy:
       fail-fast: false
       matrix:
-        project: [files, shell]
+        project: ${{ fromJSON(needs.prepare.outputs.consumers) }}
     steps:
       - uses: actions/checkout@v6
         with:

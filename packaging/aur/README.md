@@ -19,7 +19,7 @@ Remove Files with `sudo pacman -Rns nythera-files-git`. To remove both packages 
 
 ## Maintainer setup
 
-Deploy validation and orchestration on `dev` in the three repositories. After explicit release authorisation, use the [shared release workflow][release-process]. It promotes and publishes Lib first when a consumer needs the shared Lib workflow on `testing`. Application `main` branches stay untouched.
+Deploy validation and orchestration on `dev` in the three repositories. After explicit release authorisation, use the [shared release workflow][release-process]. Include Lib in the authorisation when a consumer needs a newer Lib or the retained-publication workflow on `testing`. The orchestrator confirms Lib publication before promoting the consumer. Application `main` branches stay untouched.
 
 For cross-repository downloads, create a fine-grained GitHub token owned by `Nythera-Dev`. Select NytheraLib, Nythera Files and Nythera Shell under repository access, grant repository **Actions: Read-only**, and complete any organisation approval. In each repository that needs cross-repository downloads, go to **Settings → Secrets and variables → Actions → New repository secret** and save it as `NYTHERA_ARTIFACT_TOKEN`. Files and Shell need the secret to download Lib's artefacts. Lib can use it to download a fallback artefact from either consumer. A run can build the exact Lib source itself if a suitable artefact is unavailable.
 

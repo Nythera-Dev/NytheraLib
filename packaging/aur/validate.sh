@@ -52,20 +52,23 @@ if [[ $project != lib ]]; then
   # -U resolves official runtime dependencies from the same Arch snapshot.
   pacman -U --needed --noconfirm /inputs/*.pkg.tar.zst
 fi
-if [[ $project == shell && $SHELL_CHECKS == true ]]; then
-  # Retain debug build/tests and clang-tidy on development CI. The installable
-  # Shell package is built on testing and in Lib's consumer compatibility jobs.
+if [[ $project == shell && ( $SHELL_CHECKS == true || $SHELL_CHECKS == release ) ]]; then
+  # Development CI runs the debug checks. A release also needs an installable package.
   runuser -u builder -- makepkg --syncdeps --nobuild --noconfirm
   pacman -S --needed --noconfirm ccache clang dbus just noto-fonts
   output_owner=$(stat -c '%u:%g' /outputs)
   chown -R builder:builder /ccache
   trap 'chown -R "$output_owner" /ccache' EXIT
-  export CCACHE_DIR=/ccache CCACHE_MAXSIZE=1G
-  cd src/nythera
-  runuser -u builder -- just build
-  runuser -u builder -- dbus-run-session -- just test debug --print-errorlogs
-  runuser -u builder -- just lint
-  exit 0
+  (
+    export CCACHE_DIR=/ccache CCACHE_MAXSIZE=1G
+    cd src/nythera
+    runuser -u builder -- just build
+    runuser -u builder -- dbus-run-session -- just test debug --print-errorlogs
+    runuser -u builder -- just lint
+  )
+  if [[ $SHELL_CHECKS == true ]]; then
+    exit 0
+  fi
 fi
 
 runuser -u builder -- makepkg --syncdeps --noconfirm

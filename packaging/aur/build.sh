@@ -22,7 +22,7 @@ if [[ -n $library ]]; then
 fi
 
 options=()
-if [[ $shell_checks == true ]]; then
+if [[ $shell_checks == true || $shell_checks == release ]]; then
   mkdir -p "$PWD/.ccache"
   options+=(--mount "type=bind,src=$PWD/.ccache,dst=/ccache")
 fi

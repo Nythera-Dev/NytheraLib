@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from plan import REPOSITORIES, SHA, published
+from handoff import artifact_prefix, tag_name, validate_handoff
+from plan import REPOSITORIES, SHA, git, published
 
 CONSUMERS = ("files", "shell")
 COORDINATION = "packaging/aur/coordination.json"
@@ -196,10 +198,7 @@ def resolve(requested):
     pending = pending_successors(active)
     targets = {project: select(project, pending.get(project), fixed=project in pending)
                for project in CONSUMERS if project in requested}
-    if "lib" in requested or any(
-        needs_lib(project, target["source"], library_published, published_library=True)
-        for project, target in targets.items()
-    ):
+    if "lib" in requested:
         targets["lib"] = select("lib")
         library = targets["lib"]["source"]
         lib_pr = targets["lib"]["pr"]
@@ -207,7 +206,10 @@ def resolve(requested):
         successors = coordination(library, version)
         if library != library_published and pending:
             raise ValueError("Complete the current Lib handoff before advancing Lib: " + ", ".join(pending))
-        for project, pinned in pending_successors(successors).items():
+        required = pending_successors(successors)
+        if missing := required.keys() - requested:
+            raise ValueError("Explicitly authorise the required coordinated successors: " + ", ".join(sorted(missing)))
+        for project, pinned in required.items():
             targets[project] = select(project, pinned, fixed=library == library_published)
             targets[project]["coordinated"] = True
     else:
@@ -221,7 +223,11 @@ def resolve(requested):
             lib_pr = targets.get("lib", {}).get("pr")
             if needs_lib(project, target["source"], lib_pr["head"]["sha"] if lib_pr else library,
                          published_library=True):
+                if "lib" not in requested:
+                    raise ValueError(f"{project} requires a compatible Lib. Explicitly authorise Lib in this release.")
                 raise ValueError(f"{project} requires a Lib revision outside this release")
+    if read("lib", library, "packaging/aur/handoff.py", optional=True) is None:
+        raise ValueError("Lib testing needs the retained-publication workflow. Explicitly authorise Lib in this release.")
     return targets, library, successors
 
 
@@ -290,32 +296,66 @@ def prepare(requested):
                  for project, pinned in successors.items()}
         if exact != successors:
             library = revisions["lib"] = record_successors(library, exact)
-        successors = exact
     consumers = []
-    baselines = {}
     for project in CONSUMERS:
         if project in revisions:
             if needs_lib(project, revisions[project], library):
                 raise ValueError(f"{project} requires a Lib revision outside this release")
             consumers.append({"project": project, "sha": revisions[project]})
-        if "lib" in revisions:
-            testing, baseline = state(project)
-            if baseline and testing != baseline and targets["lib"]["testing"] != library:
-                raise ValueError(f"{project} testing is awaiting publication")
-            # Lib's publication also builds its currently published consumer (or
-            # dev for a consumer that has yet to publish) unless coordinated.
-            fallback = tip(project, "dev") if project not in successors and not baseline else None
-            baselines[project] = {"testing": testing, "published": baseline, "fallback": fallback}
-            compatibility = {"project": project, "sha": successors.get(project) or baseline or fallback}
-            if compatibility not in consumers:
-                consumers.append(compatibility)
     promotions = {project: {"sha": sha, "previous": targets[project]["testing"]}
                   for project, sha in revisions.items()}
-    return {"validation": {"lib": library, "consumers": consumers}, "promotions": promotions,
-            "compatibility_baselines": baselines}
+    aur = {project: published(project, project) for project in dict.fromkeys(("lib", *promotions))}
+    for project, target in targets.items():
+        if (aur[project] or {}).get("revision") != target["published"]:
+            raise ValueError(f"Published {project} changed during release preparation")
+    if "lib" not in promotions and (aur["lib"] or {}).get("revision") != library:
+        raise ValueError("Published Lib changed during release preparation")
+    return {"validation": {"lib": library, "consumers": consumers, "aur": aur}, "promotions": promotions}
 
 
-def publish(project, promotion):
+def register_handoff(project, promotion, library, aur, *, retry=False):
+    revision = promotion["sha"]
+    tag = tag_name(project, revision)
+    refs = api("lib", f"git/matching-refs/tags/{tag}")
+    ref = next((ref for ref in refs if ref["ref"] == f"refs/tags/{tag}"), None)
+    if ref:
+        obj = api("lib", f"git/tags/{ref['object']['sha']}")
+        record = json.loads(obj["message"])
+        tag_sha = ref["object"]["sha"]
+        validate_handoff(record, project, revision, promotion["previous"])
+        if record["lib"] != library or record["aur"] != aur:
+            raise ValueError(f"Retained handoff for {project} {revision} has a different Lib or AUR baseline")
+    else:
+        if retry:
+            raise ValueError(f"{project} testing was promoted without a retained validation handoff")
+        run = int(os.environ["GITHUB_RUN_ID"])
+        prefix = artifact_prefix(project, revision, library)
+        artifacts = api("lib", f"actions/runs/{run}/artifacts?per_page=100")["artifacts"]
+        matches = [item for item in artifacts if not item["expired"]
+                   and re.fullmatch(re.escape(prefix) + r"[1-9][0-9]*", item["name"])]
+        if not matches:
+            raise ValueError(f"No retained validation artifact for {project} {revision}")
+        artifact = max(matches, key=lambda item: int(item["name"].removeprefix(prefix)))
+        record = {"project": project, "sha": revision, "previous": promotion["previous"],
+                  "lib": library, "aur": aur, "run": run, "artifact": artifact["id"], "digest": artifact["digest"]}
+        validate_handoff(record, project, revision, promotion["previous"])
+        obj = api("lib", "git/tags", "POST", {
+            "tag": tag, "object": os.environ["GITHUB_SHA"], "type": "commit", "message": json.dumps(record, separators=(",", ":")),
+            "tagger": {"name": "Nythera release automation", "email": "41898282+github-actions[bot]@users.noreply.github.com",
+                       "date": datetime.now(timezone.utc).isoformat()},
+        })
+        tag_sha = obj["sha"]
+        api("lib", "git/refs", "POST", {"ref": f"refs/tags/{tag}", "sha": tag_sha})
+    remote_ref = f"refs/tags/{tag}"
+    if git("ls-remote", "--refs", f"https://github.com/{REPOSITORIES['lib']}.git", remote_ref) != f"{tag_sha}\t{remote_ref}":
+        raise ValueError(f"Retained validation handoff is not visible for {project} {revision}")
+    artifact = api("lib", f"actions/artifacts/{record['artifact']}")
+    if artifact["expired"] or artifact["digest"] != record["digest"]:
+        raise ValueError(f"Retained validation artifact is unavailable for {project} {revision}")
+    return record
+
+
+def publish(project, promotion, library, aur):
     revision, previous = promotion["sha"], promotion["previous"]
     testing, baseline = state(project)
     if testing == baseline == revision:
@@ -325,7 +365,12 @@ def publish(project, promotion):
     if testing != revision and baseline and testing != baseline:
         raise ValueError(f"{project} testing is awaiting publication")
     retry = testing == revision
-    update_ref(project, "testing", revision, testing)
+    register_handoff(project, promotion, library, aur, retry=retry)
+    if retry:
+        if tip(project, "testing") != revision:
+            raise ValueError(f"{project} testing moved before retry")
+    else:
+        update_ref(project, "testing", revision, testing)
     deadline = time.monotonic() + 3 * 3600
     while time.monotonic() < deadline:
         if tip(project, "testing") != revision:
@@ -336,12 +381,16 @@ def publish(project, promotion):
             path = f"actions/runs/{run['id']}"
             jobs = api(project, f"{path}/jobs")["jobs"]
             publication = next((job for job in jobs if job["name"].split(" / ")[-1] == "publish"), None)
-            if publication and publication["conclusion"] == "success" and state(project) == (revision, revision):
+            retained = publication and any(
+                step["name"] == "Restore retained validation outputs" and step["conclusion"] == "success"
+                for step in publication.get("steps", ())
+            )
+            if retained and publication["conclusion"] == "success" and state(project) == (revision, revision):
                 print(f"{project} published {revision}: {run['html_url']}", flush=True)
                 return
             if not retry:
                 raise ValueError(f"{project} publication did not complete: {run['html_url']}")
-            api(project, f"{path}/rerun", "POST")
+            api(project, f"{path}/rerun-failed-jobs", "POST")
             retry = False
         time.sleep(20)
     raise ValueError(f"Timed out waiting for {project} publication of {revision}")
@@ -351,17 +400,26 @@ def promote(release, project):
     validated_lib = release["validation"]["lib"]
     if project not in release["promotions"]:
         return
+    promotion = release["promotions"][project]
+    if state(project) == (promotion["sha"], promotion["sha"]):
+        return
     if project == "lib":
-        for consumer, baseline in release["compatibility_baselines"].items():
-            if (state(consumer) != (baseline["testing"], baseline["published"])
-                    or baseline["fallback"] and tip(consumer, "dev") != baseline["fallback"]):
-                # A completed Lib publication can be resumed after one of its
-                # consumers has already advanced.
-                if state("lib") != (validated_lib, validated_lib):
-                    raise ValueError(f"{consumer} changed during Lib validation")
-    elif state("lib") != (validated_lib, validated_lib):
-        raise ValueError("The validated Lib revision is not the current published Lib")
-    publish(project, release["promotions"][project])
+        for consumer in CONSUMERS:
+            selected = release["promotions"].get(consumer)
+            if selected and tip(consumer, "testing") != selected["previous"]:
+                raise ValueError(f"{consumer} testing changed during Lib validation")
+    captured = release["validation"]["aur"]
+    tracked = captured if project == "lib" else {project: captured[project], "lib": captured["lib"]}
+    aur = {key: published(key, project) for key in tracked}
+    for key, expected in tracked.items():
+        if project != "lib" and key == "lib":
+            if (aur["lib"] or {}).get("revision") != validated_lib:
+                raise ValueError("The validated Lib revision is not the current published Lib")
+            if "lib" in release["promotions"]:
+                continue  # Lib just published the exact revision retained by this release.
+        if aur[key] != expected:
+            raise ValueError(f"Published {key} changed during validation")
+    publish(project, promotion, validated_lib, aur)
 
 
 def parse_projects(raw):
@@ -383,6 +441,8 @@ if __name__ == "__main__":
             release = prepare(parse_projects(os.environ["RELEASE_PROJECTS"]))
             with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
                 print(f"release={json.dumps(release, separators=(',', ':'))}", file=output)
+                consumers = [entry["project"] for entry in release["validation"]["consumers"]]
+                print(f"consumers={json.dumps(consumers, separators=(',', ':'))}", file=output)
         else:
             promote(json.loads(os.environ["RELEASE_PLAN"]), args.project)
     except (ValueError, OSError) as error:

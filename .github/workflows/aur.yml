@@ -49,9 +49,11 @@ jobs:
     outputs:
       lib: ${{ steps.plan.outputs.lib }}
       required: ${{ steps.plan.outputs.required }}
-      pipeline: ${{ steps.plan.outputs.pipeline }}
+      pipeline: ${{ steps.plan.outputs.pipeline || steps.handoff.outputs.pipeline }}
       matrix: ${{ steps.plan.outputs.matrix }}
       aur: ${{ steps.plan.outputs.aur }}
+      handoff: ${{ steps.handoff.outputs.handoff }}
+      has_consumers: ${{ steps.plan.outputs.has_consumers }}
       image: ${{ steps.toolchain.outputs.image }}
       archive: ${{ steps.toolchain.outputs.archive }}
       toolchain: ${{ steps.toolchain.outputs.key }}
@@ -67,10 +69,20 @@ jobs:
           ref: ${{ github.repository == 'Nythera-Dev/NytheraLib' && github.sha || (github.ref == 'refs/heads/testing' && 'testing' || 'dev') }}
           persist-credentials: false
           path: pipeline
+      - name: Find the retained testing promotion
+        id: handoff
+        if: env.PUBLISH == 'true'
+        env:
+          GITHUB_BEFORE: ${{ github.event.before }}
+        run: |
+          python3 pipeline/packaging/aur/handoff.py find "$PROJECT"
+          echo "pipeline=$(git -C pipeline rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Test release and artifact selection
+        if: steps.handoff.outputs.handoff == ''
         run: python3 -m unittest discover -s pipeline/packaging/aur -p 'test_workflow.py'
       - name: Resolve source revisions and publication baseline
         id: plan
+        if: steps.handoff.outputs.handoff == ''
         env:
           NYTHERA_LIB_REF: ${{ vars.NYTHERA_LIB_REF }}
           RELEASE_VALIDATION: ${{ inputs.release_validation }}
@@ -83,6 +95,7 @@ jobs:
           fi
       - name: Resolve the Arch toolchain
         id: toolchain
+        if: steps.handoff.outputs.handoff == ''
         run: |
           # Use the previous UTC Sunday for a consistent dependency set across jobs and runs.
           archive=$(date -u -d "$(date -u +%F) - $(date -u +%u) days" +%Y/%m/%d)
@@ -99,6 +112,7 @@ jobs:
   library:
     name: ${{ github.repository == 'Nythera-Dev/NytheraLib' && format('Build NytheraLib ({0})', needs.plan.outputs.toolchain) || 'Acquire NytheraLib' }}
     needs: plan
+    if: needs.plan.outputs.handoff == ''
     outputs:
       handoff: ${{ steps.published.outputs.handoff }}
     runs-on: ubuntu-24.04
@@ -134,6 +148,12 @@ jobs:
           python3 pipeline/packaging/aur/plan.py recipe lib "$RECIPE_HASH" "$PUBLISHED_VERSION"
           handoff=$(python3 pipeline/packaging/aur/plan.py successor lib "$PROJECT")
           echo "handoff=$handoff" >> "$GITHUB_OUTPUT"
+      - name: Check the published Lib used for release validation
+        if: inputs.release_validation != '' && fromJSON(needs.plan.outputs.aur).lib.revision == needs.plan.outputs.lib
+        env:
+          RECIPE_HASH: ${{ fromJSON(needs.plan.outputs.aur).lib.recipe }}
+          PUBLISHED_VERSION: ${{ fromJSON(needs.plan.outputs.aur).lib.version }}
+        run: python3 pipeline/packaging/aur/plan.py recipe lib "$RECIPE_HASH" "$PUBLISHED_VERSION"
       - name: Reuse a validated package for the exact Lib build
         if: env.PROJECT != 'lib' || env.TESTING == 'true' || inputs.release_validation != ''
         env:
@@ -169,6 +189,16 @@ jobs:
           retention-days: 14
           compression-level: 0
           overwrite: true
+      - name: Retain the Lib release outputs
+        if: inputs.release_validation != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-release-lib-${{ needs.plan.outputs.lib }}-${{ needs.plan.outputs.lib }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lib-package/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+          compression-level: 0
       - name: Upload Lib publication metadata
         if: env.PUBLISH == 'true' && env.PROJECT == 'lib'
         uses: actions/upload-artifact@v4
@@ -183,6 +213,7 @@ jobs:
   validate:
     name: Validate ${{ matrix.project }}${{ inputs.release_validation != '' && format(' ({0})', matrix.sha) || '' }}
     needs: [plan, library]
+    if: needs.plan.outputs.has_consumers == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     strategy:
@@ -249,7 +280,7 @@ jobs:
           CONSUMER: ${{ matrix.project }}
           IMAGE: ${{ needs.plan.outputs.image }}
           ARCHIVE: ${{ needs.plan.outputs.archive }}
-          SHELL_CHECKS: ${{ inputs.shell_checks && matrix.project == 'shell' }}
+          SHELL_CHECKS: ${{ inputs.shell_checks && matrix.project == 'shell' && inputs.release_validation != '' && 'release' || (inputs.shell_checks && matrix.project == 'shell') }}
         run: |
           bash pipeline/packaging/aur/build.sh "$CONSUMER" consumer "$PWD/pipeline" \
             "$RUNNER_TEMP/consumer-package" "$ARCHIVE" "$IMAGE" "$RUNNER_TEMP/lib-package" "$SHELL_CHECKS"
@@ -259,6 +290,16 @@ jobs:
         with:
           path: .ccache
           key: ccache-arch-${{ github.sha }}
+      - name: Retain the consumer release outputs
+        if: inputs.release_validation != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-release-${{ matrix.project }}-${{ matrix.sha }}-${{ needs.plan.outputs.lib }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/consumer-package/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+          compression-level: 0
       - name: Upload validated consumer publication metadata
         if: env.PUBLISH == 'true' && env.PROJECT == matrix.project
         uses: actions/upload-artifact@v4
@@ -272,7 +313,10 @@ jobs:
 
   publish:
     needs: [plan, library, validate]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/testing'
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/testing' &&
+      needs.plan.result == 'success' &&
+      (needs.plan.outputs.handoff != '' || (needs.library.result == 'success' && needs.validate.result == 'success'))
     concurrency:
       group: aur-testing
       cancel-in-progress: false
@@ -284,6 +328,7 @@ jobs:
         with:
           persist-credentials: false
           path: source
+          fetch-depth: ${{ needs.plan.outputs.handoff != '' && '0' || '1' }}
       - name: Check out shared workflow scripts
         uses: actions/checkout@v6
         with:
@@ -291,14 +336,47 @@ jobs:
           ref: ${{ needs.plan.outputs.pipeline }}
           persist-credentials: false
           path: pipeline
+      - name: Restore retained validation outputs
+        if: needs.plan.outputs.handoff != ''
+        env:
+          GH_TOKEN: ${{ secrets.NYTHERA_ARTIFACT_TOKEN || github.token }}
+          GITHUB_BEFORE: ${{ github.event.before }}
+          HANDOFF: ${{ needs.plan.outputs.handoff }}
+        run: python3 pipeline/packaging/aur/handoff.py restore "$PROJECT"
+      - name: Check out the Lib used for retained consumer validation
+        if: needs.plan.outputs.handoff != '' && github.repository != 'Nythera-Dev/NytheraLib'
+        uses: actions/checkout@v6
+        with:
+          repository: Nythera-Dev/NytheraLib
+          ref: ${{ fromJSON(needs.plan.outputs.handoff).lib }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: retained-lib
+      - name: Check retained consumer's Lib against published metadata
+        if: needs.plan.outputs.handoff != '' && github.repository != 'Nythera-Dev/NytheraLib'
+        env:
+          RECIPE_HASH: ${{ fromJSON(needs.plan.outputs.handoff).aur.lib.recipe }}
+          PUBLISHED_VERSION: ${{ fromJSON(needs.plan.outputs.handoff).aur.lib.version }}
+        run: python3 pipeline/packaging/aur/plan.py recipe retained-lib "$RECIPE_HASH" "$PUBLISHED_VERSION"
+      - name: Expose retained metadata to the caller
+        if: needs.plan.outputs.handoff != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-metadata
+          path: metadata/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
       - name: Download validated package metadata
+        if: needs.plan.outputs.handoff == ''
         uses: actions/download-artifact@v4
         with:
           name: aur-metadata
           path: metadata
       - name: Publish changed metadata
         env:
-          AUR_STATE: ${{ needs.plan.outputs.aur }}
+          AUR_STATE: ${{ needs.plan.outputs.handoff != '' && toJSON(fromJSON(needs.plan.outputs.handoff).aur) || needs.plan.outputs.aur }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           AUR_SSH_KNOWN_HOSTS: ${{ secrets.AUR_SSH_KNOWN_HOSTS }}
         run: |
