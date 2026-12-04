@@ -1183,6 +1183,7 @@ if build_tests
     'scrollbar_geometry',
     'search_picker_selection',
     'settings_layout',
+    'single_instance_lock',
     'standard_toggle',
     'state_store',
     'string_utils',

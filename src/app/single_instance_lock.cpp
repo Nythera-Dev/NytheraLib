@@ -67,6 +67,12 @@ bool SingleInstanceLock::adoptInherited(int fd) {
     return false;
   }
 
+  // The restart exec has finished. Keep the lock out of later child execs.
+  const int flags = ::fcntl(fd, F_GETFD);
+  if (flags < 0 || ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC) < 0) {
+    return false;
+  }
+
   m_fd = fd;
   return true;
 }
