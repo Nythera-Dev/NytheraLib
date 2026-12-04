@@ -50,7 +50,7 @@ Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven a
 
 #### CI/CD and release authorisation
 
-- Follow the shared [release process in the Nythera Knowledge Base](https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md). Development validation and Release Please version PRs target `dev`. AUR publication targets `testing`. Leave application `main` untouched.
+- Follow the shared [release process in the Nythera Knowledge Base](https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md). `dev` is the ordinary development branch. Pushing to `dev` does not automatically run heavyweight GitHub builds; Release Please still maintains version PRs there. AUR publication targets `testing`. Leave application `main` untouched.
 - A maintainer's explicit instruction to release one or more projects authorises the release. Normal development publication and manual acceptance are separate.
 - After authorisation and once the entry point is deployed, dispatch `orchestrate-release.yml` on NytheraLib's `dev` using `gh workflow run orchestrate-release.yml -R Nythera-Dev/NytheraLib --ref dev -f projects=files`. Supply the authorised project keys as a comma-separated subset of `lib` and `files`. Follow the resulting run through publication.
 - Lib and Files are the active participants in shared validation and AUR publication. Shell retains its own development CI. Keep Shell out of Lib and Files validation, artifact lookup and release coordination until its first AUR release is separately approved.
