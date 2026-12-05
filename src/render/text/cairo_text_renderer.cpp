@@ -24,14 +24,49 @@ namespace {
 
   constexpr Logger kLog("text");
 
+  void compactMiddleEllipsis(PangoLayout* layout) {
+    if (!pango_layout_is_ellipsized(layout) || pango_layout_get_line_count(layout) != 1) {
+      return;
+    }
+    const bool roundPositions = pango_context_get_round_glyph_positions(pango_layout_get_context(layout));
+    int padding = 0;
+    const auto* line = pango_layout_get_line_readonly(layout, 0);
+    for (auto* node = line->runs; node != nullptr; node = node->next) {
+      const auto* run = static_cast<const PangoGlyphItem*>(node->data);
+      if ((run->item->analysis.flags & PANGO_ANALYSIS_FLAG_IS_ELLIPSIS) == 0 || run->item->analysis.font == nullptr) {
+        continue;
+      }
+      std::int64_t naturalWidth = 0;
+      for (int i = 0; i < run->glyphs->num_glyphs; ++i) {
+        PangoRectangle logical{};
+        pango_font_get_glyph_extents(run->item->analysis.font, run->glyphs->glyphs[i].glyph, nullptr, &logical);
+        naturalWidth += roundPositions ? PANGO_UNITS_ROUND(logical.width) : logical.width;
+      }
+      const int paddedWidth = pango_glyph_string_get_width(run->glyphs);
+      if (naturalWidth >= 0 && naturalWidth < paddedWidth) {
+        padding += paddedWidth - static_cast<int>(naturalWidth);
+      }
+    }
+    const int width = pango_layout_get_width(layout);
+    if (padding > 0 && padding < width) {
+      // Pango stretches the ellipsis to the requested width after dropping whole
+      // clusters. Re-layout at the retained text's natural width, preserving
+      // Pango's Unicode shaping.
+      pango_layout_set_width(layout, width - padding);
+    }
+  }
+
   constexpr float kAxisAlignedEpsilon = 0.0001F;
 
   inline std::uint32_t sizeKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
 
   inline std::uint32_t scaleKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
 
-  bool isAxisAligned(const Mat3& transform) {
-    return std::abs(transform.m[1]) <= kAxisAlignedEpsilon && std::abs(transform.m[3]) <= kAxisAlignedEpsilon;
+  bool isUnitAxisAligned(const Mat3& transform) {
+    return std::abs(std::abs(transform.m[0]) - 1.0F) <= kAxisAlignedEpsilon
+        && std::abs(std::abs(transform.m[4]) - 1.0F) <= kAxisAlignedEpsilon
+        && std::abs(transform.m[1]) <= kAxisAlignedEpsilon
+        && std::abs(transform.m[3]) <= kAxisAlignedEpsilon;
   }
 
   float snapToBufferPixel(float value, float scale) {
@@ -458,6 +493,9 @@ PangoLayout* CairoTextRenderer::buildLayout(
     pangoAlign = PANGO_ALIGN_RIGHT;
   }
   pango_layout_set_alignment(layout, pangoAlign);
+  if (ellipsize == TextEllipsize::Middle && maxLines == 1 && !useMarkup && maxWidthPxScaled > 0.0F) {
+    compactMiddleEllipsis(layout);
+  }
 
   return layout;
 }
@@ -1071,10 +1109,10 @@ void CairoTextRenderer::draw(
   // linear filtering samples across texel boundaries -> noticeable blur even at 1x.
   // Snap in buffer-pixel space so HiDPI outputs still benefit.
   //
-  // Only snap when the transform is axis-aligned (no rotation/skew). During
-  // a rotation animation, snapping causes the translation to jump by whole
+  // Only snap unit axis-aligned transforms. During
+  // a rotation or scale animation, snapping causes the translation to jump by whole
   // buffer pixels between frames, which looks jittery.
-  if (isAxisAligned(baseWorld)) {
+  if (isUnitAxisAligned(baseWorld)) {
     baseWorld.m[6] = snapToBufferPixel(baseWorld.m[6], contentScale);
     baseWorld.m[7] = snapToBufferPixel(baseWorld.m[7], contentScale);
   }

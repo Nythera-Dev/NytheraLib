@@ -2,7 +2,6 @@
 
 #include "core/log.h"
 #include "core/ui_phase.h"
-#include "ext-background-effect-v1-client-protocol.h"
 #include "fractional-scale-v1-client-protocol.h"
 #include "render/animation/animation_manager.h"
 #include "render/animation/surface_haze.h"
@@ -60,11 +59,14 @@ namespace {
       .preferred_scale = preferredFractionalScale,
   };
 
-  std::uint32_t scaledExtent(std::uint32_t logical, float scale) noexcept {
-    if (logical == 0) {
-      return 0;
-    }
-    return std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::lround(static_cast<float>(logical) * scale)));
+  constexpr std::uint32_t kFractionalScaleDenominator = 120U;
+
+  std::uint32_t scaledExtent(std::uint32_t logical, std::uint64_t numerator) noexcept {
+    constexpr auto maxEglExtent = static_cast<std::uint64_t>(std::numeric_limits<int>::max());
+    // Limit the numerator before multiplication so even a bad integer scale cannot overflow.
+    const auto pixels =
+        (logical * std::min(numerator, maxEglExtent) + kFractionalScaleDenominator - 1) / kFractionalScaleDenominator;
+    return static_cast<std::uint32_t>(std::min(pixels, maxEglExtent));
   }
 
   std::vector<Surface*>& pendingRenderQueue() {
@@ -95,47 +97,6 @@ namespace {
     return name;
   }
 
-  InputRect boundsForRects(const std::vector<InputRect>& rects) {
-    if (rects.empty()) {
-      return {};
-    }
-
-    int minX = rects.front().x;
-    int minY = rects.front().y;
-    int maxX = rects.front().x + rects.front().width;
-    int maxY = rects.front().y + rects.front().height;
-    for (const auto& rect : rects) {
-      minX = std::min(minX, rect.x);
-      minY = std::min(minY, rect.y);
-      maxX = std::max(maxX, rect.x + rect.width);
-      maxY = std::max(maxY, rect.y + rect.height);
-    }
-
-    return InputRect{minX, minY, maxX - minX, maxY - minY};
-  }
-
-  std::string rectListPreview(const std::vector<InputRect>& rects) {
-    if (rects.empty()) {
-      return "[]";
-    }
-
-    constexpr std::size_t kPreviewCount = 6;
-    const std::size_t previewCount = std::min(kPreviewCount, rects.size());
-    std::string out = "[";
-    for (std::size_t i = 0; i < previewCount; ++i) {
-      const auto& rect = rects[i];
-      if (i > 0) {
-        out += ' ';
-      }
-      out += std::format("{}:{}+{}x{}", rect.x, rect.y, rect.width, rect.height);
-    }
-    if (rects.size() > previewCount) {
-      out += std::format(" +{}", rects.size() - previewCount);
-    }
-    out += ']';
-    return out;
-  }
-
   void traceSurfaceEvent(const Surface& surface, std::string_view event) {
     if (!blurTraceEnabled()) {
       return;
@@ -147,31 +108,6 @@ namespace {
         uiPhaseName(currentUiPhase()), surface.isRunning(), surface.width(), surface.height(),
         surface.bufferWidthFor(surface.width()), surface.bufferHeightFor(surface.height()),
         surface.effectiveBufferScale()
-    );
-  }
-
-  void traceBlurRegionEvent(const Surface& surface, std::string_view event, const std::vector<InputRect>& rects) {
-    if (!blurTraceEnabled()) {
-      return;
-    }
-
-    const InputRect bounds = boundsForRects(rects);
-    const int right = bounds.x + bounds.width;
-    const int bottom = bounds.y + bounds.height;
-    const bool fullSurface = !rects.empty()
-        && surface.width() > 0
-        && surface.height() > 0
-        && bounds.x <= 0
-        && bounds.y <= 0
-        && right >= static_cast<int>(surface.width())
-        && bottom >= static_cast<int>(surface.height());
-    kLog.debug(
-        "blur-trace {} name={} self={} wl={} phase={} logical={}x{} scale={:.3F} rects={} bounds={}:{}+{}x{} "
-        "full_surface={} sample={}",
-        event, surfaceTraceName(surface), static_cast<const void*>(&surface),
-        static_cast<const void*>(surface.wlSurface()), uiPhaseName(currentUiPhase()), surface.width(), surface.height(),
-        surface.effectiveBufferScale(), rects.size(), bounds.x, bounds.y, bounds.width, bounds.height, fullSurface,
-        rectListPreview(rects)
     );
   }
 
@@ -373,17 +309,20 @@ void Surface::updateHazeScheduling() {
   );
 }
 
-float Surface::effectiveBufferScale() const noexcept {
+std::uint64_t Surface::effectiveScaleNumerator() const noexcept {
   if (m_fractionalScale != nullptr && m_viewport != nullptr) {
     if (m_preferredScaleNumerator > 0) {
-      return std::max(1.0F, static_cast<float>(m_preferredScaleNumerator) / 120.0F);
+      return std::max(kFractionalScaleDenominator, m_preferredScaleNumerator);
     }
     if (m_configuredScaleNumerator > 0) {
-      return std::max(1.0F, static_cast<float>(m_configuredScaleNumerator) / 120.0F);
+      return std::max(kFractionalScaleDenominator, m_configuredScaleNumerator);
     }
-    return static_cast<float>(std::max(1, m_bufferScale));
   }
-  return static_cast<float>(std::max(1, m_bufferScale));
+  return static_cast<std::uint64_t>(std::max(1, m_bufferScale)) * kFractionalScaleDenominator;
+}
+
+float Surface::effectiveBufferScale() const noexcept {
+  return static_cast<float>(effectiveScaleNumerator()) / kFractionalScaleDenominator;
 }
 
 void Surface::setConfiguredScaleNumerator(std::uint32_t numerator) noexcept {
@@ -404,7 +343,6 @@ void Surface::updateOutputScale(std::int32_t bufferScale, std::uint32_t configur
   const float previousScale = effectiveBufferScale();
   m_bufferScale = nextBufferScale;
   m_configuredScaleNumerator = nextConfiguredScaleNumerator;
-  m_preferredScaleNumerator = 0;
   m_renderTarget.setContentScale(effectiveBufferScale());
 
   if (m_configured && std::abs(effectiveBufferScale() - previousScale) > 0.0001F) {
@@ -413,11 +351,11 @@ void Surface::updateOutputScale(std::int32_t bufferScale, std::uint32_t configur
 }
 
 std::uint32_t Surface::bufferWidthFor(std::uint32_t logicalWidth) const noexcept {
-  return scaledExtent(logicalWidth, effectiveBufferScale());
+  return scaledExtent(logicalWidth, effectiveScaleNumerator());
 }
 
 std::uint32_t Surface::bufferHeightFor(std::uint32_t logicalHeight) const noexcept {
-  return scaledExtent(logicalHeight, effectiveBufferScale());
+  return scaledExtent(logicalHeight, effectiveScaleNumerator());
 }
 
 void Surface::handleFrameDone(void* data, wl_callback* callback, std::uint32_t callbackData) {
@@ -585,6 +523,13 @@ void Surface::setRenderContext(RenderContext* ctx) {
   }
 }
 
+void Surface::setOverlayNode(Node* node) {
+  if (m_overlayNode != node) {
+    m_overlayNode = node;
+    requestRedraw();
+  }
+}
+
 void Surface::setWallpaperMask(std::optional<WallpaperMaskDrawParams> mask) {
   if (m_wallpaperMask == mask) {
     return;
@@ -608,6 +553,13 @@ void Surface::initializeSurfaceScaleProtocol() {
   m_fractionalScale = wp_fractional_scale_manager_v1_get_fractional_scale(fractionalScaleManager, m_surface);
   if (m_fractionalScale != nullptr) {
     wp_fractional_scale_v1_add_listener(m_fractionalScale, &kFractionalScaleListener, this);
+  }
+
+  if (m_viewport != nullptr && m_fractionalScale != nullptr) {
+    m_renderTarget.setPresentCallbacks(
+        [this](std::uint32_t width, std::uint32_t height) { applyViewportSource(width, height); },
+        [this] { clearViewportSource(); }
+    );
   }
 
   // Fractional-scale-v1 requires wl_surface buffer scale to remain 1; viewport
@@ -636,6 +588,42 @@ void Surface::applySurfaceScaleState() {
   }
 
   wl_surface_set_buffer_scale(m_surface, std::max(1, m_bufferScale));
+}
+
+void Surface::applyViewportSource(std::uint32_t bufferWidth, std::uint32_t bufferHeight) {
+  if (m_viewport == nullptr || m_fractionalScale == nullptr) {
+    return;
+  }
+  constexpr auto maxFixedExtent = static_cast<std::uint32_t>(std::numeric_limits<wl_fixed_t>::max() >> 8);
+  if (m_width == 0
+      || m_height == 0
+      || bufferWidth == 0
+      || bufferHeight == 0
+      || bufferWidth > maxFixedExtent
+      || bufferHeight > maxFixedExtent) {
+    clearViewportSource();
+    return;
+  }
+
+  // Crop the ceiled buffer to the exact scaled extent, bounded by the drawable being swapped.
+  const double scale = static_cast<double>(effectiveScaleNumerator()) / kFractionalScaleDenominator;
+  const auto sourceWidth = wl_fixed_from_double(std::min(m_width * scale, static_cast<double>(bufferWidth)));
+  const auto sourceHeight = wl_fixed_from_double(std::min(m_height * scale, static_cast<double>(bufferHeight)));
+  if (sourceWidth != m_viewportSourceWidth || sourceHeight != m_viewportSourceHeight) {
+    wp_viewport_set_source(m_viewport, 0, 0, sourceWidth, sourceHeight);
+    m_viewportSourceWidth = sourceWidth;
+    m_viewportSourceHeight = sourceHeight;
+  }
+}
+
+void Surface::clearViewportSource() {
+  if (m_viewport == nullptr || m_viewportSourceWidth == 0) {
+    return;
+  }
+  const auto unset = wl_fixed_from_int(-1);
+  wp_viewport_set_source(m_viewport, unset, unset, unset, unset);
+  m_viewportSourceWidth = 0;
+  m_viewportSourceHeight = 0;
 }
 
 void Surface::resizeRenderTarget() {
@@ -729,33 +717,6 @@ void Surface::setOpaque(bool opaque) {
   m_opaque = true;
 }
 
-bool Surface::prepareBlurEffect() {
-  if (m_surface == nullptr) {
-    traceSurfaceEvent(*this, "blur-effect-skip-no-surface");
-    return false;
-  }
-  if (!m_connection.hasBackgroundEffectBlur()) {
-    traceSurfaceEvent(*this, "blur-effect-skip-no-protocol");
-    return false;
-  }
-  if (m_backgroundEffect != nullptr) {
-    return true;
-  }
-
-  auto* manager = m_connection.backgroundEffectManager();
-  if (manager == nullptr) {
-    traceSurfaceEvent(*this, "blur-effect-skip-no-manager");
-    return false;
-  }
-  m_backgroundEffect = ext_background_effect_manager_v1_get_background_effect(manager, m_surface);
-  if (m_backgroundEffect == nullptr) {
-    traceSurfaceEvent(*this, "blur-effect-skip-create-failed");
-    return false;
-  }
-  traceSurfaceEvent(*this, "blur-effect-create");
-  return true;
-}
-
 bool Surface::regionIntersectsBounds(const std::vector<InputRect>& rects, std::uint32_t width, std::uint32_t height) {
   if (width == 0 || height == 0) {
     return false;
@@ -770,35 +731,6 @@ bool Surface::regionIntersectsBounds(const std::vector<InputRect>& rects, std::u
         && static_cast<std::int64_t>(r.x) < width
         && static_cast<std::int64_t>(r.y) < height;
   });
-}
-
-void Surface::setBlurRegion(const std::vector<InputRect>& rects) {
-  if (!prepareBlurEffect()) {
-    return;
-  }
-
-  // Hyprland renders a fully off-surface non-empty blur region as full-surface blur, so send null instead.
-  const bool hasVisibleRegion = regionIntersectsBounds(rects, m_width, m_height);
-  wl_region* region = nullptr;
-  if (hasVisibleRegion) {
-    region = wl_compositor_create_region(m_connection.compositor());
-    if (region == nullptr) {
-      traceSurfaceEvent(*this, "blur-set-skip-region-failed");
-      return;
-    }
-    for (const auto& r : rects) {
-      wl_region_add(region, r.x, r.y, r.width, r.height);
-    }
-  }
-  const char* traceLabel = "blur-set";
-  if (!hasVisibleRegion) {
-    traceLabel = rects.empty() ? "blur-set-empty" : "blur-set-offsurface";
-  }
-  traceBlurRegionEvent(*this, traceLabel, rects);
-  ext_background_effect_surface_v1_set_blur_region(m_backgroundEffect, region);
-  if (region != nullptr) {
-    wl_region_destroy(region);
-  }
 }
 
 std::vector<InputRect> Surface::tessellateRoundedRect(
@@ -1220,14 +1152,17 @@ std::vector<InputRect> Surface::tessellateRotatedRoundedRect(
   return out;
 }
 
-void Surface::clearBlurRegion() {
-  if (m_backgroundEffect == nullptr) {
-    traceSurfaceEvent(*this, "blur-clear-no-effect");
+void Surface::traceEvent(std::string_view event) const { traceSurfaceEvent(*this, event); }
+
+void Surface::traceRegionEvent(std::string_view event, const std::vector<InputRect>& rects) const {
+  if (!blurTraceEnabled()) {
     return;
   }
-  traceSurfaceEvent(*this, "blur-clear-destroy");
-  ext_background_effect_surface_v1_destroy(m_backgroundEffect);
-  m_backgroundEffect = nullptr;
+  kLog.debug(
+      "blur-trace {} name={} self={} wl={} phase={} logical={}x{} scale={:.3F} rects={}", event,
+      surfaceTraceName(*this), static_cast<const void*>(this), static_cast<const void*>(m_surface),
+      uiPhaseName(currentUiPhase()), m_width, m_height, effectiveBufferScale(), rects.size()
+  );
 }
 
 void Surface::requestUpdate() {
@@ -1302,6 +1237,8 @@ void Surface::requestFrameTick() {
   queueFrameWork(true, deltaMs);
 }
 
+void Surface::holdFirstFrameUntil(std::function<bool()> ready) { m_firstFrameGate = std::move(ready); }
+
 void Surface::renderNow() {
   if (m_running && m_configured) {
     cancelQueuedFrameWork();
@@ -1316,12 +1253,21 @@ void Surface::render() {
     return;
   }
 
+  if (m_firstFrameGate && !m_firstFrameGate()) {
+    return;
+  }
+  m_firstFrameGate = nullptr;
+  if (!m_firstFrameRendered && holdFirstFrameForPendingContent()) {
+    return;
+  }
+  m_firstFrameRendered = true;
+  m_pendingContentTimer.stop();
   requestFrame();
   traceSurfaceEvent(*this, "render-begin");
   const float renderMs = elapsedMs([this] {
     m_renderContext->renderScene(
         m_renderTarget, m_sceneRoot, m_wallpaperMask ? &*m_wallpaperMask : nullptr,
-        SurfaceHaze::instance().style(m_hazeProfile, m_hazeTime, m_hazeSeed)
+        SurfaceHaze::instance().style(m_hazeProfile, m_hazeTime, m_hazeSeed), m_overlayNode
     );
     m_hazeBackgroundVisible = m_renderContext->hasSurfaceBackground();
   });
@@ -1337,6 +1283,45 @@ void Surface::render() {
   }
   m_redrawRequested = false;
   updateHazeScheduling();
+}
+
+namespace {
+
+  constexpr auto kPendingContentHold = std::chrono::milliseconds(50);
+  constexpr auto kPendingContentPoll = std::chrono::milliseconds(4);
+
+  bool subtreeHasPendingContent(const Node* node) {
+    if (node == nullptr || !node->visible()) {
+      return false;
+    }
+    if (node->hasPendingContent()) {
+      return true;
+    }
+    return std::ranges::any_of(node->children(), [](const auto& child) {
+      return subtreeHasPendingContent(child.get());
+    });
+  }
+
+} // namespace
+
+bool Surface::holdFirstFrameForPendingContent() {
+  if (!m_holdFirstFrameForPendingContent
+      || (!subtreeHasPendingContent(m_sceneRoot) && !subtreeHasPendingContent(m_overlayNode))) {
+    return false;
+  }
+
+  const auto now = std::chrono::steady_clock::now();
+  if (!m_pendingContentDeadline.has_value()) {
+    m_pendingContentDeadline = now + kPendingContentHold;
+  }
+  if (now >= *m_pendingContentDeadline) {
+    return false;
+  }
+  // A held frame stays pending until the next requestRedraw(); poll until the decodes land or the deadline passes.
+  if (!m_pendingContentTimer.active()) {
+    m_pendingContentTimer.startRepeating(kPendingContentPoll, [this] { requestRedraw(); });
+  }
+  return true;
 }
 
 void Surface::requestFrame() {
@@ -1357,6 +1342,9 @@ void Surface::requestFrame() {
 }
 
 void Surface::destroySurface() {
+  m_pendingContentTimer.stop();
+  m_pendingContentDeadline.reset();
+  m_firstFrameRendered = false;
   SurfaceHaze::instance().setReady(this, false);
   m_hazeBackgroundVisible = false;
   cancelQueuedFrameWork();
@@ -1369,15 +1357,15 @@ void Surface::destroySurface() {
 
   m_renderTarget.destroy();
 
-  if (m_backgroundEffect != nullptr) {
-    ext_background_effect_surface_v1_destroy(m_backgroundEffect);
-    m_backgroundEffect = nullptr;
-  }
-
   if (m_fractionalScale != nullptr) {
     wp_fractional_scale_v1_destroy(m_fractionalScale);
     m_fractionalScale = nullptr;
   }
+
+  m_preferredScaleNumerator = 0;
+  m_viewportSourceWidth = 0;
+  m_viewportSourceHeight = 0;
+  m_renderTarget.setPresentCallbacks({}, {});
 
   if (m_viewport != nullptr) {
     wp_viewport_destroy(m_viewport);

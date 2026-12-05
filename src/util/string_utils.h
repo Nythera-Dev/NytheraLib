@@ -19,6 +19,8 @@
 
 namespace StringUtils {
 
+  [[nodiscard]] std::string normalizeForSearch(std::string_view text);
+
   [[nodiscard]] inline std::string_view trimLeftView(std::string_view s) {
     while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front())) != 0) {
       s.remove_prefix(1);

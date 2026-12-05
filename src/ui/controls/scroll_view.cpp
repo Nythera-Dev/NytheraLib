@@ -326,6 +326,18 @@ void ScrollView::clearBorder() {
 }
 
 void ScrollView::setRadius(float radius) {
+  m_styleRadiusConn.reset();
+  applyRadius(radius);
+}
+
+void ScrollView::setStyleRadius(float baseRadius, float localScale) {
+  m_styleRadiusConn = Style::cornerRadiusChanged().connect([this, baseRadius, localScale] {
+    applyRadius(Style::scaledRadius(baseRadius, localScale));
+  });
+  applyRadius(Style::scaledRadius(baseRadius, localScale));
+}
+
+void ScrollView::applyRadius(float radius) {
   m_backgroundRadius = radius;
   applyPalette();
 }
@@ -342,7 +354,7 @@ void ScrollView::setCardStyle(float scale, float fillOpacity, bool showBorder) {
   } else {
     clearBorder();
   }
-  setRadius(Style::scaledRadiusXl(scale));
+  setStyleRadius(Style::radiusXl, scale);
   setViewportPaddingH(Style::cardPadding * scale);
   setViewportPaddingV(Style::cardPadding * scale);
 }
@@ -477,7 +489,7 @@ void ScrollView::doLayout(Renderer& renderer) {
     const float viewportH = std::max(0.0F, h - insetV * 2.0F - gutter);
     m_viewportWidth = availableW;
     m_viewportHeight = viewportH;
-    setSize(w, h);
+    setSizeFromLayout(w, h);
     const float clipH = std::max(0.0F, h - clipInset * 2.0F);
 
     m_background->setPosition(0.0F, 0.0F);
@@ -486,10 +498,12 @@ void ScrollView::doLayout(Renderer& renderer) {
     m_viewportArea->setFrameSize(clipW, clipH);
 
     m_maxScrollOffset = std::max(0.0F, contentWidth - availableW);
-    updateTouchScrollAxis();
-    m_scrollbar->setPosition(insetH, insetV + viewportH + Style::scrollbarGap * m_contentScale);
-    m_scrollbar->setVisible(m_showScrollbar);
-    m_scrollbar->update(availableW, contentWidth, m_scrollOffset);
+    if (!m_measuring) {
+      updateTouchScrollAxis();
+      m_scrollbar->setPosition(insetH, insetV + viewportH + Style::scrollbarGap * m_contentScale);
+      m_scrollbar->setVisible(m_showScrollbar);
+      m_scrollbar->update(availableW, contentWidth, m_scrollOffset);
+    }
   } else {
     LayoutConstraints contentConstraints;
     contentConstraints.setExactWidth(availableW);
@@ -504,7 +518,7 @@ void ScrollView::doLayout(Renderer& renderer) {
     const float viewportH = std::max(0.0F, h - insetV * 2.0F);
     m_viewportHeight = viewportH;
     m_viewportWidth = availableW;
-    setSize(w, h);
+    setSizeFromLayout(w, h);
     const float clipH = std::max(0.0F, h - clipInset * 2.0F);
 
     m_background->setPosition(0.0F, 0.0F);
@@ -526,13 +540,19 @@ void ScrollView::doLayout(Renderer& renderer) {
 
     const float contentHeight = m_content->height();
     m_maxScrollOffset = std::max(0.0F, contentHeight - viewportH);
-    updateTouchScrollAxis();
-    const float scrollbarX = Style::rtl() ? insetH : insetH + m_viewportWidth - m_scrollbar->reservedThickness();
-    m_scrollbar->setPosition(scrollbarX, insetV);
-    m_scrollbar->setVisible(m_showScrollbar);
-    m_scrollbar->update(viewportH, contentHeight, m_scrollOffset);
+    if (!m_measuring) {
+      updateTouchScrollAxis();
+      const float scrollbarX = Style::rtl() ? insetH : insetH + m_viewportWidth - m_scrollbar->reservedThickness();
+      m_scrollbar->setPosition(scrollbarX, insetV);
+      m_scrollbar->setVisible(m_showScrollbar);
+      m_scrollbar->update(viewportH, contentHeight, m_scrollOffset);
+    }
   }
 
+  // Only the allocated viewport owns scroll state and pending jumps.
+  if (m_measuring) {
+    return;
+  }
   if (m_boundState != nullptr) {
     m_scrollOffset = clampOffset(m_boundState->offset);
     m_boundState->offset = m_scrollOffset;
@@ -574,7 +594,18 @@ void ScrollView::doLayout(Renderer& renderer) {
 }
 
 LayoutSize ScrollView::doMeasure(Renderer& renderer, const LayoutConstraints& constraints) {
-  return measureByLayout(renderer, constraints);
+  const auto maxScrollOffset = m_maxScrollOffset;
+  const auto viewportWidth = m_viewportWidth;
+  const auto viewportHeight = m_viewportHeight;
+  const auto scrollbarShown = m_scrollbarShown;
+  m_measuring = true;
+  const auto measured = measureByLayout(renderer, constraints);
+  m_measuring = false;
+  m_maxScrollOffset = maxScrollOffset;
+  m_viewportWidth = viewportWidth;
+  m_viewportHeight = viewportHeight;
+  m_scrollbarShown = scrollbarShown;
+  return measured;
 }
 
 void ScrollView::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }

@@ -13,6 +13,7 @@
 #include "render/scene/audio_spectrum_node.h"
 #include "render/scene/awakening_glyph_node.h"
 #include "render/scene/countdown_ring_node.h"
+#include "render/scene/custom_draw_node.h"
 #include "render/scene/effect_node.h"
 #include "render/scene/fancy_audio_visualizer_node.h"
 #include "render/scene/glyph_node.h"
@@ -165,6 +166,19 @@ void RenderContext::setTextFontFamily(std::string family) {
   ++m_textMetricsGeneration;
 }
 
+float RenderContext::clampTextScale(float scale) noexcept {
+  return std::isfinite(scale) ? std::clamp(scale, 0.5F, 3.0F) : 1.0F;
+}
+
+void RenderContext::setTextScale(float scale) {
+  scale = clampTextScale(scale);
+  if (m_textScale == scale) {
+    return;
+  }
+  m_textScale = scale;
+  ++m_textMetricsGeneration;
+}
+
 void RenderContext::setTextBaseDirection(bool rtl) {
   if (m_textBaseDirRtl == rtl) {
     return;
@@ -181,7 +195,8 @@ void RenderContext::notifyFontConfigChanged() {
 }
 
 void RenderContext::renderScene(
-    RenderTarget& target, Node* sceneRoot, const WallpaperMaskDrawParams* wallpaperMask, const SurfaceHazeStyle& haze
+    RenderTarget& target, Node* sceneRoot, const WallpaperMaskDrawParams* wallpaperMask, const SurfaceHazeStyle& haze,
+    const Node* overlay
 ) {
   m_haze = haze;
   m_hasSurfaceBackground = false;
@@ -193,6 +208,7 @@ void RenderContext::renderScene(
     return;
   }
   const float renderScale = target.contentScale();
+  m_frameTextScale = target.textScale().value_or(m_textScale);
 
   if (sceneRoot != nullptr
       && m_gpuResourceGeneration != 0
@@ -210,13 +226,21 @@ void RenderContext::renderScene(
   {
     UiPhaseScope renderPhase(UiPhase::Render);
     if (sceneRoot != nullptr) {
-      const auto sw = static_cast<float>(target.logicalWidth());
-      const auto sh = static_cast<float>(target.logicalHeight());
       const auto bw = static_cast<float>(target.bufferWidth());
       const auto bh = static_cast<float>(target.bufferHeight());
+      // Preserve a fixed logical-to-buffer ratio while fractional buffer extents are rounded up.
+      const float sw = bw / renderScale;
+      const float sh = bh / renderScale;
       renderNode(
           renderScale, sceneRoot, Mat3::identity(), 1.0F, sw, sh, bw, bh, 0.0F, 0.0F, sw, sh, false, false, false
       );
+    }
+    if (overlay != nullptr) {
+      const float bw = static_cast<float>(target.bufferWidth());
+      const float bh = static_cast<float>(target.bufferHeight());
+      const float sw = bw / renderScale;
+      const float sh = bh / renderScale;
+      renderNode(renderScale, overlay, Mat3::identity(), 1.0F, sw, sh, bw, bh, 0.0F, 0.0F, sw, sh, false, false, false);
     }
     if (wallpaperMask != nullptr && wallpaperMask->texture != 0) {
       m_backend->disableScissor();
@@ -438,15 +462,16 @@ void RenderContext::renderNode(
         shadowColor.a *= effectiveOpacity;
         const Mat3 shadowTransform = worldTransform * Mat3::translation(text->shadowOffsetX(), text->shadowOffsetY());
         m_textRenderer.draw(
-            renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize(), shadowColor, shadowTransform, font,
-            text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup()
+            renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize() * m_frameTextScale, shadowColor,
+            shadowTransform, font, text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(),
+            text->useMarkup()
         );
       }
       auto color = text->color();
       color.a *= effectiveOpacity;
       m_textRenderer.draw(
-          renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize(), color, worldTransform, font,
-          text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup()
+          renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize() * m_frameTextScale, color, worldTransform,
+          font, text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup()
       );
     }
     break;
@@ -462,6 +487,7 @@ void RenderContext::renderNode(
               .width = node->width(),
               .height = node->height(),
               .tint = img->tint(),
+              .saturation = img->saturation(),
               .monochromeTint = img->monochromeTint(),
               .alphaMaskTint = img->alphaMaskTint(),
               .opacity = effectiveOpacity,
@@ -682,6 +708,21 @@ void RenderContext::renderNode(
     }
     return;
   }
+  case NodeType::CustomDraw:
+    static_cast<const CustomDrawNode*>(node)->draw(
+        *m_backend,
+        CustomDrawContext{
+            .surfaceWidth = sw,
+            .surfaceHeight = sh,
+            .pixelScaleX = renderScale > 0.0F ? renderScale : 1.0F,
+            .pixelScaleY = renderScale > 0.0F ? renderScale : 1.0F,
+            .transform = worldTransform,
+            .opacity = effectiveOpacity,
+            .width = node->width(),
+            .height = node->height(),
+        }
+    );
+    break;
   case NodeType::Base:
     break;
   }

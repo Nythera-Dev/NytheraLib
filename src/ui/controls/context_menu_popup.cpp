@@ -14,7 +14,6 @@
 #include "ui/popup_chrome.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
-#include "wayland/layer_surface.h"
 #include "wayland/popup_surface.h"
 #include "wayland/wayland_connection.h"
 #include "wayland/wayland_seat.h"
@@ -59,7 +58,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         measureScale = out->configuredScale();
       }
     }
-    ScaledRenderer measureRenderer(m_renderContext, measureScale);
+    ScaledRenderer measureRenderer(m_renderContext, measureScale, request.textScale);
     menuWidth = ContextMenuControl::preferredWidth(measureRenderer, request.entries, contentScale);
     if (request.maxMenuWidth > 0.0F) {
       menuWidth = std::min(menuWidth, request.maxMenuWidth);
@@ -166,6 +165,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   m_surface = std::make_unique<PopupSurface>(m_wayland);
   m_surface->setHazeProfile(m_hazeProfile);
   m_surface->setRenderContext(&m_renderContext);
+  m_surface->renderTarget().setTextScale(request.textScale);
 
   auto* self = this;
 
@@ -326,6 +326,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       ContextMenuPopupRequest child{};
       child.entries = entry.submenuEntries;
       child.contentScale = contentScale;
+      child.textScale = self->m_surface->renderTarget().textScale();
       child.fitAvailableHeight = entry.splitSubmenu;
       child.parent = PopupSurfaceParent{
           .xdgSurface = self->xdgSurface(), .output = self->m_output, .wlSurface = self->wlSurface()
@@ -439,18 +440,20 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   // None, so flip it to OnDemand before the popup maps or the grabbing popup
   // gets no keyboard focus and ESC cannot reach it. Only bar-style callers pass
   // a parent wlSurface; panels are already OnDemand and leave it null.
-  if (request.parent.layerSurface != nullptr && request.parent.wlSurface != nullptr) {
+  if (request.parent.keyboardGrab) {
+    m_restoreKeyboardGrab = request.parent.keyboardGrab();
+  } else if (request.parent.layerSurface != nullptr && request.parent.wlSurface != nullptr) {
     m_keyboardParentLayerSurface = request.parent.layerSurface;
     m_keyboardParentWlSurface = request.parent.wlSurface;
-    zwlr_layer_surface_v1_set_keyboard_interactivity(
-        request.parent.layerSurface, static_cast<std::uint32_t>(LayerShellKeyboard::OnDemand)
-    );
+    // ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND == 2
+    zwlr_layer_surface_v1_set_keyboard_interactivity(request.parent.layerSurface, 2U);
     wl_surface_commit(request.parent.wlSurface);
   }
 
   const bool initialized = request.parent.xdgSurface != nullptr
       ? m_surface->initializeAsChild(request.parent.xdgSurface, request.parent.output, popupCfg)
-      : m_surface->initialize(request.parent.layerSurface, request.parent.output, popupCfg);
+      : (request.parent.attach ? m_surface->initialize(request.parent.attach, request.parent.output, popupCfg)
+                               : m_surface->initialize(request.parent.layerSurface, request.parent.output, popupCfg));
   if (!initialized) {
     kLog.warn("failed to create context menu popup");
     restoreParentKeyboardInteractivity();
@@ -886,16 +889,18 @@ void ContextMenuPopup::requestVisualUpdate() {
 }
 
 void ContextMenuPopup::restoreParentKeyboardInteractivity() {
+  if (auto restore = std::move(m_restoreKeyboardGrab)) {
+    restore();
+  }
   zwlr_layer_surface_v1* layerSurface = m_keyboardParentLayerSurface;
   wl_surface* wlSurface = m_keyboardParentWlSurface;
   m_keyboardParentLayerSurface = nullptr;
   m_keyboardParentWlSurface = nullptr;
-  // The parent surface can be destroyed while the menu is open (bar rebuild,
-  // output removal). Its proxies are then freed, so only touch it while still registered.
-  if (layerSurface == nullptr || m_wayland.layerSurfaceFor(wlSurface) != layerSurface) {
+  if (layerSurface == nullptr || wlSurface == nullptr) {
     return;
   }
-  zwlr_layer_surface_v1_set_keyboard_interactivity(layerSurface, static_cast<std::uint32_t>(LayerShellKeyboard::None));
+  // ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE == 0
+  zwlr_layer_surface_v1_set_keyboard_interactivity(layerSurface, 0U);
   wl_surface_commit(wlSurface);
 }
 

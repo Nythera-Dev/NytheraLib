@@ -1,5 +1,6 @@
 #pragma once
 
+#include "wayland/popup_parent_attach.h"
 #include "wayland/surface.h"
 
 #include <cstdint>
@@ -16,6 +17,9 @@ struct PopupSurfaceConfig {
   std::int32_t anchorY = 0;
   std::int32_t anchorWidth = 1;
   std::int32_t anchorHeight = 1;
+  // Parent geometry the popup is constrained against (xdg_positioner.set_parent_size); 0 leaves it unset.
+  std::int32_t parentWidth = 0;
+  std::int32_t parentHeight = 0;
   std::uint32_t width = 1;
   std::uint32_t height = 1;
   std::uint32_t anchor = 0;
@@ -35,6 +39,7 @@ public:
 
   using Surface::initialize;
   bool initialize() override { return false; }
+  bool initialize(const PopupParentAttach& attachToParent, wl_output* output, PopupSurfaceConfig config);
   bool initialize(zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, PopupSurfaceConfig config);
   bool initializeAsChild(xdg_surface* parentXdgSurface, wl_output* output, PopupSurfaceConfig config);
   // When commit is false, the geometry change (size, viewport destination, reposition) is left

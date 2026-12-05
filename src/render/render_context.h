@@ -13,6 +13,7 @@
 
 class GlSharedContext;
 class Node;
+class AsyncTextureCache;
 class RenderBackend;
 class RenderTarget;
 enum class RenderGraphicsResetStatus;
@@ -21,6 +22,8 @@ struct WallpaperMaskDrawParams;
 
 class RenderContext {
 public:
+  void setAsyncTextureCache(AsyncTextureCache* cache) noexcept { m_asyncTextureCache = cache; }
+  [[nodiscard]] AsyncTextureCache* asyncTextureCache() const noexcept { return m_asyncTextureCache; }
   RenderContext();
   ~RenderContext();
 
@@ -35,7 +38,7 @@ public:
 
   void renderScene(
       RenderTarget& target, Node* sceneRoot, const WallpaperMaskDrawParams* wallpaperMask = nullptr,
-      const SurfaceHazeStyle& haze = {}
+      const SurfaceHazeStyle& haze = {}, const Node* overlay = nullptr
   );
   [[nodiscard]] bool hasSurfaceBackground() const noexcept { return m_hasSurfaceBackground; }
   // Returns false if the surface could not be made current (e.g. teardown);
@@ -43,6 +46,9 @@ public:
   bool makeCurrent(RenderTarget& target);
   void setTextFontFamily(std::string family);
   void setTextBaseDirection(bool rtl);
+  void setTextScale(float scale);
+  [[nodiscard]] float textScale() const noexcept { return m_textScale; }
+  [[nodiscard]] static float clampTextScale(float scale) noexcept;
   void notifyFontConfigChanged();
 
   // Request that uploaded text- and icon-glyph textures be dropped and
@@ -60,6 +66,8 @@ public:
   [[nodiscard]] std::uint64_t textMetricsGeneration() const noexcept { return m_textMetricsGeneration; }
 
 private:
+  AsyncTextureCache* m_asyncTextureCache = nullptr;
+
   friend class ScaledRenderer;
 
   // Scale-parameterized measurement/text ops. ScaledRenderer forwards here with
@@ -97,6 +105,8 @@ private:
   CairoTextRenderer m_textRenderer;
   CairoGlyphRenderer m_glyphRenderer;
   std::string m_textFontFamily = "sans-serif";
+  float m_textScale = 1.0F;
+  float m_frameTextScale = 1.0F;
   bool m_textBaseDirRtl = false;
   std::uint64_t m_textMetricsGeneration = 1;
   std::uint64_t m_gpuResourceGeneration = 0;

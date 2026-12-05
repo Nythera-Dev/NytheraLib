@@ -241,11 +241,15 @@ PopupSurfaceConfig TooltipManager::anchorConfig(const InputArea* area) const {
   return config;
 }
 
-
 void TooltipManager::forceDestroy() {
-  if (m_state == State::Idle && m_pendingArea == nullptr && m_surface == nullptr
-      && !m_showTimer.active() && !m_refreshTimer.active() && !m_destroyScheduled
-      && !m_reshowQueued && !m_retargetQueued)
+  if (m_state == State::Idle
+      && m_pendingArea == nullptr
+      && m_surface == nullptr
+      && !m_showTimer.active()
+      && !m_refreshTimer.active()
+      && !m_destroyScheduled
+      && !m_reshowQueued
+      && !m_retargetQueued)
     return;
   ++m_generation;
   m_showTimer.stop();
@@ -314,7 +318,6 @@ void TooltipManager::onHoverChange(InputArea* area, xdg_surface* parentXdgSurfac
 
   dismissPopup();
 }
-
 
 void TooltipManager::handleHoverChange(InputArea* area) {
   const bool sameArea = area == m_pendingArea;
@@ -814,7 +817,7 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
   m_sceneRoot->addChild(
       ui::box({
           .fill = colorSpecFromRole(ColorRole::Surface),
-          .radius = Style::scaledRadiusMd(),
+          .styleRadius = Style::radiusMd,
           .width = w,
           .height = h,
           .configure = [](Box& box) {

@@ -14,3 +14,10 @@ struct AtomicWriteTarget {
     const std::filesystem::path& path, std::string_view content,
     std::optional<std::filesystem::perms> mode = std::nullopt
 );
+
+// Templates may opt in to editing a regular file where replacement is unavailable.
+enum class AtomicWriteFallback { None, ExistingFile };
+[[nodiscard]] bool writeTextFileAtomic(
+    const std::filesystem::path& path, std::string_view content, std::optional<std::filesystem::perms> mode,
+    AtomicWriteFallback fallback
+);

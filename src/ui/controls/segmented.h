@@ -25,6 +25,7 @@ public:
   std::size_t addOption(std::string_view label, std::string_view glyph);
 
   void setSelectedIndex(std::size_t index);
+  void setSelectedIndexSilently(std::size_t index);
   [[nodiscard]] std::size_t selectedIndex() const noexcept { return m_selected; }
 
   void setFontSize(float size);
@@ -66,6 +67,7 @@ private:
   RovingListNavController m_rovingNav;
   std::vector<Separator*> m_separators;
   std::vector<Button*> m_buttons;
+  void setSelectedIndexInternal(std::size_t index, bool notify);
   Box* m_activeUnderline = nullptr;
   AnimationManager::Id m_underlineAnimation = 0;
   std::optional<std::size_t> m_underlineSelection;

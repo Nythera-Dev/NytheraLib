@@ -20,6 +20,8 @@ struct CalendarEvent {
   std::chrono::system_clock::time_point start;
   std::chrono::system_clock::time_point end;
   bool allDay = false;
+  // Declined invitations remain visible but never trigger reminders.
+  bool declined = false;
   // Reminder lead times before `start`, in seconds; sorted ascending, deduplicated, 0 = at start.
   // Absolute VALARM triggers and RELATED=END triggers are normalized to a start-relative lead at
   // parse time, so recurrence-expanded instances inherit them unchanged. nullopt means the source
@@ -36,6 +38,8 @@ struct CalendarSnapshot {
 struct CalendarSource {
   std::string id;
   std::string name;
+  // When no selection is configured, Google uses its sidebar selection.
+  bool defaultSelected = true;
 
   bool operator==(const CalendarSource&) const = default;
 };

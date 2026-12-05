@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/core/render_styles.h"
 #include "render/scene/node.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -9,7 +10,6 @@
 
 class Renderer;
 class RectNode;
-struct Radii;
 struct CornerShapes;
 
 enum class FlexDirection : std::uint8_t {
@@ -57,7 +57,10 @@ public:
   void setFill(const Color& color);
   void clearFill();
   void setRadius(float radius);
+  void clearRadius();
   void setRadii(const Radii& radii);
+  void setStyleRadius(float baseRadius, float localScale = 1.0F);
+  void setStyleRadii(const Radii& baseRadii, float localScale = 1.0F);
   void setCornerShapes(const CornerShapes& corners);
   void setBorder(const ColorSpec& color, float width);
   // Explicit fixed color.
@@ -128,6 +131,10 @@ public:
 private:
   void ensureBackground();
   void applyPalette();
+  void applyStyleRadius();
+  std::optional<Radii> m_styleRadii;
+  float m_styleRadiusScale = 1.0F;
+  std::optional<Signal<>::ScopedConnection> m_radiusConn;
   LayoutSize runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool arrangeChildren);
 
   RectNode* m_background = nullptr;

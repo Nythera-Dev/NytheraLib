@@ -194,6 +194,7 @@ bool SearchPickerPopup::openNativeWindow(
   m_nativeParentSurface = request.nativeParentSurface;
   m_nativeWindow = std::make_unique<ToplevelSurface>(*m_wayland);
   m_nativeWindow->setRenderContext(m_renderContext);
+  m_nativeWindow->renderTarget().setTextScale(textScale());
   m_nativeWindow->setAnimationManager(&m_animations);
   m_nativeWindow->setConfigureCallback([this](std::uint32_t, std::uint32_t) {
     if (m_nativeWindow != nullptr)

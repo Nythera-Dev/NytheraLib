@@ -2,6 +2,7 @@
 
 struct ScreenFrameStyle;
 
+#include "render/backend/render_extension.h"
 #include "render/core/color.h"
 #include "render/core/mat3.h"
 #include "render/core/render_styles.h"
@@ -10,6 +11,10 @@ struct ScreenFrameStyle;
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <type_traits>
+#include <typeindex>
+#include <utility>
+#include <vector>
 
 class GlSharedContext;
 class RenderTarget;
@@ -59,6 +64,7 @@ struct RenderImageDraw {
   float width = 0.0F;
   float height = 0.0F;
   Color tint = rgba(1.0F, 1.0F, 1.0F, 1.0F);
+  float saturation = 1.0F;
   bool monochromeTint = false;
   bool alphaMaskTint = false;
   float opacity = 1.0F;
@@ -186,6 +192,24 @@ public:
   ) = 0;
 
   [[nodiscard]] virtual TextureManager& textureManager() = 0;
+
+  template <typename T> T& extension() {
+    static_assert(std::is_base_of_v<RenderExtension, T>);
+    const std::type_index key(typeid(T));
+    for (auto& [type, instance] : m_extensions) {
+      if (type == key) {
+        return static_cast<T&>(*instance);
+      }
+    }
+    return static_cast<T&>(*m_extensions.emplace_back(key, std::make_unique<T>()).second);
+  }
+
+protected:
+  void destroyExtensions();
+  void abandonExtensions() noexcept;
+
+private:
+  std::vector<std::pair<std::type_index, std::unique_ptr<RenderExtension>>> m_extensions;
 };
 
 [[nodiscard]] std::unique_ptr<RenderBackend> createDefaultRenderBackend();

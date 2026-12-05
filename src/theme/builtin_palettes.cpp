@@ -1,6 +1,7 @@
 #include "theme/builtin_palettes.h"
 
 #include "theme/fixed_palette.h"
+#include "util/string_utils.h"
 
 #include <array>
 #include <string_view>
@@ -9,7 +10,7 @@ namespace nythera::theme {
 
   namespace {
 
-    constexpr std::array<BuiltinPalette, 10> kPalettes =
+    constexpr std::array<BuiltinPalette, 11> kPalettes =
         {
             {
                 {
@@ -667,8 +668,117 @@ namespace nythera::theme {
                         },
                 },
                 {
-                    .name = "Nythera",
-                    // Matches assets/palettes/Scarlet-Protocol.json.
+                    .name = "noctalia",
+                    .dark =
+                        FixedPaletteMode{
+                            .palette =
+                                FixedPalette{
+                                    .primary = hex("#f7e9a8"),
+                                    .onPrimary = hex("#302c1e"),
+                                    .secondary = hex("#b3b8ed"),
+                                    .onSecondary = hex("#252740"),
+                                    .tertiary = hex("#a0ddc0"),
+                                    .onTertiary = hex("#1d3029"),
+                                    .error = hex("#ed8296"),
+                                    .onError = hex("#3b2029"),
+                                    .surface = hex("#15162e"),
+                                    .onSurface = hex("#ece9f4"),
+                                    .surfaceContainer = hex("#20213d"),
+                                    .onSurfaceVariant = hex("#a5a7c6"),
+                                    .outlineVariant = hex("#3e4166"),
+                                    .shadow = hex("#0b0c1b"),
+                                    .hover = hex("#a0ddc0"),
+                                    .onHover = hex("#1d3029"),
+                                },
+                            .terminal =
+                                TerminalPalette{
+                                    .normal =
+                                        TerminalAnsiColors{
+                                            .black = hex("#292b49"),
+                                            .red = hex("#e78b9d"),
+                                            .green = hex("#a5d19c"),
+                                            .yellow = hex("#f3e09d"),
+                                            .blue = hex("#a3b6eb"),
+                                            .magenta = hex("#c3a4dd"),
+                                            .cyan = hex("#96d2cc"),
+                                            .white = hex("#dbd9e8"),
+                                        },
+                                    .bright =
+                                        TerminalAnsiColors{
+                                            .black = hex("#8589ac"),
+                                            .red = hex("#f3a0b0"),
+                                            .green = hex("#b8e1b1"),
+                                            .yellow = hex("#faebb4"),
+                                            .blue = hex("#b9c8f5"),
+                                            .magenta = hex("#d5b8ec"),
+                                            .cyan = hex("#ade3dc"),
+                                            .white = hex("#f5f1fa"),
+                                        },
+                                    .foreground = hex("#ece9f4"),
+                                    .background = hex("#15162e"),
+                                    .selectionFg = hex("#f5f1fa"),
+                                    .selectionBg = hex("#42476c"),
+                                    .cursorText = hex("#15162e"),
+                                    .cursor = hex("#f7e9a8"),
+                                },
+                        },
+                    .light =
+                        FixedPaletteMode{
+                            .palette =
+                                FixedPalette{
+                                    .primary = hex("#5058b1"),
+                                    .onPrimary = hex("#f0eff7"),
+                                    .secondary = hex("#555e88"),
+                                    .onSecondary = hex("#f0eff7"),
+                                    .tertiary = hex("#3b4168"),
+                                    .onTertiary = hex("#fff0bd"),
+                                    .error = hex("#a53c59"),
+                                    .onError = hex("#f0eff7"),
+                                    .surface = hex("#dcddea"),
+                                    .onSurface = hex("#292b45"),
+                                    .surfaceContainer = hex("#cfd2e4"),
+                                    .onSurfaceVariant = hex("#414765"),
+                                    .outlineVariant = hex("#a4aac9"),
+                                    .shadow = hex("#333652"),
+                                    .hover = hex("#3b4168"),
+                                    .onHover = hex("#fff0bd"),
+                                },
+                            .terminal =
+                                TerminalPalette{
+                                    .normal =
+                                        TerminalAnsiColors{
+                                            .black = hex("#292b45"),
+                                            .red = hex("#a53c59"),
+                                            .green = hex("#39683a"),
+                                            .yellow = hex("#755a1d"),
+                                            .blue = hex("#4c59a3"),
+                                            .magenta = hex("#805085"),
+                                            .cyan = hex("#286966"),
+                                            .white = hex("#4c5272"),
+                                        },
+                                    .bright =
+                                        TerminalAnsiColors{
+                                            .black = hex("#555d82"),
+                                            .red = hex("#992c4b"),
+                                            .green = hex("#28592d"),
+                                            .yellow = hex("#695016"),
+                                            .blue = hex("#414d94"),
+                                            .magenta = hex("#70437a"),
+                                            .cyan = hex("#1e5b58"),
+                                            .white = hex("#20223a"),
+                                        },
+                                    .foreground = hex("#292b45"),
+                                    .background = hex("#dcddea"),
+                                    .selectionFg = hex("#292b45"),
+                                    .selectionBg = hex("#c3c8e5"),
+                                    .cursorText = hex("#f0eff7"),
+                                    .cursor = hex("#5058b1"),
+                                },
+                        },
+                },
+                {
+                    .name = "nythera",
+                    // Former Scarlet Protocol palette, preserved as Nythera’s built-in default.
                     .dark =
                         FixedPaletteMode{
                             .palette =
@@ -1112,7 +1222,7 @@ namespace nythera::theme {
 
   const BuiltinPalette* findBuiltinPalette(std::string_view name) {
     for (const auto& palette : kPalettes) {
-      if (palette.name == name) {
+      if (StringUtils::toLower(palette.name) == StringUtils::toLower(name)) {
         return &palette;
       }
     }

@@ -39,6 +39,28 @@ namespace {
 int main() {
   bool ok = true;
 
+  {
+    Input input;
+    setup(input, "original", false);
+    input.selectAll();
+    TextInputEdit composition;
+    composition.hasPreedit = true;
+    composition.preeditText = "temporary";
+    input.textInputApplyEdit(composition);
+    ok = expect(input.value() == "temporary", "preedit overlays selected text") && ok;
+    ok = expect(input.textInputState().surroundingText == "original", "IME sees committed surrounding text") && ok;
+    input.textInputResetPreedit();
+    ok = expect(input.value() == "original", "cancelling preedit restores selected text") && ok;
+    input.textInputApplyEdit(composition);
+    TextInputEdit commit;
+    commit.hasCommitText = true;
+    commit.commitText = "replacement";
+    input.textInputApplyEdit(commit);
+    ok = expect(input.value() == "replacement", "commit replaces the preedit selection") && ok;
+    sendKey(input, 'z', 0, KeyMod::Ctrl);
+    ok = expect(input.value() == "original", "undo restores the text replaced by composition") && ok;
+  }
+
   // Ctrl+A: move the caret to the start of the field.
   {
     Input input;

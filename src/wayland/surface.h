@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/timer_manager.h"
 #include "render/core/render_styles.h"
 #include "render/core/wallpaper_types.h"
 #include "render/render_target.h"
@@ -15,7 +16,6 @@
 struct wl_callback;
 struct wl_output;
 struct wl_surface;
-struct ext_background_effect_surface_v1;
 struct wp_fractional_scale_v1;
 struct wp_viewport;
 
@@ -86,10 +86,8 @@ public:
   void setScaleChangedCallback(ScaleChangedCallback callback);
   void setOutputChangedCallback(OutputChangedCallback callback);
   void setInputRegion(const std::vector<InputRect>& rects);
-  void setBlurRegion(const std::vector<InputRect>& rects);
   // Declares the whole surface opaque, or not, from its next commit, so the compositor can skip what lies beneath it.
   void setOpaque(bool opaque);
-  void clearBlurRegion();
   void setDebugName(std::string name);
   void setHazeProfile(std::string id);
   void setHazeSuspended(bool suspended);
@@ -129,12 +127,16 @@ public:
   void requestRedraw();
   void requestFrameTick();
   void renderNow();
+  // The owner requests redraw after the resources needed for the first frame settle.
+  void holdFirstFrameUntil(std::function<bool()> ready);
+
   /// Discards an in-flight Wayland frame callback without losing queued work
   /// or the tick intent attached to that callback.
   void discardPendingFrameCallback();
   void setAnimationManager(AnimationManager* manager) noexcept { m_animationManager = manager; }
   void setSceneRoot(Node* root);
   void setRenderContext(RenderContext* ctx);
+  void setOverlayNode(Node* node);
   void setWallpaperMask(std::optional<WallpaperMaskDrawParams> mask);
   [[nodiscard]] RenderContext* renderContext() const noexcept { return m_renderContext; }
   [[nodiscard]] RenderTarget& renderTarget() noexcept { return m_renderTarget; }
@@ -163,7 +165,8 @@ protected:
   virtual void render();
   virtual void onFrameCallbackDone();
   virtual void onScaleChanged();
-  bool prepareBlurEffect();
+  void traceEvent(std::string_view event) const;
+  void traceRegionEvent(std::string_view event, const std::vector<InputRect>& rects) const;
   void initializeSurfaceScaleProtocol();
   void applySurfaceScaleState();
   // Seed the surface-local configured scale (/120 numerator) from a known output
@@ -172,9 +175,12 @@ protected:
   void updateOutputScale(std::int32_t bufferScale, std::uint32_t configuredScaleNumerator);
   void requestFrame();
   void destroySurface();
+  void setHoldFirstFrameForPendingContent(bool hold) noexcept { m_holdFirstFrameForPendingContent = hold; }
 
   void setRunning(bool running) noexcept;
   void setBufferScale(std::int32_t bufferScale) noexcept { m_bufferScale = bufferScale; }
+  void applyViewportSource(std::uint32_t bufferWidth, std::uint32_t bufferHeight);
+  void clearViewportSource();
 
   WaylandConnection& m_connection;
   wl_surface* m_surface = nullptr;
@@ -193,7 +199,9 @@ private:
   void cancelQueuedRender();
   void renderQueuedFrame();
   bool ensureRenderTargetReady();
+  bool holdFirstFrameForPendingContent();
   void resizeRenderTarget();
+  [[nodiscard]] std::uint64_t effectiveScaleNumerator() const noexcept;
   void updateHazeScheduling();
   void requestHazeRedraw();
 
@@ -202,6 +210,12 @@ private:
   AnimationManager* m_animationManager = nullptr;
   Node* m_sceneRoot = nullptr;
   std::optional<WallpaperMaskDrawParams> m_wallpaperMask;
+  Node* m_overlayNode = nullptr;
+  std::function<bool()> m_firstFrameGate;
+  std::optional<std::chrono::steady_clock::time_point> m_pendingContentDeadline;
+  Timer m_pendingContentTimer;
+  bool m_holdFirstFrameForPendingContent = true;
+  bool m_firstFrameRendered = false;
   std::string m_debugName;
   std::string m_hazeProfile;
   float m_hazeTime = 0, m_hazeSeed = 0;
@@ -214,8 +228,9 @@ private:
   ScaleChangedCallback m_scaleChangedCallback;
   OutputChangedCallback m_outputChangedCallback;
   wl_callback* m_frameCallback = nullptr;
-  ext_background_effect_surface_v1* m_backgroundEffect = nullptr;
   wp_viewport* m_viewport = nullptr;
+  std::int32_t m_viewportSourceWidth = 0;
+  std::int32_t m_viewportSourceHeight = 0;
   wp_fractional_scale_v1* m_fractionalScale = nullptr;
   std::optional<std::chrono::steady_clock::time_point> m_lastFrameAt;
   bool m_updateRequested = false;
@@ -236,7 +251,7 @@ private:
   std::uint32_t m_height = 0;
   std::int32_t m_bufferScale = 1;
   // Surface-local render scale (/120 numerators). effectiveBufferScale() prefers
-  // the compositor override, then the output seed, then integer buffer scale.
+  // the compositor preference for this wl_surface, then the output seed, then integer buffer scale.
   std::uint32_t m_configuredScaleNumerator = 0;
   std::uint32_t m_preferredScaleNumerator = 0;
 };

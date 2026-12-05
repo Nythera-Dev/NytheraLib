@@ -314,6 +314,12 @@ namespace {
       return keybinds.copy;
     case KeybindAction::Save:
       return keybinds.save;
+    case KeybindAction::SelectAll:
+      return keybinds.selectAll;
+    case KeybindAction::CategoryNext:
+      return keybinds.categoryNext;
+    case KeybindAction::CategoryPrevious:
+      return keybinds.categoryPrevious;
     }
     return keybinds.validate;
   }
@@ -736,6 +742,8 @@ BarConfig ConfigService::resolveForOutput(const BarConfig& base, const WaylandOu
       resolved.showOnWorkspaceSwitch = *ovr.showOnWorkspaceSwitch;
     if (ovr.reserveSpace)
       resolved.reserveSpace = *ovr.reserveSpace;
+    if (ovr.autoHideReserveSpace)
+      resolved.autoHideReserveSpace = *ovr.autoHideReserveSpace;
     if (ovr.layer)
       resolved.layer = *ovr.layer;
     if (ovr.thickness)
@@ -886,6 +894,9 @@ BarConfig ConfigService::resolveForOutput(const BarConfig& base, const WaylandOu
     break; // first match wins
   }
 
+  const bool vertical = resolved.position == "left" || resolved.position == "right";
+  const auto axis = vertical ? output.effectiveLogicalHeight() : output.effectiveLogicalWidth();
+  resolved.marginEnds = LengthSpec::fromPixels(resolved.marginEnds.resolve(axis));
   resolved.backgroundOpacity =
       barBackgroundOpacityForTransparencyMode(resolved.transparencyMode, resolved.backgroundOpacity);
   return resolved;
@@ -1267,7 +1278,8 @@ void ConfigService::loadAll() {
   if (!m_sharedThemePath.empty()) {
     baseFiles.emplace_back(m_sharedThemePath);
   }
-  auto loaded = nythera::config::mergeConfigWithSources(m_configDir, {}, baseFiles);
+  auto loaded =
+      nythera::config::mergeConfigWithSources(m_configDir, {}, baseFiles, FileUtils::kShellSystemConfigSubdir);
   toml::table merged = std::move(loaded.config.merged);
   std::string firstError = std::move(loaded.config.firstError);
   const nythera::config::schema::SourceOrigin firstErrorOrigin = std::move(loaded.config.firstErrorOrigin);

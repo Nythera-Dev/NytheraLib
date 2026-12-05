@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <limits>
 #include <set>
 #include <string>
@@ -117,10 +118,13 @@ namespace nythera::config {
 
     void simplifyScreenWrap(toml::table& root) {
       auto* frame = root["shell"]["screen_wrap"].as_table();
-      if (!frame) return;
+      if (!frame)
+        return;
       if (auto* gap = frame->get("corner_gap")) {
-        if (!frame->contains("joined_corner_gap")) frame->insert("joined_corner_gap", *gap);
-        if (!frame->contains("free_corner_gap")) frame->insert("free_corner_gap", *gap);
+        if (!frame->contains("joined_corner_gap"))
+          frame->insert("joined_corner_gap", *gap);
+        if (!frame->contains("free_corner_gap"))
+          frame->insert("free_corner_gap", *gap);
         frame->erase("corner_gap");
       }
       // Screen Wrap is now one all-output preference; the global values win.
@@ -144,6 +148,8 @@ namespace nythera::config {
     constexpr int kDockMonitorOverridesMigrationVersion = 15;
     constexpr int kPaletteRoleNamesMigrationVersion = 16;
     constexpr int kSettingsCustomScheduleMigrationVersion = 17;
+    constexpr int kWorkspacesMonitorsMigrationVersion = 20;
+    constexpr int kAppIconColorizationMigrationVersion = 21;
     constexpr std::int64_t kMaxBarRadius = 500;
     constexpr std::array<std::string_view, 5> kBarRadiusKeys = {
         "radius", "radius_top_left", "radius_top_right", "radius_bottom_left", "radius_bottom_right",
@@ -183,7 +189,7 @@ namespace nythera::config {
         }
 
         const std::string barPath = "bar." + std::string(barName.str());
-        (void)migrateNegativeRadii(*bar, barPath, onChanged);
+        migrateNegativeRadii(*bar, barPath, onChanged);
 
         auto* monitors = (*bar)["monitor"].as_table();
         if (monitors == nullptr) {
@@ -193,7 +199,7 @@ namespace nythera::config {
           auto* monitor = monitorNode.as_table();
           if (monitor != nullptr) {
             const std::string monitorPath = barPath + ".monitor." + std::string(monitorName.str());
-            (void)migrateNegativeRadii(*monitor, monitorPath, onChanged);
+            migrateNegativeRadii(*monitor, monitorPath, onChanged);
           }
         }
       }
@@ -705,6 +711,121 @@ namespace nythera::config {
       });
     }
 
+    template <typename OnChanged> void migrateWorkspacesMonitors(toml::table& root, OnChanged&& onChanged) {
+      auto* widgets = root["widget"].as_table();
+      if (widgets == nullptr) {
+        return;
+      }
+
+      for (auto& [widgetName, widgetNode] : *widgets) {
+        auto* widget = widgetNode.as_table();
+        if (widget == nullptr || (*widget)["type"].value_or(std::string(widgetName.str())) != "workspaces") {
+          continue;
+        }
+
+        const auto showAllOutputs = (*widget)["show_all_outputs"].value<bool>();
+        if (!showAllOutputs.has_value()) {
+          continue;
+        }
+        if (*showAllOutputs && !widget->contains("monitors")) {
+          toml::array monitors;
+          monitors.push_back("*");
+          widget->insert_or_assign("monitors", std::move(monitors));
+        }
+        widget->erase("show_all_outputs");
+        onChanged("widget." + std::string(widgetName.str()) + ".show_all_outputs");
+      }
+    }
+
+    void migrateWorkspacesMonitorsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+      migrateWorkspacesMonitors(root, [&diag](const std::string& path) {
+        diag.warn(path, "migrated workspaces show_all_outputs to monitors");
+      });
+    }
+
+    template <typename OnChanged>
+    void migrateAppIconColorization(toml::table& root, const toml::table& base, OnChanged&& onChanged) {
+      auto* shell = root["shell"].as_table();
+      if (shell == nullptr) {
+        return;
+      }
+      const auto enabled = (*shell)["app_icon_colorize"].value<bool>();
+      if (!enabled.has_value()) {
+        return;
+      }
+
+      bool seeded = false;
+      const auto seed = [&](std::initializer_list<std::string_view> path, std::string_view key = "colorize_icons") {
+        const toml::table* baseTarget = &base;
+        for (const auto part : path) {
+          if (baseTarget != nullptr) {
+            baseTarget = (*baseTarget)[part].as_table();
+          }
+        }
+        if (baseTarget != nullptr && baseTarget->contains(key)) {
+          return;
+        }
+        toml::table* target = &root;
+        for (const auto part : path) {
+          if (!target->contains(part)) {
+            target->insert(part, toml::table{});
+          }
+          target = (*target)[part].as_table();
+          if (target == nullptr) {
+            return;
+          }
+        }
+        seeded = target->insert(key, *enabled).second || seeded;
+      };
+      seed({"dock"});
+      seed({"shell", "launcher"});
+      seed({"shell", "window_switcher"});
+      seed({"notification"});
+      seed({"audio"});
+      seed({"shell"}, "screen_time_colorize_icons");
+      seed({"shell"}, "polkit_colorize_icons");
+
+      constexpr std::array<std::string_view, 4> widgetTypes{"workspaces", "taskbar", "tray", "active_window"};
+      std::set<std::string> names;
+      for (const auto type : widgetTypes) {
+        names.emplace(type);
+      }
+      for (const toml::table* source : std::array<const toml::table*, 2>{&base, &root}) {
+        if (const auto* widgets = (*source)["widget"].as_table()) {
+          for (const auto& [name, node] : *widgets) {
+            names.emplace(name.str());
+          }
+        }
+      }
+      for (const auto& name : names) {
+        const auto widget = root["widget"][name];
+        const auto baseWidget = base["widget"][name];
+        std::string type = name;
+        if (const auto baseType = baseWidget["type"].value<std::string>()) {
+          type = *baseType;
+        }
+        if (widget["type"]) {
+          const auto configuredType = widget["type"].value<std::string>();
+          if (!configuredType.has_value()) {
+            continue;
+          }
+          type = *configuredType;
+        }
+        if (std::ranges::contains(widgetTypes, type)) {
+          seed({"widget", name});
+        }
+      }
+      if (seeded) {
+        onChanged("shell.app_icon_colorize");
+      }
+    }
+
+    void migrateAppIconColorizationSidecar(toml::table& root, const toml::table& base, schema::Diagnostics& diag) {
+      migrateAppIconColorization(root, base, [&diag](const std::string& path) {
+        diag.warn(path, "migrated global app icon colorization to component colorize_icons settings");
+      });
+    }
+
     template <typename OnChanged> void migrateKeyboardLayoutCustomLabels(toml::table& root, OnChanged&& onChanged) {
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
@@ -991,13 +1112,44 @@ namespace nythera::config {
       );
     }
 
+    void canonicalizeNytheraPalette(toml::table& table, std::string_view sourceKey, std::string_view builtinKey) {
+      const auto source = table[sourceKey].value<std::string>();
+      const auto custom = table["custom_palette"].value<std::string>();
+      const auto builtin = table[builtinKey].value<std::string>();
+      if (source == "custom" && custom) {
+        const auto name = StringUtils::toLower(*custom);
+        if (name == "scarlet-protocol" || name == "scarlet protocol") {
+          table.insert_or_assign(sourceKey, "builtin");
+          table.insert_or_assign(builtinKey, "nythera");
+          table.erase("custom_palette");
+          return;
+        }
+      }
+      if (builtin && StringUtils::toLower(*builtin) == "nythera") {
+        table.insert_or_assign(builtinKey, "nythera");
+      }
+    }
+
+    void canonicalizeNytheraPalettes(toml::table& root) {
+      if (auto* theme = root["theme"].as_table()) {
+        canonicalizeNytheraPalette(*theme, "source", "builtin");
+      }
+      if (auto* favorites = root["wallpaper"]["favorite"].as_array()) {
+        for (auto& entry : *favorites) {
+          if (auto* favorite = entry.as_table()) {
+            canonicalizeNytheraPalette(*favorite, "palette_source", "builtin_palette");
+          }
+        }
+      }
+    }
+
     std::uint64_t stableIssueHash(int migrationVersion, std::string_view path) {
       constexpr std::uint64_t kOffset = 14695981039346656037ULL;
       constexpr std::uint64_t kPrime = 1099511628211ULL;
       std::uint64_t hash = kOffset;
       const auto append = [&hash](std::string_view value) {
-        for (const unsigned char byte : value) {
-          hash ^= byte;
+        for (const char ch : value) {
+          hash ^= static_cast<unsigned char>(ch);
           hash *= kPrime;
         }
       };
@@ -1119,6 +1271,23 @@ namespace nythera::config {
         {.toVersion = 19,
          .summary = "desktop: simplify frame settings and separate joined/free corner gaps",
          .apply = [](toml::table& root, const toml::table&, schema::Diagnostics&) { simplifyScreenWrap(root); }},
+        {
+            .toVersion = kWorkspacesMonitorsMigrationVersion,
+            .summary = "widget: replace workspaces show_all_outputs with monitors",
+            .apply = migrateWorkspacesMonitorsSidecar,
+        },
+        {
+            .toVersion = kAppIconColorizationMigrationVersion,
+            .summary = "icons: split global app icon colorization into component settings",
+            .apply = migrateAppIconColorizationSidecar,
+        },
+        {
+            .toVersion = 22,
+            .summary = "theme: promote Scarlet Protocol to the built-in nythera palette",
+            .apply = [](toml::table& root, const toml::table&, schema::Diagnostics&) {
+              canonicalizeNytheraPalettes(root);
+            },
+        },
     };
     return migrations;
   }
@@ -1174,6 +1343,7 @@ namespace nythera::config {
   void normalizeLegacyConfig(toml::table& root, LegacyConfigIssues& issues, const toml::table* sidecar) {
     promoteScreenWrap(root);
     simplifyScreenWrap(root);
+    canonicalizeNytheraPalettes(root);
     migrateNegativeBarRadii(root, [&issues](const std::string& path) {
       issues.push_back({
           .migrationVersion = kNegativeBarRadiusMigrationVersion,
@@ -1298,6 +1468,14 @@ namespace nythera::config {
           });
         }
     );
+    migrateWorkspacesMonitors(root, [&issues](const std::string& path) {
+      issues.push_back({
+          .migrationVersion = kWorkspacesMonitorsMigrationVersion,
+          .path = path,
+          .message = "workspaces show_all_outputs is now monitors; true becomes monitors = [\"*\"]",
+      });
+    });
+    migrateAppIconColorization(root, {}, [](const std::string&) {});
   }
 
   std::string legacyConfigIssueFingerprint(const LegacyConfigIssues& issues) {

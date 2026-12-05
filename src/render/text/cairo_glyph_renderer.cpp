@@ -32,8 +32,11 @@ namespace {
     return static_cast<std::uint16_t>(std::max(0.0F, v) * static_cast<float>(kScaleQuant) + 0.5F);
   }
 
-  bool isAxisAligned(const Mat3& transform) {
-    return std::abs(transform.m[1]) <= kAxisAlignedEpsilon && std::abs(transform.m[3]) <= kAxisAlignedEpsilon;
+  bool isUnitAxisAligned(const Mat3& transform) {
+    return std::abs(std::abs(transform.m[0]) - 1.0F) <= kAxisAlignedEpsilon
+        && std::abs(std::abs(transform.m[4]) - 1.0F) <= kAxisAlignedEpsilon
+        && std::abs(transform.m[1]) <= kAxisAlignedEpsilon
+        && std::abs(transform.m[3]) <= kAxisAlignedEpsilon;
   }
 
   float snapToBufferPixel(float value, float scale) {
@@ -323,8 +326,9 @@ CairoGlyphRenderer::measureGlyph(float contentScale, char32_t codepoint, float f
 
   cairo_text_extents_t extents{};
   cairo_scaled_font_glyph_extents(scaledFont, &glyph, 1, &extents);
-  const auto out =
-      cairo_scaled_font_status(scaledFont) == CAIRO_STATUS_SUCCESS ? metrics_from_extents(extents, invScale) : TextMetrics{};
+  const auto out = cairo_scaled_font_status(scaledFont) == CAIRO_STATUS_SUCCESS
+      ? metrics_from_extents(extents, invScale)
+      : TextMetrics{};
   cairo_scaled_font_destroy(scaledFont);
   return out;
 }
@@ -537,9 +541,9 @@ void CairoGlyphRenderer::drawGlyph(
 
   // Snap the visible ink origin to the nearest buffer pixel so linear filtering
   // samples land on texel centers without the 1px texture pad biasing icon alignment.
-  // Skip when the transform has rotation/skew — snapping then introduces
+  // Skip when the transform has rotation, skew or scale — snapping then introduces
   // whole-pixel jumps per frame and makes animations look jittery.
-  if (isAxisAligned(world)) {
+  if (isUnitAxisAligned(world)) {
     world.m[6] = snapToBufferPixel(world.m[6], contentScale);
     world.m[7] = snapToBufferPixel(world.m[7], contentScale);
   }
@@ -584,7 +588,7 @@ void CairoGlyphRenderer::drawDisplayText(
         baselineY - (penPxY + shaped.yOffset) * invScale - entry->baselinePx * invScale
     );
     Mat3 world = transform * local;
-    if (isAxisAligned(world)) {
+    if (isUnitAxisAligned(world)) {
       world.m[6] = snapToBufferPixel(world.m[6], contentScale);
       world.m[7] = snapToBufferPixel(world.m[7], contentScale);
     }

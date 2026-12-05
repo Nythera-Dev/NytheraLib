@@ -430,11 +430,13 @@ void SharedTextureCache::upload(const EntryKey& key, Entry& entry, const Decoded
     return;
   }
   TextureManager* manager = textureManagerFor(key);
+  const auto& coverage = key.request.coverage;
+  const bool mipmap = coverage.empty() || image.width > coverage.width || image.height > coverage.height;
   TextureHandle handle = key.request.kind == SharedTextureKind::AlphaMask
       ? manager->loadFromPixels(
-            image.pixels.data(), image.width, image.height, TextureDataFormat::Alpha, TextureFilter::Linear, true
+            image.pixels.data(), image.width, image.height, TextureDataFormat::Alpha, TextureFilter::Linear, mipmap
         )
-      : manager->loadFromRgba(image.pixels.data(), image.width, image.height, true);
+      : manager->loadFromRgba(image.pixels.data(), image.width, image.height, mipmap);
   if (!handle.valid()) {
     kLog.warn("failed to upload {} ({}x{})", key.request.path, image.width, image.height);
     entry.state = EntryState::Failed;

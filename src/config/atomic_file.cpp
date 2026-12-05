@@ -37,6 +37,31 @@ namespace {
     return true;
   }
 
+  bool directoryPreventsReplacement(const std::filesystem::path& parent) {
+    if (::faccessat(AT_FDCWD, parent.empty() ? "." : parent.c_str(), W_OK, AT_EACCESS) == 0) {
+      return false;
+    }
+    return errno == EACCES || errno == EROFS;
+  }
+
+  [[nodiscard]] bool writeExistingFile(const std::filesystem::path& path, std::string_view content) {
+    // Never create a file or truncate a symlink, device, or FIFO on this path.
+    int fd = ::open(path.c_str(), O_WRONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) {
+      return false;
+    }
+    struct stat status{};
+    if (::fstat(fd, &status) != 0
+        || !S_ISREG(status.st_mode)
+        || ::ftruncate(fd, 0) != 0
+        || !writeAll(fd, content)
+        || ::fsync(fd) != 0) {
+      closeFd(fd);
+      return false;
+    }
+    return ::close(fd) == 0;
+  }
+
   [[nodiscard]] std::filesystem::path
   resolveRelativeSymlinkTarget(const std::filesystem::path& linkPath, std::filesystem::path target) {
     if (target.is_relative()) {
@@ -81,6 +106,13 @@ std::optional<AtomicWriteTarget> resolveAtomicWriteTarget(const std::filesystem:
 bool writeTextFileAtomic(
     const std::filesystem::path& path, std::string_view content, std::optional<std::filesystem::perms> mode
 ) {
+  return writeTextFileAtomic(path, content, mode, AtomicWriteFallback::None);
+}
+
+bool writeTextFileAtomic(
+    const std::filesystem::path& path, std::string_view content, std::optional<std::filesystem::perms> mode,
+    AtomicWriteFallback fallback
+) {
   const auto target = resolveAtomicWriteTarget(path);
   if (!target.has_value() || target->path.empty()) {
     return false;
@@ -97,7 +129,11 @@ bool writeTextFileAtomic(
 
   auto tempDir = (parent / ".nythera-write-XXXXXX").string();
   if (::mkdtemp(tempDir.data()) == nullptr) {
-    return false;
+    const int error = errno;
+    return fallback == AtomicWriteFallback::ExistingFile
+        && (error == EACCES || error == EROFS)
+        && directoryPreventsReplacement(parent)
+        && writeExistingFile(target->path, content);
   }
 
   const std::filesystem::path tmpPath = std::filesystem::path(tempDir) / "content";
@@ -119,7 +155,7 @@ bool writeTextFileAtomic(
     return false;
   }
 
-  if (!writeAll(fd, content)) {
+  if (!writeAll(fd, content) || ::fsync(fd) != 0) {
     closeFd(fd);
     cleanup();
     return false;
@@ -134,5 +170,14 @@ bool writeTextFileAtomic(
 
   std::filesystem::rename(tmpPath, target->path, ec);
   cleanup();
-  return !ec;
+  if (!ec) {
+    return true;
+  }
+  const bool replacementUnavailable = ec == std::errc::device_or_resource_busy
+      || ec == std::errc::cross_device_link
+      || ((ec == std::errc::permission_denied || ec == std::errc::read_only_file_system)
+          && directoryPreventsReplacement(parent));
+  return fallback == AtomicWriteFallback::ExistingFile
+      && replacementUnavailable
+      && writeExistingFile(target->path, content);
 }

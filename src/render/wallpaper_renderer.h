@@ -41,6 +41,7 @@ public:
   void renderBackdropContent(
       RenderFramebuffer& target, RenderFramebuffer& scratch, const BackdropPostProcessOptions& options
   );
+  void renderBackdropContent(RenderFramebuffer& target, const BackdropPostProcessOptions& options);
   void presentTexture(TextureId texture);
   void invalidateGpuResources();
   void prepareForGraphicsReset() noexcept;
@@ -54,6 +55,7 @@ public:
   );
 
   [[nodiscard]] RenderBackend* backend() const noexcept { return m_graphicsResetPending ? nullptr : m_backend.get(); }
+  [[nodiscard]] RenderTarget* renderTarget() const noexcept { return m_target.get(); }
 
 private:
   void cleanup();

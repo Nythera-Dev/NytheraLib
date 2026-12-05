@@ -23,12 +23,15 @@ public:
   void setFill(const ColorSpec& color);
   // Explicit fixed color.
   void setFill(const Color& color);
+  void clearFill();
   void setBackdrop(const ScreenFrameBackdrop& backdrop);
   void setBorder(const ColorSpec& color, float width);
   void setBorder(const Color& color, float width);
   void clearBorder();
   void setRadius(float radius);
   void setRadii(const Radii& radii);
+  void setStyleRadius(float baseRadius, float localScale = 1.0F);
+  void setStyleRadii(const Radii& baseRadii, float localScale = 1.0F);
   void setCornerShapes(const CornerShapes& corners);
   void setLogicalInset(const RectInsets& inset);
   void setSoftness(float softness);
@@ -49,6 +52,10 @@ public:
 
 private:
   void applyPalette();
+  void applyStyleRadius();
+  std::optional<Radii> m_styleRadii;
+  float m_styleRadiusScale = 1.0F;
+  std::optional<Signal<>::ScopedConnection> m_radiusConn;
   void syncStyle();
 
   RectNode* m_rect = nullptr;

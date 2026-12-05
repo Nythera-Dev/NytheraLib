@@ -1,3 +1,5 @@
+#include "config/config_types.h"
+#include "core/files/resource_paths.h"
 #include "render/core/color.h"
 #include "test_check.h"
 #include "theme/fixed_palette_json.h"
@@ -166,8 +168,20 @@ int main() {
   }
   // The Files export round-trips derived roles and alpha via the same shared palette format.
   {
-    const auto* builtin = nythera::theme::findBuiltinPalette("Nythera");
+    const auto* builtin = nythera::theme::findBuiltinPalette("nythera");
     TEST_CHECK(builtin != nullptr);
+    TEST_CHECK(builtin->name == Config{}.theme.builtinPalette);
+    TEST_CHECK(Config{}.theme.source == PaletteSource::Builtin);
+    const auto* noctalia = nythera::theme::findBuiltinPalette("noctalia");
+    TEST_CHECK(noctalia != nullptr && noctalia->name == "noctalia");
+    TEST_CHECK(noctalia->dark.palette.primary != builtin->dark.palette.primary);
+    const auto formerScarlet = parsePaletteFile(paths::sharedAssetPath("palettes/nythera.json"));
+    TEST_CHECK(formerScarlet.has_value());
+    const nythera::theme::BuiltinPalette reference{.dark = formerScarlet->dark, .light = formerScarlet->light};
+    const auto expected = nythera::theme::expandBuiltinPalette(reference);
+    const auto nythera = nythera::theme::expandBuiltinPalette(*builtin);
+    TEST_CHECK(nythera.dark == expected.dark);
+    TEST_CHECK(builtin->light.palette.primary == hex("#B20F3D"));
     const auto generated = nythera::theme::expandBuiltinPalette(*builtin);
     const auto dark = applyColorRoleOverrides(
         nythera::theme::mapGeneratedPaletteMode(generated.dark),

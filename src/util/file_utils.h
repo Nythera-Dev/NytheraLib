@@ -471,12 +471,10 @@ namespace FileUtils {
       return std::string(path);
     }
 
+    const auto expanded = expandUserPath(std::string(path));
     std::error_code ec;
-    auto absolute = std::filesystem::absolute(std::filesystem::path(path), ec);
-    if (ec) {
-      absolute = std::filesystem::path(path);
-    }
-    return expandUserPath(absolute.lexically_normal().string()).string();
+    const auto absolute = std::filesystem::absolute(expanded, ec);
+    return (ec ? expanded : absolute).lexically_normal().string();
   }
 
   // Walks `root` recursively, following directory symlinks. follow_directory_symlink has no cycle detection, so each

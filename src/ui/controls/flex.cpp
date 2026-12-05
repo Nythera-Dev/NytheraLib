@@ -192,6 +192,9 @@ void Flex::setMirrorInRtl(bool mirror) {
 }
 
 void Flex::setPadding(float top, float right, float bottom, float left) {
+  if (m_paddingTop == top && m_paddingRight == right && m_paddingBottom == bottom && m_paddingLeft == left) {
+    return;
+  }
   m_paddingTop = top;
   m_paddingRight = right;
   m_paddingBottom = bottom;
@@ -227,7 +230,19 @@ void Flex::clearFill() {
   }
 }
 
+void Flex::clearRadius() {
+  m_radiusConn.reset();
+  m_styleRadii.reset();
+  if (m_background != nullptr) {
+    auto style = m_background->style();
+    style.radius = 0.0F;
+    m_background->setStyle(style);
+  }
+}
+
 void Flex::setRadius(float radius) {
+  m_radiusConn.reset();
+  m_styleRadii.reset();
   ensureBackground();
   auto style = m_background->style();
   style.radius = radius;
@@ -235,6 +250,33 @@ void Flex::setRadius(float radius) {
 }
 
 void Flex::setRadii(const Radii& radii) {
+  m_radiusConn.reset();
+  m_styleRadii.reset();
+  ensureBackground();
+  auto style = m_background->style();
+  style.radius = radii;
+  m_background->setStyle(style);
+}
+
+void Flex::setStyleRadius(float baseRadius, float localScale) { setStyleRadii(Radii{baseRadius}, localScale); }
+
+void Flex::setStyleRadii(const Radii& baseRadii, float localScale) {
+  m_styleRadii = baseRadii;
+  m_styleRadiusScale = localScale;
+  if (!m_radiusConn) {
+    m_radiusConn = Style::cornerRadiusChanged().connect([this] { applyStyleRadius(); });
+  }
+  applyStyleRadius();
+}
+
+void Flex::applyStyleRadius() {
+  const auto& base = *m_styleRadii;
+  const Radii radii{
+      Style::scaledRadius(base.tl, m_styleRadiusScale),
+      Style::scaledRadius(base.tr, m_styleRadiusScale),
+      Style::scaledRadius(base.br, m_styleRadiusScale),
+      Style::scaledRadius(base.bl, m_styleRadiusScale),
+  };
   ensureBackground();
   auto style = m_background->style();
   style.radius = radii;
@@ -294,7 +336,7 @@ void Flex::setCardStyle(float scale, float fillOpacity, bool showBorder) {
   } else {
     clearBorder();
   }
-  setRadius(Style::scaledRadiusXl(scale));
+  setStyleRadius(Style::radiusXl, scale);
   setPadding(Style::cardPadding * scale);
 }
 

@@ -35,7 +35,8 @@ namespace day_night_schedule {
   [[nodiscard]] bool hasUsableCustomTimes(const LocationConfig& config);
   [[nodiscard]] bool isManualMode(const LocationConfig& config);
   [[nodiscard]] Evaluation evaluate(
-      const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude
+      const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude,
+      std::chrono::system_clock::time_point now = std::chrono::system_clock::now()
   );
 
 } // namespace day_night_schedule

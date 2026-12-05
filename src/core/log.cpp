@@ -276,7 +276,7 @@ namespace {
       return;
     }
 
-    gLogFile = std::fopen(gLogPath.c_str(), "a");
+    gLogFile = std::fopen(gLogPath.c_str(), "ae");
     gCrashLogFd.store(gLogFile != nullptr ? ::fileno(gLogFile) : -1, std::memory_order_release);
     gLogSizeBytes = gLogFile == nullptr ? 0 : currentLogFileSizeUnlocked();
     gBufferedFileLogLines = 0;

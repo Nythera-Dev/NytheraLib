@@ -8,6 +8,7 @@
 #include <vector>
 
 class TextureManager;
+class AsyncTextureCache;
 
 enum class TextAlign : std::uint8_t { Start, Center, End };
 
@@ -83,6 +84,7 @@ struct TextMetrics {
 
 class Renderer {
 public:
+  virtual AsyncTextureCache* asyncTextureCache() noexcept { return nullptr; }
   virtual ~Renderer() = default;
 
   [[nodiscard]] virtual TextMetrics measureText(

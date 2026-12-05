@@ -22,6 +22,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <system_error>
 #include <thread>
@@ -368,6 +369,44 @@ namespace {
     return static_cast<int>(bounded.count());
   }
 
+  // A pidfd becomes readable when the child exits (Linux 5.3+), so the wait loop can sleep until
+  // output, exit, or its deadline instead of waking every kProcessPollInterval to call
+  // waitpid(WNOHANG). Returns -1 where unavailable; callers then keep the timed wake-ups.
+  int openPidFd(pid_t pid) {
+#ifdef SYS_pidfd_open
+    const long fd = ::syscall(SYS_pidfd_open, pid, 0);
+    if (fd >= 0) {
+      return static_cast<int>(fd);
+    }
+#endif
+    return -1;
+  }
+
+  // How long the wait loop may sleep. Event-driven (pidfd) waits block until the deadline, or
+  // indefinitely; the fallback keeps the original kProcessPollInterval cadence for exit checks,
+  // which already bounds how long cancellation goes unnoticed.
+  int waitTimeoutMs(std::optional<std::chrono::steady_clock::time_point> deadline, bool exitIsEvent, bool cancellable) {
+    if (!exitIsEvent) {
+      return pollTimeoutMs(deadline);
+    }
+    int waitMs = -1;
+    if (deadline.has_value()) {
+      const auto now = std::chrono::steady_clock::now();
+      const auto remaining = now >= *deadline
+          ? std::chrono::milliseconds(0)
+          : std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - now) + std::chrono::milliseconds(1);
+      waitMs = static_cast<int>(
+          std::min<std::chrono::milliseconds::rep>(remaining.count(), std::numeric_limits<int>::max())
+      );
+    }
+    // Cap the wait when cancellable so an idle stream still wakes to check the flag.
+    const int cap = 250;
+    if (cancellable && (waitMs < 0 || waitMs > cap)) {
+      waitMs = cap;
+    }
+    return waitMs;
+  }
+
   process::RunResult runSyncProcess(
       const std::vector<std::string>& args, const process::RunOptions& options,
       const process::RunCallbacks* callbacks = nullptr
@@ -388,8 +427,36 @@ namespace {
       return {-1, {}, {}};
     }
 
+    // Stdin is filled before fork() and its write end closed, so the child sees the
+    // whole input then EOF, and the parent never blocks on (or takes SIGPIPE from)
+    // a child that stops reading.
+    int inPipe[2] = {-1, -1};
+    if (options.stdinData.has_value()) {
+      const std::string& input = *options.stdinData;
+      bool filled = ::pipe2(inPipe, O_CLOEXEC | O_NONBLOCK) == 0;
+      for (std::size_t written = 0; filled && written < input.size();) {
+        const ssize_t n = ::write(inPipe[1], input.data() + written, input.size() - written);
+        if (n > 0) {
+          written += static_cast<std::size_t>(n);
+        } else if (n < 0 && errno == EINTR) {
+          continue;
+        } else {
+          filled = false;
+        }
+      }
+      closeFd(inPipe[1]);
+      if (!filled) {
+        kLog.warn("process stdin ({} bytes) could not be buffered for {}", input.size(), args.front());
+        closePipe(inPipe);
+        closePipe(outPipe);
+        closePipe(errPipe);
+        return {-1, {}, {}};
+      }
+    }
+
     const pid_t pid = ::fork();
     if (pid < 0) {
+      closePipe(inPipe);
       closePipe(outPipe);
       closePipe(errPipe);
       return {-1, {}, {}};
@@ -401,6 +468,17 @@ namespace {
       ::setpgid(0, 0);
       closeFd(outPipe[0]);
       closeFd(errPipe[0]);
+      if (inPipe[0] >= 0) {
+        const int flags = ::fcntl(inPipe[0], F_GETFL);
+        if (flags < 0 || ::fcntl(inPipe[0], F_SETFL, flags & ~O_NONBLOCK) < 0 || ::dup2(inPipe[0], STDIN_FILENO) < 0) {
+          ::_exit(127);
+        }
+        if (inPipe[0] != STDIN_FILENO) {
+          closeFd(inPipe[0]);
+        } else if (::fcntl(STDIN_FILENO, F_SETFD, 0) < 0) {
+          ::_exit(127);
+        }
+      }
       ::dup2(outPipe[1], STDOUT_FILENO);
       ::dup2(errPipe[1], STDERR_FILENO);
       closeFd(outPipe[1]);
@@ -416,11 +494,14 @@ namespace {
     // Mirror the child's setpgid so the group exists regardless of which side
     // wins the race; harmless if the child has already exec'd.
     ::setpgid(pid, pid);
+    closeFd(inPipe[0]);
 
     closeFd(outPipe[1]);
     closeFd(errPipe[1]);
     (void)setNonBlocking(outPipe[0]);
     (void)setNonBlocking(errPipe[0]);
+    int pidFd = openPidFd(pid);
+    const bool exitIsEvent = pidFd >= 0;
 
     std::string out;
     std::string err;
@@ -470,7 +551,7 @@ namespace {
         break;
       }
 
-      std::array<pollfd, 2> fds{};
+      std::array<pollfd, 3> fds{};
       nfds_t count = 0;
       if (outPipe[0] >= 0) {
         fds[count++] = pollfd{.fd = outPipe[0], .events = POLLIN, .revents = 0};
@@ -478,18 +559,18 @@ namespace {
       if (errPipe[0] >= 0) {
         fds[count++] = pollfd{.fd = errPipe[0], .events = POLLIN, .revents = 0};
       }
+      const bool pipesOpen = count > 0;
+      if (exitIsEvent) {
+        fds[count++] = pollfd{.fd = pidFd, .events = POLLIN, .revents = 0};
+      }
 
-      if (count > 0) {
-        int waitMs = exited ? 0 : pollTimeoutMs(deadline);
-        // Cap the wait when cancellable so an idle stream still wakes to check the flag.
-        if (options.cancel && (waitMs < 0 || waitMs > 250)) {
-          waitMs = 250;
-        }
+      if (pipesOpen || exitIsEvent) {
+        const int waitMs = exited ? 0 : waitTimeoutMs(deadline, exitIsEvent, options.cancel != nullptr);
         if (::poll(fds.data(), count, waitMs) < 0 && errno != EINTR) {
           break;
         }
       } else if (!exited) {
-        if (!deadline.has_value()) {
+        if (!deadline.has_value() && options.cancel == nullptr) {
           exitCode = waitBlocking(pid);
           exited = true;
           continue;
@@ -500,6 +581,7 @@ namespace {
 
     closeFd(outPipe[0]);
     closeFd(errPipe[0]);
+    closeFd(pidFd);
     trimTrailingLineEndings(out);
     trimTrailingLineEndings(err);
     return {exitCode, std::move(out), std::move(err), timedOut, outTruncated, errTruncated};
@@ -515,7 +597,7 @@ namespace {
   // grandchild writes errno before exiting.
   bool doubleForkExecDetached(
       const std::vector<std::string>& args, pid_t* reportPid, const std::string& activationToken,
-      const std::string& workingDir = {}
+      const std::string& workingDir = {}, const std::vector<process::EnvOverride>& env = {}
   ) {
     // O_CLOEXEC atomically so concurrent forks on other threads cannot inherit the write ends
     // and hold the handshake open. The grandchild's exec closes its copy, signalling success.
@@ -637,6 +719,7 @@ namespace {
       ::setenv("DESKTOP_STARTUP_ID", activationToken.c_str(), 1);
     }
 
+    applyEnvOverrides(env);
     attachStdioToDevNull();
 
     std::vector<char*> argv = makeArgv(args);
@@ -833,11 +916,13 @@ namespace process {
     return command.has_value() && runAsync(*command, std::move(callbacks), std::move(options));
   }
 
-  bool runAsync(const std::string& command) {
+  bool runAsync(const std::string& command) { return runAsync(command, std::vector<EnvOverride>{}); }
+
+  bool runAsync(const std::string& command, const std::vector<EnvOverride>& env) {
     if (command.empty()) {
       return false;
     }
-    return runAsync(std::vector<std::string>{"/bin/sh", "-lc", command});
+    return doubleForkExecDetached({"/bin/sh", "-lc", command}, nullptr, {}, {}, env);
   }
 
   bool runAsync(const std::string& command, RunCallbacks callbacks, RunOptions options) {

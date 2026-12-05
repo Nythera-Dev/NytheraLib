@@ -36,7 +36,8 @@ namespace nythera::config::schema {
         field(&AudioConfig::enableScreenshotSounds, "enable_screenshot_sounds"),
         field(&AudioConfig::soundVolume, "sound_volume", kUnitRange),
         field(&AudioConfig::soundTheme, "sound_theme"),
-        field(&AudioConfig::spectrumFrameRate, "spectrum_frame_rate", kSpectrumFrameRateRange)
+        field(&AudioConfig::spectrumFrameRate, "spectrum_frame_rate", kSpectrumFrameRateRange),
+        field(&AudioConfig::colorizeIcons, "colorize_icons"),
     };
     return s;
   }
@@ -145,6 +146,8 @@ namespace nythera::config::schema {
         field(&LockscreenConfig::tintIntensity, "tint_intensity", kUnitRange),
         pathStringField(&LockscreenConfig::wallpaper, "wallpaper"),
         field(&LockscreenConfig::monitors, "monitors"),
+        field(&LockscreenConfig::dnd, "dnd"),
+        colorField(&LockscreenConfig::tintColor, "tint_color"),
     };
     return s;
   }
@@ -416,6 +419,10 @@ namespace nythera::config::schema {
             },
             [](toml::table&, const NotificationConfig&) {}
         ),
+        field(&NotificationConfig::colorizeIcons, "colorize_icons"),
+        field(&NotificationConfig::showProgressBar, "show_progress_bar"),
+        field(&NotificationConfig::groupByApp, "group_by_app"),
+        field(&NotificationConfig::newestOnEdge, "newest_on_edge"),
     };
     return s;
   }
@@ -466,12 +473,43 @@ namespace nythera::config::schema {
   }
 
   namespace {
+    template <typename Struct>
+    Field<Struct> optionalFloatField(
+        std::optional<float> Struct::* member, std::string_view key, std::optional<Range<float>> range = std::nullopt
+    ) {
+      return custom<Struct>(
+          key,
+          [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+            if (auto v = finiteDouble(tbl[key])) {
+              auto value = static_cast<float>(*v);
+              if (range) {
+                value = applyRange(value, *range);
+              }
+              out.*member = value;
+            } else {
+              warnUnusableNumber(tbl, key, parentPath, diag);
+            }
+          },
+          [member, key](toml::table& tbl, const Struct& in) {
+            if ((in.*member).has_value()) {
+              tbl.insert_or_assign(key, static_cast<double>(*(in.*member)));
+            }
+          }
+      );
+    }
+
     const Schema<BrightnessMonitorOverride>& brightnessMonitorSchema() {
       static const Schema<BrightnessMonitorOverride> s = {
           field(&BrightnessMonitorOverride::match, "match"),
           optionalEnumField(&BrightnessMonitorOverride::backend, "backend", kBrightnessBackendPreferences),
           field(&BrightnessMonitorOverride::backlightDevice, "backlight_device"),
           field(&BrightnessMonitorOverride::ddcBus, "ddc_bus"),
+          optionalFloatField(
+              &BrightnessMonitorOverride::scheduledDayBrightness, "scheduled_day_brightness", kUnitRange
+          ),
+          optionalFloatField(
+              &BrightnessMonitorOverride::scheduledNightBrightness, "scheduled_night_brightness", kUnitRange
+          ),
       };
       return s;
     }
@@ -496,6 +534,10 @@ namespace nythera::config::schema {
             [](BrightnessMonitorOverride& o, std::string_view name) { o.match = std::string(name); },
             [](const BrightnessMonitorOverride& o) { return o.match; }
         ),
+
+        field(&BrightnessConfig::enableScheduledBrightness, "enable_scheduled_brightness"),
+        field(&BrightnessConfig::scheduledNightBrightness, "scheduled_night_brightness", kUnitRange),
+        field(&BrightnessConfig::scheduledDayBrightness, "scheduled_day_brightness", kUnitRange),
     };
     return s;
   }
@@ -1028,6 +1070,9 @@ namespace nythera::config::schema {
         keybindActionField(&KeybindsConfig::deleteEntry, "delete", KeybindAction::Delete),
         keybindActionField(&KeybindsConfig::copy, "copy", KeybindAction::Copy),
         keybindActionField(&KeybindsConfig::save, "save", KeybindAction::Save),
+        keybindActionField(&KeybindsConfig::categoryNext, "category_next", KeybindAction::CategoryNext),
+        keybindActionField(&KeybindsConfig::categoryPrevious, "category_previous", KeybindAction::CategoryPrevious),
+        keybindActionField(&KeybindsConfig::selectAll, "select_all", KeybindAction::SelectAll),
     };
     return s;
   }
@@ -1343,6 +1388,7 @@ namespace nythera::config::schema {
           field(&UserTemplate::postAction, "post_action"),
           field(&UserTemplate::index, "index"),
           field(&UserTemplate::hookAsync, "hook_async"),
+          field(&UserTemplate::requiresPath, "requires_path"),
       };
       return s;
     }
@@ -1406,6 +1452,7 @@ namespace nythera::config::schema {
         field(&ThemeConfig::pureBlackDark, "pure_black_dark"),
         field(&ThemeConfig::syncColorScheme, "sync_color_scheme"),
         subTable(&ThemeConfig::templates, "templates", templatesSchema()),
+        enumField(&ThemeConfig::terminalColors, "terminal_colors", kTerminalColorsOptions),
     };
     return s;
   }
@@ -1618,6 +1665,7 @@ namespace nythera::config::schema {
               [](LauncherProviderConfig& elem, std::string_view name) { elem.name = StringUtils::toLower(name); },
               [](const LauncherProviderConfig& elem) { return elem.name; }
           ),
+          field(&ShellConfig::LauncherConfig::colorizeIcons, "colorize_icons"),
       };
       return s;
     }
@@ -1638,6 +1686,7 @@ namespace nythera::config::schema {
           field(&ShellConfig::WindowSwitcherConfig::showAppIcon, "show_app_icon"),
           field(&ShellConfig::WindowSwitcherConfig::showAllOutputs, "show_all_outputs"),
           field(&ShellConfig::WindowSwitcherConfig::currentWorkspaceOnly, "current_workspace_only"),
+          field(&ShellConfig::WindowSwitcherConfig::colorizeIcons, "colorize_icons"),
       };
       return s;
     }
@@ -1688,6 +1737,7 @@ namespace nythera::config::schema {
           field(&ShellConfig::ScreenshotConfig::filenamePattern, "filename_pattern"),
           enumField(&ShellConfig::ScreenshotConfig::format, "format", kScreenshotFormats),
           field(&ShellConfig::ScreenshotConfig::quality, "quality", kScreenshotQualityRange),
+          field(&ShellConfig::ScreenshotConfig::appendModeSuffix, "append_mode_suffix"),
       };
       return s;
     }
@@ -1907,6 +1957,9 @@ namespace nythera::config::schema {
         subTable(&ShellConfig::privacy, "privacy", shellPrivacySchema()),
         subTable(&ShellConfig::session, "session", shellSessionSchema()),
         subTable(&ShellConfig::greeterSync, "greeter_sync", shellGreeterSyncSchema()),
+        field(&ShellConfig::polkitColorizeIcons, "polkit_colorize_icons"),
+        field(&ShellConfig::screenTimeColorizeIcons, "screen_time_colorize_icons"),
+        field(&ShellConfig::circularAvatar, "circular_avatar"),
     };
     return s;
   }
@@ -1932,6 +1985,7 @@ namespace nythera::config::schema {
             [](WallpaperMonitorOverride& o, std::string_view name) { o.match = std::string(name); },
             [](const WallpaperMonitorOverride& o) { return o.match; }
         ),
+        field(&WallpaperConfig::syncTransitions, "sync_transitions"),
     };
     return s;
   }
@@ -2318,31 +2372,6 @@ namespace nythera::config::schema {
     }
 
     template <typename Struct>
-    Field<Struct> optionalFloatField(
-        std::optional<float> Struct::* member, std::string_view key, std::optional<Range<float>> range = std::nullopt
-    ) {
-      return custom<Struct>(
-          key,
-          [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
-            if (auto v = finiteDouble(tbl[key])) {
-              auto value = static_cast<float>(*v);
-              if (range) {
-                value = applyRange(value, *range);
-              }
-              out.*member = value;
-            } else {
-              warnUnusableNumber(tbl, key, parentPath, diag);
-            }
-          },
-          [member, key](toml::table& tbl, const Struct& in) {
-            if ((in.*member).has_value()) {
-              tbl.insert_or_assign(key, static_cast<double>(*(in.*member)));
-            }
-          }
-      );
-    }
-
-    template <typename Struct>
     Field<Struct> optionalDoubleField(
         std::optional<double> Struct::* member, std::string_view key, std::optional<Range<double>> range = std::nullopt
     ) {
@@ -2419,16 +2448,16 @@ namespace nythera::config::schema {
       );
     }
 
-    // layer accepts top|overlay (concrete string member); anything else warns.
+    // layer accepts top|overlay|auto (concrete string member); anything else warns.
     Field<BarConfig> barLayerField() {
       return custom<BarConfig>(
           "layer",
           [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
             if (auto v = tbl["layer"].value<std::string>()) {
-              if (*v == "top" || *v == "overlay") {
+              if (*v == "top" || *v == "overlay" || *v == "auto") {
                 out.layer = *v;
               } else {
-                diag.warn(joinPath(parentPath, "layer"), "expected top or overlay, got \"" + *v + "\"");
+                diag.warn(joinPath(parentPath, "layer"), "expected top, overlay, or auto, got \"" + *v + "\"");
               }
             } else {
               warnWrongType(tbl, "layer", parentPath, diag, "a string");
@@ -2521,6 +2550,12 @@ namespace nythera::config::schema {
           optionalPathStringField(&DockMonitorOverride::launcherCustomImage, "launcher_custom_image"),
           optionalBoolField(&DockMonitorOverride::launcherCustomImageColorize, "launcher_custom_image_colorize"),
           optionalStringVectorField(&DockMonitorOverride::pinned, "pinned"),
+          optionalBoolField(&DockMonitorOverride::iconShadow, "icon_shadow"),
+          optionalFloatField(&DockMonitorOverride::iconSaturation, "icon_saturation", kUnitRange),
+          optionalBoolField(&DockMonitorOverride::colorizeIcons, "colorize_icons"),
+          optionalIntField(
+              &DockMonitorOverride::autoHideRevealDelayMs, "auto_hide_reveal_delay_ms", kDockAutoHideRevealDelayMsRange
+          ),
       };
       return s;
     }
@@ -2605,6 +2640,10 @@ namespace nythera::config::schema {
             },
             [](const DockMonitorOverride& in) { return in.tableName; }
         ),
+        field(&DockConfig::iconShadow, "icon_shadow"),
+        field(&DockConfig::iconSaturation, "icon_saturation", kUnitRange),
+        field(&DockConfig::colorizeIcons, "colorize_icons"),
+        field(&DockConfig::autoHideRevealDelayMs, "auto_hide_reveal_delay_ms", kDockAutoHideRevealDelayMsRange),
     };
     return s;
   }
@@ -2689,7 +2728,7 @@ namespace nythera::config::schema {
         field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
         field(&BarConfig::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
         field(&BarConfig::concaveEdgeCorners, "concave_edge_corners"),
-        field(&BarConfig::marginEnds, "margin_ends"),
+        field(&BarConfig::marginEnds, "margin_ends", kBarMarginEndsPercentRange),
         field(&BarConfig::marginEdge, "margin_edge"),
         field(&BarConfig::marginOppositeEdge, "margin_opposite_edge"),
         field(&BarConfig::padding, "padding"),
@@ -2723,6 +2762,7 @@ namespace nythera::config::schema {
         field(&BarConfig::showTooltip, "show_tooltip"),
         subTable(&BarConfig::deadZone, "dead_zone", barDeadZoneSchema()),
         field(&BarConfig::actions, "actions"),
+        field(&BarConfig::autoHideReserveSpace, "auto_hide_reserve_space"),
     };
     return s;
   }
@@ -2737,15 +2777,15 @@ namespace nythera::config::schema {
         optionalBoolField(&BarMonitorOverride::smartAutoHide, "smart_auto_hide"),
         optionalBoolField(&BarMonitorOverride::showOnWorkspaceSwitch, "show_on_workspace_switch"),
         optionalBoolField(&BarMonitorOverride::reserveSpace, "reserve_space"),
-        // layer accepts top|overlay; anything else warns and leaves it unset.
+        // layer accepts top|overlay|auto; anything else warns and leaves it unset.
         custom<BarMonitorOverride>(
             "layer",
             [](const toml::table& tbl, BarMonitorOverride& out, std::string_view parentPath, Diagnostics& diag) {
               if (auto v = tbl["layer"].value<std::string>()) {
-                if (*v == "top" || *v == "overlay") {
+                if (*v == "top" || *v == "overlay" || *v == "auto") {
                   out.layer = *v;
                 } else {
-                  diag.warn(joinPath(parentPath, "layer"), "expected top or overlay, got \"" + *v + "\"");
+                  diag.warn(joinPath(parentPath, "layer"), "expected top, overlay, or auto, got \"" + *v + "\"");
                 }
               } else {
                 warnWrongType(tbl, "layer", parentPath, diag, "a string");
@@ -2808,7 +2848,7 @@ namespace nythera::config::schema {
         optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
         optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
         optionalBoolField(&BarMonitorOverride::concaveEdgeCorners, "concave_edge_corners"),
-        optionalIntField(&BarMonitorOverride::marginEnds, "margin_ends"),
+        field(&BarMonitorOverride::marginEnds, "margin_ends", kBarMarginEndsPercentRange),
         optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge"),
         optionalIntField(&BarMonitorOverride::marginOppositeEdge, "margin_opposite_edge"),
         optionalIntField(&BarMonitorOverride::padding, "padding"),
@@ -2870,6 +2910,7 @@ namespace nythera::config::schema {
             [](toml::table&, const BarMonitorOverride&) {}
         ),
         subTable(&BarMonitorOverride::deadZone, "dead_zone", barDeadZoneOverrideSchema()),
+        optionalBoolField(&BarMonitorOverride::autoHideReserveSpace, "auto_hide_reserve_space"),
     };
     return s;
   }
@@ -2878,6 +2919,7 @@ namespace nythera::config::schema {
     static const Schema<AccessibilityConfig> s = {
         field(&AccessibilityConfig::uiScale, "ui_scale", kScaleRange),
         field(&AccessibilityConfig::highContrast, "high_contrast"),
+        field(&AccessibilityConfig::fontScale, "font_scale", kScaleRange),
     };
     return s;
   }

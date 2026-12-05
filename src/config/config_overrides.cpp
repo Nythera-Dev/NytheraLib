@@ -181,6 +181,9 @@ namespace {
     if (ovr.reserveSpace) {
       resolved.reserveSpace = *ovr.reserveSpace;
     }
+    if (ovr.autoHideReserveSpace) {
+      resolved.autoHideReserveSpace = *ovr.autoHideReserveSpace;
+    }
     if (ovr.thickness) {
       resolved.thickness = *ovr.thickness;
     }
@@ -424,7 +427,10 @@ namespace {
         && keybindSetEqual(a.tabPrevious, b.tabPrevious, KeybindAction::TabPrevious)
         && keybindSetEqual(a.deleteEntry, b.deleteEntry, KeybindAction::Delete)
         && keybindSetEqual(a.copy, b.copy, KeybindAction::Copy)
-        && keybindSetEqual(a.save, b.save, KeybindAction::Save);
+        && keybindSetEqual(a.save, b.save, KeybindAction::Save)
+        && keybindSetEqual(a.selectAll, b.selectAll, KeybindAction::SelectAll)
+        && keybindSetEqual(a.categoryNext, b.categoryNext, KeybindAction::CategoryNext)
+        && keybindSetEqual(a.categoryPrevious, b.categoryPrevious, KeybindAction::CategoryPrevious);
   }
 
   // Override-effectiveness equality. Every config section uses its compiler-generated operator== (exact
@@ -986,7 +992,8 @@ bool ConfigService::persistDirectEdits(
     baseFiles.emplace_back(m_sharedThemePath);
   }
 
-  auto current = nythera::config::mergeConfigWithSources(m_configDir, {}, baseFiles);
+  auto current =
+      nythera::config::mergeConfigWithSources(m_configDir, {}, baseFiles, FileUtils::kShellSystemConfigSubdir);
   if (!current.config.firstError.empty()) {
     m_lastMutationError = current.config.firstErrorOrigin.prefixedShort(m_configDir, current.config.firstError);
     return false;
@@ -1091,7 +1098,9 @@ bool ConfigService::persistDirectEdits(
   std::map<std::filesystem::path, std::string> expectedWrites;
   const auto result = nythera::config::persistTomlEdits(
       files, [&](std::span<const StagedTomlFile> staged) -> std::optional<std::string> {
-        candidate = nythera::config::mergeConfigWithSources(m_configDir, staged, baseFiles);
+        candidate = nythera::config::mergeConfigWithSources(
+            m_configDir, staged, baseFiles, FileUtils::kShellSystemConfigSubdir
+        );
         if (!candidate->config.firstError.empty()) {
           return candidate->config.firstErrorOrigin.prefixedShort(m_configDir, candidate->config.firstError);
         }
@@ -1148,13 +1157,15 @@ bool ConfigService::persistDirectEdits(
           finalEdits.insert_or_assign(edit.path, edit.value);
         }
         for (const auto& [path, expectedExpr] : finalEdits) {
-          const toml::node* actual = findOverrideNode(candidateMerged, path);
           if (!expectedExpr.has_value()) {
-            if (actual != nullptr) {
+            const bool stillInEditableSources = !candidate->sources.definitions(path).empty();
+            const bool stillInSidecar = hasCandidateSidecar && findOverrideNode(candidateSidecar, path) != nullptr;
+            if (stillInEditableSources || stillInSidecar) {
               return std::format("clearing '{}' did not remove it from the merged configuration", path.back());
             }
             continue;
           }
+          const toml::node* actual = findOverrideNode(candidateMerged, path);
           const auto expectedParsed = toml::parse("value = " + *expectedExpr);
           if (toml::node_view(actual) != toml::node_view(expectedParsed.get("value"))) {
             return std::format("the edit to '{}' would not take effect in the merged configuration", path.back());
@@ -1296,7 +1307,8 @@ void ConfigService::extractWallpaperFromTable(const toml::table& table) {
       }
       WallpaperFavorite favorite;
       if (auto path = (*favTbl)["path"].value<std::string>()) {
-        favorite.path = FileUtils::normalizeWallpaperPath(*path);
+        favorite.path = FileUtils::normalizeWallpaperPath(FileUtils::expandEnvVars(*path));
+        favorite.configuredPath = *path;
       }
       if (favorite.path.empty()) {
         continue;

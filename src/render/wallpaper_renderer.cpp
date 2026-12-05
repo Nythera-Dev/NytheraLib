@@ -223,6 +223,23 @@ void WallpaperRenderer::renderBackdropContent(
   }
 }
 
+void WallpaperRenderer::renderBackdropContent(RenderFramebuffer& target, const BackdropPostProcessOptions& options) {
+  if (m_backend == nullptr || !target.valid()) {
+    return;
+  }
+  if (options.blurRadius >= 0.5F && options.blurRounds > 0) {
+    const auto scratch = createFramebuffer(target.width(), target.height());
+    if (scratch != nullptr && scratch->valid()) {
+      renderBackdropContent(target, *scratch, options);
+      return;
+    }
+  }
+  renderToFramebuffer(target);
+  if (options.tintIntensity > kMinimumPostProcessAlpha) {
+    tint(target, options.tintColor, options.tintIntensity);
+  }
+}
+
 void WallpaperRenderer::presentTexture(TextureId texture) {
   if (m_graphicsResetPending
       || m_backend == nullptr

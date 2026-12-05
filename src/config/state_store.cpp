@@ -222,6 +222,9 @@ bool StateStore::setStringArray(std::string_view owner, std::string_view key, co
   }
   auto previous = m_state;
   auto* table = ensureTable(m_state, owner);
+  if (table == nullptr) {
+    return false;
+  }
   toml::array array;
   for (const auto& item : value) {
     array.push_back(item);
@@ -231,7 +234,6 @@ bool StateStore::setStringArray(std::string_view owner, std::string_view key, co
     m_state = std::move(previous);
     return false;
   }
-  m_parseError.clear();
   return true;
 }
 
@@ -244,6 +246,7 @@ bool StateStore::setBool(std::string_view owner, std::string_view key, bool valu
     return false;
   }
 
+  auto previous = m_state;
   auto* table = ensureTable(m_state, owner);
   if (table == nullptr) {
     return false;
@@ -255,11 +258,11 @@ bool StateStore::setBool(std::string_view owner, std::string_view key, bool valu
 
   table->insert_or_assign(key, value);
   if (!write()) {
+    m_state = std::move(previous);
     kLog.warn("failed to write {}", m_path.string());
     return false;
   }
 
-  m_parseError.clear();
   return true;
 }
 
@@ -289,7 +292,6 @@ bool StateStore::setString(std::string_view owner, std::string_view key, std::st
     return false;
   }
 
-  m_parseError.clear();
   return true;
 }
 
@@ -359,7 +361,6 @@ bool StateStore::setValues(
     return false;
   }
 
-  m_parseError.clear();
   return true;
 }
 
@@ -375,18 +376,24 @@ bool StateStore::clearOwner(std::string_view owner) {
     return true;
   }
 
+  auto previous = m_state;
   m_state.erase(owner);
   if (!write()) {
+    m_state = std::move(previous);
     kLog.warn("failed to write {}", m_path.string());
     return false;
   }
 
-  m_parseError.clear();
   return true;
 }
 
 bool StateStore::write() {
   if (m_path.empty()) {
+    return false;
+  }
+
+  if (!m_parseError.empty()) {
+    kLog.warn("not overwriting {} because it failed to parse: {}", m_path.string(), m_parseError);
     return false;
   }
 

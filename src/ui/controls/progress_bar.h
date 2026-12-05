@@ -28,6 +28,7 @@ public:
   void setTrackColor(const ColorSpec& color);
   void setTrackColor(const Color& color);
   void setRadius(float radius);
+  void setStyleRadius(float baseRadius, float localScale = 1.0F);
   void setSoftness(float softness);
   void setOrientation(ProgressBarOrientation orientation);
 
@@ -61,4 +62,6 @@ private:
   float m_progress = 1.0F;
   ProgressBarOrientation m_orientation = ProgressBarOrientation::Horizontal;
   Signal<>::ScopedConnection m_paletteConn;
+  void applyRadius(float radius);
+  std::optional<Signal<>::ScopedConnection> m_styleRadiusConn;
 };

@@ -3,6 +3,7 @@
 #include "config/config_types.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/controls/select_popup_context.h"
+#include "wayland/popup_parent_attach.h"
 
 #include <cstdint>
 
@@ -23,6 +24,8 @@ public:
   SelectDropdownPopup(WaylandConnection& wayland, RenderContext& renderContext);
   ~SelectDropdownPopup() override;
 
+  void setTextScale(std::optional<float> scale);
+  void setParent(PopupParentAttach attach, wl_surface* parentWlSurface, wl_output* output);
   void setParent(zwlr_layer_surface_v1* layerSurface, wl_surface* parentWlSurface, wl_output* output);
   void setParent(xdg_surface* xdgSurface, wl_surface* parentWlSurface, wl_output* output);
   void setShadowConfig(const ShellConfig::ShadowConfig& shadow);
@@ -41,7 +44,9 @@ public:
   [[nodiscard]] std::uint32_t popupHeight() const noexcept;
 
 private:
+  std::optional<float> m_textScale;
   ContextMenuPopup m_popup;
+  PopupParentAttach m_parentAttach;
   zwlr_layer_surface_v1* m_parentLayerSurface = nullptr;
   xdg_surface* m_parentXdgSurface = nullptr;
   wl_surface* m_parentWlSurface = nullptr;

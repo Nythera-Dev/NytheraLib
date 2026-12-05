@@ -1,6 +1,9 @@
 #pragma once
 
+#include "wayland/popup_parent_attach.h"
+
 #include <cstdint>
+#include <functional>
 
 struct wl_output;
 struct wl_surface;
@@ -23,10 +26,14 @@ struct XdgPopupParent {
   std::uint32_t height = 0;
 };
 
+using PopupKeyboardGrab = std::function<std::function<void()>()>;
+
 struct PopupSurfaceParent {
+  PopupParentAttach attach;
   zwlr_layer_surface_v1* layerSurface = nullptr;
   xdg_surface* xdgSurface = nullptr;
   wl_output* output = nullptr;
+  PopupKeyboardGrab keyboardGrab;
   // Parent surface. When set alongside a layerSurface whose keyboard
   // interactivity is None (e.g. a bar), the popup owner flips it to OnDemand
   // while open so the grabbing popup inherits keyboard focus.

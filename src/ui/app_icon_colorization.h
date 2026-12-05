@@ -25,6 +25,8 @@ struct ShellAppIconColorizationSettings {
 
 [[nodiscard]] ShellAppIconColorizationSettings shellAppIconColorizationSettings(const ShellConfig& shell) noexcept;
 [[nodiscard]] std::optional<ColorSpec> effectiveShellAppIconColorizationTint(const ShellConfig& shell) noexcept;
+[[nodiscard]] std::optional<ColorSpec>
+effectiveShellAppIconColorizationTint(const ShellConfig& shell, bool enabled) noexcept;
 [[nodiscard]] AppIconColorizationStyle resolveAppIconColorization(const ColorSpec& tint) noexcept;
 void bakeAppIconForColorization(std::uint8_t* rgba, int width, int height, const Color& tint) noexcept;
 

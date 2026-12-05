@@ -1,8 +1,7 @@
 #include "wayland/popup_surface.h"
 
 #include "core/log.h"
-#include "wayland/hyprland/focus_grab_service.h"
-#include "wayland/hyprland/popup_grab_host.h"
+#include "wayland/popup_grab_host.h"
 #include "wayland/wayland_connection.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
@@ -45,6 +44,11 @@ namespace {
     if (config.reactive && xdg_positioner_get_version(positioner) >= XDG_POSITIONER_SET_REACTIVE_SINCE_VERSION) {
       xdg_positioner_set_reactive(positioner);
     }
+    if (xdg_positioner_get_version(positioner) >= XDG_POSITIONER_SET_PARENT_SIZE_SINCE_VERSION
+        && config.parentWidth > 0
+        && config.parentHeight > 0) {
+      xdg_positioner_set_parent_size(positioner, config.parentWidth, config.parentHeight);
+    }
     return positioner;
   }
 
@@ -64,11 +68,7 @@ void PopupSurface::wireGrab() {
   // Hyprland (the compositor sends popup_done shortly after the focus_grab
   // commit, tearing this popup down). Enroll with the host instead so its
   // whitelist covers this popup, and skip xdg_popup_grab.
-  PopupGrabHost* host = nullptr;
-  if (auto* svc = m_connection.focusGrabService(); svc != nullptr) {
-    host = svc->popupGrabHost();
-  }
-  if (host != nullptr && m_surface != nullptr) {
+  if (PopupGrabHost* host = m_connection.popupGrabHost(); host != nullptr && m_surface != nullptr) {
     host->registerPopupSurface(m_surface);
     m_enrolledInGrabHost = true;
     return;
@@ -83,16 +83,25 @@ void PopupSurface::unenrollFromGrabHost() {
     return;
   }
   m_enrolledInGrabHost = false;
-  if (auto* svc = m_connection.focusGrabService(); svc != nullptr) {
-    if (auto* host = svc->popupGrabHost(); host != nullptr && m_surface != nullptr) {
-      host->unregisterPopupSurface(m_surface);
-    }
+  if (PopupGrabHost* host = m_connection.popupGrabHost(); host != nullptr && m_surface != nullptr) {
+    host->unregisterPopupSurface(m_surface);
   }
 }
 
 bool PopupSurface::initialize(zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, PopupSurfaceConfig config) {
-  if (parentLayerSurface == nullptr || !m_connection.hasXdgShell()) {
-    kLog.warn("context menu skipped: missing layer parent or xdg-shell");
+  if (parentLayerSurface == nullptr) {
+    kLog.warn("context menu skipped: missing layer parent");
+    return false;
+  }
+  return initialize(
+      [parentLayerSurface](xdg_popup* popup) { zwlr_layer_surface_v1_get_popup(parentLayerSurface, popup); }, output,
+      config
+  );
+}
+
+bool PopupSurface::initialize(const PopupParentAttach& attachToParent, wl_output* output, PopupSurfaceConfig config) {
+  if (!attachToParent || !m_connection.hasXdgShell()) {
+    kLog.warn("context menu skipped: missing parent attach or xdg-shell");
     return false;
   }
 
@@ -143,7 +152,7 @@ bool PopupSurface::initialize(zwlr_layer_surface_v1* parentLayerSurface, wl_outp
   }
 
   xdg_popup_add_listener(m_popup, &kPopupListener, this);
-  zwlr_layer_surface_v1_get_popup(parentLayerSurface, m_popup);
+  attachToParent(m_popup);
 
   wireGrab();
 
@@ -221,6 +230,8 @@ bool PopupSurface::repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool
   m_config.anchorY = anchorConfig.anchorY;
   m_config.anchorWidth = std::max(anchorConfig.anchorWidth, 1);
   m_config.anchorHeight = std::max(anchorConfig.anchorHeight, 1);
+  m_config.parentWidth = anchorConfig.parentWidth;
+  m_config.parentHeight = anchorConfig.parentHeight;
   m_config.anchor = anchorConfig.anchor;
   m_config.gravity = anchorConfig.gravity;
   m_config.constraintAdjustment = anchorConfig.constraintAdjustment;

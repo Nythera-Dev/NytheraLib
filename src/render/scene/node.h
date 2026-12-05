@@ -29,6 +29,7 @@ enum class NodeType : std::uint8_t {
   RenderProxy,
   AwakeningGlyph,
   StandardToggleVisual,
+  CustomDraw,
 };
 
 enum class NodeInvalidation : std::uint8_t {
@@ -87,6 +88,8 @@ public:
   Node(const Node&) = delete;
   Node& operator=(const Node&) = delete;
 
+  [[nodiscard]] virtual bool hasPendingContent() const noexcept { return false; }
+
   [[nodiscard]] NodeType type() const noexcept { return m_type; }
 
   [[nodiscard]] float x() const noexcept { return m_x; }
@@ -94,6 +97,8 @@ public:
   [[nodiscard]] float width() const noexcept { return m_width; }
   [[nodiscard]] float height() const noexcept { return m_height; }
   [[nodiscard]] float rotation() const noexcept { return m_rotation; }
+  [[nodiscard]] float translateX() const noexcept { return m_translateX; }
+  [[nodiscard]] float translateY() const noexcept { return m_translateY; }
   [[nodiscard]] float scale() const noexcept { return m_scaleX; }
   [[nodiscard]] float scaleX() const noexcept { return m_scaleX; }
   [[nodiscard]] float scaleY() const noexcept { return m_scaleY; }
@@ -125,6 +130,7 @@ public:
   void setRotation(float radians);
   void setScale(float scale);
   void setScale(float scaleX, float scaleY);
+  void setTranslate(float x, float y);
   void setTransformOrigin(float x, float y);
   void setOpacity(float opacity);
   void setFlexGrow(float grow);
@@ -203,6 +209,8 @@ private:
   float m_rotation = 0.0F;
   float m_scaleX = 1.0F;
   float m_scaleY = 1.0F;
+  float m_translateX = 0.0F;
+  float m_translateY = 0.0F;
   float m_transformOriginX = 0.0F;
   float m_transformOriginY = 0.0F;
   bool m_hasTransformOrigin = false;

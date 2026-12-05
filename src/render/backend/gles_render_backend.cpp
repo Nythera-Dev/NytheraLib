@@ -197,6 +197,8 @@ void main() {
         }
       } else {
         wl_egl_window_resize(m_window, static_cast<int>(bufferWidth), static_cast<int>(bufferHeight), 0, 0);
+        m_pendingResizeWidth = static_cast<int>(bufferWidth);
+        m_pendingResizeHeight = static_cast<int>(bufferHeight);
       }
 
       if (m_surface == EGL_NO_SURFACE) {
@@ -243,7 +245,17 @@ void main() {
     [[nodiscard]] bool isReady() const noexcept override { return m_surface != EGL_NO_SURFACE; }
     [[nodiscard]] EGLSurface eglSurface() const noexcept { return m_surface; }
 
+    // Some EGL drivers defer a resize until the drawable is current.
+    void reapplyResize() {
+      if (m_pendingResizeWidth != 0) {
+        wl_egl_window_resize(m_window, m_pendingResizeWidth, m_pendingResizeHeight, 0, 0);
+        m_pendingResizeWidth = 0;
+      }
+    }
+
   private:
+    int m_pendingResizeWidth = 0;
+    int m_pendingResizeHeight = 0;
     EGLDisplay m_display = EGL_NO_DISPLAY;
     EGLConfig m_config = nullptr;
     wl_surface* m_wlSurface = nullptr;
@@ -341,6 +353,7 @@ bool GlesRenderBackend::makeCurrent(RenderTarget& target) {
       && eglGetCurrentContext() == m_context
       && eglGetCurrentSurface(EGL_DRAW) == surface.eglSurface()
       && eglGetCurrentSurface(EGL_READ) == surface.eglSurface()) {
+    surface.reapplyResize();
     return true;
   }
 
@@ -362,6 +375,7 @@ bool GlesRenderBackend::makeCurrent(RenderTarget& target) {
   eglSwapInterval(m_display, 0);
   ms = elapsedSince(intervalStart);
   logSlowRenderOperation(ms, "eglSwapInterval(0) took {:.1F}ms", ms);
+  surface.reapplyResize();
   return true;
 }
 
@@ -379,6 +393,18 @@ bool GlesRenderBackend::beginFrame(RenderTarget& target) {
 
 void GlesRenderBackend::endFrame(RenderTarget& target) {
   auto& surface = glesSurfaceTarget(target);
+  if (target.hasPresentCallback()) {
+    EGLint width = 0;
+    EGLint height = 0;
+    if (eglQuerySurface(m_display, surface.eglSurface(), EGL_WIDTH, &width) != EGL_TRUE
+        || eglQuerySurface(m_display, surface.eglSurface(), EGL_HEIGHT, &height) != EGL_TRUE
+        || width <= 0
+        || height <= 0) {
+      kLog.warn("could not query EGL drawable ({}); skipping frame", eglErrorDetail(eglGetError()));
+      return;
+    }
+    target.beforePresent(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
+  }
   const auto swapStart = std::chrono::steady_clock::now();
   if (eglSwapBuffers(m_display, surface.eglSurface()) != EGL_TRUE) {
     // A failed swap is not fatal: during compositor teardown (session logout,
@@ -386,6 +412,7 @@ void GlesRenderBackend::endFrame(RenderTarget& target) {
     // eglSwapBuffers returns EGL_FALSE, sometimes with EGL_SUCCESS. Genuine GPU
     // context loss is detected separately via graphicsResetStatus(). Skip this
     // frame instead of killing the shell.
+    target.presentFailed();
     kLog.warn("eglSwapBuffers failed ({}); skipping frame", eglErrorDetail(eglGetError()));
     return;
   }
@@ -556,7 +583,7 @@ void GlesRenderBackend::drawImage(const RenderImageDraw& draw) {
   m_imageProgram.draw(
       draw.texture, draw.surfaceWidth, draw.surfaceHeight, draw.width, draw.height, draw.tint, draw.monochromeTint,
       draw.alphaMaskTint, draw.opacity, draw.radius, draw.borderColor, draw.borderWidth, static_cast<int>(draw.fitMode),
-      draw.textureWidth, draw.textureHeight, draw.transform, draw.scrim
+      draw.textureWidth, draw.textureHeight, draw.transform, draw.scrim, draw.saturation
   );
 }
 
@@ -708,6 +735,7 @@ void GlesRenderBackend::ensureFullscreenTintProgram() {
 }
 
 void GlesRenderBackend::destroyGpuObjects() {
+  destroyExtensions();
   m_rectProgram.destroy();
   m_imageProgram.destroy();
   m_glyphProgram.destroy();
@@ -729,6 +757,7 @@ void GlesRenderBackend::destroyGpuObjects() {
 }
 
 void GlesRenderBackend::abandonGpuObjects() noexcept {
+  abandonExtensions();
   m_rectProgram.abandon();
   m_imageProgram.abandon();
   m_glyphProgram.abandon();

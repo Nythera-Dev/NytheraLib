@@ -86,6 +86,17 @@ void DialogPopupHost::initializeBase(
   m_popupHosts = &popupHosts;
 }
 
+void DialogPopupHost::setTextScale(std::optional<float> scale) {
+  if (m_textScale == scale) {
+    return;
+  }
+  m_textScale = scale;
+  if (m_surface != nullptr) {
+    m_surface->renderTarget().setTextScale(scale);
+    requestLayout();
+  }
+}
+
 bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   if (m_wayland == nullptr || m_renderContext == nullptr || m_popupHosts == nullptr) {
     return false;
@@ -102,6 +113,7 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   auto surface = std::make_unique<PopupSurface>(*m_wayland);
   surface->setHazeProfile(m_hazeProfile);
   surface->setRenderContext(m_renderContext);
+  surface->renderTarget().setTextScale(m_textScale);
   surface->setAnimationManager(&m_animations);
   surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
   surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
@@ -126,9 +138,14 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   m_popupHosts->beginAttachedPopup(m_parentSurface);
   m_attachedToHost = true;
   m_openInProgress = true;
-  const bool initialized = parentContext->xdgSurface != nullptr
-      ? m_surface->initializeAsChild(parentContext->xdgSurface, parentContext->output, popupConfig)
-      : m_surface->initialize(parentContext->layerSurface, parentContext->output, popupConfig);
+  bool initialized = false;
+  if (parentContext->xdgSurface != nullptr) {
+    initialized = m_surface->initializeAsChild(parentContext->xdgSurface, parentContext->output, popupConfig);
+  } else if (parentContext->attach) {
+    initialized = m_surface->initialize(parentContext->attach, parentContext->output, popupConfig);
+  } else {
+    initialized = m_surface->initialize(parentContext->layerSurface, parentContext->output, popupConfig);
+  }
   m_openInProgress = false;
   if (!initialized) {
     destroyPopup();
@@ -159,6 +176,7 @@ bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopup
   auto surface = std::make_unique<PopupSurface>(*m_wayland);
   surface->setHazeProfile(m_hazeProfile);
   surface->setRenderContext(m_renderContext);
+  surface->renderTarget().setTextScale(m_textScale);
   surface->setAnimationManager(&m_animations);
   surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
   surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
@@ -333,7 +351,10 @@ void DialogPopupHost::onKeyboardEvent(const KeyboardEvent& event) {
     return;
   }
 
-  if (!event.repeat && event.pressed && !event.preedit && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
+  if (!event.repeat
+      && event.pressed
+      && !event.preedit
+      && KeybindMatcher::matches(KeybindAction::Cancel, event.sym, event.modifiers)) {
     cancel();
     return;
   }

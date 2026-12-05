@@ -99,7 +99,8 @@ namespace Style {
   inline constexpr float sliderHorizontalPadding = 2.0F;
 
   [[nodiscard]] float cornerRadiusScale() noexcept;
-  void setCornerRadiusScale(float scale) noexcept;
+  void setCornerRadiusScale(float scale);
+  [[nodiscard]] Signal<>& cornerRadiusChanged();
 
   [[nodiscard]] bool buttonBordersEnabled() noexcept;
   void setButtonBordersEnabled(bool enabled);

@@ -71,7 +71,7 @@ namespace nythera::theme {
       const auto* palette = findBuiltinPalette(cfg.builtinPalette);
       if (palette == nullptr) {
         kLog.warn("unknown builtin palette '{}', falling back to Nythera", cfg.builtinPalette);
-        palette = findBuiltinPalette("Nythera");
+        palette = findBuiltinPalette("nythera");
       }
       const GeneratedPalette generated = expandBuiltinPalette(*palette);
       return {
@@ -386,6 +386,9 @@ namespace nythera::theme {
         return;
       }
       if (lookup.generated) {
+        if (cfg.terminalColors == TerminalColors::Standard) {
+          applyStandardTerminalColors(*lookup.generated);
+        }
         const GeneratedPalette& generated = *lookup.generated;
         resolved = ResolvedTheme{
             .generated = generated,

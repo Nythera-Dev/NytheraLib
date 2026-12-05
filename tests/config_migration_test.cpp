@@ -1100,6 +1100,30 @@ radius = -10
     );
   }
 
+  void checkPaletteOwnershipMigration() {
+    auto formerScarlet = toml::parse(R"(
+[theme]
+source = "custom"
+custom_palette = "Scarlet-Protocol"
+[battery]
+warning_threshold = 21
+)");
+    nythera::config::LegacyConfigIssues issues;
+    nythera::config::normalizeLegacyConfig(formerScarlet, issues);
+    expect(formerScarlet["theme"]["source"].value<std::string>() == "builtin", "Scarlet Protocol is now built-in");
+    expect(formerScarlet["theme"]["builtin"].value<std::string>() == "nythera", "Scarlet Protocol is now nythera");
+    expect(!formerScarlet["theme"]["custom_palette"], "retired selection remains under custom_palette");
+    expect(formerScarlet["battery"]["warning_threshold"].value<int>() == 21, "unrelated settings survive");
+
+    auto noctalia = toml::parse(R"(
+[theme]
+source = "builtin"
+builtin = "noctalia"
+)");
+    nythera::config::normalizeLegacyConfig(noctalia, issues);
+    expect(noctalia["theme"]["builtin"].value<std::string>() == "noctalia", "Noctalia has its own identity");
+  }
+
   void checkLargeCurrentRegistrySkipsBodies() {
     std::vector<nythera::config::ConfigMigration> migrations;
     migrations.reserve(100);
@@ -1141,7 +1165,7 @@ wrap_width = 6
 )");
   nythera::config::schema::Diagnostics diag;
   auto version = nythera::config::applyPendingConfigMigrations(root, {}, 17, diag);
-  expect(version == 19, "display frame migration version");
+  expect(version == nythera::config::currentConfigVersion(), "display frame migration reaches the current version");
   expect(root["shell"]["screen_wrap"]["joined_corner_gap"].value<int>() == 9, "joined gap migration lost value");
   expect(root["shell"]["screen_wrap"]["free_corner_gap"].value<int>() == 9, "free gap migration lost value");
   expect(!root["shell"]["screen_wrap"]["corner_gap"], "retired corner gap retained");
@@ -1178,6 +1202,7 @@ int main() {
   checkReminderFingerprint();
   checkRegistryOrdering();
   checkLargeCurrentRegistrySkipsBodies();
+  checkPaletteOwnershipMigration();
 
   if (g_failures == 0) {
     std::println("config_migration_test: all checks passed");

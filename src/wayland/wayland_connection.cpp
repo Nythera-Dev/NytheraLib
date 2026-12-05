@@ -6,8 +6,6 @@
 #include "fractional-scale-v1-client-protocol.h"
 #include "text-input-unstable-v3-client-protocol.h"
 #include "viewporter-client-protocol.h"
-#include "wayland/hyprland/focus_grab_service.h"
-#include "wayland/layer_surface.h"
 #include "wayland/native_data_transfer.h"
 #include "wayland/text_input_service.h"
 #include "xdg-activation-v1-client-protocol.h"
@@ -22,6 +20,7 @@
 #include <cstring>
 #include <format>
 #include <poll.h>
+#include <ranges>
 #include <stdexcept>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -130,7 +129,7 @@ namespace {
         return;
       }
       out->connectorName = nextName;
-      self->matchPendingOutputHeads();
+      self->applyOutputMetadata();
 
       // The change callback can re-enter dispatch and reallocate m_outputs.
       out = self->findOutputByWl(wlOut);
@@ -548,9 +547,25 @@ namespace {
 
 } // namespace
 
-WaylandConnection::WaylandConnection() = default;
+WaylandConnection::WaylandConnection(Purpose purpose) : m_purpose(purpose) {
+  m_seatHandler.setKeyboardFocusCallback([this](wl_surface* surface, bool entered) {
+    const std::weak_ptr<int> alive = m_aliveToken;
+    if (m_textInputService != nullptr) {
+      m_textInputService->onKeyboardFocusSurface(surface, entered);
+    }
+    if (alive.expired()) {
+      return;
+    }
+    if (const auto callback = m_keyboardFocusCallback) {
+      callback(surface, entered);
+    }
+  });
+}
 
-WaylandConnection::~WaylandConnection() { cleanup(); }
+WaylandConnection::~WaylandConnection() {
+  m_aliveToken.reset();
+  cleanup();
+}
 
 bool WaylandConnection::setupDisplay(wl_display* display, std::string& error) {
   if (m_display != nullptr) {
@@ -582,8 +597,8 @@ bool WaylandConnection::connect() {
   if (m_display != nullptr) {
     return true;
   }
-  if (m_purpose == Purpose::Screencopy) {
-    throw std::runtime_error("screencopy Wayland connections require a bounded primary connection");
+  if (m_purpose != Purpose::Primary) {
+    throw std::runtime_error("sibling Wayland connections require a bounded primary connection");
   }
 
   std::string setupError;
@@ -605,8 +620,7 @@ bool WaylandConnection::connect() {
     throw std::runtime_error(std::format("failed during Wayland output discovery roundtrip: {}", detail));
   }
 
-  if (m_extension)
-    (this->*m_extension->connected)();
+  logStartupSummary();
   return true;
 }
 
@@ -617,8 +631,8 @@ bool WaylandConnection::connectUntil(
   if (m_display != nullptr) {
     return true;
   }
-  if (m_purpose != Purpose::Screencopy) {
-    error = "bounded sibling connection is only available for screencopy";
+  if (m_purpose != Purpose::Sibling) {
+    error = "bounded connection is only available for sibling connections";
     return false;
   }
   if (eventConnection == nullptr || eventConnection->display() == nullptr) {
@@ -649,37 +663,6 @@ void WaylandConnection::setOutputLifecycleCallbacks(
 ) {
   m_outputAddedCallback = std::move(added);
   m_outputRemovedCallback = std::move(removed);
-}
-
-void WaylandConnection::setWorkspaceManagerCallbacks(
-    std::function<void(ext_workspace_manager_v1*)> extWorkspace, std::function<void(zdwl_ipc_manager_v2*)> dwlIpc
-) {
-  m_extWorkspaceManagerCallback = std::move(extWorkspace);
-  m_dwlIpcManagerCallback = std::move(dwlIpc);
-}
-
-void WaylandConnection::setKdeVirtualDesktopManagerCallback(
-    std::function<void(org_kde_plasma_virtual_desktop_management*)> callback
-) {
-  m_kdeVirtualDesktopManagerCallback = std::move(callback);
-}
-
-void WaylandConnection::setHyprlandToplevelMappingManagerCallback(
-    std::function<void(hyprland_toplevel_mapping_manager_v1* manager)> callback
-) {
-  m_hyprlandToplevelMappingManagerCallback = std::move(callback);
-}
-
-void WaylandConnection::setIdleCapabilitiesReadyCallback(ChangeCallback callback) {
-  m_idleCapabilitiesReadyCallback = std::move(callback);
-  notifyIdleCapabilitiesReady();
-}
-
-void WaylandConnection::notifyIdleCapabilitiesReady() {
-  if (m_idleNotifier == nullptr || m_seat == nullptr || !m_idleCapabilitiesReadyCallback) {
-    return;
-  }
-  m_idleCapabilitiesReadyCallback();
 }
 
 void WaylandConnection::setPointerEventCallback(WaylandSeat::PointerEventCallback callback) {
@@ -739,36 +722,16 @@ void WaylandConnection::notifySurfaceOutputLeave(wl_surface* surface, wl_output*
   }
 }
 
-void WaylandConnection::registerLayerSurface(const LayerSurface& layerSurface) {
-  if (layerSurface.wlSurface() != nullptr && layerSurface.layerSurface() != nullptr) {
-    m_layerSurfaceMap[layerSurface.wlSurface()] = &layerSurface;
-  }
-}
-
 void WaylandConnection::unregisterSurface(wl_surface* surface) {
   if (surface != nullptr) {
     m_seatHandler.forgetSurface(surface);
     m_surfaceOutputMap.erase(surface);
     m_surfaceOutputs.erase(surface);
-    m_layerSurfaceMap.erase(surface);
     if (m_lastPointerOutput != nullptr) {
       // Clear last pointer output only if it was from this surface
       // (we don't track which surface set it, so just leave it — it's a hint anyway)
     }
   }
-}
-
-zwlr_layer_surface_v1* WaylandConnection::layerSurfaceFor(wl_surface* surface) const noexcept {
-  const LayerSurface* owner = layerSurfaceOwnerFor(surface);
-  return owner != nullptr ? owner->layerSurface() : nullptr;
-}
-
-const LayerSurface* WaylandConnection::layerSurfaceOwnerFor(wl_surface* surface) const noexcept {
-  if (surface == nullptr) {
-    return nullptr;
-  }
-  const auto it = m_layerSurfaceMap.find(surface);
-  return it != m_layerSurfaceMap.end() ? it->second : nullptr;
 }
 
 void WaylandConnection::notifyOutputReady(wl_output* output) {
@@ -812,11 +775,6 @@ void WaylandConnection::setKeyboardEventCallback(WaylandSeat::KeyboardEventCallb
   m_seatHandler.setKeyboardEventCallback(std::move(callback));
 }
 
-void WaylandConnection::setKeyboardFocusCallback(WaylandSeat::KeyboardFocusCallback callback) {
-  m_userKeyboardFocusCallback = std::move(callback);
-  syncKeyboardFocusCallback();
-}
-
 void WaylandConnection::setKeyboardModifiersCallback(WaylandSeat::KeyboardModifiersCallback callback) {
   m_seatHandler.setKeyboardModifiersCallback(std::move(callback));
 }
@@ -829,38 +787,13 @@ void WaylandConnection::setKeyboardLayoutChangeCallback(WaylandSeat::KeyboardLay
   m_seatHandler.setKeyboardLayoutChangeCallback(std::move(callback));
 }
 
-void WaylandConnection::setNativeDataTransfer(NativeDataTransfer* transfer) {
-  if (m_nativeDataTransfer)
-    m_nativeDataTransfer->cleanup();
-  m_nativeDataTransfer = transfer;
-  bindNativeDataTransfer();
-}
-
-void WaylandConnection::bindNativeDataTransfer() {
-  if (m_nativeDataTransfer && m_dataDeviceManager && m_seat)
-    m_nativeDataTransfer->bind(m_dataDeviceManager, m_seat);
-}
-
 void WaylandConnection::setTextInputService(TextInputService* textInputService) {
   m_textInputService = textInputService;
-  syncKeyboardFocusCallback();
   bindTextInputService();
 }
 
-void WaylandConnection::syncKeyboardFocusCallback() {
-  if (m_textInputService == nullptr && !m_userKeyboardFocusCallback) {
-    m_seatHandler.setKeyboardFocusCallback({});
-    return;
-  }
-  m_seatHandler.setKeyboardFocusCallback([textInput = m_textInputService,
-                                          userCb = m_userKeyboardFocusCallback](wl_surface* surface, bool entered) {
-    if (textInput != nullptr) {
-      textInput->onKeyboardFocusSurface(surface, entered);
-    }
-    if (userCb) {
-      userCb(surface, entered);
-    }
-  });
+void WaylandConnection::setKeyboardFocusCallback(WaylandSeat::KeyboardFocusCallback callback) {
+  m_keyboardFocusCallback = std::move(callback);
 }
 
 int WaylandConnection::repeatPollTimeoutMs() const { return m_seatHandler.repeatPollTimeoutMs(); }
@@ -873,51 +806,18 @@ void WaylandConnection::setCursorShape(std::uint32_t serial, std::uint32_t shape
   m_seatHandler.setCursorShape(serial, shape);
 }
 
+void WaylandConnection::hideCursor(std::uint32_t serial) { m_seatHandler.hideCursor(serial); }
+
 bool WaylandConnection::isConnected() const noexcept { return m_display != nullptr; }
 
-bool WaylandConnection::hasRequiredGlobals() const noexcept {
-  return m_compositor != nullptr && m_shm != nullptr && m_layerShell != nullptr;
-}
-
-bool WaylandConnection::hasLayerShell() const noexcept { return m_hasLayerShellGlobal; }
 bool WaylandConnection::hasSubcompositor() const noexcept { return m_subcompositor != nullptr; }
 
 bool WaylandConnection::hasXdgOutputManager() const noexcept { return m_xdgOutputManager != nullptr; }
 bool WaylandConnection::hasXdgShell() const noexcept { return m_xdgWmBase != nullptr; }
 
-bool WaylandConnection::hasExtWorkspaceManager() const noexcept { return m_hasExtWorkspaceGlobal; }
-bool WaylandConnection::hasKdeVirtualDesktopManager() const noexcept { return m_hasKdeVirtualDesktopGlobal; }
-bool WaylandConnection::hasDwlIpcManager() const noexcept { return m_hasDwlIpcGlobal; }
-bool WaylandConnection::hasForeignToplevelManager() const noexcept { return m_hasForeignToplevelManagerGlobal; }
-
-bool WaylandConnection::hasExtForeignToplevelList() const noexcept { return m_hasExtForeignToplevelListGlobal; }
-bool WaylandConnection::hasSessionLockManager() const noexcept { return m_sessionLockManager != nullptr; }
-bool WaylandConnection::hasIdleNotifier() const noexcept { return m_idleNotifier != nullptr; }
-bool WaylandConnection::hasIdleInhibitManager() const noexcept { return m_idleInhibitManager != nullptr; }
 bool WaylandConnection::hasXdgActivation() const noexcept { return m_xdgActivation != nullptr; }
 bool WaylandConnection::hasFractionalScale() const noexcept {
   return m_fractionalScaleManager != nullptr && m_viewporter != nullptr;
-}
-bool WaylandConnection::hasGammaControl() const noexcept { return m_gammaControlManager != nullptr; }
-bool WaylandConnection::hasOutputManagement() const noexcept { return m_outputManager != nullptr; }
-
-bool WaylandConnection::hasScreencopy() const noexcept { return m_screencopyManager != nullptr; }
-
-zwlr_gamma_control_manager_v1* WaylandConnection::gammaControlManager() const noexcept { return m_gammaControlManager; }
-
-zwlr_screencopy_manager_v1* WaylandConnection::screencopyManager() const noexcept { return m_screencopyManager; }
-
-ext_image_copy_capture_manager_v1* WaylandConnection::imageCopyCaptureManager() const noexcept {
-  return m_imageCopyCaptureManager;
-}
-
-ext_output_image_capture_source_manager_v1* WaylandConnection::outputImageCaptureSourceManager() const noexcept {
-  return m_outputImageCaptureSourceManager;
-}
-
-ext_foreign_toplevel_image_capture_source_manager_v1*
-WaylandConnection::foreignToplevelImageCaptureSourceManager() const noexcept {
-  return m_foreignToplevelImageCaptureSourceManager;
 }
 
 std::string WaylandConnection::requestActivationToken(wl_surface* surface) const {
@@ -973,6 +873,17 @@ void WaylandConnection::activateSurface(wl_surface* surface, std::string_view to
   }
 }
 
+void WaylandConnection::setNativeDataTransfer(NativeDataTransfer* transfer) {
+  m_nativeDataTransfer = transfer;
+  bindNativeDataTransfer();
+}
+
+void WaylandConnection::bindNativeDataTransfer() {
+  if (m_nativeDataTransfer != nullptr && m_dataDeviceManager != nullptr && m_seat != nullptr) {
+    m_nativeDataTransfer->bind(m_dataDeviceManager, m_seat);
+  }
+}
+
 wl_display* WaylandConnection::display() const noexcept { return m_display; }
 
 std::string WaylandConnection::describeDisplayError(int operationErrno) const {
@@ -1014,80 +925,31 @@ wl_shm* WaylandConnection::shm() const noexcept { return m_shm; }
 
 wl_subcompositor* WaylandConnection::subcompositor() const noexcept { return m_subcompositor; }
 
-zwlr_layer_shell_v1* WaylandConnection::layerShell() const noexcept { return m_layerShell; }
 xdg_wm_base* WaylandConnection::xdgWmBase() const noexcept { return m_xdgWmBase; }
 
-ext_session_lock_manager_v1* WaylandConnection::sessionLockManager() const noexcept { return m_sessionLockManager; }
-ext_idle_notifier_v1* WaylandConnection::idleNotifier() const noexcept { return m_idleNotifier; }
-
-zwp_idle_inhibit_manager_v1* WaylandConnection::idleInhibitManager() const noexcept { return m_idleInhibitManager; }
-bool WaylandConnection::hasBackgroundEffectBlur() const noexcept { return m_backgroundEffectBlurSupported; }
-ext_background_effect_manager_v1* WaylandConnection::backgroundEffectManager() const noexcept {
-  return m_backgroundEffectManager;
-}
 wp_fractional_scale_manager_v1* WaylandConnection::fractionalScaleManager() const noexcept {
   return m_fractionalScaleManager;
 }
 
-hyprland_focus_grab_manager_v1* WaylandConnection::hyprlandFocusGrabManager() const noexcept {
-  return m_hyprlandFocusGrabManager;
-}
-FocusGrabService* WaylandConnection::focusGrabService() const noexcept { return m_focusGrabService.get(); }
+void WaylandConnection::setPopupGrabHost(PopupGrabHost* host) noexcept { m_popupGrabHost = host; }
+PopupGrabHost* WaylandConnection::popupGrabHost() const noexcept { return m_popupGrabHost; }
 wp_viewporter* WaylandConnection::viewporter() const noexcept { return m_viewporter; }
 
-void WaylandConnection::onOutputManagerHead(zwlr_output_head_v1* head) { m_outputHeads.try_emplace(head); }
-
-void WaylandConnection::onOutputHeadName(zwlr_output_head_v1* head, const char* name) {
-  auto it = m_outputHeads.find(head);
-  if (it != m_outputHeads.end() && name != nullptr) {
-    it->second.name = name;
-  }
+void WaylandConnection::setOutputMetadataSource(OutputMetadataSource source) {
+  m_outputMetadataSource = std::move(source);
 }
 
-void WaylandConnection::onOutputHeadMake(zwlr_output_head_v1* head, const char* make) {
-  auto it = m_outputHeads.find(head);
-  if (it != m_outputHeads.end() && make != nullptr) {
-    it->second.make = make;
+void WaylandConnection::applyOutputMetadata() {
+  if (!m_outputMetadataSource) {
+    return;
   }
-}
-
-void WaylandConnection::onOutputHeadModel(zwlr_output_head_v1* head, const char* model) {
-  auto it = m_outputHeads.find(head);
-  if (it != m_outputHeads.end() && model != nullptr) {
-    it->second.model = model;
-  }
-}
-
-void WaylandConnection::onOutputHeadSerialNumber(zwlr_output_head_v1* head, const char* serialNumber) {
-  auto it = m_outputHeads.find(head);
-  if (it != m_outputHeads.end() && serialNumber != nullptr) {
-    it->second.serialNumber = serialNumber;
-  }
-}
-
-void WaylandConnection::onOutputHeadScale(zwlr_output_head_v1* head, double scaleFactor) {
-  auto it = m_outputHeads.find(head);
-  if (it != m_outputHeads.end()) {
-    it->second.scaleFactor = scaleFactor;
-  }
-}
-
-void WaylandConnection::onOutputHeadTransform(zwlr_output_head_v1* head, std::int32_t transform) {
-  auto it = m_outputHeads.find(head);
-  if (it != m_outputHeads.end()) {
-    it->second.transform = transform;
-  }
-}
-
-void WaylandConnection::matchPendingOutputHeads() {
   bool changed = false;
-  for (const auto& [head, info] : m_outputHeads) {
-    if (info.name.empty()) {
+  for (const WaylandOutputMetadata& info : m_outputMetadataSource()) {
+    if (info.connectorName.empty()) {
       continue;
     }
-    // A head's name equals its wl_output connector name per protocol.
     auto it = std::ranges::find_if(m_outputs, [&info](const WaylandOutput& output) {
-      return output.connectorName == info.name;
+      return output.connectorName == info.connectorName;
     });
     if (it == m_outputs.end()) {
       continue;
@@ -1157,11 +1019,34 @@ void WaylandConnection::handleGlobal(
     void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version
 ) {
   auto* self = static_cast<WaylandConnection*>(data);
+  self->m_advertisedGlobals.push_back({.name = name, .interface = interface, .version = version});
   self->bindGlobal(registry, name, interface, version);
+  // Extensions created from inside onGlobal already saw this global through their replay.
+  const std::size_t extensionCount = self->m_extensions.size();
+  for (std::size_t i = 0; i < extensionCount; ++i) {
+    self->m_extensions[i].second->onGlobal(registry, name, interface, version);
+  }
+}
+
+void WaylandConnection::replayGlobals(WaylandExtension& extension) {
+  if (m_registry == nullptr) {
+    return;
+  }
+  // A snapshot: onGlobal may dispatch, and globals announced meanwhile reach the extension directly.
+  const std::vector<AdvertisedGlobal> globals = m_advertisedGlobals;
+  for (const AdvertisedGlobal& global : globals) {
+    extension.onGlobal(m_registry, global.name, global.interface, global.version);
+  }
 }
 
 void WaylandConnection::handleGlobalRemove(void* data, wl_registry* /*registry*/, std::uint32_t name) {
   auto* self = static_cast<WaylandConnection*>(data);
+  std::erase_if(self->m_advertisedGlobals, [name](const AdvertisedGlobal& global) { return global.name == name; });
+  const std::size_t extensionCount = self->m_extensions.size();
+  for (std::size_t i = 0; i < extensionCount; ++i) {
+    self->m_extensions[i].second->onGlobalRemove(name);
+  }
+
   auto it = std::ranges::find_if(self->m_outputs, [name](const WaylandOutput& output) { return output.name == name; });
   if (it == self->m_outputs.end()) {
     return;
@@ -1196,28 +1081,9 @@ void WaylandConnection::bindGlobal(
 ) {
   const std::string interfaceName = interface;
 
-  if (m_purpose == Purpose::ApplicationClient
-      && interfaceName != wl_compositor_interface.name
-      && interfaceName != wl_shm_interface.name
-      && interfaceName != wl_output_interface.name
-      && interfaceName != wl_data_device_manager_interface.name
-      && interfaceName != wl_seat_interface.name
-      && interfaceName != wl_subcompositor_interface.name
-      && interfaceName != xdg_wm_base_interface.name
-      && interfaceName != zxdg_output_manager_v1_interface.name
-      && interfaceName != wp_cursor_shape_manager_v1_interface.name
-      && interfaceName != xdg_activation_v1_interface.name
-      && interfaceName != wp_fractional_scale_manager_v1_interface.name
-      && interfaceName != wp_viewporter_interface.name
-      && interfaceName != zwp_text_input_manager_v3_interface.name) {
-    return;
-  }
-
-  if (m_purpose == Purpose::Screencopy
+  if (m_purpose == Purpose::Sibling
       && interfaceName != wl_shm_interface.name
       && interfaceName != wl_output_interface.name) {
-    if (m_extension)
-      (this->*m_extension->bind)(registry, name, interface, version);
     return;
   }
 
@@ -1240,10 +1106,7 @@ void WaylandConnection::bindGlobal(
     m_seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, bindVersion));
     m_seatHandler.bind(m_seat);
     bindNativeDataTransfer();
-    if (m_extension)
-      (this->*m_extension->seatReady)();
     bindTextInputService();
-    notifyIdleCapabilitiesReady();
     return;
   }
 
@@ -1338,10 +1201,7 @@ void WaylandConnection::bindGlobal(
     if (m_outputAddedCallback) {
       m_outputAddedCallback(output);
     }
-    return;
   }
-  if (m_extension)
-    (this->*m_extension->bind)(registry, name, interface, version);
 }
 
 void WaylandConnection::bindTextInputService() {
@@ -1355,14 +1215,19 @@ void WaylandConnection::bindTextInputService() {
 }
 
 void WaylandConnection::cleanup() {
-  if (m_extension)
-    (this->*m_extension->cleanup)();
-  if (m_nativeDataTransfer)
+  for (auto& [type, extension] : std::views::reverse(m_extensions)) {
+    extension->releaseGlobals();
+  }
+  m_advertisedGlobals.clear();
+
+  if (m_nativeDataTransfer != nullptr) {
     m_nativeDataTransfer->cleanup();
-  if (m_dataDeviceManager) {
+  }
+  if (m_dataDeviceManager != nullptr) {
     wl_data_device_manager_destroy(m_dataDeviceManager);
     m_dataDeviceManager = nullptr;
   }
+
   if (m_textInputService != nullptr) {
     m_textInputService->cleanup();
   }
@@ -1454,27 +1319,15 @@ void WaylandConnection::cleanup() {
   m_outputs.clear();
   m_surfaceOutputMap.clear();
   m_surfaceOutputs.clear();
-  m_layerSurfaceMap.clear();
-  m_hasLayerShellGlobal = false;
-  m_hasExtWorkspaceGlobal = false;
-  m_hasDwlIpcGlobal = false;
-  m_hasForeignToplevelManagerGlobal = false;
   m_outputAddedCallback = nullptr;
   m_outputRemovedCallback = nullptr;
-  m_extWorkspaceManagerCallback = nullptr;
-  m_kdeVirtualDesktopManagerCallback = nullptr;
-  m_dwlIpcManagerCallback = nullptr;
 }
 
 void WaylandConnection::logStartupSummary() const {
   kLog.info(
-      "connected compositor={} shm={} layer-shell={} xdg-shell={} xdg-output={} ext-workspace={} kde-vd={} dwl-ipc={} "
-      "session-lock={} fractional-scale={} gamma-control={} output-management={} outputs={}",
-      m_compositor != nullptr ? "yes" : "no", m_shm != nullptr ? "yes" : "no", hasLayerShell() ? "yes" : "no",
-      hasXdgShell() ? "yes" : "no", hasXdgOutputManager() ? "yes" : "no", hasExtWorkspaceManager() ? "yes" : "no",
-      hasKdeVirtualDesktopManager() ? "yes" : "no", hasDwlIpcManager() ? "yes" : "no",
-      hasSessionLockManager() ? "yes" : "no", hasFractionalScale() ? "yes" : "no", hasGammaControl() ? "yes" : "no",
-      hasOutputManagement() ? "yes" : "no", m_outputs.size()
+      "connected compositor={} shm={} xdg-shell={} xdg-output={} fractional-scale={} outputs={}",
+      m_compositor != nullptr ? "yes" : "no", m_shm != nullptr ? "yes" : "no", hasXdgShell() ? "yes" : "no",
+      hasXdgOutputManager() ? "yes" : "no", hasFractionalScale() ? "yes" : "no", m_outputs.size()
   );
 
   for (const auto& output : m_outputs) {

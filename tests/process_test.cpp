@@ -157,8 +157,8 @@ namespace {
     ::setenv("NYTHERA_WALLPAPER_PATH", "/tmp/nythera test/wallpaper.png", 1);
     ::setenv("NYTHERA_WALLPAPER_CONNECTOR", "DP-1", 1);
 
-    const std::string command = R"(printf '%s\n%s' "$NYTHERA_WALLPAPER_PATH" "$NYTHERA_WALLPAPER_CONNECTOR" > )"
-        + shellQuote(outPath.string());
+    const std::string command =
+        R"(printf '%s\n%s' "$NYTHERA_WALLPAPER_PATH" "$NYTHERA_WALLPAPER_CONNECTOR" > )" + shellQuote(outPath.string());
     const bool launched = process::runAsync(command);
     ::unsetenv("NYTHERA_WALLPAPER_PATH");
     ::unsetenv("NYTHERA_WALLPAPER_CONNECTOR");
@@ -244,6 +244,13 @@ namespace {
 } // namespace
 
 int main() {
+  process::RunOptions input;
+  input.stdinData = "stage two stdin";
+  const auto child = process::runSync(std::vector<std::string>{"/bin/cat"}, input);
+  if (!expect(child.exitCode == 0 && child.out == *input.stdinData, "child stdin and EOF were not delivered")) {
+    return 1;
+  }
+
   bool ok = true;
   ok = expect(!process::runAsync("true", process::RunCallbacks{}), "empty callback set should not launch") && ok;
   ok = capturedAsyncDeliversCallbacksAndResult() && ok;

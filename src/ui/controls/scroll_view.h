@@ -60,6 +60,7 @@ public:
   void setBorder(const Color& border, float width);
   void clearBorder();
   void setRadius(float radius);
+  void setStyleRadius(float baseRadius, float localScale = 1.0F);
   void setSoftness(float softness);
   // Section card background. The outline follows the [shell].card_borders
   // toggle unless a caller passes an explicit showBorder.
@@ -107,6 +108,7 @@ private:
   ScrollViewState* m_boundState = nullptr;
   bool m_stickToBottom = false;
   bool m_pendingScrollToBottom = false;
+  bool m_measuring = false;
   std::optional<float> m_pendingScrollOffset;
   // May dangle by layout time; located under content() before it is dereferenced.
   const Node* m_pendingScrollIntoView = nullptr;
@@ -140,4 +142,6 @@ private:
   bool m_mapVerticalWheelToHorizontal = false;
   std::uint64_t m_userScrollGeneration = 0;
   ScrollOrientation m_orientation = ScrollOrientation::Vertical;
+  void applyRadius(float radius);
+  std::optional<Signal<>::ScopedConnection> m_styleRadiusConn;
 };

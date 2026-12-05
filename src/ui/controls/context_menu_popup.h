@@ -44,6 +44,8 @@ struct ContextMenuPopupRequest {
   float maxMenuWidth = 0.0F;
   // Scales row heights, fonts, and insets (select-style dropdowns derive this from their font size).
   float contentScale = 1.0F;
+  // Text size multiplier for the popup surface (RenderTarget::setTextScale); nullopt follows the RenderContext.
+  std::optional<float> textScale = std::nullopt;
   std::size_t maxVisible = 0;
   // Entry highlighted (and scrolled into view) when the menu opens; out-of-range falls back to the
   // first interactive entry.
@@ -156,6 +158,7 @@ private:
   // focus, then restored to None on close.
   zwlr_layer_surface_v1* m_keyboardParentLayerSurface = nullptr;
   wl_surface* m_keyboardParentWlSurface = nullptr;
+  std::function<void()> m_restoreKeyboardGrab;
 
   static ContextMenuPopup* s_openMenu;
   std::string m_hazeProfile = "context-menu";

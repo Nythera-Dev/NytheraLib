@@ -6,8 +6,10 @@
 #include "util/file_utils.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <format>
 #include <map>
+#include <ranges>
 #include <system_error>
 #include <utility>
 
@@ -262,36 +264,30 @@ namespace nythera::config {
       return expandFile(path, parsed, visited, out, sources, inputs);
     }
 
-    void mergeConfig(
-        std::string_view configDir, std::span<const std::filesystem::path> baseFiles, MergeResult& out,
-        ConfigSourceMap* sources, const LoadInputs& inputs
-    ) {
-      if (configDir.empty() && baseFiles.empty()) {
-        return;
+    std::vector<std::filesystem::path> systemConfigDirs(std::string_view subdir) {
+      if (subdir.empty()) {
+        return {};
       }
-
-      IncludeVisits visited;
-      for (const auto& baseFile : baseFiles) {
-        if (baseFile.empty()) {
+      const char* raw = std::getenv("XDG_CONFIG_DIRS");
+      const std::string_view dirs = raw != nullptr && *raw != '\0' ? raw : "/etc/xdg";
+      std::vector<std::filesystem::path> result;
+      for (const auto part : dirs | std::views::split(':')) {
+        const std::string_view base(part.begin(), part.end());
+        if (!base.starts_with('/')) {
           continue;
         }
-        inputs.watch(baseFile);
-        std::error_code ec;
-        if ((std::filesystem::is_regular_file(baseFile, ec) && !ec) || inputs.replacement(baseFile) != nullptr) {
-          ConfigSourceMap baseSources;
-          ConfigService::deepMerge(
-              out.merged, loadAndExpand(baseFile, visited, out, sources ? &baseSources : nullptr, inputs)
-          );
-          if (sources) {
-            sources->overlay(baseSources);
-          }
+        auto dir = canonicalKey(std::filesystem::path(base) / subdir);
+        if (!std::ranges::contains(result, dir)) {
+          result.push_back(std::move(dir));
         }
       }
+      return result;
+    }
 
-      if (configDir.empty()) {
-        return;
-      }
-
+    void mergeRootDir(
+        const std::filesystem::path& dir, IncludeVisits& visited, MergeResult& out, ConfigSourceMap* sources,
+        const LoadInputs& inputs
+    ) {
       // Phase A — parse every root file, noting any [include].autoload = false.
       struct Root {
         std::filesystem::path path;
@@ -300,7 +296,7 @@ namespace nythera::config {
       };
       std::vector<Root> roots;
       bool anyOptOut = false;
-      for (const auto& path : inputs.scan(std::filesystem::path(configDir))) {
+      for (const auto& path : inputs.scan(dir)) {
         inputs.watch(path);
         toml::table tbl;
         try {
@@ -335,13 +331,56 @@ namespace nythera::config {
       }
     }
 
+    void mergeConfig(
+        std::string_view configDir, std::span<const std::filesystem::path> baseFiles, MergeResult& out,
+        ConfigSourceMap* sources, const LoadInputs& inputs, std::string_view systemSubdir
+    ) {
+      IncludeVisits visited;
+      const auto userDir = configDir.empty() ? std::filesystem::path{} : canonicalKey(std::filesystem::path(configDir));
+      for (const auto& dir : systemConfigDirs(systemSubdir) | std::views::reverse) {
+        std::error_code ec;
+        if (dir == userDir || !std::filesystem::is_directory(dir, ec) || ec) {
+          continue;
+        }
+        out.includeDirs.push_back(dir);
+        // System defaults contribute values and diagnostics, never editable definitions.
+        mergeRootDir(dir, visited, out, nullptr, inputs);
+      }
+      for (const auto& baseFile : baseFiles) {
+        if (baseFile.empty()) {
+          continue;
+        }
+        inputs.watch(baseFile);
+        std::error_code ec;
+        if ((std::filesystem::is_regular_file(baseFile, ec) && !ec) || inputs.replacement(baseFile) != nullptr) {
+          ConfigSourceMap baseSources;
+          ConfigService::deepMerge(
+              out.merged, loadAndExpand(baseFile, visited, out, sources ? &baseSources : nullptr, inputs)
+          );
+          if (sources) {
+            sources->overlay(baseSources);
+          }
+        }
+      }
+
+      if (!configDir.empty()) {
+        mergeRootDir(std::filesystem::path(configDir), visited, out, sources, inputs);
+      }
+    }
+
   } // namespace
 
   MergeResult mergeConfigWithIncludes(std::string_view configDir) { return mergeConfigWithIncludes(configDir, {}); }
 
   MergeResult mergeConfigWithIncludes(std::string_view configDir, std::span<const std::filesystem::path> baseFiles) {
+    return mergeConfigWithIncludes(configDir, baseFiles, {});
+  }
+
+  MergeResult mergeConfigWithIncludes(
+      std::string_view configDir, std::span<const std::filesystem::path> baseFiles, std::string_view systemSubdir
+  ) {
     MergeResult result;
-    mergeConfig(configDir, baseFiles, result, nullptr, {});
+    mergeConfig(configDir, baseFiles, result, nullptr, {}, systemSubdir);
     return result;
   }
 
@@ -357,8 +396,15 @@ namespace nythera::config {
       std::string_view configDir, std::span<const StagedTomlFile> staged,
       std::span<const std::filesystem::path> baseFiles
   ) {
+    return mergeConfigWithSources(configDir, staged, baseFiles, {});
+  }
+
+  SourcedMergeResult mergeConfigWithSources(
+      std::string_view configDir, std::span<const StagedTomlFile> staged,
+      std::span<const std::filesystem::path> baseFiles, std::string_view systemSubdir
+  ) {
     SourcedMergeResult result;
-    mergeConfig(configDir, baseFiles, result.config, &result.sources, {staged, &result.watchPaths});
+    mergeConfig(configDir, baseFiles, result.config, &result.sources, {staged, &result.watchPaths}, systemSubdir);
     return result;
   }
 

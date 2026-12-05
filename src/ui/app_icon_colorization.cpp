@@ -48,7 +48,11 @@ Signal<>& shellAppIconColorizationChanged() noexcept {
 void notifyShellAppIconColorizationChanged() noexcept { shellAppIconColorizationChanged().emit(); }
 
 std::optional<ColorSpec> effectiveShellAppIconColorizationTint(const ShellConfig& shell) noexcept {
-  if (!shell.appIconColorize) {
+  return effectiveShellAppIconColorizationTint(shell, shell.appIconColorize);
+}
+
+std::optional<ColorSpec> effectiveShellAppIconColorizationTint(const ShellConfig& shell, bool enabled) noexcept {
+  if (!enabled) {
     return std::nullopt;
   }
   if (shell.appIconColor.has_value()) {

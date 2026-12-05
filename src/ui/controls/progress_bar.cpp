@@ -56,6 +56,18 @@ void ProgressBar::setTrack(const Color& color) { setTrackColor(color); }
 void ProgressBar::setTrackColor(const Color& color) { setTrackColor(fixedColorSpec(color)); }
 
 void ProgressBar::setRadius(float radius) {
+  m_styleRadiusConn.reset();
+  applyRadius(radius);
+}
+
+void ProgressBar::setStyleRadius(float baseRadius, float localScale) {
+  m_styleRadiusConn = Style::cornerRadiusChanged().connect([this, baseRadius, localScale] {
+    applyRadius(Style::scaledRadius(baseRadius, localScale));
+  });
+  applyRadius(Style::scaledRadius(baseRadius, localScale));
+}
+
+void ProgressBar::applyRadius(float radius) {
   auto style = m_track->style();
   style.radius = radius;
   m_track->setStyle(style);

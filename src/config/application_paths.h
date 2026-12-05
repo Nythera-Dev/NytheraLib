@@ -2,9 +2,12 @@
 
 #include "util/file_utils.h"
 
+#include <string_view>
+
 namespace FileUtils {
 
   enum class Application { Shell, Files };
+  inline constexpr std::string_view kShellSystemConfigSubdir = "nythera/shell";
 
   namespace detail {
     [[nodiscard]] inline std::string scopedDir(std::string base, Application application) {

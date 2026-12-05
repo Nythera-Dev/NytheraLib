@@ -24,9 +24,20 @@ SelectDropdownPopup::SelectDropdownPopup(WaylandConnection& wayland, RenderConte
 
 SelectDropdownPopup::~SelectDropdownPopup() = default;
 
+void SelectDropdownPopup::setTextScale(std::optional<float> scale) { m_textScale = scale; }
+
+void SelectDropdownPopup::setParent(PopupParentAttach attach, wl_surface* parentWlSurface, wl_output* output) {
+  m_parentAttach = std::move(attach);
+  m_parentLayerSurface = nullptr;
+  m_parentXdgSurface = nullptr;
+  m_parentWlSurface = parentWlSurface;
+  m_parentOutput = output;
+}
+
 void SelectDropdownPopup::setParent(
     zwlr_layer_surface_v1* layerSurface, wl_surface* parentWlSurface, wl_output* output
 ) {
+  m_parentAttach = {};
   m_parentLayerSurface = layerSurface;
   m_parentXdgSurface = nullptr;
   m_parentWlSurface = parentWlSurface;
@@ -34,6 +45,7 @@ void SelectDropdownPopup::setParent(
 }
 
 void SelectDropdownPopup::setParent(xdg_surface* xdgSurface, wl_surface* parentWlSurface, wl_output* output) {
+  m_parentAttach = {};
   m_parentLayerSurface = nullptr;
   m_parentXdgSurface = xdgSurface;
   m_parentWlSurface = parentWlSurface;
@@ -47,7 +59,7 @@ void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, Dro
   // callbacks are rebound to the new one.
   m_popup.close();
 
-  if (m_parentLayerSurface == nullptr && m_parentXdgSurface == nullptr) {
+  if (!m_parentAttach && m_parentLayerSurface == nullptr && m_parentXdgSurface == nullptr) {
     kLog.warn("no parent surface set");
     if (callbacks.onDismiss) {
       callbacks.onDismiss();
@@ -93,6 +105,7 @@ void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, Dro
           .minMenuWidth = request.menuWidth,
           .maxMenuWidth = std::max(request.menuWidth, request.maxMenuWidth),
           .contentScale = contentScale,
+          .textScale = m_textScale,
           .maxVisible = std::max<std::size_t>(1, request.maxVisibleOptions),
           .initialHighlight = request.selectedIndex,
           .anchor =
@@ -107,6 +120,7 @@ void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, Dro
           // surface is passed only for pointer-capture mapping (scrollbar drags).
           .parent =
               PopupSurfaceParent{
+                  .attach = m_parentAttach,
                   .layerSurface = m_parentLayerSurface,
                   .xdgSurface = m_parentXdgSurface,
                   .output = m_parentOutput,

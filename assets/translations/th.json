@@ -1,0 +1,142 @@
+{
+  "clipboard": {
+    "title": "คลิปบอร์ด"
+  },
+  "common": {
+    "actions": {
+      "apply": "นำไปใช้",
+      "cancel": "ยกเลิก"
+    },
+    "states": {
+      "auto": "อัตโนมัติ",
+      "off": "ปิด"
+    }
+  },
+  "control-center": {
+    "calendar": {
+      "all-day": "ทั้งวัน",
+      "events": "กิจกรรม",
+      "no-events": "ไม่มีกิจกรรม",
+      "today": "วันนี้"
+    }
+  },
+  "settings": {
+    "options": {
+      "clipboard": {
+        "auto-paste": {
+          "ctrl-shift-v": "Ctrl+Shift+V",
+          "ctrl-v": "Ctrl+V",
+          "shift-insert": "Shift+Insert"
+        }
+      },
+      "dock-launcher-position": {
+        "end": "ท้าย",
+        "none": "ไม่มี",
+        "start": "หน้า"
+      },
+      "lockscreen": {
+        "transition": {
+          "diamond": "เพชร",
+          "disc": "แผ่นดิสก์",
+          "fade": "จางลง",
+          "golden": "สัดส่วนทองคำ",
+          "honeycomb": "รวงผึ้ง",
+          "melt": "ละลาย",
+          "pixel": "พิกเซล",
+          "stripes": "ลายทาง",
+          "vortex": "วังวน",
+          "wipe": "เช็ด",
+          "zoom": "ซูม"
+        }
+      },
+      "plugins": {
+        "auto-update": {
+          "all": "ทั้งหมด",
+          "none": "ไม่มี"
+        }
+      },
+      "shell": {
+        "launcher-default-view": {
+          "all": "ทั้งหมด",
+          "pinned": "ปักหมุด"
+        },
+        "launcher-search-position": {
+          "bottom": "ข้างล่าง",
+          "top": "ข้างบน"
+        },
+        "password-style": {
+          "random-icons": "ไอคอนแบบสุ่ม"
+        }
+      },
+      "theme": {
+        "mode": {
+          "dark": "มืด",
+          "light": "สว่าง"
+        },
+        "shell-mode": {
+          "follow": "ทำตาม"
+        },
+        "source": {
+          "custom": "กำหนดเอง",
+          "wallpaper": "วอลเปเปอร์"
+        }
+      },
+      "wallpaper": {
+        "order": {
+          "alphabetical": "ตามตัวอักษร",
+          "random": "สุ่ม"
+        },
+        "transition": {
+          "diamond": "เพชร",
+          "disc": "แผ่นดิสก์",
+          "fade": "จางลง",
+          "golden": "สัดส่วนทองคำ",
+          "honeycomb": "รวงผึ้ง",
+          "melt": "ละลาย",
+          "pixel": "พิกเซล",
+          "stripes": "ลายทาง",
+          "vortex": "วังวน",
+          "wipe": "เช็ด",
+          "zoom": "ซูม"
+        }
+      }
+    }
+  },
+  "time": {
+    "duration": {
+      "less-than-minute": "<1 นาที"
+    },
+    "file": {
+      "unknown": "ไม่ทราบ"
+    },
+    "relative": {
+      "days-ago": "{count} วันที่แล้ว",
+      "days-ago-plural": "{count} วันที่แล้ว",
+      "hours-ago": "{count} ชม. ที่แล้ว",
+      "hours-ago-plural": "{count} ชม. ที่แล้ว",
+      "just-now": "เมื่อกี้",
+      "minutes-ago": "{count} นาทีที่แล้ว",
+      "minutes-ago-plural": "{count} นาทีที่แล้ว"
+    },
+    "units": {
+      "day": "{count} วัน",
+      "day-plural": "{count} วัน",
+      "hour": "{count} ชั่วโมง",
+      "hour-plural": "{count} ชั่วโมง",
+      "minute": "{count} นาที",
+      "minute-plural": "{count} นาที"
+    }
+  },
+  "ui": {
+    "dialogs": {
+      "file": {
+        "actions": {
+          "save": "บันทึก"
+        },
+        "title": {
+          "save": "บันทึกไฟล์"
+        }
+      }
+    }
+  }
+}

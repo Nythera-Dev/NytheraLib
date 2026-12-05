@@ -44,6 +44,9 @@ namespace nythera::config {
   [[nodiscard]] MergeResult mergeConfigWithIncludes(std::string_view configDir);
   [[nodiscard]] MergeResult
   mergeConfigWithIncludes(std::string_view configDir, std::span<const std::filesystem::path> baseFiles);
+  [[nodiscard]] MergeResult mergeConfigWithIncludes(
+      std::string_view configDir, std::span<const std::filesystem::path> baseFiles, std::string_view systemSubdir
+  );
 
   struct StagedTomlFile;
 
@@ -61,6 +64,11 @@ namespace nythera::config {
   [[nodiscard]] SourcedMergeResult mergeConfigWithSources(
       std::string_view configDir, std::span<const StagedTomlFile> staged,
       std::span<const std::filesystem::path> baseFiles
+  );
+  // System defaults contribute to the merged config and diagnostics without becoming edit destinations.
+  [[nodiscard]] SourcedMergeResult mergeConfigWithSources(
+      std::string_view configDir, std::span<const StagedTomlFile> staged,
+      std::span<const std::filesystem::path> baseFiles, std::string_view systemSubdir
   );
 
 } // namespace nythera::config

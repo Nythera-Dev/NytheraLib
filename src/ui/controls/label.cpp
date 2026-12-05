@@ -85,7 +85,8 @@ void Label::setFontFeatures(std::string features) {
 }
 
 void Label::setDirectDisplayFont(bool enabled) {
-  if (m_textNode->font().directDisplay == enabled) return;
+  if (m_textNode->font().directDisplay == enabled)
+    return;
   m_textNode->setDirectDisplayFont(enabled);
   m_measureCached = false;
 }
@@ -736,3 +737,7 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   restartScrollIfNeeded();
   return LayoutSize{.width = width(), .height = height()};
 }
+
+float Label::textOriginX() const noexcept { return m_textNode->x(); }
+
+float Label::textWrapWidth() const noexcept { return m_textNode->maxWidth(); }

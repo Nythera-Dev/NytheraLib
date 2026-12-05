@@ -3,7 +3,10 @@
 #include "render/core/renderer.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <utility>
 
 struct wl_surface;
 
@@ -28,6 +31,7 @@ public:
   ScaledRenderer() = default;
   // Fixed-scale mode: measurement before any surface target exists.
   ScaledRenderer(RenderContext& context, float fixedScale);
+  ScaledRenderer(RenderContext& context, float fixedScale, std::optional<float> fixedTextScale);
 
   ScaledRenderer(const ScaledRenderer&) = delete;
   ScaledRenderer& operator=(const ScaledRenderer&) = delete;
@@ -55,16 +59,19 @@ public:
   ) override;
   [[nodiscard]] TextMetrics measureGlyph(char32_t codepoint, float fontSize) override;
   [[nodiscard]] TextureManager& textureManager() override;
+  AsyncTextureCache* asyncTextureCache() noexcept override;
   [[nodiscard]] float renderScale() const noexcept override;
   [[nodiscard]] std::uint64_t textMetricsGeneration() const noexcept override;
   void notifyFontConfigChanged() override;
 
 private:
   [[nodiscard]] float currentScale() const noexcept;
+  [[nodiscard]] float currentTextScale() const noexcept;
 
   RenderContext* m_context = nullptr;
   const RenderTarget* m_target = nullptr;
   float m_fixedScale = 1.0F;
+  std::optional<float> m_fixedTextScale;
 };
 
 class RenderTarget {
@@ -97,6 +104,10 @@ public:
   // Physical render scale = buffer-to-logical ratio. Set by the owning surface
   // from its resolved scale; the renderer view reads it on every call.
   void setContentScale(float scale) noexcept;
+  // Target-specific text scale for drawing and measurement. An unset target follows its RenderContext.
+  void setTextScale(std::optional<float> scale) noexcept;
+  [[nodiscard]] std::optional<float> textScale() const noexcept { return m_textScale; }
+  [[nodiscard]] std::uint64_t textScaleGeneration() const noexcept { return m_textScaleGeneration; }
   [[nodiscard]] float contentScale() const noexcept { return m_contentScale; }
 
   void setLogicalSize(std::uint32_t w, std::uint32_t h) noexcept {
@@ -104,10 +115,29 @@ public:
     m_logicalHeight = h;
   }
 
+  // The compositor must receive pending viewport state with the drawable that EGL attaches.
+  void setPresentCallbacks(
+      std::function<void(std::uint32_t, std::uint32_t)> beforePresent, std::function<void()> presentFailed
+  ) {
+    m_beforePresent = std::move(beforePresent);
+    m_presentFailed = std::move(presentFailed);
+  }
+  [[nodiscard]] bool hasPresentCallback() const noexcept { return static_cast<bool>(m_beforePresent); }
+  void beforePresent(std::uint32_t width, std::uint32_t height) const { m_beforePresent(width, height); }
+  void presentFailed() const {
+    if (m_presentFailed) {
+      m_presentFailed();
+    }
+  }
+
 private:
   std::unique_ptr<RenderSurfaceTarget> m_surfaceTarget;
+  std::function<void(std::uint32_t, std::uint32_t)> m_beforePresent;
+  std::function<void()> m_presentFailed;
   ScaledRenderer m_renderer;
   float m_contentScale = 1.0F;
+  std::optional<float> m_textScale;
+  std::uint64_t m_textScaleGeneration = 0;
   std::uint32_t m_bufferWidth = 0;
   std::uint32_t m_bufferHeight = 0;
   std::uint32_t m_logicalWidth = 0;

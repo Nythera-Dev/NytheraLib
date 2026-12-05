@@ -57,6 +57,7 @@ public:
 
   // Surface invalidation helpers. Forward to the underlying PopupSurface.
   void requestLayout();
+  void setTextScale(std::optional<float> scale);
   void setHazeProfile(std::string profile) { m_hazeProfile = std::move(profile); }
   void requestRedraw();
   void requestUpdateOnly();
@@ -69,6 +70,8 @@ public:
   [[nodiscard]] std::uint32_t height() const noexcept;
 
 protected:
+  [[nodiscard]] std::optional<float> textScale() const noexcept { return m_textScale; }
+
   DialogPopupHost();
 
   // Called once during subclass `initialize` to capture the shared deps.
@@ -197,6 +200,7 @@ protected:
   bool m_closeRequestedDuringOpen = false;
 
 private:
+  std::optional<float> m_textScale;
   // Tear down any popup parented to this one (e.g. a glyph/color/file picker
   // opened from inside this popup) before this surface is destroyed. xdg-shell
   // requires popups be destroyed topmost-first. Resolved via the active-host

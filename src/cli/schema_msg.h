@@ -8,8 +8,9 @@
 
 namespace nythera::cli {
 
-  inline constexpr std::array<std::string_view, 10> kBuiltinPaletteNames{
-      "Ayu", "Catppuccin", "Dracula", "Eldritch", "Gruvbox", "Kanagawa", "Nythera", "Nord", "Rosé Pine", "Tokyo-Night",
+  inline constexpr std::array<std::string_view, 11> kBuiltinPaletteNames{
+      "Ayu",      "Catppuccin", "Dracula", "Eldritch",  "Gruvbox",     "Kanagawa",
+      "noctalia", "nythera",    "Nord",    "Rosé Pine", "Tokyo-Night",
   };
 
   inline constexpr std::array kMsgColorSchemeSetBuiltinPositionals{
@@ -463,6 +464,9 @@ namespace nythera::cli {
         {},
         {},
         false
+    };
+    inline constexpr Command colorPick{
+        "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command colorSchemeGet{
         "color-scheme-get",
@@ -985,6 +989,7 @@ namespace nythera::cli {
       msg::clipboardClear,
       msg::clipboardCopy,
       msg::clipboardText,
+      msg::colorPick,
       msg::colorSchemeGet,
       msg::colorSchemeSet,
       msg::configGet,

@@ -9,7 +9,7 @@
 #include <string>
 
 Palette palette = nythera::theme::mapGeneratedPaletteMode(
-    nythera::theme::expandBuiltinPalette(*nythera::theme::findBuiltinPalette("Nythera")).dark
+    nythera::theme::expandBuiltinPalette(*nythera::theme::findBuiltinPalette("nythera")).dark
 );
 bool g_resolvedThemeLight = false;
 

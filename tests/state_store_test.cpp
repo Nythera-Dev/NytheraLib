@@ -1,6 +1,6 @@
 #include "config/atomic_file.h"
 #include "config/state_store.h"
-#include "test_check.h"
+#include "test_isolation.h"
 
 #include <chrono>
 #include <filesystem>
@@ -172,6 +172,33 @@ namespace {
     return ok;
   }
 
+  void malformedStateIsPreserved() {
+    const nythera::test::ScopedTestEnv env({.prefix = "nythera-malformed-state"});
+    const auto path = env.work() / "state.toml";
+    constexpr std::string_view malformed = "[wallpaper_panel\nflatten = true\n";
+    {
+      std::ofstream out(path);
+      TEST_CHECK(out << malformed);
+    }
+    StateStore store(path);
+    store.load();
+    TEST_CHECK(!store.parseError().empty());
+    TEST_CHECK(!store.setBool("wallpaper_panel", "flatten", true));
+    TEST_CHECK(!store.boolValue("wallpaper_panel", "flatten").has_value());
+    TEST_CHECK(!store.setBool("wallpaper_panel", "flatten", true));
+    TEST_CHECK(!store.setString("wallpaper_panel", "sort", "name"));
+    TEST_CHECK(readText(path) == malformed);
+    TEST_CHECK(!store.parseError().empty());
+
+    {
+      std::ofstream out(path);
+      TEST_CHECK(out << "[wallpaper_panel]\n");
+    }
+    store.load();
+    TEST_CHECK(store.parseError().empty());
+    TEST_CHECK(store.setBool("wallpaper_panel", "flatten", true));
+  }
+
   bool wrongTypeIsNotReadAsBool() {
     const auto dir = uniqueTestDir();
     const auto path = dir / "state.toml";
@@ -292,6 +319,7 @@ namespace {
 } // namespace
 
 int main() {
+  malformedStateIsPreserved();
   stringArraysRoundTripAndRejectInvalidState();
   bool ok = true;
   ok = boolStateRoundTrips() && ok;

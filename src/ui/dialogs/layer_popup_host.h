@@ -1,5 +1,7 @@
 #pragma once
 
+#include "wayland/popup_parent_attach.h"
+
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -15,6 +17,7 @@ struct zwlr_layer_surface_v1;
 
 struct LayerPopupParentContext {
   wl_surface* surface = nullptr;
+  PopupParentAttach attach;
   zwlr_layer_surface_v1* layerSurface = nullptr;
   xdg_surface* xdgSurface = nullptr;
   xdg_toplevel* xdgToplevel = nullptr;

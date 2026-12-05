@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -129,6 +130,7 @@ private:
   void
   handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit = false, bool repeat = false);
   void notifyTextInputStateChanged(TextInputChangeCause cause);
+  void stashSelectionForPreedit();
   bool removePreeditText();
   bool deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afterLength);
   void applyVisualState();
@@ -223,6 +225,12 @@ private:
   std::size_t m_selectionAnchor = 0;
   std::size_t m_preeditStart = 0;
   std::size_t m_preeditLen = 0;
+  struct PreeditSelection {
+    std::string text;
+    std::size_t cursorOffset;
+    std::size_t anchorOffset;
+  };
+  std::optional<PreeditSelection> m_preeditSelection;
   std::vector<EditSnapshot> m_undoStack;
   std::vector<EditSnapshot> m_redoStack;
   EditCoalesceKind m_lastEditCoalesceKind = EditCoalesceKind::None;

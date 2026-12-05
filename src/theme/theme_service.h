@@ -53,6 +53,8 @@ namespace nythera::theme {
     // The resolved [theme].mode, which drives apps.
     [[nodiscard]] std::string_view resolvedMode() const noexcept;
 
+    [[nodiscard]] bool transitioning() const noexcept { return m_transitionAnimId != 0; }
+
     void setChangeCallback(ChangeCallback callback);
     void setResolvedCallback(ResolvedCallback callback);
 

@@ -30,6 +30,11 @@ namespace app_identity {
       std::span<const DesktopEntry> priorityEntries = {}
   );
 
+  // Exact lookup only: desktop-entry id or StartupWMClass (verbatim, or ignoring case and . - _),
+  // then display name. Skips the id-tail and shared-token heuristics of findDesktopEntry.
+  [[nodiscard]] std::optional<DesktopEntry>
+  findDesktopEntryExact(std::string_view appKey, std::span<const DesktopEntry> allEntries);
+
   [[nodiscard]] DesktopEntry
   resolveRunningDesktopEntry(std::string_view runningAppId, std::span<const DesktopEntry> allEntries);
 

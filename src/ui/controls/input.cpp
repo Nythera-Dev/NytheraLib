@@ -483,6 +483,7 @@ void Input::setValue(std::string_view value) {
   m_selectionAnchor = m_cursorPos;
   m_preeditStart = 0;
   m_preeditLen = 0;
+  m_preeditSelection.reset();
   m_goalCaretX = -1.0F;
   clearEditHistory();
   updateDisplayText();
@@ -872,8 +873,14 @@ TextInputState Input::textInputState() const {
       }
       return pos - (preeditEnd - preeditStart);
     };
-    cursor = adjustOffset(cursor);
-    anchor = adjustOffset(anchor);
+    if (m_preeditSelection.has_value()) {
+      surrounding.insert(preeditStart, m_preeditSelection->text);
+      cursor = preeditStart + m_preeditSelection->cursorOffset;
+      anchor = preeditStart + m_preeditSelection->anchorOffset;
+    } else {
+      cursor = adjustOffset(cursor);
+      anchor = adjustOffset(anchor);
+    }
   }
 
   float cursorSceneX = 0.0F;
@@ -910,12 +917,12 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
     return;
   clampEditState();
 
+  bool displayChanged = removePreeditText();
   const bool permanentEdit = edit.hasDelete || edit.hasCommitText;
   if (permanentEdit) {
     pushUndoSnapshot(EditCoalesceKind::Discrete);
   }
 
-  bool displayChanged = removePreeditText();
   bool permanentChanged = false;
   std::optional<std::string> permanentValue;
 
@@ -945,11 +952,8 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
   }
 
   if (edit.hasPreedit) {
-    if (hasSelection()) {
-      deleteSelection();
-      displayChanged = true;
-    }
     if (!edit.preeditText.empty()) {
+      stashSelectionForPreedit();
       m_preeditStart = m_cursorPos;
       m_preeditLen = edit.preeditText.size();
       m_value.insert(m_cursorPos, edit.preeditText);
@@ -1095,7 +1099,8 @@ void Input::recomputeContentLeadSlack(Renderer& renderer) {
   } else if (m_value.empty() && !m_placeholder.empty()) {
     textExtent = renderer.measureText(m_placeholder, m_fontSize, m_label->font()).width;
   }
-  if (viewportWidth > 0.0F && textExtent > 0.0F && textExtent + 0.5F < viewportWidth) {
+  // An empty field without placeholder has zero extent but still places its caret by alignment.
+  if (viewportWidth > 0.0F && (textExtent > 0.0F || m_value.empty()) && textExtent + 0.5F < viewportWidth) {
     m_contentLeadSlack = m_textAlign == TextAlign::Center ? std::round((viewportWidth - textExtent) * 0.5F)
                                                           : std::max(0.0F, viewportWidth - textExtent - kCursorWidth);
   }
@@ -1417,8 +1422,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
 
   bool changed = false;
 
-  // Remove previous preedit text before processing
-  changed = removePreeditText();
+  const bool removedPreedit = removePreeditText();
 
   const bool copyShortcut = ctrl && !shift && noAltSuper && (KeySymbol::isInsert(sym) || sym == 'c' || sym == 'C');
   const bool cutShortcut = noAltSuper
@@ -1432,14 +1436,11 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     if (undoEdit()) {
       return;
     }
-    if (changed) {
+    if (removedPreedit) {
       updateDisplayText();
       markTextContentChanged();
       revealCursor();
       notifyTextInputStateChanged(TextInputChangeCause::Other);
-      if (!preedit && m_onChange) {
-        m_onChange(m_value);
-      }
     }
     return;
   }
@@ -1447,14 +1448,11 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     if (redoEdit()) {
       return;
     }
-    if (changed) {
+    if (removedPreedit) {
       updateDisplayText();
       markTextContentChanged();
       revealCursor();
       notifyTextInputStateChanged(TextInputChangeCause::Other);
-      if (!preedit && m_onChange) {
-        m_onChange(m_value);
-      }
     }
     return;
   }
@@ -1559,7 +1557,7 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     return;
   } else if (pasteShortcut) {
     if (!repeat && g_clipboard != nullptr) {
-      if (changed) {
+      if (removedPreedit) {
         updateDisplayText();
         markTextContentChanged();
         revealCursor();
@@ -1706,11 +1704,13 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     }
   } else if (utf32 >= 0x20U && utf32 != 0x7FU && !ctrl && noAltSuper) {
     // Printable character (skip DEL = 0x7F and Ctrl/Alt/Super chords; AltGr uses Mod5)
-    if (!preedit) {
+    if (preedit) {
+      stashSelectionForPreedit();
+    } else {
       pushUndoSnapshot(hasSelection() ? EditCoalesceKind::Discrete : EditCoalesceKind::Typing);
-    }
-    if (hasSelection()) {
-      deleteSelection();
+      if (hasSelection()) {
+        deleteSelection();
+      }
     }
     const auto bytes = StringUtils::utf32ToUtf8(utf32);
     m_value.insert(m_cursorPos, bytes);
@@ -1727,11 +1727,11 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
   }
 
   updateDisplayText();
-  if (changed) {
+  if (changed || removedPreedit) {
     markTextContentChanged();
     revealCursor();
     notifyTextInputStateChanged(TextInputChangeCause::Other);
-    if (!preedit && m_onChange) {
+    if (changed && !preedit && m_onChange) {
       m_onChange(m_value);
     }
   } else {
@@ -1748,16 +1748,30 @@ void Input::notifyTextInputStateChanged(TextInputChangeCause cause) {
   m_textInputService->notifyClientStateChanged(this, cause);
 }
 
+void Input::stashSelectionForPreedit() {
+  if (hasSelection()) {
+    const auto start = selectionStart();
+    m_preeditSelection = PreeditSelection{
+        m_value.substr(start, selectionEnd() - start),
+        m_cursorPos - start,
+        m_selectionAnchor - start,
+    };
+    deleteSelection();
+  }
+}
+
 bool Input::removePreeditText() {
   if (m_preeditLen == 0) {
     m_preeditStart = 0;
     m_preeditLen = 0;
+    m_preeditSelection.reset();
     return false;
   }
 
   if (m_preeditStart > m_value.size()) {
     m_preeditStart = 0;
     m_preeditLen = 0;
+    m_preeditSelection.reset();
     clampEditState();
     return false;
   }
@@ -1767,6 +1781,7 @@ bool Input::removePreeditText() {
   if (len == 0) {
     m_preeditStart = 0;
     m_preeditLen = 0;
+    m_preeditSelection.reset();
     clampEditState();
     return false;
   }
@@ -1774,6 +1789,12 @@ bool Input::removePreeditText() {
   m_value.erase(m_preeditStart, len);
   m_cursorPos = m_preeditStart;
   m_selectionAnchor = m_cursorPos;
+  if (m_preeditSelection.has_value()) {
+    m_value.insert(m_preeditStart, m_preeditSelection->text);
+    m_cursorPos = m_preeditStart + m_preeditSelection->cursorOffset;
+    m_selectionAnchor = m_preeditStart + m_preeditSelection->anchorOffset;
+    m_preeditSelection.reset();
+  }
   m_preeditStart = 0;
   m_preeditLen = 0;
   return true;
@@ -1950,6 +1971,7 @@ void Input::clearFromButton() {
   m_selectionAnchor = 0;
   m_preeditStart = 0;
   m_preeditLen = 0;
+  m_preeditSelection.reset();
   m_scrollOffset = 0.0F;
   m_scrollOffsetY = 0.0F;
   m_goalCaretX = -1.0F;
@@ -2617,6 +2639,7 @@ void Input::restoreEditSnapshot(const EditSnapshot& snapshot) {
   m_selectionAnchor = std::min(snapshot.selectionAnchor, m_value.size());
   m_preeditStart = 0;
   m_preeditLen = 0;
+  m_preeditSelection.reset();
   updateDisplayText();
   updateInteractiveGeometry();
   revealCursor();

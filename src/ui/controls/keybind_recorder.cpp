@@ -1,6 +1,5 @@
 #include "ui/controls/keybind_recorder.h"
 
-#include "config/config_types.h"
 #include "core/input/key_chord.h"
 #include "core/input/key_modifiers.h"
 #include "core/input/key_symbols.h"
@@ -30,7 +29,7 @@ KeybindRecorder::KeybindRecorder() {
   setAlign(FlexAlign::Center);
   setGap(Style::spaceXs);
   setPadding(Style::spaceXs, Style::spaceSm);
-  setRadius(Style::scaledRadiusMd());
+  setStyleRadius(Style::radiusMd);
   setMinHeight(Style::controlHeightSm);
   setMinWidth(kRecorderMinWidth);
 
@@ -109,7 +108,7 @@ void KeybindRecorder::setScale(float scale) {
   m_scale = std::max(0.1F, scale);
   setGap(Style::spaceXs * m_scale);
   setPadding(Style::spaceXs * m_scale, Style::spaceSm * m_scale);
-  setRadius(Style::scaledRadiusMd(m_scale));
+  setStyleRadius(Style::radiusMd, m_scale);
   setMinHeight(Style::controlHeightSm * m_scale);
   setMinWidth(kRecorderMinWidth * m_scale);
   if (m_label != nullptr) {
@@ -146,6 +145,31 @@ void KeybindRecorder::setRecordingPlaceholder(std::string_view text) {
 
 void KeybindRecorder::setOnCommit(std::function<void(KeyChord)> callback) { m_onCommit = std::move(callback); }
 
+void KeybindRecorder::setOnReject(std::function<void(KeybindRejection)> callback) { m_onReject = std::move(callback); }
+
+void KeybindRecorder::reject(KeybindRejection reason) {
+  exitRecording(false);
+  if (m_onReject) {
+    m_onReject(reason);
+    return;
+  }
+  std::string detail;
+  switch (reason) {
+  case KeybindRejection::Super:
+    detail = i18n::tr("notifications.internal.keybind-invalid-super");
+    break;
+  case KeybindRejection::Modifier:
+    detail = i18n::tr("notifications.internal.keybind-invalid-modifier");
+    break;
+  case KeybindRejection::Printable:
+    detail = i18n::tr("notifications.internal.keybind-invalid-printable");
+    break;
+  }
+  notify::error(
+      i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"), detail
+  );
+}
+
 void KeybindRecorder::setModifierPolicy(ModifierPolicy policy) { m_modifierPolicy = policy; }
 
 void KeybindRecorder::setTabFocusKey(std::string key) {
@@ -181,20 +205,12 @@ void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) 
 
   // Must run before the modifier-preview branch so a bare Super press is also caught.
   if ((modifiers & KeyMod::Super) != 0 || KeySymbol::isSuperModifier(sym)) {
-    notify::error(
-        i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"),
-        i18n::tr("notifications.internal.keybind-invalid-super")
-    );
-    exitRecording(false);
+    reject(KeybindRejection::Super);
     return;
   }
 
   if (m_modifierPolicy == ModifierPolicy::Forbidden && KeySymbol::isModifier(sym)) {
-    notify::error(
-        i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"),
-        i18n::tr("notifications.internal.keybind-invalid-modifier")
-    );
-    exitRecording(false);
+    reject(KeybindRejection::Modifier);
     return;
   }
 
@@ -205,31 +221,19 @@ void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) 
   }
 
   if (m_modifierPolicy == ModifierPolicy::Required && modifiers == 0 && isPrintableKey(sym)) {
-    notify::error(
-        i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"),
-        i18n::tr("notifications.internal.keybind-invalid-printable")
-    );
-    exitRecording(false);
+    reject(KeybindRejection::Printable);
     return;
   }
 
   if (m_modifierPolicy == ModifierPolicy::Forbidden && modifiers != 0) {
-    notify::error(
-        i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"),
-        i18n::tr("notifications.internal.keybind-invalid-modifier")
-    );
-    exitRecording(false);
+    reject(KeybindRejection::Modifier);
     return;
   }
 
   // Shift-only + printable is just a character variant (e.g. Shift+l = L),
   // not a meaningful shortcut. Reject it in both Required and Optional modes.
   if (modifiers == KeyMod::Shift && isPrintableKey(sym)) {
-    notify::error(
-        i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"),
-        i18n::tr("notifications.internal.keybind-invalid-printable")
-    );
-    exitRecording(false);
+    reject(KeybindRejection::Printable);
     return;
   }
 
