@@ -83,9 +83,7 @@ namespace {
       if (lenRange.min_incl > cap) {
         return AllocWorkbufResult("wuffs: work buffer exceeds decoder limit");
       }
-      if (lenRange.max_incl > cap) {
-        lenRange.max_incl = cap;
-      }
+      lenRange.max_incl = std::min(lenRange.max_incl, cap);
       return wuffs_aux::DecodeImageCallbacks::AllocWorkbuf(lenRange, allowUninitializedMemory);
     }
 

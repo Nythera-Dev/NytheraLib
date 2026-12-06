@@ -19,7 +19,7 @@ int main(int argc, char** argv) {
   }
 
   const auto wordmark = renderer.measureDisplayText(1.0F, "NYTHERA", 25.0F);
-  if (!(wordmark.width > 0.0F && wordmark.right > wordmark.left && wordmark.bottom > wordmark.top)) {
+  if (wordmark.width <= 0.0F || wordmark.right <= wordmark.left || wordmark.bottom <= wordmark.top) {
     std::cerr << "NYTHERA did not produce direct-font measurements\n";
     return EXIT_FAILURE;
   }

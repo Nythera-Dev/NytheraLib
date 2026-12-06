@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fcntl.h>
 #include <optional>
+#include <print>
 #include <source_location>
 #include <string>
 #include <string_view>
@@ -117,7 +118,7 @@ namespace {
         usleep(1000);
       }
       if (!predicate()) {
-        std::fprintf(stderr, "Wayland test wait %u timed out in %s\n", waitNumber, location.function_name());
+        std::println(stderr, "Wayland test wait {} timed out in {}", waitNumber, location.function_name());
         TEST_CHECK(false);
       }
     }

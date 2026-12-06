@@ -124,7 +124,7 @@ private:
   bool m_keyboardOpeningSubmenu = false;
   bool m_highlightOnOpen = true;
   std::string m_typeaheadBuffer;
-  std::chrono::steady_clock::time_point m_typeaheadLastTime{};
+  std::chrono::steady_clock::time_point m_typeaheadLastTime;
   std::unique_ptr<ContextMenuPopup> m_child;
   ContextMenuPopup* m_parentPopup = nullptr;
   wl_output* m_output = nullptr;

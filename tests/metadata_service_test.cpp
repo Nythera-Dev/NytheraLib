@@ -167,7 +167,7 @@ namespace {
       int replies = 0;
       auto background = request;
       background.priority = Priority::Sort;
-      service.submit(first, {background}, [&](const Request&, Values) { TEST_CHECK(false); });
+      service.submit(first, {background}, [&](const Request&, const Values&) { TEST_CHECK(false); });
       auto urgent = request;
       urgent.priority = Priority::Visible;
       service.submit(keep, {urgent, urgent}, [&](const Request&, Values result) {

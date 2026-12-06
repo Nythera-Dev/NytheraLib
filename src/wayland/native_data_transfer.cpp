@@ -4,10 +4,10 @@
 #include <array>
 #include <cerrno>
 #include <chrono>
+#include <csignal>
 #include <cstring>
 #include <fcntl.h>
 #include <pthread.h>
-#include <signal.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <utility>
@@ -525,14 +525,14 @@ const NativeDataTransfer::Payload* NativeDataTransfer::ownedSelectionPayload() c
 void NativeDataTransfer::updateOwnedSelection(Payload payload) {
   if (!m_impl->ownedSelection)
     return;
-  bool updated = false;
-  for (auto& source : m_impl->sources)
+  for (const auto& source : m_impl->sources) {
     if (source->proxy == m_impl->ownedSelection) {
       source->payload = std::move(payload);
-      updated = true;
+      if (m_impl->onSelectionChanged)
+        m_impl->onSelectionChanged();
+      return;
     }
-  if (updated && m_impl->onSelectionChanged)
-    m_impl->onSelectionChanged();
+  }
 }
 bool NativeDataTransfer::selectionOffersText() const noexcept {
   if (m_impl->selectionPending) {
@@ -540,8 +540,8 @@ bool NativeDataTransfer::selectionOffersText() const noexcept {
       return std::ranges::any_of(kTextSelectionMimes, [payload](const char* type) { return payload->contains(type); });
   }
   return m_impl->selection && std::ranges::any_of(kTextSelectionMimes, [this](const char* type) {
-    return std::ranges::find(m_impl->selection->mimes, type) != m_impl->selection->mimes.end();
-  });
+           return std::ranges::find(m_impl->selection->mimes, type) != m_impl->selection->mimes.end();
+         });
 }
 bool NativeDataTransfer::selectionOffersFileCut() const noexcept {
   if (!m_impl->selection)
@@ -588,7 +588,8 @@ bool NativeDataTransfer::startDrag(
 bool NativeDataTransfer::startFileDrag(
     ReadFileUris reader, wl_surface* origin, std::uint32_t pressSerial, wl_surface* externalIcon
 ) {
-  return reader && startDragSource({{"text/uri-list", ""}}, origin, pressSerial, nullptr, externalIcon, std::move(reader));
+  return reader
+      && startDragSource({{"text/uri-list", ""}}, origin, pressSerial, nullptr, externalIcon, std::move(reader));
 }
 bool NativeDataTransfer::startDragSource(
     Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon, wl_surface* externalIcon,

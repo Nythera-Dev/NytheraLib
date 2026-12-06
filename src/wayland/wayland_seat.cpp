@@ -909,8 +909,8 @@ void WaylandSeat::repeatTick() {
   m_repeatKey.modifiers = mods;
   if (!m_repeatComposed && m_xkbState != nullptr) {
     const std::uint32_t xkbKeycode = m_repeatKey.key + 8;
-    std::uint32_t sym = static_cast<std::uint32_t>(xkb_state_key_get_one_sym(m_xkbState, xkbKeycode));
-    const std::uint32_t utf32 = static_cast<std::uint32_t>(xkb_state_key_get_utf32(m_xkbState, xkbKeycode));
+    auto sym = static_cast<std::uint32_t>(xkb_state_key_get_one_sym(m_xkbState, xkbKeycode));
+    const auto utf32 = static_cast<std::uint32_t>(xkb_state_key_get_utf32(m_xkbState, xkbKeycode));
     if ((mods & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) != 0) {
       if (const auto latin = input::latinShortcutKeysym(m_xkbKeymap, xkbKeycode); latin.has_value()) {
         sym = *latin;

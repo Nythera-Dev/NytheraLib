@@ -22,6 +22,12 @@ namespace nythera::test {
     throw CheckFailure{};
   }
 
+  inline void
+  check(bool condition, const char* expression, std::source_location location = std::source_location::current()) {
+    if (!condition)
+      failCheck(expression, location);
+  }
+
   template <typename Fn> int runTest(Fn&& fn) noexcept {
     try {
       std::forward<Fn>(fn)();
@@ -39,9 +45,4 @@ namespace nythera::test {
 
 } // namespace nythera::test
 
-#define TEST_CHECK(...)                                                                                                \
-  do {                                                                                                                 \
-    if (!(__VA_ARGS__)) {                                                                                              \
-      ::nythera::test::failCheck(#__VA_ARGS__);                                                                        \
-    }                                                                                                                  \
-  } while (false)
+#define TEST_CHECK(...) ::nythera::test::check(static_cast<bool>((__VA_ARGS__)), #__VA_ARGS__)

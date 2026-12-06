@@ -15,7 +15,7 @@ namespace nythera::files {
     std::vector<std::string> normalizeDrives(std::vector<std::string> drives) {
       std::erase_if(drives, [](const std::string& drive) { return drive.empty(); });
       std::ranges::sort(drives);
-      drives.erase(std::unique(drives.begin(), drives.end()), drives.end());
+      drives.erase(std::ranges::unique(drives).begin(), drives.end());
       return drives;
     }
 
@@ -46,11 +46,7 @@ namespace nythera::files {
     explicit Impl(std::size_t limit) : maxWorkers(std::max<std::size_t>(1, limit)) {}
 
     [[nodiscard]] bool drivesAvailableLocked(const std::vector<std::string>& drives) const {
-      for (const auto& drive : drives) {
-        if (activeDrives.contains(drive))
-          return false;
-      }
-      return true;
+      return std::ranges::none_of(drives, [this](const auto& drive) { return activeDrives.contains(drive); });
     }
 
     void reserveDrivesLocked(const std::vector<std::string>& drives) {
@@ -67,7 +63,7 @@ namespace nythera::files {
 
     static void dispatchLocked(const std::shared_ptr<Impl>& self, CallbackList& callbacks);
 
-    static void workerLoop(std::shared_ptr<Impl> self);
+    static void workerLoop(const std::shared_ptr<Impl>& self);
 
     mutable std::mutex mutex;
     std::condition_variable cv;
@@ -133,7 +129,7 @@ namespace nythera::files {
       self->cv.notify_all();
   }
 
-  void WorkScheduler::Impl::workerLoop(std::shared_ptr<Impl> self) {
+  void WorkScheduler::Impl::workerLoop(const std::shared_ptr<Impl>& self) {
     std::unique_lock lock(self->mutex);
     if (self->startingThreads > 0)
       --self->startingThreads;
@@ -184,7 +180,7 @@ namespace nythera::files {
       return false;
     if (drive.empty() || holdsDrive(drive))
       return true;
-    const std::lock_guard lock(m_impl->mutex);
+    const std::scoped_lock lock(m_impl->mutex);
     if (m_impl->activeDrives.contains(drive))
       return false;
     m_impl->activeDrives.insert(drive);
@@ -224,7 +220,7 @@ namespace nythera::files {
   std::size_t WorkScheduler::maxWorkers() const noexcept { return m_impl->maxWorkers; }
 
   WorkScheduler::Stats WorkScheduler::stats() const {
-    const std::lock_guard lock(m_impl->mutex);
+    const std::scoped_lock lock(m_impl->mutex);
     std::size_t queued = 0;
     for (const auto& queue : m_impl->queues)
       queued += queue.size();
@@ -343,7 +339,7 @@ namespace nythera::files {
   }
 
   void WorkScheduler::notifyWaiters() {
-    const std::lock_guard lock(m_impl->mutex);
+    const std::scoped_lock lock(m_impl->mutex);
     m_impl->cv.notify_all();
   }
 
@@ -353,7 +349,7 @@ namespace nythera::files {
     Impl::QueuedItem removed;
     bool found = false;
     {
-      const std::lock_guard lock(m_impl->mutex);
+      const std::scoped_lock lock(m_impl->mutex);
       for (auto& queue : m_impl->queues) {
         const auto it = std::ranges::find(queue, token, &Impl::QueuedItem::token);
         if (it != queue.end()) {
@@ -402,7 +398,7 @@ namespace nythera::files {
     std::deque<Impl::ReadyManagedItem> droppedReady;
     std::vector<std::thread> threadsToJoin;
     {
-      const std::lock_guard lock(m_impl->mutex);
+      const std::scoped_lock lock(m_impl->mutex);
       m_impl->stopping = true;
       droppedQueues.swap(m_impl->queues);
       for (auto& ready : m_impl->readyManaged) {

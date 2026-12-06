@@ -2,8 +2,8 @@
 
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
-#include "ui/tooltip/tooltip_content.h"
 #include "ui/signal.h"
+#include "ui/tooltip/tooltip_content.h"
 
 #include <memory>
 #include <string>

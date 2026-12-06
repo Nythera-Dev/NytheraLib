@@ -127,7 +127,7 @@ namespace nythera::config {
           // Implicit tables and arrays of tables do not emit their own comments.
           const auto next = std::next(old);
           const bool nextEmitsComments = next != table.end()
-              && !(next->second.is_table() && next->second.as_table_fmt().fmt == editor::table_format::implicit)
+              && (!next->second.is_table() || next->second.as_table_fmt().fmt != editor::table_format::implicit)
               && !next->second.is_array_of_tables();
           if (nextEmitsComments) {
             auto& destination = next->second.comments();
@@ -202,7 +202,7 @@ namespace nythera::config {
   [[gnu::visibility("default")]] TomlPersistenceResult
   persistTomlEdits(std::span<const TomlFileEdits> files, const TomlWriteValidator& validate) {
     static std::mutex writeMutex;
-    const std::lock_guard lock(writeMutex);
+    const std::scoped_lock lock(writeMutex);
     std::map<fs::path, Target> targets;
     std::vector<fs::path> order;
     std::vector<StagedTomlFile> staged;

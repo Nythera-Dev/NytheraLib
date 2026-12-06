@@ -77,7 +77,7 @@ namespace {
   }
 
   Contour contour(int from, int to) {
-    const auto subpath = std::ranges::find_if(kSubpaths, [from](const auto& range) {
+    const auto* const subpath = std::ranges::find_if(kSubpaths, [from](const auto& range) {
       return from >= range.first && from <= range.second;
     });
     const auto [first, last] = *subpath;
@@ -399,7 +399,7 @@ TextureId AwakeningGlyphNode::textureForDraw(TextureManager& textures, float ren
       return {};
     }
     constexpr auto format = TextureDataFormat::Rgba;
-    if (!(size == m_texture.width && textures.updateSubImage(m_texture, m_pixels.data(), 0, 0, size, size, format))
+    if ((size != m_texture.width || !textures.updateSubImage(m_texture, m_pixels.data(), 0, 0, size, size, format))
         && !textures.replace(m_texture, m_pixels.data(), size, size, format)) {
       return {};
     }

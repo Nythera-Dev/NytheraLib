@@ -217,10 +217,9 @@ int main() {
   row->inputArea()->dispatchPress(20.0F, 16.0F, BTN_LEFT, true);
   row->inputArea()->dispatchCancel();
   for (const auto& child : row->children()) {
-    if (auto* rect = dynamic_cast<RectNode*>(child.get())) {
-      if (!near(rect->width(), row->width()) || rect->style().fill != resolveColorSpec(palette.normal.bg))
-        return 1;
-    }
+    if (auto* rect = dynamic_cast<RectNode*>(child.get());
+        rect && (!near(rect->width(), row->width()) || rect->style().fill != resolveColorSpec(palette.normal.bg)))
+      return 1;
   }
 
   // Stage 1: Button::setOnMiddleClick coexists with left and right click handlers.

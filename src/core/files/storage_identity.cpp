@@ -120,7 +120,7 @@ namespace nythera::files {
       return {};
 
     std::string localPath = location;
-    if (location.find("://") != std::string::npos) {
+    if (location.contains("://")) {
       if (!location.starts_with("file://"))
         return {};
       g_autoptr(GFile) file = g_file_new_for_uri(location.c_str());
@@ -176,7 +176,7 @@ namespace nythera::files {
         drives.push_back(std::move(key.hddId));
     }
     std::ranges::sort(drives);
-    drives.erase(std::unique(drives.begin(), drives.end()), drives.end());
+    drives.erase(std::ranges::unique(drives).begin(), drives.end());
     return drives;
   }
 

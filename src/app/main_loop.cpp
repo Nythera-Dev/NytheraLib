@@ -275,7 +275,8 @@ namespace {
     kLog.info(
         "Wayland display closed during {}; shutting down ({})", operation, wayland.describeDisplayError(operationErrno)
     );
-    if (requestShutdown) requestShutdown();
+    if (requestShutdown)
+      requestShutdown();
     return true;
   }
 
@@ -388,7 +389,9 @@ void MainLoop::run() {
       const int flushErrno = errno;
       if (flushErrno != EAGAIN) {
         wl_display_cancel_read(m_wayland.display());
-        if (handleWaylandDisconnect(m_wayland, "failed to flush Wayland display before poll", flushErrno, m_requestShutdown)) {
+        if (handleWaylandDisconnect(
+                m_wayland, "failed to flush Wayland display before poll", flushErrno, m_requestShutdown
+            )) {
           return;
         }
         throwWaylandFailure(m_wayland, "failed to flush Wayland display before poll", flushErrno);
@@ -561,7 +564,9 @@ void MainLoop::run() {
       const int flushErrno = errno;
       if (flushRet < 0 && flushErrno != EAGAIN) {
         wl_display_cancel_read(m_wayland.display());
-        if (handleWaylandDisconnect(m_wayland, "failed to flush Wayland display after POLLOUT", flushErrno, m_requestShutdown)) {
+        if (handleWaylandDisconnect(
+                m_wayland, "failed to flush Wayland display after POLLOUT", flushErrno, m_requestShutdown
+            )) {
           return;
         }
         throwWaylandFailure(m_wayland, "failed to flush Wayland display after POLLOUT", flushErrno);
@@ -594,7 +599,9 @@ void MainLoop::run() {
     opStart = std::chrono::steady_clock::now();
     if (dispatchPendingGuarded(m_wayland.display()) < 0) {
       const int dispatchErrno = errno;
-      if (handleWaylandDisconnect(m_wayland, "failed to dispatch pending Wayland events after poll", dispatchErrno, m_requestShutdown)) {
+      if (handleWaylandDisconnect(
+              m_wayland, "failed to dispatch pending Wayland events after poll", dispatchErrno, m_requestShutdown
+          )) {
         return;
       }
       throwWaylandFailure(m_wayland, "failed to dispatch pending Wayland events after poll", dispatchErrno);
@@ -662,7 +669,8 @@ void MainLoop::run() {
       }
       const std::vector<PollSource*> latestSources =
           m_sourcesProvider ? m_sourcesProvider() : std::vector<PollSource*>{};
-      if (std::ranges::contains(latestSources, source)) source->finishPoll();
+      if (std::ranges::contains(latestSources, source))
+        source->finishPoll();
     }
 
     const bool hadFrameWork = Surface::hasPendingFrameWork();

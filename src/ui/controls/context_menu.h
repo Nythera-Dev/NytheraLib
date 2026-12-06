@@ -78,7 +78,7 @@ public:
   void clearOpenSubmenuDirection();
   void setOnActivate(std::function<void(const ContextMenuControlEntry&)> onActivate);
   void setOnSubmenuOpen(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> onSubmenuOpen);
-  void setOnRowHover(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> onRowHover);
+  void setOnRowHover(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> callback);
   void setOnPointerHighlight(std::function<void(std::size_t index)> onPointerHighlight);
   void setRedrawCallback(std::function<void()> redrawCallback);
   void setPointerHoverEnabled(bool enabled) noexcept;

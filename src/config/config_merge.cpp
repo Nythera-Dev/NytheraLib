@@ -103,7 +103,7 @@ namespace nythera::config {
           }
         }
         std::ranges::sort(documents);
-        documents.erase(std::unique(documents.begin(), documents.end()), documents.end());
+        documents.erase(std::ranges::unique(documents).begin(), documents.end());
         return documents;
       }
 

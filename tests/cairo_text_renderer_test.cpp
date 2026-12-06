@@ -4,11 +4,11 @@
 
 #include <array>
 #include <cmath>
-#include <print>
-#include <string_view>
+#include <fontconfig/fontconfig.h>
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
-#include <fontconfig/fontconfig.h>
+#include <print>
+#include <string_view>
 
 namespace {
 
@@ -121,9 +121,13 @@ int main() {
   FcResult pangoMatchResult = FcResultNoMatch;
   FcPattern* pangoMatch = FcFontMatch(pangoConfig, pangoQuery, &pangoMatchResult);
   FcChar8* pangoMatchedFile = nullptr;
-  if (pangoMatch != nullptr) FcPatternGetString(pangoMatch, FC_FILE, 0, &pangoMatchedFile);
-  std::println("Pango map Fontconfig file '{}'", pangoMatchedFile ? reinterpret_cast<const char*>(pangoMatchedFile) : "(none)");
-  if (pangoMatch != nullptr) FcPatternDestroy(pangoMatch);
+  if (pangoMatch != nullptr)
+    FcPatternGetString(pangoMatch, FC_FILE, 0, &pangoMatchedFile);
+  std::println(
+      "Pango map Fontconfig file '{}'", pangoMatchedFile ? reinterpret_cast<const char*>(pangoMatchedFile) : "(none)"
+  );
+  if (pangoMatch != nullptr)
+    FcPatternDestroy(pangoMatch);
   FcPatternDestroy(pangoQuery);
   PangoContext* context = pango_font_map_create_context(map);
   PangoLayout* layout = pango_layout_new(context);
@@ -143,8 +147,11 @@ int main() {
   g_object_unref(context);
   g_object_unref(map);
   if (wordmarkFamily.empty() || resolvedFamily != wordmarkFamily || wordmark.width < 135.0F) {
-    std::println(stderr, "cairo_text_renderer_test: FAIL: registered Nythera font fell back (requested '{}', resolved '{}', width {})",
-                 wordmarkFamily, resolvedFamily, wordmark.width);
+    std::println(
+        stderr,
+        "cairo_text_renderer_test: FAIL: registered Nythera font fell back (requested '{}', resolved '{}', width {})",
+        wordmarkFamily, resolvedFamily, wordmark.width
+    );
     return 1;
   }
 

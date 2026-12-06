@@ -273,7 +273,7 @@ void Segmented::refreshVariants() {
     m_buttons[i]->setVariant(i == m_selected ? ButtonVariant::TabActive : ButtonVariant::Tab);
     if (m_quietActiveStyle && i == m_selected) {
       const auto state = [](ColorSpec bg, ColorSpec label) {
-        return Button::ButtonStateColors{.bg = std::move(bg), .border = clearColorSpec(), .label = std::move(label)};
+        return Button::ButtonStateColors{.bg = bg, .border = clearColorSpec(), .label = label};
       };
       m_buttons[i]->setCustomPalette(
           Button::ButtonPalette{

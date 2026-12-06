@@ -526,7 +526,7 @@ int main(int argc, char** argv) {
     baseTm.tm_min = 0;
     baseTm.tm_sec = 0;
     baseTm.tm_isdst = -1;
-    const std::int64_t nowSec = static_cast<std::int64_t>(std::mktime(&baseTm));
+    const auto nowSec = static_cast<std::int64_t>(std::mktime(&baseTm));
     assert(nowSec > 0);
 
     const FileDisplayFormat adaptive{.dateFormat = DateTimeFormat::Adaptive};

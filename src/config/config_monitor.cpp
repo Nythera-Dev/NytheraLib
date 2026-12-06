@@ -602,7 +602,7 @@ namespace nythera::config {
           break;
         }
 
-        const fs::path tokenKey = canon;
+        const fs::path& tokenKey = canon;
         if (const auto consumedIt = m_consumedFileTokens.find(tokenKey);
             consumedIt != m_consumedFileTokens.end() && consumedIt->second == marker->token) {
           allMatched = false;

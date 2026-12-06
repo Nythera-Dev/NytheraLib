@@ -236,8 +236,8 @@ void RenderContext::renderScene(
       );
     }
     if (overlay != nullptr) {
-      const float bw = static_cast<float>(target.bufferWidth());
-      const float bh = static_cast<float>(target.bufferHeight());
+      const auto bw = static_cast<float>(target.bufferWidth());
+      const auto bh = static_cast<float>(target.bufferHeight());
       const float sw = bw / renderScale;
       const float sh = bh / renderScale;
       renderNode(renderScale, overlay, Mat3::identity(), 1.0F, sw, sh, bw, bh, 0.0F, 0.0F, sw, sh, false, false, false);

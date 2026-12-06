@@ -34,7 +34,7 @@ Checkbox::Checkbox() {
     }
     const std::uint32_t mods = key.modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
     if (!KeybindMatcher::matches(KeybindAction::Validate, key.sym, key.modifiers)
-        && !(key.sym == XKB_KEY_space && mods == 0U)) {
+        && (key.sym != XKB_KEY_space || mods != 0U)) {
       return;
     }
     const bool next = !m_checked;

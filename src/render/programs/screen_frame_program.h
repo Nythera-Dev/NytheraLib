@@ -20,7 +20,7 @@ public:
   void abandon() noexcept;
 
   void draw(
-      float surfaceWidth, float surfaceHeight, float width, float height, const ScreenFrameStyle& style,
+      float sw, float sh, float width, float height, const ScreenFrameStyle& style,
       const Mat3& transform = Mat3::identity()
   ) const;
 

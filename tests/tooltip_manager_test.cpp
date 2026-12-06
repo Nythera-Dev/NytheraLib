@@ -2,8 +2,8 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
-#include "ui/tooltip/tooltip_manager.h"
 #include "tests/test_check.h"
+#include "ui/tooltip/tooltip_manager.h"
 #include "wayland/popup_surface.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -17,7 +17,8 @@ public:
     return manager.m_state == TooltipManager::State::Pending && manager.m_showTimer.active();
   }
   static bool idle(TooltipManager& manager) {
-    return manager.m_state == TooltipManager::State::Idle && manager.m_pendingArea == nullptr
+    return manager.m_state == TooltipManager::State::Idle
+        && manager.m_pendingArea == nullptr
         && !manager.m_showTimer.active();
   }
   static void queueRetarget(TooltipManager& manager) { manager.scheduleRetargetPopup(); }
@@ -91,8 +92,9 @@ int main() {
   TimerManager::instance().tick();
   TEST_CHECK(TooltipManagerTestAccess::idle(manager));
 
-  for (auto queue : {TooltipManagerTestAccess::queueRetarget, TooltipManagerTestAccess::queueReshow,
-                     TooltipManagerTestAccess::queueDestroy}) {
+  for (auto queue :
+       {TooltipManagerTestAccess::queueRetarget, TooltipManagerTestAccess::queueReshow,
+        TooltipManagerTestAccess::queueDestroy}) {
     hover(&first);
     TooltipManagerTestAccess::fading(manager);
     queue(manager);
@@ -113,9 +115,13 @@ int main() {
     TEST_CHECK(config.anchorX == std::lround(x) && config.anchorY == std::lround(y));
     TEST_CHECK(config.anchorWidth == 1 && config.anchorHeight == 1);
     TEST_CHECK(config.offsetX > 0 && config.offsetY > 0);
-    TEST_CHECK(config.constraintAdjustment == (XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X
-        | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X
-        | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y));
+    TEST_CHECK(
+        config.constraintAdjustment
+        == (XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X
+            | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y
+            | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X
+            | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y)
+    );
   }
   first.setPosition(10, 20);
   first.setSize(180, 30);

@@ -121,11 +121,12 @@ void FileEntryTile::bind(
       && m_allowThumbnailsAndMetadata
       && !entry.isDir
       && DirectoryScanner::isThumbnailPath(entry.absPath);
+  const bool thumbnailDiskCache = !protectedThumbnail.has_value();
   const std::string nextThumbnailPath =
-      m_thumbnailEligible ? protectedThumbnail.value_or(entry.absPath.string()) : std::string();
+      m_thumbnailEligible ? std::move(protectedThumbnail).value_or(entry.absPath.string()) : std::string();
   if (m_thumbnailPath != nextThumbnailPath) {
     releaseThumbnail();
-    m_thumbnailDiskCache = !protectedThumbnail.has_value();
+    m_thumbnailDiskCache = thumbnailDiskCache;
     m_thumbnailPath = nextThumbnailPath;
     if (!m_thumbnailPath.empty() && m_thumbnails != nullptr) {
       (void)m_thumbnails->acquire(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);

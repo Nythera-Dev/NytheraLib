@@ -353,8 +353,8 @@ int main() {
     selectionGrid.notifyDataChanged();
     selectionGrid.layout(renderer);
     float firstX = 0.0F, firstY = 0.0F, secondX = 0.0F, secondY = 0.0F;
-    selectionGrid.absoluteAnchorForIndex(0, firstX, firstY);
-    selectionGrid.absoluteAnchorForIndex(1, secondX, secondY);
+    expect(selectionGrid.absoluteAnchorForIndex(0, firstX, firstY), "missing first item anchor");
+    expect(selectionGrid.absoluteAnchorForIndex(1, secondX, secondY), "missing second item anchor");
     const float gutterX = (firstX + secondX) * 0.5F;
     expect(selectionGrid.beginRubberBand(gutterX, 10.0F), "grid gutter did not start rubber-band selection");
     selectionGrid.updateRubberBand(1.0F, 180.0F);

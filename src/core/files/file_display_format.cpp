@@ -4,6 +4,7 @@
 #include "time/time_format.h"
 #include "util/string_utils.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -59,11 +60,7 @@ namespace nythera::files {
     const auto trimmed = StringUtils::trim(fmt);
     if (trimmed.empty() || fmt.size() > 128)
       return false;
-    for (const unsigned char ch : fmt) {
-      if (ch < 0x20U || ch == 0x7fU)
-        return false;
-    }
-    return true;
+    return std::ranges::all_of(fmt, [](unsigned char ch) { return ch >= 0x20U && ch != 0x7fU; });
   }
 
   ScaledByteSize scaleByteSize(std::uint64_t bytes, SizeUnitFormat units, std::size_t maxUnitIndex) noexcept {
@@ -73,7 +70,7 @@ namespace nythera::files {
     const double base = units == SizeUnitFormat::Decimal ? 1000.0 : 1024.0;
     const std::size_t limit = maxUnitIndex < labels.size() ? maxUnitIndex : labels.size() - 1;
 
-    double value = static_cast<double>(bytes);
+    auto value = static_cast<double>(bytes);
     std::size_t index = 0;
     while (value >= base && index < limit) {
       value /= base;

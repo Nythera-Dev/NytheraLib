@@ -67,7 +67,7 @@ namespace freedesktop_thumbnail {
   } // namespace
 
   int sizeClass(int targetPx) {
-    const auto bucket = std::ranges::lower_bound(sizes, targetPx);
+    const auto* const bucket = std::ranges::lower_bound(sizes, targetPx);
     return bucket != std::end(sizes) ? *bucket : 0;
   }
 

@@ -359,8 +359,8 @@ bool FileDialogPopup::onPointerEvent(const PointerEvent& event) {
     return false;
   }
 
-  const float x = static_cast<float>(event.sx);
-  const float y = static_cast<float>(event.sy);
+  const auto x = static_cast<float>(event.sx);
+  const auto y = static_cast<float>(event.sy);
   const bool captured = inputDispatcher().pointerCaptured();
 
   switch (event.type) {
@@ -391,7 +391,7 @@ bool FileDialogPopup::onPointerEvent(const PointerEvent& event) {
     }
     const float scale = m_dialog != nullptr ? m_dialog->contentScale() : uiScale();
     const float headerBottom = computePadding(scale) + (Style::spaceMd + Style::controlHeightSm) * scale;
-    const float surfW = static_cast<float>(m_toplevelSurface->width());
+    const auto surfW = static_cast<float>(m_toplevelSurface->width());
     if (event.pressed
         && !captured
         && event.button == BTN_LEFT

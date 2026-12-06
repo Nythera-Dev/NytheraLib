@@ -47,8 +47,9 @@ struct ScreenFrameContour {
 
 // Replace the owning island with its deeper tool body. Blending both rounded
 // rectangles would bow the shared sides around the old bar-depth corners.
-inline void appendScreenFrameTool(ScreenFrameContour& contour, ScreenFrameBand& bar,
-                                  ScreenFrameSpan span, float depth, int islandIndex) {
+inline void appendScreenFrameTool(
+    ScreenFrameContour& contour, ScreenFrameBand& bar, ScreenFrameSpan span, float depth, int islandIndex
+) {
   auto tool = bar;
   tool.name += ":panel";
   tool.softChamfer = false;
@@ -78,7 +79,7 @@ joinedScreenFrameSpans(std::array<ScreenFrameSpan, 3> spans, float length, float
 }
 
 inline float screenFrameRoundedDistance(float x, float y, float halfWidth, float halfHeight, float radius) {
-  radius = std::min(radius, std::min(halfWidth, halfHeight));
+  radius = std::min({radius, halfWidth, halfHeight});
   const float qx = std::abs(x) - halfWidth + radius;
   const float qy = std::abs(y) - halfHeight + radius;
   return std::hypot(std::max(qx, 0.0F), std::max(qy, 0.0F)) + std::min(std::max(qx, qy), 0.0F) - radius;
@@ -88,9 +89,8 @@ struct ScreenFramePoint {
   float x = 0, y = 0;
 };
 
-inline float screenFrameRoundedQuadDistance(
-    const std::array<ScreenFramePoint, 4>& vertices, float x, float y, float radius
-) {
+inline float
+screenFrameRoundedQuadDistance(const std::array<ScreenFramePoint, 4>& vertices, float x, float y, float radius) {
   std::array<ScreenFramePoint, 4> inset{};
   for (int i = 0; i < 4; ++i) {
     const int prev = i == 0 ? 3 : i - 1;
@@ -117,9 +117,7 @@ inline float screenFrameRoundedQuadDistance(
     const float px = x - a.x, py = y - a.y;
     inside = inside && dx * py - dy * px >= 0.0F;
     const float lengthSquared = dx * dx + dy * dy;
-    const float t = lengthSquared > 0.0F
-        ? std::clamp((px * dx + py * dy) / lengthSquared, 0.0F, 1.0F)
-        : 0.0F;
+    const float t = lengthSquared > 0.0F ? std::clamp((px * dx + py * dy) / lengthSquared, 0.0F, 1.0F) : 0.0F;
     const float qx = px - t * dx, qy = py - t * dy;
     nearestSquared = std::min(nearestSquared, qx * qx + qy * qy);
   }
@@ -137,19 +135,19 @@ inline float screenFrameChamferedBandDistance(
   const float extent = depth - outer;
   const float leftTop = span.begin - (chamferStart ? extent : 0.0F);
   const float rightTop = span.end + (chamferEnd ? extent : 0.0F);
-  const std::array<ScreenFramePoint, 4> vertices{{
-      {leftTop, outer}, {rightTop, outer}, {span.end, depth}, {span.begin, depth}
-  }};
-  const float safeRadius = std::min({radius, (depth - rail) * 0.7F,
-                                     (span.end - span.begin) * 0.45F});
+  const std::array<ScreenFramePoint, 4> vertices{
+      {{leftTop, outer}, {rightTop, outer}, {span.end, depth}, {span.begin, depth}}
+  };
+  const float safeRadius = std::min({radius, (depth - rail) * 0.7F, (span.end - span.begin) * 0.45F});
   return screenFrameRoundedQuadDistance(vertices, u, v, safeRadius);
 }
 
 // CPU counterpart of the frame shader, used for blur regions and geometry checks.
 inline float screenFrameDistance(const ScreenFrameContour& g, float x, float y) {
-  float d = g.rail < 0 ? 1e6F : -screenFrameRoundedDistance(
-      x - g.width / 2, y - g.height / 2, g.width / 2 - g.rail, g.height / 2 - g.rail, g.radius
-  );
+  float d = g.rail < 0 ? 1e6F
+                       : -screenFrameRoundedDistance(
+                             x - g.width / 2, y - g.height / 2, g.width / 2 - g.rail, g.height / 2 - g.rail, g.radius
+                         );
   const bool vertical = g.edge == 1 || g.edge == 3;
   const float cross = vertical ? g.width : g.height;
   const float u = vertical ? y : x;
@@ -178,34 +176,42 @@ inline float screenFrameDistance(const ScreenFrameContour& g, float x, float y) 
       );
       const float chamferGap = std::max(0.0F, band.depth - g.rail);
       const float edgeLength = side ? g.height : g.width;
-      const bool chamferStart = band.softChamfer && band.edgeAttached && chamferGap > 0.0F
-          && span.begin > chamferGap && span.begin < edgeLength;
-      const bool chamferEnd = band.softChamfer && band.edgeAttached && chamferGap > 0.0F
-          && span.end > 0.0F && span.end + chamferGap < edgeLength;
+      const bool chamferStart = band.softChamfer
+          && band.edgeAttached
+          && chamferGap > 0.0F
+          && span.begin > chamferGap
+          && span.begin < edgeLength;
+      const bool chamferEnd = band.softChamfer
+          && band.edgeAttached
+          && chamferGap > 0.0F
+          && span.end > 0.0F
+          && span.end + chamferGap < edgeLength;
       const bool chamfered = chamferStart || chamferEnd;
       if (chamfered)
-        shape = screenFrameChamferedBandDistance(bandU, bandV, span, band.depth, g.rail,
-                                                 chamferStart, chamferEnd, band.chamferLower);
+        shape = screenFrameChamferedBandDistance(
+            bandU, bandV, span, band.depth, g.rail, chamferStart, chamferEnd, band.chamferLower
+        );
       if (band.neckSpan.end > band.neckSpan.begin) {
         const auto neck = band.neckSpan;
         const float nd = screenFrameRoundedDistance(
-            bandU - (neck.begin + neck.end) / 2, bandV - (band.neckDepth + outer) / 2,
-            (neck.end - neck.begin) / 2, (band.neckDepth - outer) / 2, band.radius);
+            bandU - (neck.begin + neck.end) / 2, bandV - (band.neckDepth + outer) / 2, (neck.end - neck.begin) / 2,
+            (band.neckDepth - outer) / 2, band.radius
+        );
         const float h = band.join > 0 ? std::max(band.join - std::abs(shape - nd), 0.0F) / band.join : 0;
         shape = std::min(shape, nd) - h * h * band.join * 0.25F;
         // Round the inward step, but never inflate coincident outer sides.
         const float begin = std::min(span.begin, neck.begin), end = std::max(span.end, neck.end);
         const float depth = std::max(band.depth, band.neckDepth);
-        shape = std::max(shape, screenFrameRoundedDistance(
-            bandU - (begin + end) / 2, bandV - (depth + outer) / 2,
-            (end - begin) / 2, (depth - outer) / 2, 0));
+        shape = std::max(
+            shape,
+            screenFrameRoundedDistance(
+                bandU - (begin + end) / 2, bandV - (depth + outer) / 2, (end - begin) / 2, (depth - outer) / 2, 0
+            )
+        );
       }
-      const float join = chamfered
-          ? std::min(std::min(band.join, 12.0F) * band.chamferUpper / 12.0F, chamferGap)
-          : band.join;
-      const float h = join > 0
-          ? std::max(join - std::abs(d - shape), 0.0F) / join
-          : 0.0F;
+      const float join =
+          chamfered ? std::min(std::min(band.join, 12.0F) * band.chamferUpper / 12.0F, chamferGap) : band.join;
+      const float h = join > 0 ? std::max(join - std::abs(d - shape), 0.0F) / join : 0.0F;
       d = std::min(d, shape) - h * h * join * 0.25F;
     }
   }
@@ -214,8 +220,10 @@ inline float screenFrameDistance(const ScreenFrameContour& g, float x, float y) 
 
 inline ScreenFrameSpan joinedPanelFrameSpan(ScreenFrameSpan span, float length, float cutoff, float depth) {
   if (cutoff > 0) {
-    if (span.begin <= cutoff) span.begin = -depth;
-    if (length - span.end <= cutoff) span.end = length + depth;
+    if (span.begin <= cutoff)
+      span.begin = -depth;
+    if (length - span.end <= cutoff)
+      span.end = length + depth;
   }
   return span;
 }

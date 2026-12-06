@@ -327,10 +327,12 @@ void FileEntryRow::bind(
       && m_allowThumbnailsAndMetadata
       && !entry.isDir
       && DirectoryScanner::isThumbnailPath(entry.absPath);
-  const std::string nextPath = thumbnailEligible ? protectedThumbnail.value_or(entry.absPath.string()) : std::string();
+  const bool thumbnailDiskCache = !protectedThumbnail.has_value();
+  const std::string nextPath =
+      thumbnailEligible ? std::move(protectedThumbnail).value_or(entry.absPath.string()) : std::string();
   if (m_thumbnailPath != nextPath) {
     releaseThumbnail();
-    m_thumbnailDiskCache = !protectedThumbnail.has_value();
+    m_thumbnailDiskCache = thumbnailDiskCache;
     m_thumbnailPath = nextPath;
     if (!m_thumbnailPath.empty() && m_thumbnails != nullptr)
       (void)m_thumbnails->acquire(m_thumbnailPath, 64, m_thumbnailDiskCache);

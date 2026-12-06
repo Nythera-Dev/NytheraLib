@@ -72,8 +72,7 @@ public:
       const Mat3& transform
   ) override;
   void drawScreenFrame(
-      float surfaceWidth, float surfaceHeight, float width, float height, const ScreenFrameStyle& style,
-      const Mat3& transform
+      float sw, float sh, float width, float height, const ScreenFrameStyle& style, const Mat3& transform
   ) override;
   void drawAudioSpectrum(
       float surfaceWidth, float surfaceHeight, float pixelScaleX, float pixelScaleY, float width, float height,

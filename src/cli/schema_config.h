@@ -99,24 +99,30 @@ namespace nythera::cli {
   };
 
   inline constexpr Flag kConfigMigrateFlags[] = {
-      {"--include-keyring", "", "", "Copy encrypted-state key and selected calendar credentials; may unlock the keyring", {}, {}},
+      {"--include-keyring",
+       "",
+       "",
+       "Copy encrypted-state key and selected calendar credentials; may unlock the keyring",
+       {},
+       {}},
       {"--source-config", "", "PATH", "Explicit legacy configuration directory", {}, {}},
       {"--source-state", "", "PATH", "Explicit legacy state directory", {}, {}},
       {"--source-data", "", "PATH", "Explicit legacy data directory", {}, {}},
       {"--source-cache", "", "PATH", "Explicit legacy cache directory", {}, {}},
   };
   inline constexpr Command kConfigMigrateLegacyCmd{
-      "migrate-legacy", "Copy the isolated legacy fork profile into Nythera",
+      "migrate-legacy",
+      "Copy the isolated legacy fork profile into Nythera",
       "Copies cyberpunk-shell/noctalia under each XDG root by default. Never selects packaged Noctalia automatically.\n"
       "Existing destination files and original sources are preserved. Explicit source directories may be selected.",
-      {}, kConfigMigrateFlags, {}, {}, false,
+      {},
+      kConfigMigrateFlags,
+      {},
+      {},
+      false,
   };
   inline constexpr std::array kConfigSubcommands{
-      kConfigMigrateLegacyCmd,
-      kConfigExportCmd,
-      kConfigReplayReportCmd,
-      kConfigSettingsCountCmd,
-      kConfigValidateCmd,
+      kConfigMigrateLegacyCmd, kConfigExportCmd, kConfigReplayReportCmd, kConfigSettingsCountCmd, kConfigValidateCmd,
   };
   inline constexpr Command kConfigCmd{
       "config", "Validate config and support/replay helpers", {}, {}, {}, {}, kConfigSubcommands, false,

@@ -288,7 +288,7 @@ namespace {
   void testUserSchemaDiscovery() {
     const nythera::test::ScopedTestEnv env({.prefix = "declarative-schema-user"});
     using nythera::test::ScopedEnvVar;
-    const auto filename = "storage-path-test.json";
+    const auto* const filename = "storage-path-test.json";
     const auto relative = fs::path("nythera/shared/config-schemas") / filename;
     const auto xdg = env.work() / "xdg";
     const auto overrideDir = env.work() / "schemas";
@@ -306,8 +306,8 @@ namespace {
 
   void testRuntimeInstallPathDiscoveryAndLiveReload() {
     const nythera::test::ScopedTestEnv env({.prefix = "declarative-schema-install"});
-    const fs::path origPrefix = paths::installPrefix();
-    const fs::path origDatadir = paths::installDatadir();
+    const auto origPrefix = paths::installPrefix().string();
+    const auto origDatadir = paths::installDatadir().string();
 
     const fs::path installRoot = env.work() / "install-prefix";
     const fs::path schemaPath = installRoot / "share" / "nythera" / "config-schemas" / "files.json";
@@ -353,7 +353,7 @@ namespace {
     const auto updatedProblem = validator(mergeConfigWithSources(configDir.string()));
     TEST_CHECK(!updatedProblem.has_value());
 
-    paths::setInstallPaths(origPrefix.string(), origDatadir.string());
+    paths::setInstallPaths(origPrefix, origDatadir);
   }
 
 } // namespace

@@ -210,7 +210,7 @@ namespace svg_rasterizer {
     double roundedWidth = std::round(intrinsicW);
     double roundedHeight = std::round(intrinsicH);
     if (targetSize > 0) {
-      const double target = static_cast<double>(targetSize);
+      const auto target = static_cast<double>(targetSize);
       const double scale = target / maxSide;
       // Normalise first when very small intrinsic dimensions overflow the scale.
       const auto fit = [&](double side) {

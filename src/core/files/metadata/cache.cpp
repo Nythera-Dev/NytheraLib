@@ -90,7 +90,7 @@ namespace nythera::metadata {
   Cache::Cache(std::filesystem::path path, std::int64_t byteLimit) : m_path(std::move(path)), m_byteLimit(byteLimit) {}
   Cache::~Cache() {
     {
-      const std::lock_guard lock(m_mutex);
+      const std::scoped_lock lock(m_mutex);
       m_stopping = true;
     }
     m_ready.notify_one();
@@ -100,7 +100,7 @@ namespace nythera::metadata {
 
   void Cache::enqueue(std::function<void(sqlite3*)> task, TaskKind kind) {
     {
-      const std::lock_guard lock(m_mutex);
+      const std::scoped_lock lock(m_mutex);
       m_pending.push_back({std::move(task), kind});
       if (!m_thread.joinable())
         m_thread = std::thread([this] { run(); });
@@ -203,7 +203,7 @@ namespace nythera::metadata {
     return result.get();
   }
 
-  void Cache::write(std::string key, std::string revision, Values values, std::uint64_t generation) {
+  void Cache::write(std::string key, std::string revision, const Values& values, std::uint64_t generation) {
     enqueue([this, key = std::move(key), revision = std::move(revision), value = encode(values),
              generation](sqlite3* db) {
       if (generation != m_generation)

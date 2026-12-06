@@ -11,7 +11,7 @@ namespace svg_rasterizer {
     Image,     // A nonpositive target keeps native size, with a 512 px fallback.
   };
 
-  [[nodiscard, gnu::visibility("hidden")]] bool looksLikeSvg(const std::vector<std::uint8_t>& bytes) noexcept;
+  [[nodiscard, gnu::visibility("hidden")]] bool looksLikeSvg(const std::vector<std::uint8_t>& data) noexcept;
 
   // SVGZ input and output share the source limit. Plain input passes through unchanged.
   [[nodiscard, gnu::visibility("hidden")]] std::expected<void, std::string>

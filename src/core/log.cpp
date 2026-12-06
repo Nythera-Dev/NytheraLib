@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <csignal>
 #include <cstdint>
@@ -332,7 +333,10 @@ namespace {
   }
 
   std::string dateString(year_month_day date) {
-    return std::format("{:04}-{:02}-{:02}", int(date.year()), unsigned(date.month()), unsigned(date.day()));
+    return std::format(
+        "{:04}-{:02}-{:02}", static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
+        static_cast<unsigned>(date.day())
+    );
   }
 
   void removeExpiredLogsUnlocked(year_month_day today) {
@@ -346,7 +350,15 @@ namespace {
       int yearValue = 0;
       unsigned monthValue = 0;
       unsigned dayValue = 0;
-      if (std::sscanf(date.data(), "%4d-%2u-%2u", &yearValue, &monthValue, &dayValue) != 3)
+      const auto parsePart = [](std::string_view part, auto& value) {
+        const auto [parsedEnd, error] = std::from_chars(part.data(), part.data() + part.size(), value);
+        return error == std::errc{} && parsedEnd == part.data() + part.size();
+      };
+      if (date[4] != '-'
+          || date[7] != '-'
+          || !parsePart(date.substr(0, 4), yearValue)
+          || !parsePart(date.substr(5, 2), monthValue)
+          || !parsePart(date.substr(8, 2), dayValue))
         continue;
       const auto candidate = year(yearValue) / month(monthValue) / day(dayValue);
       if (!candidate.ok() || dateString(candidate) != date || sys_days(candidate) >= cutoff)
@@ -576,7 +588,7 @@ void initLogFile(LogFileOptions options, fs::path directory) {
     return;
   }
   gDailyDirectoryFd = open(directory.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-  gDailyDirectory = directory;
+  gDailyDirectory = std::move(directory);
   gDailyPrefix = std::string(options.basename) + '-';
   gRetentionDays = options.dailyRetentionDays;
   const DailyLogLock dailyLock;

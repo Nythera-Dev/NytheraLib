@@ -12,7 +12,7 @@
 #include <vector>
 
 int main() {
-  auto display = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
+  auto* display = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
   EGLint major = 0, minor = 0;
   if (!eglInitialize(display, &major, &minor)) {
     std::puts("No headless EGL display; skipping GPU check");
@@ -38,9 +38,9 @@ int main() {
   EGLint count = 0;
   TEST_CHECK(eglChooseConfig(display, attributes, &config, 1, &count) && count);
   const EGLint ca[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
-  auto context = eglCreateContext(display, config, EGL_NO_CONTEXT, ca);
+  auto* context = eglCreateContext(display, config, EGL_NO_CONTEXT, ca);
   const EGLint sa[] = {EGL_WIDTH, 128, EGL_HEIGHT, 96, EGL_NONE};
-  auto surface = eglCreatePbufferSurface(display, config, sa);
+  auto* surface = eglCreatePbufferSurface(display, config, sa);
   TEST_CHECK(eglMakeCurrent(display, surface, surface, context));
   {
     RectProgram rect;

@@ -69,7 +69,7 @@ namespace {
 
   bool writesCappedLogLines() {
     const ScopedTestEnv env({.prefix = "nythera-log-cap"});
-    const auto cacheRoot = env.cache();
+    const auto& cacheRoot = env.cache();
 
     initLogFile();
     logWarn("{}", std::string(10'000, 'x'));
@@ -137,7 +137,10 @@ namespace {
   fs::path datedLog(const fs::path& dir, sys_days date) {
     const year_month_day day(date);
     return dir
-        / std::format("files-{:04}-{:02}-{:02}.log", int(day.year()), unsigned(day.month()), unsigned(day.day()));
+        / std::format(
+               "files-{:04}-{:02}-{:02}.log", static_cast<int>(day.year()), static_cast<unsigned>(day.month()),
+               static_cast<unsigned>(day.day())
+        );
   }
 
   void dailyRotationAndPaths() {

@@ -412,7 +412,7 @@ ConfigService::ActiveConfigLocation ConfigService::resolveActiveConfigLocation()
 }
 
 std::string ConfigService::resolveActiveStateDir() {
-  const std::string shellStateDir = FileUtils::applicationStateDir(FileUtils::Application::Shell);
+  std::string shellStateDir = FileUtils::applicationStateDir(FileUtils::Application::Shell);
   if (shellStateDir.empty()) {
     return {};
   }
@@ -564,10 +564,7 @@ bool ConfigService::shouldRunSetupWizard() const {
   }
   // Unmigrated live state keeps the completion marker directly under stateDir().
   const std::string legacyDir = FileUtils::stateDir();
-  if (!legacyDir.empty() && std::filesystem::exists(legacyDir + "/.setup-complete")) {
-    return false;
-  }
-  return true;
+  return legacyDir.empty() || !std::filesystem::exists(legacyDir + "/.setup-complete");
 }
 
 std::optional<bool> ConfigService::stateBool(std::string_view owner, std::string_view key) const {

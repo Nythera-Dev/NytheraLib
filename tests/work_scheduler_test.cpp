@@ -172,23 +172,23 @@ namespace {
     TEST_CHECK(blocker.active());
 
     auto promotedToken = scheduler.submit(WorkPriority::Background, {}, [&](WorkScheduler::Lease&) {
-      std::lock_guard lock(mutex);
+      std::scoped_lock lock(mutex);
       order.emplace_back("promoted-interactive");
       cv.notify_all();
     });
     scheduler.submit(WorkPriority::Prefetch, {}, [&](WorkScheduler::Lease&) {
-      std::lock_guard lock(mutex);
+      std::scoped_lock lock(mutex);
       order.emplace_back("prefetch");
       cv.notify_all();
     });
     auto cancelledToken = scheduler.submit(WorkPriority::Interactive, {}, [&](WorkScheduler::Lease&) {
-      std::lock_guard lock(mutex);
+      std::scoped_lock lock(mutex);
       order.emplace_back("cancelled");
       cv.notify_all();
     });
     scheduler.acquireAsync(WorkPriority::Interactive, {}, [&](WorkScheduler::Lease lease) {
       {
-        std::lock_guard lock(mutex);
+        std::scoped_lock lock(mutex);
         order.emplace_back("async-interactive");
       }
       lease.release();

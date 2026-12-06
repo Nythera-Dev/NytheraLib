@@ -335,8 +335,8 @@ void SearchPickerPopup::buildNativeScene(std::uint32_t width, std::uint32_t heig
 void SearchPickerPopup::layoutNativeScene(std::uint32_t width, std::uint32_t height) {
   if (m_nativeWindow == nullptr || m_sceneRoot == nullptr)
     return;
-  const float contentWidth = static_cast<float>(width);
-  const float contentHeight = static_cast<float>(height);
+  const auto contentWidth = static_cast<float>(width);
+  const auto contentHeight = static_cast<float>(height);
   m_sceneRoot->setSize(contentWidth, contentHeight);
   if (m_bgNode != nullptr) {
     m_bgNode->setPosition(0.0F, 0.0F);
@@ -348,8 +348,8 @@ void SearchPickerPopup::layoutNativeScene(std::uint32_t width, std::uint32_t hei
   }
   layoutSheet(contentWidth, contentHeight);
 
-  const float w = static_cast<float>(width);
-  const float h = static_cast<float>(height);
+  const auto w = static_cast<float>(width);
+  const auto h = static_cast<float>(height);
   const std::array<LayoutRect, 8> bounds{
       {{10, 0, w - 20, 5},
        {10, h - 5, w - 20, 5},
@@ -384,7 +384,7 @@ bool SearchPickerPopup::onPointerEvent(const PointerEvent& event) {
     m_inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
     break;
   case PointerEvent::Type::Button: {
-    const float x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
+    const auto x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
     if (event.pressed
         && event.button == BTN_LEFT
         && event.serial

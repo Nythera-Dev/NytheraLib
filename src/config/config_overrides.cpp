@@ -741,9 +741,7 @@ std::string ConfigService::formatTomlValue(const toml::node& node) {
       return std::signbit(v) ? "-inf" : "inf";
     }
     std::string out = std::format("{:.17g}", v);
-    if (out.find('.') == std::string::npos
-        && out.find('e') == std::string::npos
-        && out.find('E') == std::string::npos) {
+    if (!out.contains('.') && !out.contains('e') && !out.contains('E')) {
       out += ".0";
     }
     return out;
@@ -1085,11 +1083,12 @@ bool ConfigService::persistDirectEdits(
   }
 
   if (files.empty()) {
-    for (const auto& edit : edits) {
-      if (!edit.value.has_value() && findOverrideNode(baselineMerged, edit.path) != nullptr) {
-        m_lastMutationError = std::format("cannot remove '{}' from read-only legacy settings.toml", edit.path.back());
-        return false;
-      }
+    const auto blocked = std::ranges::find_if(edits, [&](const auto& edit) {
+      return !edit.value.has_value() && findOverrideNode(baselineMerged, edit.path) != nullptr;
+    });
+    if (blocked != edits.end()) {
+      m_lastMutationError = std::format("cannot remove '{}' from read-only legacy settings.toml", blocked->path.back());
+      return false;
     }
     return true;
   }

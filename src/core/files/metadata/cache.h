@@ -18,7 +18,7 @@ namespace nythera::metadata {
     explicit Cache(std::filesystem::path path, std::int64_t byteLimit = defaultByteLimit);
     ~Cache();
     std::optional<Values> read(const std::string& key, const std::string& revision);
-    void write(std::string key, std::string revision, Values values, std::uint64_t generation);
+    void write(std::string key, std::string revision, const Values& values, std::uint64_t generation);
     void setBudget(std::int64_t bytes);
     void requestInfo(bool clear, std::function<void(Service::CacheInfo)> callback);
     [[nodiscard]] std::uint64_t generation() const { return m_generation.load(); }

@@ -17,7 +17,7 @@ namespace {
   }
 
   void checkSourcesAndWriteBack(const nythera::test::ScopedTestEnv& env) {
-    const auto config = env.config();
+    const auto& config = env.config();
     const auto early = config / "00-base.toml";
     const auto host = config / "90-host.toml";
     const auto external = env.work() / "shared.toml";

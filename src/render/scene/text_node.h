@@ -85,7 +85,8 @@ public:
   }
 
   void setDirectDisplayFont(bool enabled) {
-    if (m_font.directDisplay == enabled) return;
+    if (m_font.directDisplay == enabled)
+      return;
     m_font.directDisplay = enabled;
     markLayoutDirty();
   }

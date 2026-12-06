@@ -369,11 +369,10 @@ namespace {
       }
     }
 
-    if (ok) {
-      if (::fstatat(dirFd, leaf.c_str(), &existing, AT_SYMLINK_NOFOLLOW) == 0
-          && (!S_ISREG(existing.st_mode) || existing.st_uid != ::geteuid())) {
-        ok = false;
-      }
+    if (ok
+        && ::fstatat(dirFd, leaf.c_str(), &existing, AT_SYMLINK_NOFOLLOW) == 0
+        && (!S_ISREG(existing.st_mode) || existing.st_uid != ::geteuid())) {
+      ok = false;
     }
 
     if (ok && ::renameat(dirFd, tempName.c_str(), dirFd, leaf.c_str()) != 0) {
@@ -656,8 +655,9 @@ ThumbnailService::ThumbnailService(
   const std::size_t suggested = (hc == 0) ? kMinWorkers : std::max<std::size_t>(kMinWorkers, hc / 2);
   const std::size_t n = std::clamp<std::size_t>(suggested, kMinWorkers, kMaxWorkers);
   m_workers.reserve(n);
+  const auto worker = [this, privateCacheDir = std::move(privateCacheDir)] { workerLoop(privateCacheDir); };
   for (std::size_t i = 0; i < n; ++i) {
-    m_workers.emplace_back([this, privateCacheDir] { workerLoop(privateCacheDir); });
+    m_workers.emplace_back(worker);
   }
   kLog.info("spawned {} decode worker(s)", n);
 }
@@ -1119,7 +1119,7 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         (void)maintainFreedesktopCache(false, pruneBudget);
       for (auto& request : maintenance) {
         const auto info = maintainFreedesktopCache(request.clear, 0);
-        completions.push_back([callback = std::move(request.callback), info] { callback(info); });
+        completions.emplace_back([callback = std::move(request.callback), info] { callback(info); });
       }
       {
         std::scoped_lock lock(m_queueMutex);
@@ -1198,9 +1198,9 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
       std::array<int, 4> cacheSizes{128, 256, 512, 1024};
       // Prefer the requested bucket, then higher resolutions. Keep a smaller
       // hit as a fallback if we cannot regenerate from the source.
-      auto bucket = std::ranges::find(cacheSizes, pngSize);
+      auto* bucket = std::ranges::find(cacheSizes, pngSize);
       std::reverse(cacheSizes.begin(), bucket);
-      std::rotate(cacheSizes.begin(), bucket, cacheSizes.end());
+      std::ranges::rotate(cacheSizes, bucket);
       bool satisfied = false;
       for (const int side : cacheSizes) {
         const auto directory = openFreedesktopCacheDir(false, side);

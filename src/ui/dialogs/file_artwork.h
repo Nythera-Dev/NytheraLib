@@ -71,13 +71,13 @@ inline FileArtwork guessFileArtwork(const std::filesystem::path& path, bool dire
     GIcon* icon = contentType == nullptr ? nullptr : g_content_type_get_icon(contentType);
     if (icon != nullptr && G_IS_THEMED_ICON(icon)) {
       const gchar* const* names = g_themed_icon_get_names(G_THEMED_ICON(icon));
-      for (auto name = names; name != nullptr && *name != nullptr; ++name)
+      for (const auto* name = names; name != nullptr && *name != nullptr; ++name)
         result.names.emplace_back(*name);
     }
     g_clear_object(&icon);
     g_free(contentType);
   }
-  result.names.push_back(directory ? "folder" : "text-x-generic");
+  result.names.emplace_back(directory ? "folder" : "text-x-generic");
   return result;
 }
 
@@ -119,13 +119,13 @@ artworkFromFileInfo(GFileInfo* info, const std::filesystem::path& path, bool dir
   }
   if (icon != nullptr && G_IS_THEMED_ICON(icon)) {
     const gchar* const* names = g_themed_icon_get_names(G_THEMED_ICON(icon));
-    for (auto name = names; name != nullptr && *name != nullptr; ++name)
+    for (const auto* name = names; name != nullptr && *name != nullptr; ++name)
       result.names.emplace_back(*name);
   }
   if (result.broken) {
     result.names = {"text-x-generic", "unknown"};
   } else {
-    result.names.push_back(directory ? "folder" : "text-x-generic");
+    result.names.emplace_back(directory ? "folder" : "text-x-generic");
   }
   g_clear_object(&fallback);
   g_free(contentType);

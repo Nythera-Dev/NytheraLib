@@ -79,7 +79,7 @@ int main() {
     int clicks = 0;
     bool captureVisibleDuringCallback = false;
     bool pressedClearedBeforeCallback = false;
-    area->setOnCancel([&]() {
+    area->setOnCancel([&] {
       ++cancellations;
       captureVisibleDuringCallback = dispatcher.pointerCaptured();
       pressedClearedBeforeCallback = !area->pressed();
@@ -108,7 +108,7 @@ int main() {
     root->setSize(100.0F, 100.0F);
     auto* area = addArea(*root);
     int cancellations = 0;
-    area->setOnCancel([&cancellations]() { ++cancellations; });
+    area->setOnCancel([&cancellations] { ++cancellations; });
     dispatcher.setSceneRoot(root.get());
 
     ok = expect(press(dispatcher), "armed pointer-leave setup press is consumed") && ok;
@@ -133,7 +133,7 @@ int main() {
         ++drops;
       }
     });
-    area->setOnCancel([&]() {
+    area->setOnCancel([&] {
       ++cancellations;
       dragging = false;
     });
@@ -164,7 +164,7 @@ int main() {
     replacementRoot->setSize(100.0F, 100.0F);
     auto* area = addArea(*root);
     int cancellations = 0;
-    area->setOnCancel([&cancellations]() { ++cancellations; });
+    area->setOnCancel([&cancellations] { ++cancellations; });
     dispatcher.setSceneRoot(root.get());
 
     ok = expect(press(dispatcher), "scene replacement setup press is consumed") && ok;
@@ -184,11 +184,11 @@ int main() {
     int sequence = 0;
     int cancellationOrder = 0;
     int leaveOrder = 0;
-    area->setOnCancel([&]() {
+    area->setOnCancel([&] {
       ++cancellations;
       cancellationOrder = ++sequence;
     });
-    area->setOnLeave([&]() { leaveOrder = ++sequence; });
+    area->setOnLeave([&] { leaveOrder = ++sequence; });
     dispatcher.setSceneRoot(root.get());
 
     ok = expect(press(dispatcher), "detachment setup press is consumed") && ok;
@@ -208,7 +208,7 @@ int main() {
     auto* area = addArea(*root);
     int cancellations = 0;
     std::uint32_t cursor = 0;
-    area->setOnCancel([&cancellations]() { ++cancellations; });
+    area->setOnCancel([&cancellations] { ++cancellations; });
     area->setCursorShape(19);
     dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) { cursor = shape; });
     dispatcher.setSceneRoot(root.get());

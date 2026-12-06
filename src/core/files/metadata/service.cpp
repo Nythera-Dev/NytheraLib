@@ -66,7 +66,7 @@ namespace nythera::metadata {
     void stopAndDrain() {
       std::vector<files::WorkScheduler::Token> tokensToCancel;
       {
-        const std::lock_guard lock(mutex);
+        const std::scoped_lock lock(mutex);
         stopping = true;
         for (const auto& [key, job] : jobs) {
           g_cancellable_cancel(job->cancel.get());
@@ -115,7 +115,7 @@ namespace nythera::metadata {
       Priority priority = Priority::Sort;
       std::vector<std::string> drives;
       {
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         if (self->stopping
             || job->clients.empty()
             || job->running
@@ -133,14 +133,14 @@ namespace nythera::metadata {
           [self, job](files::WorkScheduler::Lease& lease) { runJob(self, job, lease); }
       );
       if (token == 0) {
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         job->queued = false;
         return;
       }
 
       bool cancelToken = false;
       {
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get())) {
           job->queued = false;
           cancelToken = true;
@@ -156,7 +156,7 @@ namespace nythera::metadata {
     runJob(const std::shared_ptr<State>& self, const std::shared_ptr<Job>& job, files::WorkScheduler::Lease& lease) {
       std::size_t cacheGeneration = 0;
       {
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         job->queued = false;
         job->token = 0;
         if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get()))
@@ -172,18 +172,16 @@ namespace nythera::metadata {
         std::shared_ptr<Job> job;
         bool completed = false;
         ~RunningGuard() {
-          const std::lock_guard lock(state->mutex);
+          const std::scoped_lock lock(state->mutex);
           job->running = false;
-          if (!completed) {
-            if (--state->runningCount == 0)
-              state->drained.notify_all();
-          }
+          if ((!completed) && (--state->runningCount == 0))
+            state->drained.notify_all();
         }
       } guard{self, job};
 
       if (!job->source) {
         auto source = inspect(job->request, job->cancel.get());
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         job->source.emplace(std::move(source));
       }
 
@@ -191,7 +189,7 @@ namespace nythera::metadata {
       bool allowed = false;
       std::string revision;
       {
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get()))
           return;
         drive = job->source->drive;
@@ -214,7 +212,7 @@ namespace nythera::metadata {
             self->cache.write(key, revision, values, cacheGeneration);
         }
 
-        const std::lock_guard lock(self->mutex);
+        const std::scoped_lock lock(self->mutex);
         job->running = false;
         if (!job->clients.empty() && !self->stopping && !g_cancellable_is_cancelled(job->cancel.get())) {
           auto key = jobKey(job->request);
@@ -229,7 +227,7 @@ namespace nythera::metadata {
 
       if (requeue) {
         {
-          const std::lock_guard lock(self->mutex);
+          const std::scoped_lock lock(self->mutex);
           job->running = false;
           guard.completed = true;
           if (--self->runningCount == 0)
@@ -262,7 +260,7 @@ namespace nythera::metadata {
   }
 
   Service::Client Service::addClient() {
-    const std::lock_guard lock(m_state->mutex);
+    const std::scoped_lock lock(m_state->mutex);
     return ++m_state->nextClient;
   }
 
@@ -270,7 +268,7 @@ namespace nythera::metadata {
     std::vector<files::WorkScheduler::Token> tokensToCancel;
     std::vector<std::pair<std::shared_ptr<State::Job>, Priority>> reprioritize;
     {
-      const std::lock_guard lock(m_state->mutex);
+      const std::scoped_lock lock(m_state->mutex);
       m_state->cancelLocked(client, {}, tokensToCancel, reprioritize);
       m_state->callbacks.erase(client);
     }
@@ -279,7 +277,7 @@ namespace nythera::metadata {
     for (const auto& [job, priority] : reprioritize) {
       files::WorkScheduler::Token token = 0;
       {
-        const std::lock_guard lock(m_state->mutex);
+        const std::scoped_lock lock(m_state->mutex);
         token = job->token;
       }
       if (token != 0)
@@ -293,13 +291,13 @@ namespace nythera::metadata {
     std::vector<files::WorkScheduler::Token> tokensToCancel;
     std::vector<std::pair<std::shared_ptr<State::Job>, Priority>> reprioritize;
     {
-      const std::lock_guard lock(m_state->mutex);
+      const std::scoped_lock lock(m_state->mutex);
       auto& state = *m_state;
       state.callbacks.insert_or_assign(client, std::move(callback));
       std::set<std::string> wanted;
       for (auto& request : requests) {
         std::ranges::sort(request.roles);
-        request.roles.erase(std::unique(request.roles.begin(), request.roles.end()), request.roles.end());
+        request.roles.erase(std::ranges::unique(request.roles).begin(), request.roles.end());
         auto key = jobKey(request);
         if (!wanted.insert(key).second)
           continue;
@@ -325,7 +323,7 @@ namespace nythera::metadata {
     for (const auto& [job, priority] : reprioritize) {
       files::WorkScheduler::Token token = 0;
       {
-        const std::lock_guard lock(m_state->mutex);
+        const std::scoped_lock lock(m_state->mutex);
         token = job->token;
       }
       if (token != 0)
@@ -339,7 +337,7 @@ namespace nythera::metadata {
     std::unordered_map<std::string, State::Reply> replies;
     std::unordered_map<Client, State::Callback> callbacks;
     {
-      const std::lock_guard lock(m_state->mutex);
+      const std::scoped_lock lock(m_state->mutex);
       replies.swap(m_state->replies);
       callbacks = m_state->callbacks;
     }

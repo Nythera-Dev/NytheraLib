@@ -958,7 +958,7 @@ int main() {
 
       // Malformed XML.
       const auto malformedSvg = root / "malformed.svg";
-      writeText(malformedSvg, "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\"");
+      writeText(malformedSvg, R"(<svg xmlns="http://www.w3.org/2000/svg"><rect width="10")");
       (void)service.acquire(malformedSvg.string(), 64);
       pumpUntil(service, textures, [&] {
         return ThumbnailServiceTestAccess::isFailed(service, malformedSvg.string(), 64);

@@ -77,6 +77,6 @@ private:
   std::map<std::string, bool> m_profiles;
   std::vector<const void*> m_tickOwners;
   Timer m_timer;
-  std::chrono::steady_clock::time_point m_lastTick{};
+  std::chrono::steady_clock::time_point m_lastTick;
   bool m_enabled = false, m_animated = true, m_defaultAllow = true;
 };

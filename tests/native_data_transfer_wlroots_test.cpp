@@ -8,6 +8,7 @@
 #include <drm_fourcc.h>
 #include <linux/input-event-codes.h>
 #include <poll.h>
+#include <print>
 #include <ranges>
 #include <source_location>
 #include <string>
@@ -229,7 +230,7 @@ namespace {
         usleep(1000);
       }
       if (!predicate()) {
-        std::fprintf(stderr, "wlroots transfer wait %u timed out in %s\n", waitNumber, location.function_name());
+        std::println(stderr, "wlroots transfer wait {} timed out in {}", waitNumber, location.function_name());
         TEST_CHECK(false);
       }
     }
@@ -346,7 +347,7 @@ namespace {
         {},
         [&received, &targetFinished](std::uint32_t action) {
           TEST_CHECK(action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-          return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, auto finish) {
+          return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, const auto& finish) {
             received = std::move(payload);
             const bool success = received && !received->at("text/uri-list").empty();
             finish(success);
@@ -502,7 +503,7 @@ namespace {
         {},
         [&received, &targetFinished](std::uint32_t action) {
           TEST_CHECK(action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-          return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, auto finish) {
+          return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, const auto& finish) {
             received = std::move(payload);
             finish(true);
             targetFinished = true;
