@@ -1599,6 +1599,7 @@ namespace nythera::config::schema {
           enumField(&ShellConfig::PanelConfig::wallpaperPlacement, "wallpaper_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::sessionPlacement, "session_placement", kPanelPlacements),
           enumField(&ShellConfig::PanelConfig::polkitPlacement, "polkit_placement", kPanelPlacements),
+          enumField(&ShellConfig::PanelConfig::screenRecorderPlacement, "screen_recorder_placement", kPanelPlacements),
           field(&ShellConfig::PanelConfig::launcherPosition, "launcher_position"),
           field(&ShellConfig::PanelConfig::clipboardPosition, "clipboard_position"),
           field(&ShellConfig::PanelConfig::controlCenterPosition, "control_center_position"),
@@ -1710,6 +1711,44 @@ namespace nythera::config::schema {
 
     // NOTE: the serializer previously never emitted [shell.screenshot] (read-only gap);
     // including it here fixes the export, mirroring the calendar gap-fix.
+    const Schema<ScreenRecorderConfig>& screenRecorderSchema() {
+      static const Schema<ScreenRecorderConfig> s = {
+          enumField(&ScreenRecorderConfig::videoSource, "video_source", kRecorderVideoSourceOptions),
+          field(&ScreenRecorderConfig::regionIndicator, "region_indicator"),
+          field(&ScreenRecorderConfig::directory, "directory"),
+          field(&ScreenRecorderConfig::filenamePattern, "filename_pattern"),
+          field(&ScreenRecorderConfig::frameRate, "frame_rate", kRecorderFrameRateRange),
+          enumField(&ScreenRecorderConfig::frameRateMode, "frame_rate_mode", kRecorderFrameRateModeOptions),
+          enumField(&ScreenRecorderConfig::videoCodec, "video_codec", kRecorderVideoCodecOptions),
+          enumField(&ScreenRecorderConfig::videoEncoder, "video_encoder", kRecorderVideoEncoderOptions),
+          enumField(&ScreenRecorderConfig::videoBitrateMode, "video_bitrate_mode", kRecorderVideoBitrateModeOptions),
+          field(&ScreenRecorderConfig::videoQp, "video_qp", kRecorderVideoQpRange),
+          enumField(&ScreenRecorderConfig::videoQuality, "video_quality", kRecorderVideoQualityOptions),
+          field(&ScreenRecorderConfig::videoBitrate, "video_bitrate"),
+          field(&ScreenRecorderConfig::resolution, "resolution"),
+          enumField(&ScreenRecorderConfig::audioSource, "audio_source", kRecorderAudioSourceOptions),
+          field(&ScreenRecorderConfig::customAudioSources, "custom_audio_sources"),
+          enumField(&ScreenRecorderConfig::audioCodec, "audio_codec", kRecorderAudioCodecOptions),
+          field(&ScreenRecorderConfig::audioBitrate, "audio_bitrate", kRecorderAudioBitrateRange),
+          field(&ScreenRecorderConfig::showCursor, "show_cursor"),
+          enumField(&ScreenRecorderConfig::colorRange, "color_range", kRecorderColorRangeOptions),
+          field(&ScreenRecorderConfig::copyToClipboard, "copy_to_clipboard"),
+          field(&ScreenRecorderConfig::postSaveScript, "post_save_script"),
+          field(&ScreenRecorderConfig::hideInactive, "hide_inactive"),
+          field(&ScreenRecorderConfig::glyphUnavailable, "glyph_unavailable"),
+          field(&ScreenRecorderConfig::glyphIdle, "glyph_idle"),
+          field(&ScreenRecorderConfig::glyphPending, "glyph_pending"),
+          field(&ScreenRecorderConfig::glyphRecording, "glyph_recording"),
+          field(&ScreenRecorderConfig::glyphReplaying, "glyph_replaying"),
+          field(&ScreenRecorderConfig::replayEnabled, "replay_enabled"),
+          field(&ScreenRecorderConfig::replayDuration, "replay_duration", kRecorderReplayDurationRange),
+          field(&ScreenRecorderConfig::replayFilenamePattern, "replay_filename_pattern"),
+          enumField(&ScreenRecorderConfig::replayStorage, "replay_storage", kRecorderReplayStorageOptions),
+          field(&ScreenRecorderConfig::restorePortal, "restore_portal"),
+      };
+      return s;
+    }
+
     const Schema<ShellConfig::ScreenshotConfig>& shellScreenshotSchema() {
       static const Schema<ShellConfig::ScreenshotConfig> s = {
           field(&ShellConfig::ScreenshotConfig::saveToFile, "save_to_file"),
@@ -1738,6 +1777,7 @@ namespace nythera::config::schema {
           enumField(&ShellConfig::ScreenshotConfig::format, "format", kScreenshotFormats),
           field(&ShellConfig::ScreenshotConfig::quality, "quality", kScreenshotQualityRange),
           field(&ShellConfig::ScreenshotConfig::appendModeSuffix, "append_mode_suffix"),
+          subTable(&ShellConfig::ScreenshotConfig::recorder, "recorder", screenRecorderSchema()),
       };
       return s;
     }

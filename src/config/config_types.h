@@ -1240,6 +1240,114 @@ constexpr EnumOption<ScreenshotFormat> kScreenshotFormats[] = {
     {ScreenshotFormat::Jxl, "jxl", "settings.options.screenshot.format.jxl"},
 };
 
+enum class RecorderVideoSource : std::uint8_t { Focused, Portal, Region };
+constexpr EnumOption<RecorderVideoSource> kRecorderVideoSourceOptions[] = {
+    {RecorderVideoSource::Focused, "focused", "screen-recorder.video_source.focused"},
+    {RecorderVideoSource::Portal, "portal", "screen-recorder.video_source.portal"},
+    {RecorderVideoSource::Region, "region", "screen-recorder.video_source.region"},
+};
+
+enum class RecorderFrameRateMode : std::uint8_t { Vfr, Cfr };
+constexpr EnumOption<RecorderFrameRateMode> kRecorderFrameRateModeOptions[] = {
+    {RecorderFrameRateMode::Vfr, "vfr", "screen-recorder.frame_rate_mode.vfr"},
+    {RecorderFrameRateMode::Cfr, "cfr", "screen-recorder.frame_rate_mode.cfr"},
+};
+
+enum class RecorderVideoCodec : std::uint8_t { H264, Hevc, Av1, Vp8, Vp9 };
+constexpr EnumOption<RecorderVideoCodec> kRecorderVideoCodecOptions[] = {
+    {RecorderVideoCodec::H264, "h264", "screen-recorder.video_codec.h264"},
+    {RecorderVideoCodec::Hevc, "hevc", "screen-recorder.video_codec.hevc"},
+    {RecorderVideoCodec::Av1, "av1", "screen-recorder.video_codec.av1"},
+    {RecorderVideoCodec::Vp8, "vp8", "screen-recorder.video_codec.vp8"},
+    {RecorderVideoCodec::Vp9, "vp9", "screen-recorder.video_codec.vp9"},
+};
+
+enum class RecorderVideoEncoder : std::uint8_t { Gpu, Cpu };
+constexpr EnumOption<RecorderVideoEncoder> kRecorderVideoEncoderOptions[] = {
+    {RecorderVideoEncoder::Gpu, "gpu", "screen-recorder.video_encoder.gpu"},
+    {RecorderVideoEncoder::Cpu, "cpu", "screen-recorder.video_encoder.cpu"},
+};
+
+enum class RecorderVideoBitrateMode : std::uint8_t { Qp, Vbr, Cbr };
+constexpr EnumOption<RecorderVideoBitrateMode> kRecorderVideoBitrateModeOptions[] = {
+    {RecorderVideoBitrateMode::Qp, "qp", "screen-recorder.video_bitrate_mode.qp"},
+    {RecorderVideoBitrateMode::Vbr, "vbr", "screen-recorder.video_bitrate_mode.vbr"},
+    {RecorderVideoBitrateMode::Cbr, "cbr", "screen-recorder.video_bitrate_mode.cbr"},
+};
+
+enum class RecorderVideoQuality : std::uint8_t { Medium, High, VeryHigh, Ultra };
+constexpr EnumOption<RecorderVideoQuality> kRecorderVideoQualityOptions[] = {
+    {RecorderVideoQuality::Medium, "medium", "screen-recorder.video_quality.medium"},
+    {RecorderVideoQuality::High, "high", "screen-recorder.video_quality.high"},
+    {RecorderVideoQuality::VeryHigh, "very_high", "screen-recorder.video_quality.very_high"},
+    {RecorderVideoQuality::Ultra, "ultra", "screen-recorder.video_quality.ultra"},
+};
+
+enum class RecorderAudioSource : std::uint8_t { DefaultOutput, DefaultInput, Both, Custom, None };
+constexpr EnumOption<RecorderAudioSource> kRecorderAudioSourceOptions[] = {
+    {RecorderAudioSource::DefaultOutput, "default_output", "screen-recorder.audio_source.default_output"},
+    {RecorderAudioSource::DefaultInput, "default_input", "screen-recorder.audio_source.default_input"},
+    {RecorderAudioSource::Both, "both", "screen-recorder.audio_source.both"},
+    {RecorderAudioSource::Custom, "custom", "screen-recorder.audio_source.custom"},
+    {RecorderAudioSource::None, "none", "screen-recorder.audio_source.none"},
+};
+
+enum class RecorderAudioCodec : std::uint8_t { Opus, Aac, Flac };
+constexpr EnumOption<RecorderAudioCodec> kRecorderAudioCodecOptions[] = {
+    {RecorderAudioCodec::Opus, "opus", "screen-recorder.audio_codec.opus"},
+    {RecorderAudioCodec::Aac, "aac", "screen-recorder.audio_codec.aac"},
+    {RecorderAudioCodec::Flac, "flac", "screen-recorder.audio_codec.flac"},
+};
+
+enum class RecorderColorRange : std::uint8_t { Limited, Full };
+constexpr EnumOption<RecorderColorRange> kRecorderColorRangeOptions[] = {
+    {RecorderColorRange::Limited, "limited", "screen-recorder.color_range.limited"},
+    {RecorderColorRange::Full, "full", "screen-recorder.color_range.full"},
+};
+
+enum class RecorderReplayStorage : std::uint8_t { Ram, Disk };
+constexpr EnumOption<RecorderReplayStorage> kRecorderReplayStorageOptions[] = {
+    {RecorderReplayStorage::Ram, "ram", "screen-recorder.replay_storage.ram"},
+    {RecorderReplayStorage::Disk, "disk", "screen-recorder.replay_storage.disk"},
+};
+
+struct ScreenRecorderConfig {
+  RecorderVideoSource videoSource = RecorderVideoSource::Portal;
+  bool regionIndicator = true;
+  std::string directory = "~/Videos/Recordings";
+  std::string filenamePattern = "recording_%Y%m%d_%H%M%S";
+  std::int32_t frameRate = 60;
+  RecorderFrameRateMode frameRateMode = RecorderFrameRateMode::Vfr;
+  RecorderVideoCodec videoCodec = RecorderVideoCodec::H264;
+  RecorderVideoEncoder videoEncoder = RecorderVideoEncoder::Gpu;
+  RecorderVideoBitrateMode videoBitrateMode = RecorderVideoBitrateMode::Qp;
+  std::int32_t videoQp = 25;
+  RecorderVideoQuality videoQuality = RecorderVideoQuality::VeryHigh;
+  std::string videoBitrate = "20000";
+  std::string resolution = "original";
+  RecorderAudioSource audioSource = RecorderAudioSource::DefaultOutput;
+  std::string customAudioSources;
+  RecorderAudioCodec audioCodec = RecorderAudioCodec::Opus;
+  std::int32_t audioBitrate = 0;
+  bool showCursor = true;
+  RecorderColorRange colorRange = RecorderColorRange::Limited;
+  bool copyToClipboard = false;
+  std::string postSaveScript;
+  bool hideInactive = false;
+  std::string glyphUnavailable = "video-off";
+  std::string glyphIdle = "video";
+  std::string glyphPending = "video";
+  std::string glyphRecording = "video";
+  std::string glyphReplaying = "repeat";
+  bool replayEnabled = false;
+  std::int32_t replayDuration = 30;
+  std::string replayFilenamePattern = "replay_%Y%m%d_%H%M%S";
+  RecorderReplayStorage replayStorage = RecorderReplayStorage::Ram;
+  bool restorePortal = false;
+
+  bool operator==(const ScreenRecorderConfig&) const = default;
+};
+
 struct ScreenWrapConfig {
   bool enabled = false;
   bool wallpaperBacking = false;
@@ -1304,6 +1412,7 @@ struct ShellConfig {
     bool openNearClickClipboard = false;
     bool openNearClickWallpaper = false;
     bool openNearClickSession = false;
+    PanelPlacement screenRecorderPlacement = PanelPlacement::Floating;
 
     bool operator==(const PanelConfig&) const = default;
   };
@@ -1446,6 +1555,8 @@ struct ShellConfig {
     float regionDimOpacity = 0.65F;
     bool showRegionHint = true;
     bool showRegionDimensions = true;
+
+    ScreenRecorderConfig recorder;
 
     bool operator==(const ScreenshotConfig&) const = default;
   };

@@ -752,6 +752,31 @@ namespace nythera::cli {
         {},          kMsgPowerSetPositionals,
         {},          false
     };
+    inline constexpr std::array recorderSourcePositionals{
+        Positional{"source", "Capture source override (focused, portal, region)", {}, false, false, false},
+    };
+    inline constexpr Command screenRecorderStart{
+        "screen-recorder-start", "Start a recording", {}, {}, {}, recorderSourcePositionals, {}, false
+    };
+    inline constexpr Command screenRecorderStop{"screen-recorder-stop", "Stop a recording", {}, {}, {}, {}, {}, false};
+    inline constexpr Command screenRecorderToggle{
+        "screen-recorder-toggle", "Toggle capture", {}, {}, {}, recorderSourcePositionals, {}, false
+    };
+    inline constexpr Command screenRecorderReplayStart{
+        "screen-recorder-replay-start", "Start the replay buffer", {}, {}, {}, recorderSourcePositionals, {}, false
+    };
+    inline constexpr Command screenRecorderReplayStop{
+        "screen-recorder-replay-stop", "Stop the replay buffer", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command screenRecorderReplayToggle{
+        "screen-recorder-replay-toggle", "Toggle the replay buffer", {}, {}, {}, recorderSourcePositionals, {}, false
+    };
+    inline constexpr Command screenRecorderReplaySave{
+        "screen-recorder-replay-save", "Save a replay", {}, {}, {}, {}, {}, false
+    };
+    inline constexpr Command screenRecorderSaveReplay{
+        "screen-recorder-save-replay", "Save a replay (alias)", {}, {}, {}, {}, {}, false
+    };
     inline constexpr Command screenshotAnnotate{
         "screenshot-annotate",
         "Freeze the screen and annotate it, then copy or save",
@@ -1050,6 +1075,14 @@ namespace nythera::cli {
       msg::plugins,
       msg::powerCycle,
       msg::powerSet,
+      msg::screenRecorderStart,
+      msg::screenRecorderStop,
+      msg::screenRecorderToggle,
+      msg::screenRecorderReplayStart,
+      msg::screenRecorderReplayStop,
+      msg::screenRecorderReplayToggle,
+      msg::screenRecorderReplaySave,
+      msg::screenRecorderSaveReplay,
       msg::screenshotAnnotate,
       msg::screenshotFullscreen,
       msg::screenshotRegion,

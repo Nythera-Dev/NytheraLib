@@ -46,6 +46,11 @@ namespace nythera::config::schema {
   inline constexpr Range<float> kScreenshotRegionBorderWidthRange{0.0F, 20.0F, 0.5F};
   inline constexpr Range<std::int64_t> kScreenshotQualityRange{1, 100, 1};
 
+  inline constexpr Range<std::int64_t> kRecorderFrameRateRange{1, 240, 1};
+  inline constexpr Range<std::int64_t> kRecorderVideoQpRange{0, 51, 1};
+  inline constexpr Range<std::int64_t> kRecorderAudioBitrateRange{0, 512, 1};
+  inline constexpr Range<std::int64_t> kRecorderReplayDurationRange{5, 3600, 1};
+
   // Battery / wallpaper.
   inline constexpr Range<std::int64_t> kBatteryWarningThresholdRange{0, 100, 1};
   inline constexpr Range<float> kWallpaperTransitionDurationRange{100.0F, 30000.0F, 100.0F};

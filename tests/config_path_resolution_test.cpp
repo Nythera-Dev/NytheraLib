@@ -45,6 +45,7 @@ int main() {
   expectKnown({"shell", "animation", "speed"});
   expectKnown({"shell", "panel_anchor_bar"});
   expectKnown({"shell", "panel", "control_center_placement"});
+  expectKnown({"shell", "panel", "screen_recorder_placement"});
   expectKnown({"shell", "shadow", "alpha"});
   expectKnown({"shell", "screen_corners", "size"});
   expectKnown({"shell", "screenshot", "directory"});
