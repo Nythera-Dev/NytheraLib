@@ -14,8 +14,10 @@ public:
   // Most recent plain-text clipboard selection currently known, if any.
   [[nodiscard]] virtual std::optional<std::string> clipboardText() = 0;
 
-  // Asynchronously read the current clipboard text selection. Synchronous
-  // implementations default to forwarding clipboardText().
+  // Read the current clipboard text selection. Implementations take ownership
+  // of the callback and may move it into a pending asynchronous request. The
+  // default implementation invokes it immediately with clipboardText().
+  // NOLINTNEXTLINE(performance-unnecessary-value-param)
   virtual void requestClipboardText(std::function<void(std::optional<std::string>)> callback) {
     if (callback) {
       callback(clipboardText());

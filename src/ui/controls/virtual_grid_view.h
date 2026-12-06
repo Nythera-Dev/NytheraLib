@@ -104,12 +104,17 @@ public:
   virtual void onSecondaryActivate(std::size_t /*index*/, float /*anchorX*/, float /*anchorY*/) {}
   virtual void onSecondaryEmptyActivate(float /*anchorX*/, float /*anchorY*/) {}
   virtual void onMiddleActivate(std::size_t /*index*/) {}
+
+  // Adapters take ownership of the submit and cancel callbacks and may move
+  // them into an editor that invokes them after this call returns.
+  // NOLINTBEGIN(performance-unnecessary-value-param)
   virtual InputArea* beginInlineEdit(
       Node& /*tile*/, const std::string& /*path*/, const std::string& /*name*/,
       std::function<void(const std::string&)> /*submit*/, std::function<void()> /*cancel*/
   ) {
     return nullptr;
   }
+  // NOLINTEND(performance-unnecessary-value-param)
   virtual void endInlineEdit(Node& /*tile*/, const std::string& /*path*/) {}
 };
 
