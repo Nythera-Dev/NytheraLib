@@ -7,6 +7,8 @@ on:
     secrets:
       RELEASE_PLEASE_TOKEN:
         required: false
+      NYTHERA_RELEASE_TOKEN:
+        required: false
 
 permissions:
   contents: write
@@ -45,8 +47,9 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/version-tool/node_modules
         run: node --test pipeline/.github/scripts/version-pr.test.cjs
-      - name: Open or update the development version PR
+      - name: Update the development version PR and Lib consumer bounds
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          NYTHERA_RELEASE_TOKEN: ${{ github.repository == 'Nythera-Dev/NytheraLib' && secrets.NYTHERA_RELEASE_TOKEN || '' }}
           NODE_PATH: ${{ runner.temp }}/version-tool/node_modules
         run: node pipeline/.github/scripts/version-pr.cjs source
