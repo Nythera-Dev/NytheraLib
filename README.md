@@ -43,7 +43,7 @@ Set `PKG_CONFIG_PATH` to the chosen library directory’s `pkgconfig` directory 
 
 Meson installs these files under the specified prefix:
 
-- `lib/libnythera_lib.so.0.1.0`, with SONAME `libnythera_lib.so.0`
+- `lib/libnythera_lib.so.0.2.0`, with SONAME `libnythera_lib.so.0`
 - `lib/libnythera_lib.so.0` and `lib/libnythera_lib.so` symlinks
 - `lib/pkgconfig/nythera-lib.pc` (including `assetsdir`)
 - `include/nythera-lib/`, with shared C++ and Wayland protocol headers
@@ -62,9 +62,9 @@ The preview shows the horizontal switch and radial toggle at enlarged and compac
 
 Consumers can include `ui/controls/awakening_toggle.h` and attach an `AwakeningToggle` to their scene. Both variants use the current palette and the scene's animation manager. Set custom geometry with `setDimensions` and the duration in milliseconds with `setAnimationDuration`.
 
-## Coordinated development and rebuild discipline (`0.1.x`)
+## Coordinated development and rebuild discipline (`0.x`)
 
-The Shell and Files packages currently require NytheraLib `0.1.x`. Keep coordinated development on `dev`. AUR snapshots use `testing`, and `main` is reserved for future stable releases. An incompatible binary interface outside coordinated `dev` iteration requires bumping `VERSION` (e.g., `0.2.0`) and `soversion`.
+The current `VERSION` is `0.2.0` (with `soversion` `0`). Shell currently requires NytheraLib `>=0.1.0, <0.2.1`, and Files requires `>=0.1.1, <0.2.1`. Keep coordinated development on `dev`. AUR snapshots use `testing`, and `main` is reserved for future stable releases. An incompatible binary interface outside coordinated `dev` iteration requires bumping `VERSION` (e.g., `0.3.0`) and `soversion`.
 
 Because NytheraLib exports a wide C++23 header surface under a fixed `soversion: '0'` during `0.1.x` development, follow these rules across repositories:
 

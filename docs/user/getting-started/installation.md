@@ -1,0 +1,50 @@
+# Installation and Building
+
+NytheraLib is built with **Meson** (`>= 1.1`), **Ninja**, and a **C++23** compiler (`cpp_extensions = false`).
+
+## Dependencies
+
+- **Build tools**: Meson (`>= 1.1`), Ninja, CMake (for `toml11` discovery), `pkg-config`.
+- **Configuration**: `tomlplusplus` (`toml++`) for loading/validation/state, and `toml11` (`>= 4.4`, `< 5`) for comment-preserving configuration writes.
+- **Wayland and rendering**: `wayland-client`, `wayland-protocols`, `wayland-egl`, `freetype2`, `fontconfig`, `cairo`, `cairo-ft`, `pango` (`>= 1.50`), `pangocairo`, `pangoft2`, `harfbuzz`, `librsvg-2.0`, `xkbcommon`.
+- **Core and networking**: `glib-2.0`, `gobject-2.0`, `gio-2.0`, `zlib`, `libcurl`, `md4c`, `nlohmann_json`.
+- **Metadata and checksums**: `gdk-pixbuf`, `exiv2` (`>= 0.28`), FFmpeg (`libavformat`, `libavcodec`, `libavutil`), `poppler-glib`, `libarchive`, `libxml-2.0`, `sqlite3`, `libblake3`, and `libxxhash`.
+
+## Build and install with `just`
+
+For coordinated local development, `justfile` defaults to `debugoptimized` in `build-debug/` and installs into `$HOME/.local/opt/nythera-lib` (`libdir=lib`):
+
+```sh
+just configure
+just build
+just install debug
+```
+
+Run the unit test suite with:
+
+```sh
+just test
+```
+
+Other build modes (`release`, `asan`) and maintenance recipes (`uninstall`, `clean`, `rebuild`, `format-code-check`, `lint`) follow the same conventions across Nythera repositories.
+
+## Manual Meson setup
+
+```sh
+meson setup build-debug --buildtype=debugoptimized --prefix="$HOME/.local/opt/nythera-lib" --libdir=lib
+meson compile -C build-debug
+meson install --no-rebuild -C build-debug
+```
+
+## Arch Linux packaging
+
+On Arch Linux, build and install from `packaging/arch` with `makepkg -si` so `pacman` tracks the installed `nythera-lib` package and consumer version constraints.
+
+## Installed layout
+
+Installing NytheraLib places the following under the chosen prefix:
+
+- `lib/libnythera_lib.so` (SONAME `libnythera_lib.so.0`)
+- `lib/pkgconfig/nythera-lib.pc` (including `assetsdir`) and `lib/pkgconfig/nythera-checksum.pc`
+- `include/nythera-lib/` — public C++23 and Wayland protocol headers (plus `include/nythera-lib/detail/`)
+- `share/nythera-lib/assets/` — shared fonts (`NytheraDisplay-Regular.ttf`, `nythera-tabler.ttf`), `tabler.json`, and shared library translations (`translations/*.json`)

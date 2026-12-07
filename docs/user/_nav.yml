@@ -1,0 +1,10 @@
+- Overview: index.md
+- Getting started:
+    - Installation and building: getting-started/installation.md
+- Integration: integration/index.md
+- API reference:
+    - Configuration and state: api/configuration.md
+    - Theming and palettes: api/theming.md
+    - UI and rendering: api/ui-rendering.md
+    - System and file services: api/services.md
+    - CLI and IPC: api/cli-ipc.md
