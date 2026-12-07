@@ -38,7 +38,12 @@ meson install --no-rebuild -C build-debug
 
 ## Arch Linux packaging
 
-On Arch Linux, build and install from `packaging/arch` with `makepkg -si` so `pacman` tracks the installed `nythera-lib` package and consumer version constraints.
+On Arch Linux, build and install from `packaging/arch` so `pacman` tracks the installed `nythera-lib` package and consumer version constraints:
+
+```sh
+cd packaging/arch
+makepkg -si
+```
 
 ## Installed layout
 
