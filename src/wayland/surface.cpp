@@ -432,6 +432,9 @@ bool Surface::createWlSurface() {
   if (m_renderContext != nullptr) {
     m_renderTarget.create(m_surface, *m_renderContext);
     m_renderTarget.setContentScale(effectiveBufferScale());
+    if (m_sceneRoot != nullptr) {
+      m_sceneRoot->rebindRenderer(m_renderTarget.renderer());
+    }
   }
   return true;
 }
@@ -506,6 +509,9 @@ void Surface::setSceneRoot(Node* root) {
       requestRedraw();
     }
   });
+  if (m_renderTarget.surfaceTarget() != nullptr) {
+    m_sceneRoot->rebindRenderer(m_renderTarget.renderer());
+  }
 }
 
 void Surface::setRenderContext(RenderContext* ctx) {
@@ -520,6 +526,9 @@ void Surface::setRenderContext(RenderContext* ctx) {
     m_renderTarget.create(m_surface, *m_renderContext);
     m_renderTarget.setContentScale(effectiveBufferScale());
     resizeRenderTarget();
+    if (m_sceneRoot != nullptr) {
+      m_sceneRoot->rebindRenderer(m_renderTarget.renderer());
+    }
   }
 }
 

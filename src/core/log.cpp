@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <exception>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <filesystem>
 #include <glib.h>
@@ -435,6 +436,18 @@ namespace {
     if (crashFd >= 0) {
       writeAllAsyncSafe(crashFd, msg, len);
     }
+    void* frames[64]{};
+    const int frameCount = ::backtrace(frames, 64);
+    if (frameCount > 0) {
+      constexpr const char kBacktraceHeader[] = "[ERR] [crash] Backtrace:\n";
+      constexpr std::size_t kHeaderLen = sizeof(kBacktraceHeader) - 1;
+      writeAllAsyncSafe(STDERR_FILENO, kBacktraceHeader, kHeaderLen);
+      ::backtrace_symbols_fd(frames, frameCount, STDERR_FILENO);
+      if (crashFd >= 0) {
+        writeAllAsyncSafe(crashFd, kBacktraceHeader, kHeaderLen);
+        ::backtrace_symbols_fd(frames, frameCount, crashFd);
+      }
+    }
     (void)::raise(sig);
   }
 
@@ -625,6 +638,9 @@ void flushLogFile() {
 void installCrashDiagnostics() {
   static std::once_flag once;
   std::call_once(once, [] {
+    // Warm up libgcc_s unwinder outside signal context so ::backtrace() is safe in the handler.
+    void* warmup[1]{};
+    (void)::backtrace(warmup, 1);
     std::set_terminate(terminateHandler);
     struct sigaction action{};
     action.sa_handler = fatalSignalHandler;

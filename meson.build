@@ -45,9 +45,12 @@ if get_option('buildtype') != 'release'
   endif
 endif
 
-# ── Development build optimizations (LLD, split/compressed DWARF) ────────────
+# ── Development build optimizations (LLD, compressed DWARF) ──────────────────
 # Keep release builds and packaging untouched (release uses GCC/Clang default
-# linker for LTO compatibility and ships without split DWARF).
+# linker for LTO compatibility). NytheraLib is installed as a shared library
+# into a prefix where build-directory .dwo sidecars are not installed and may
+# be deleted or overwritten, so embed zstd-compressed DWARF directly instead
+# of using -gsplit-dwarf.
 if get_option('buildtype') != 'release'
   _user_set_linker = false
   foreach arg : get_option('c_link_args') + get_option('cpp_link_args')
@@ -65,7 +68,7 @@ if get_option('buildtype') != 'release'
   endif
 
   if get_option('debug')
-    _dev_debug_flags = ['-gsplit-dwarf', '-gz=zstd']
+    _dev_debug_flags = ['-gz=zstd']
     add_project_arguments(cc.get_supported_arguments(_dev_debug_flags), language: 'c')
     add_project_arguments(cpp.get_supported_arguments(_dev_debug_flags), language: 'cpp')
     if cpp.has_multi_link_arguments(_dev_linker_args + ['-Wl,--compress-debug-sections=zstd'])
@@ -1163,6 +1166,7 @@ if build_tests
     'cli_help',
     'cli_parse',
     'cli_schema',
+    'color_picker_measure',
     'config_migration',
     'config_monitor',
     'config_path_resolution',

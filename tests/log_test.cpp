@@ -387,6 +387,8 @@ namespace {
     TEST_CHECK(combined.contains("boom-unhandled"));
     TEST_CHECK(combined.contains("SIGABRT"));
     TEST_CHECK(combined.contains("SIGSEGV"));
+    TEST_CHECK(combined.contains("[ERR] [crash] Backtrace:"));
+    TEST_CHECK(combined.contains("0x"));
   }
 
 } // namespace

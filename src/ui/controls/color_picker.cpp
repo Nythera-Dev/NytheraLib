@@ -83,6 +83,29 @@ namespace {
 
   [[nodiscard]] std::uint8_t toPixel(float channel) { return static_cast<std::uint8_t>(toByte(channel)); }
 
+  void applyColorPickerChildSizes(
+      float pickerWidth, float scale, bool alphaEnabled, Image* svImage, Image* hueImage, Image* alphaImage,
+      const std::vector<Box*>& swatchBoxes
+  ) {
+    const float stripH = kStripHeight * scale;
+    svImage->setSize(pickerWidth, std::round(pickerWidth * kPlaneAspect));
+    hueImage->setSize(pickerWidth, stripH);
+    if (alphaEnabled) {
+      alphaImage->setSize(pickerWidth, stripH);
+    }
+    if (!swatchBoxes.empty()) {
+      // Swatches shrink to fit rather than wrap, so a long list stays one row.
+      const float gap = Style::spaceXs * scale;
+      const auto count = static_cast<float>(swatchBoxes.size());
+      const float size = std::min(kSwatchSize * scale, (pickerWidth - gap * (count - 1.0F)) / count);
+      for (Box* swatch : swatchBoxes) {
+        swatch->setSize(size, size);
+        swatch->setRadius(Style::scaledRadiusSm(scale));
+        swatch->parent()->setSize(size, size);
+      }
+    }
+  }
+
 } // namespace
 
 float ColorPicker::intrinsicColumnHeight(float pickerWidth, float scale) {
@@ -754,27 +777,14 @@ void ColorPicker::doLayout(Renderer& renderer) {
   m_hueImage->setRadius(stripRadius);
   m_alphaImage->setRadius(stripRadius);
 
-  m_svImage->setSize(pw, std::round(pw * kPlaneAspect));
+  applyColorPickerChildSizes(pw, m_scale, m_alphaEnabled, m_svImage, m_hueImage, m_alphaImage, m_swatchBoxes);
   m_svImage->layout(renderer);
   rebuildSvTexture(renderer);
-  m_hueImage->setSize(pw, stripH);
   m_hueImage->layout(renderer);
   rebuildHueTexture(renderer);
   if (m_alphaEnabled) {
-    m_alphaImage->setSize(pw, stripH);
     m_alphaImage->layout(renderer);
     rebuildAlphaTexture(renderer);
-  }
-  if (!m_swatchBoxes.empty()) {
-    // Swatches shrink to fit rather than wrap, so a long list stays one row.
-    const float gap = Style::spaceXs * m_scale;
-    const auto count = static_cast<float>(m_swatchBoxes.size());
-    const float size = std::min(kSwatchSize * m_scale, (pw - gap * (count - 1.0F)) / count);
-    for (Box* swatch : m_swatchBoxes) {
-      swatch->setSize(size, size);
-      swatch->setRadius(Style::scaledRadiusSm(m_scale));
-      swatch->parent()->setSize(size, size);
-    }
   }
 
   Flex::doLayout(renderer);
@@ -785,7 +795,10 @@ LayoutSize ColorPicker::doMeasure(Renderer& renderer, const LayoutConstraints& c
   if (m_fillWidth && constraints.hasMaxWidth && constraints.maxWidth > 0.0F) {
     m_pickerWidth = std::max(120.0F, constraints.maxWidth);
   }
-  return measureByLayout(renderer, constraints);
+  applyColorPickerChildSizes(
+      m_pickerWidth, m_scale, m_alphaEnabled, m_svImage, m_hueImage, m_alphaImage, m_swatchBoxes
+  );
+  return Flex::doMeasure(renderer, constraints);
 }
 
 void ColorPicker::doArrange(Renderer& renderer, const LayoutRect& rect) {
