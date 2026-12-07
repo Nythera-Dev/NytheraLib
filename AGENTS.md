@@ -101,3 +101,30 @@ Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven a
 - `README.md`: development build/install/test workflow (`justfile`), user-local prefix (`$HOME/.local/opt/nythera-lib`), shared assets, and coordinated `0.1.x` rebuild discipline.
 - `meson.build` and `meson_options.txt`: installed public headers, shared `assets/` install rules, `nythera-lib.pc` generation, `native_optimizations`, `system_libraries`, and `tests` options.
 - `tools/i18n-check.py`: shared library translation key validation against `assets/translations/en.json`.
+
+### User-facing documentation ownership
+
+- `nythera-lib` owns its user-facing documentation in `docs/user/` and supporting assets in `docs/assets/`.
+- `nythera-shell` owns its `docs/user/`, `docs/assets/` and `docs/plugin-api.json`; `nythera-files` owns its `docs/user/` and `docs/assets/`.
+- [NytheraDocs](https://github.com/Nythera-Dev/NytheraDocs) synchronises and publishes this content as a unified MkDocs website. [NytheraKnowledgeBase](https://github.com/Nythera-Dev/NytheraKnowledgeBase) retains architectural decisions, rationale and development workflows.
+
+### Automatic documentation maintenance
+
+- Incremental commits and pushes during active development do not trigger documentation updates.
+- When a feature is complete and accepted, or when an accepted change or bug fix alters existing documented behaviour, update the relevant user documentation in `docs/user/` (and `docs/assets/` where applicable) to describe the finished behaviour, verified against library source.
+- Do not document incomplete features as available, and do not use user documentation to record development progress, temporary implementation states or ongoing work.
+- If a completed change does not affect user-facing documentation, no documentation update is necessary.
+- Documentation maintenance is triggered by completion and acceptance, **not** by individual commits or pushes. Preserve existing Git authorisation requirements.
+
+### Explicit publishing command: Publish NytheraDocs
+
+When the maintainer gives the instruction **Publish NytheraDocs**:
+
+1. Use the existing NytheraDocs synchronisation tooling (`tools/sync-docs.sh`) to synchronise Shell, Files and Lib documentation from their owning repositories.
+2. Preserve unrelated changes in all repositories.
+3. Validate the synchronised content, navigation and assets.
+4. Run the existing strict MkDocs build.
+5. Commit and push the resulting NytheraDocs changes to `main`.
+6. Report what was synchronised, validation results and any outstanding issues.
+
+This instruction explicitly authorises the documentation publishing operation only. It does not authorise application releases, AUR publication, application code changes or unrelated commits. Do not automatically publish NytheraDocs following ordinary development commits or pushes.
