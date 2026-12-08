@@ -8,7 +8,6 @@ from unittest.mock import call, patch
 from zipfile import ZipFile
 
 import handoff
-import release
 
 
 class HandoffTests(unittest.TestCase):
@@ -103,40 +102,3 @@ class HandoffTests(unittest.TestCase):
                         self.restore(Path(root, "metadata"))
                 finally:
                     self.artifact = original
-
-    def test_promotion_retry_keeps_original_artifact_instead_of_selecting_new_output(self):
-        tag = f"refs/tags/aur-validation/files/{self.revision}"
-        replies = [[{"ref": tag, "object": {"sha": "tag-sha"}}], {"message": json.dumps(self.record)}, self.artifact]
-        promotion = {"sha": self.revision, "previous": self.previous}
-        with patch.object(release, "api", side_effect=replies) as api, patch.object(release, "git", return_value=f"tag-sha\t{tag}"):
-            record = release.register_handoff("files", promotion, self.library, self.record["aur"], retry=True)
-        self.assertEqual(record, self.record)
-        self.assertEqual(api.call_args_list, [
-            call("lib", tag.replace("refs/", "git/matching-refs/", 1)),
-            call("lib", "git/tags/tag-sha"),
-            call("lib", "actions/artifacts/123"),
-        ])
-
-    def test_promotion_registers_artifact_from_current_run_before_testing_push(self):
-        tag = f"refs/tags/aur-validation/files/{self.revision}"
-        unrelated = self.artifact | {"name": self.name.replace(self.revision, "d" * 40)}
-        replies = [[], {"artifacts": [unrelated, self.artifact]}, {"sha": "tag-sha"}, {}, self.artifact]
-        promotion = {"sha": self.revision, "previous": self.previous}
-        with (
-            patch.dict(release.os.environ, GITHUB_SHA="f" * 40, GITHUB_RUN_ID="42"),
-            patch.object(release, "api", side_effect=replies) as api,
-            patch.object(release, "git", return_value=f"tag-sha\t{tag}"),
-        ):
-            self.assertEqual(release.register_handoff("files", promotion, self.library, self.record["aur"]), self.record)
-        self.assertEqual(api.call_args_list[1], call("lib", "actions/runs/42/artifacts?per_page=100"))
-        self.assertEqual(json.loads(api.call_args_list[2].args[-1]["message"]), self.record)
-        self.assertEqual(api.call_args_list[3], call("lib", "git/refs", "POST", {"ref": tag, "sha": "tag-sha"}))
-
-    def test_retry_does_not_bind_new_validation_to_an_unmarked_testing_push(self):
-        promotion = {"sha": self.revision, "previous": self.previous}
-        with (
-            patch.object(release, "api", return_value=[]) as api,
-            self.assertRaisesRegex(ValueError, "testing was promoted without a retained validation handoff"),
-        ):
-            release.register_handoff("files", promotion, self.library, self.record["aur"], retry=True)
-        api.assert_called_once()

@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Orchestrate approved testing snapshots using the existing Arch workflows."""
+"""Orchestrate approved testing snapshots using lightweight AUR metadata workflows."""
 
 import argparse
 import base64
-from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -13,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from handoff import artifact_prefix, tag_name, validate_handoff
+from metadata import compute_pkgrel, validate_version_transition
 from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
 from plan import REPOSITORIES, SHA, active_aur_state, coordination_pins, git, published
 
@@ -284,6 +283,16 @@ def record_successors(library, successors):
     return create_commit("lib", library, "chore: record exact coordinated release revisions", tree=tree["sha"])
 
 
+def _check_version_transition(project, revision, aur_state):
+    if not (aur_state or {}).get("version"):
+        return
+    version = read(project, revision, "VERSION")
+    if not version:
+        raise ValueError(f"{project} revision {revision} is missing VERSION")
+    pkgrel = compute_pkgrel(version, revision, aur_state)
+    validate_version_transition(project, version, pkgrel, revision, aur_state)
+
+
 def prepare(requested):
     targets, library, successors = resolve(requested)
     print("Release set:", ", ".join(project for project in REPOSITORIES if project in targets), flush=True)
@@ -308,49 +317,9 @@ def prepare(requested):
             raise ValueError(f"Published {project} changed during release preparation")
     if "lib" not in promotions and (aur["lib"] or {}).get("revision") != library:
         raise ValueError("Published Lib changed during release preparation")
+    for project, sha in revisions.items():
+        _check_version_transition(project, sha, aur[project])
     return {"validation": {"lib": library, "consumers": consumers, "aur": aur}, "promotions": promotions}
-
-
-def register_handoff(project, promotion, library, aur, *, retry=False):
-    revision = promotion["sha"]
-    tag = tag_name(project, revision)
-    refs = api("lib", f"git/matching-refs/tags/{tag}")
-    ref = next((ref for ref in refs if ref["ref"] == f"refs/tags/{tag}"), None)
-    if ref:
-        obj = api("lib", f"git/tags/{ref['object']['sha']}")
-        record = json.loads(obj["message"])
-        tag_sha = ref["object"]["sha"]
-        validate_handoff(record, project, revision, promotion["previous"])
-        if record["lib"] != library or active_aur_state(record["aur"]) != aur:
-            raise ValueError(f"Retained handoff for {project} {revision} has a different Lib or AUR baseline")
-    else:
-        if retry:
-            raise ValueError(f"{project} testing was promoted without a retained validation handoff")
-        run = int(os.environ["GITHUB_RUN_ID"])
-        prefix = artifact_prefix(project, revision, library)
-        artifacts = api("lib", f"actions/runs/{run}/artifacts?per_page=100")["artifacts"]
-        matches = [item for item in artifacts if not item["expired"]
-                   and re.fullmatch(re.escape(prefix) + r"[1-9][0-9]*", item["name"])]
-        if not matches:
-            raise ValueError(f"No retained validation artifact for {project} {revision}")
-        artifact = max(matches, key=lambda item: int(item["name"].removeprefix(prefix)))
-        record = {"project": project, "sha": revision, "previous": promotion["previous"],
-                  "lib": library, "aur": aur, "run": run, "artifact": artifact["id"], "digest": artifact["digest"]}
-        validate_handoff(record, project, revision, promotion["previous"])
-        obj = api("lib", "git/tags", "POST", {
-            "tag": tag, "object": os.environ["GITHUB_SHA"], "type": "commit", "message": json.dumps(record, separators=(",", ":")),
-            "tagger": {"name": "Nythera release automation", "email": "41898282+github-actions[bot]@users.noreply.github.com",
-                       "date": datetime.now(timezone.utc).isoformat()},
-        })
-        tag_sha = obj["sha"]
-        api("lib", "git/refs", "POST", {"ref": f"refs/tags/{tag}", "sha": tag_sha})
-    remote_ref = f"refs/tags/{tag}"
-    if git("ls-remote", "--refs", f"https://github.com/{REPOSITORIES['lib']}.git", remote_ref) != f"{tag_sha}\t{remote_ref}":
-        raise ValueError(f"Retained validation handoff is not visible for {project} {revision}")
-    artifact = api("lib", f"actions/artifacts/{record['artifact']}")
-    if artifact["expired"] or artifact["digest"] != record["digest"]:
-        raise ValueError(f"Retained validation artifact is unavailable for {project} {revision}")
-    return record
 
 
 def publish(project, promotion, library, aur):
@@ -363,7 +332,6 @@ def publish(project, promotion, library, aur):
     if testing != revision and baseline and testing != baseline:
         raise ValueError(f"{project} testing is awaiting publication")
     retry = testing == revision
-    register_handoff(project, promotion, library, aur, retry=retry)
     if retry:
         if tip(project, "testing") != revision:
             raise ValueError(f"{project} testing moved before retry")
@@ -379,11 +347,7 @@ def publish(project, promotion, library, aur):
             path = f"actions/runs/{run['id']}"
             jobs = api(project, f"{path}/jobs")["jobs"]
             publication = next((job for job in jobs if job["name"].split(" / ")[-1] == "publish"), None)
-            retained = publication and any(
-                step["name"] == "Restore retained validation outputs" and step["conclusion"] == "success"
-                for step in publication.get("steps", ())
-            )
-            if retained and publication["conclusion"] == "success" and state(project) == (revision, revision):
+            if publication and publication["conclusion"] == "success" and state(project) == (revision, revision):
                 print(f"{project} published {revision}: {run['html_url']}", flush=True)
                 return
             if not retry:
@@ -417,6 +381,7 @@ def promote(release, project):
                 continue  # Lib just published the exact revision retained by this release.
         if aur[key] != expected:
             raise ValueError(f"Published {key} changed during validation")
+    _check_version_transition(project, promotion["sha"], aur[project])
     publish(project, promotion, validated_lib, aur)
 
 

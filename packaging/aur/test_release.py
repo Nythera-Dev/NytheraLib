@@ -233,13 +233,11 @@ class TransitionTests(unittest.TestCase):
             patch.object(release, "state", side_effect=[("previous", "previous"), ("candidate", "previous")]),
             patch.object(release, "tip", return_value="candidate"),
             patch.object(release, "update_ref") as update,
-            patch.object(release, "register_handoff") as register,
             patch.object(release, "runs", return_value=[{"status": "completed", "id": 9, "html_url": "run"}]),
             patch.object(release, "api", return_value={"jobs": [publication_job()]}),
             self.assertRaisesRegex(ValueError, "publication did not complete"),
         ):
             release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
-        register.assert_called_once_with("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {}, retry=False)
         update.assert_called_once_with("lib", "testing", "candidate", "previous")
 
     def test_retry_reruns_exact_testing_sha_and_confirms_aur(self):
@@ -247,7 +245,6 @@ class TransitionTests(unittest.TestCase):
         with (
             patch.object(release, "state", side_effect=[("candidate", "previous"), ("candidate", "candidate")]),
             patch.object(release, "tip", return_value="candidate"),
-            patch.object(release, "register_handoff"),
             patch.object(release, "update_ref") as update,
             patch.object(release, "runs", return_value=[run]),
             patch.object(release.time, "sleep"),
@@ -260,27 +257,24 @@ class TransitionTests(unittest.TestCase):
         update.assert_not_called()
         self.assertIn(call("lib", "actions/runs/9/rerun-failed-jobs", "POST"), api.call_args_list)
 
-    def test_ordinary_publisher_cannot_confirm_an_orchestrated_promotion(self):
+    def test_failed_publish_job_blocks_confirmation(self):
         with (
             patch.object(release, "state", return_value=("previous", "previous")),
             patch.object(release, "tip", return_value="candidate"),
-            patch.object(release, "register_handoff"),
             patch.object(release, "update_ref"),
             patch.object(release, "runs", return_value=[{"status": "completed", "id": 9, "html_url": "run"}]),
-            patch.object(release, "api", return_value={"jobs": [publication_job(retained=False)]}),
+            patch.object(release, "api", return_value={"jobs": [publication_job("failure")]}),
             self.assertRaisesRegex(ValueError, "publication did not complete"),
         ):
             release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
 
-    def test_superseded_promotion_blocks_before_handoff_or_workflow_retry(self):
+    def test_superseded_promotion_blocks_before_workflow_retry(self):
         with (
             patch.object(release, "state", return_value=("superseded", "previous")),
-            patch.object(release, "register_handoff") as register,
             patch.object(release, "update_ref") as update,
             self.assertRaisesRegex(ValueError, "testing moved during validation"),
         ):
             release.publish("lib", {"sha": "candidate", "previous": "previous"}, "candidate", {})
-        register.assert_not_called()
         update.assert_not_called()
 
 
@@ -318,3 +312,83 @@ class ValidationPlanTests(unittest.TestCase):
             result = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(result["has_consumers"], "false")
         self.assertEqual(json.loads(result["matrix"]), {"include": []})
+
+
+class VersionMigrationGuardTests(unittest.TestCase):
+    def test_prepare_and_promote_block_legacy_downgrade_before_pushing_testing(self):
+        legacy_aur = {
+            "revision": "0e12e1acc22671aafe353501947a6010ca9c65a1",
+            "version": "0.1.2.r129.g0e12e1acc226",
+            "base_version": "0.1.2",
+            "pkgrel": 1,
+        }
+        lib_aur = {
+            "revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754",
+            "version": "0.2.1.r104.ga02bac72cbc3",
+            "base_version": "0.2.1",
+            "pkgrel": 1,
+        }
+        dev_sha = "c8db90449122c3c7131abe58948f6307acf0acdd"
+        with (
+            patch.object(release, "tip", side_effect=lambda p, b: dev_sha if (p, b) == ("files", "dev") else legacy_aur["revision"]),
+            patch.object(release, "state", side_effect=lambda p: (lib_aur["revision"], lib_aur["revision"]) if p == "lib" else (legacy_aur["revision"], legacy_aur["revision"])),
+            patch.object(release, "coordination", return_value={}),
+            patch.object(release, "published", side_effect=lambda p, _: lib_aur if p == "lib" else legacy_aur),
+            patch.object(release, "read", return_value="0.1.2"),
+            patch.object(release, "needs_lib", return_value=False),
+            patch.object(release, "ancestor", return_value=True),
+            patch.object(release, "version_pr", return_value=None),
+            self.assertRaisesRegex(ValueError, "cannot switch from legacy AUR version"),
+        ):
+            release.prepare({"files"})
+
+        # Also verify promote() itself blocks before publish() if given a non-advancing plan
+        bad_plan = {
+            "validation": {"lib": lib_aur["revision"], "aur": {"lib": lib_aur, "files": legacy_aur}},
+            "promotions": {"files": {"sha": dev_sha, "previous": legacy_aur["revision"]}},
+        }
+        with (
+            patch.object(release, "state", return_value=(legacy_aur["revision"], legacy_aur["revision"])),
+            patch.object(release, "published", side_effect=lambda p, _: lib_aur if p == "lib" else legacy_aur),
+            patch.object(release, "read", return_value="0.1.2"),
+            patch.object(release, "publish") as publish_mock,
+            self.assertRaisesRegex(ValueError, "cannot switch from legacy AUR version"),
+        ):
+            release.promote(bad_plan, "files")
+        publish_mock.assert_not_called()
+
+    def test_prepare_and_promote_allow_legacy_switch_when_version_advances(self):
+        legacy_aur = {
+            "revision": "0e12e1acc22671aafe353501947a6010ca9c65a1",
+            "version": "0.1.2.r129.g0e12e1acc226",
+            "base_version": "0.1.2",
+            "pkgrel": 1,
+        }
+        lib_aur = {
+            "revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754",
+            "version": "0.2.1.r104.ga02bac72cbc3",
+            "base_version": "0.2.1",
+            "pkgrel": 1,
+        }
+        dev_sha = "d" * 40
+        with (
+            patch.object(release, "tip", side_effect=lambda p, b: dev_sha if (p, b) == ("files", "dev") else legacy_aur["revision"]),
+            patch.object(release, "state", side_effect=lambda p: (lib_aur["revision"], lib_aur["revision"]) if p == "lib" else (legacy_aur["revision"], legacy_aur["revision"])),
+            patch.object(release, "coordination", return_value={}),
+            patch.object(release, "published", side_effect=lambda p, _: lib_aur if p == "lib" else legacy_aur),
+            patch.object(release, "read", return_value="0.2.0"),
+            patch.object(release, "needs_lib", return_value=False),
+            patch.object(release, "ancestor", return_value=True),
+            patch.object(release, "version_pr", return_value=None),
+        ):
+            prepared = release.prepare({"files"})
+        self.assertEqual(prepared["promotions"]["files"]["sha"], dev_sha)
+
+        with (
+            patch.object(release, "state", return_value=(legacy_aur["revision"], legacy_aur["revision"])),
+            patch.object(release, "published", side_effect=lambda p, _: lib_aur if p == "lib" else legacy_aur),
+            patch.object(release, "read", return_value="0.2.0"),
+            patch.object(release, "publish") as publish_mock,
+        ):
+            release.promote(prepared, "files")
+        publish_mock.assert_called_once()

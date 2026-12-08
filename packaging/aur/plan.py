@@ -41,12 +41,28 @@ def published(project, target):
                 return None
             raise ValueError(f"{PACKAGES[project]} has no published .SRCINFO")
         info = metadata.read_text()
-        version_field = re.search(r"^\s*pkgver = ((?:\d+\.){2}\d+\.r\d+\.g([0-9a-f]{12}))$", info, re.M)
+        pkgbuild_path = Path(checkout, "PKGBUILD")
+        pkgbuild_text = pkgbuild_path.read_text() if pkgbuild_path.exists() else ""
         origin = f"https://github.com/{REPOSITORIES[project]}.git"
         source = re.search(rf"^\s*source = .*::git\+{re.escape(origin)}#branch=testing$", info, re.M)
-        if not version_field or not source:
+        pkgrel_field = re.search(r"^\s*pkgrel = (\d+)$", info, re.M)
+        pkgrel = int(pkgrel_field.group(1)) if pkgrel_field else 1
+
+        plain_ver = re.search(r"^\s*pkgver = (\d+\.\d+\.\d+)$", info, re.M)
+        rev_comment = re.search(r"^#\s*nythera-revision:\s*([0-9a-f]{7,40})\s*$", pkgbuild_text, re.M)
+        legacy_ver = re.search(r"^\s*pkgver = ((\d+\.\d+\.\d+)\.r\d+\.g([0-9a-f]{12}))$", info, re.M)
+
+        if plain_ver and rev_comment:
+            base_version = plain_ver.group(1)
+            version = f"{base_version}-{pkgrel}"
+            suffix = rev_comment.group(1)
+        elif legacy_ver:
+            version, base_version, suffix = legacy_ver.groups()
+        else:
             raise ValueError(f"Unexpected published metadata for {PACKAGES[project]}")
-        version, suffix = version_field.groups()
+
+        if not source:
+            raise ValueError(f"Unexpected published metadata for {PACKAGES[project]}")
         revision = git("ls-remote", "--exit-code", origin, "refs/heads/testing").split()[0]
         if not revision.startswith(suffix):
             if project != target:
@@ -63,8 +79,8 @@ def published(project, target):
                 revision = json.load(response)["sha"]
         if not revision.startswith(suffix):
             raise ValueError(f"Published {PACKAGES[project]} source disagrees with pkgver")
-        return {"revision": revision, "version": version, "aur": git("-C", checkout, "rev-parse", "HEAD"),
-                "recipe": recipe_hash(Path(checkout, "PKGBUILD"))}
+        return {"revision": revision, "version": version, "base_version": base_version, "pkgrel": pkgrel,
+                "aur": git("-C", checkout, "rev-parse", "HEAD"), "recipe": recipe_hash(pkgbuild_path)}
 
 
 def coordinated_consumers(source):

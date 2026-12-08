@@ -40,18 +40,8 @@ jobs:
           : "${GH_TOKEN:?Set NYTHERA_RELEASE_TOKEN}"
           python3 packaging/aur/release.py prepare
 
-  validate:
-    needs: prepare
-    uses: ./.github/workflows/aur.yml
-    with:
-      project: lib
-      shell_checks: true
-      release_validation: ${{ toJSON(fromJSON(needs.prepare.outputs.release).validation) }}
-    secrets:
-      NYTHERA_ARTIFACT_TOKEN: ${{ secrets.NYTHERA_ARTIFACT_TOKEN }}
-
   publish-lib:
-    needs: [prepare, validate]
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 185
     steps:
