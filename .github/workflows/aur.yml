@@ -350,15 +350,15 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Nythera-Dev/NytheraLib
-          ref: ${{ fromJSON(needs.plan.outputs.handoff).lib }}
+          ref: ${{ needs.plan.outputs.handoff != '' && fromJSON(needs.plan.outputs.handoff).lib || '' }}
           fetch-depth: 0
           persist-credentials: false
           path: retained-lib
       - name: Check retained consumer's Lib against published metadata
         if: needs.plan.outputs.handoff != '' && github.repository != 'Nythera-Dev/NytheraLib'
         env:
-          RECIPE_HASH: ${{ fromJSON(needs.plan.outputs.handoff).aur.lib.recipe }}
-          PUBLISHED_VERSION: ${{ fromJSON(needs.plan.outputs.handoff).aur.lib.version }}
+          RECIPE_HASH: ${{ needs.plan.outputs.handoff != '' && fromJSON(needs.plan.outputs.handoff).aur.lib.recipe || '' }}
+          PUBLISHED_VERSION: ${{ needs.plan.outputs.handoff != '' && fromJSON(needs.plan.outputs.handoff).aur.lib.version || '' }}
         run: python3 pipeline/packaging/aur/plan.py recipe retained-lib "$RECIPE_HASH" "$PUBLISHED_VERSION"
       - name: Expose retained metadata to the caller
         if: needs.plan.outputs.handoff != ''
