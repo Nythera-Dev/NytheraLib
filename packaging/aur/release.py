@@ -14,19 +14,11 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from handoff import artifact_prefix, tag_name, validate_handoff
-from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS, CONSUMERS
+from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
 from plan import REPOSITORIES, SHA, active_aur_state, coordination_pins, git, published
 
 COORDINATION = "packaging/aur/coordination.json"
 VERSION_FILES = {"VERSION", ".release-please-manifest.json"}
-STABLE_VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
-DEPENDENCY_BOUNDS = {
-    "meson.build": re.compile(
-        rf"(dependency\('nythera-lib',\s*method: 'pkg-config',\s*version: \[\s*'>={STABLE_VERSION}',\s*'<)({STABLE_VERSION})(?='\s*\])"
-    ),
-    "packaging/arch/PKGBUILD": re.compile(rf"('nythera-lib<)({STABLE_VERSION})(?=')"),
-    "packaging/aur/PKGBUILD": re.compile(rf"('nythera-lib-git<)({STABLE_VERSION})(?=')"),
-}
 
 
 def api(project, endpoint, method="GET", data=None):
@@ -50,15 +42,14 @@ def api(project, endpoint, method="GET", data=None):
         raise ValueError(f"{project} {method} {endpoint}: {message}") from error
 
 
-def read(project, revision, path, optional=False, *, strip=True):
+def read(project, revision, path, optional=False):
     try:
         result = api(project, f"contents/{path}?ref={revision}")
     except ValueError as error:
         if optional and isinstance(error.__cause__, HTTPError) and error.__cause__.code == 404:
             return None
         raise
-    text = base64.b64decode(result["content"]).decode()
-    return text.strip() if strip else text
+    return base64.b64decode(result["content"]).decode().strip()
 
 
 def tip(project, branch):
@@ -121,93 +112,6 @@ def semver(version):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError(f"Unexpected package version {version!r}")
     return tuple(map(int, version.split(".")))
-
-
-def lib_upper_limit(version):
-    major, minor, patch = semver(version)
-    return f"{major}.{minor}.{patch + 1}"
-
-
-def update_dependency_bound(path, contents, upper_limit):
-    pattern = DEPENDENCY_BOUNDS[path]
-    matches = list(pattern.finditer(contents))
-    if len(matches) != 1:
-        raise ValueError(f"Expected one NytheraLib upper dependency limit in {path}")
-    if semver(matches[0].group(2)) >= semver(upper_limit):
-        return contents
-    return pattern.sub(lambda match: f"{match.group(1)}{upper_limit}", contents)
-
-
-def build_dependency_tree(project, revision, upper_limit):
-    entries = []
-    changed = False
-    for path in DEPENDENCY_BOUNDS:
-        original = read(project, revision, path, strip=False)
-        updated = update_dependency_bound(path, original, upper_limit)
-        if updated != original:
-            changed = True
-            entries.append({"path": path, "mode": "100644", "type": "blob", "content": updated})
-    if not changed:
-        return None, False
-    tree = api(project, "git/trees", "POST", {
-        "base_tree": commit(project, revision)["tree"]["sha"],
-        "tree": entries,
-    })
-    return tree["sha"], True
-
-
-def ensure_consumer_dev_bounds(project, upper_limit):
-    dev_tip = tip(project, "dev")
-    recipe = read(project, dev_tip, "packaging/aur/PKGBUILD", strip=False)
-    bounds = re.findall(r"""['"]nythera-lib-git<([^'"]+)['"]""", recipe)
-    if not bounds or all(semver(bound) >= semver(upper_limit) for bound in bounds):
-        return dev_tip
-    tree, changed = build_dependency_tree(project, dev_tip, upper_limit)
-    if not changed:
-        return dev_tip
-    return create_commit(project, dev_tip, f"chore(deps): set NytheraLib upper limit to <{upper_limit}", tree=tree)
-
-
-def testing_needs_upper_bound_refresh(project, revision, library, upper_limit):
-    if not needs_lib(project, revision, library):
-        return False
-    pin = read(project, revision, "packaging/aur/lib-revision", optional=True)
-    if pin and not ancestor("lib", pin, library):
-        return False
-    recipe = read(project, revision, "packaging/aur/PKGBUILD")
-    version = semver(read("lib", library, "VERSION"))
-    constraints = re.findall(r"""['"]nythera-lib-git([<>=]+)([^'"]+)['"]""", recipe)
-    has_refreshable_upper = False
-    for operator, bound in constraints:
-        if operator in (">=", ">"):
-            if version < semver(bound):
-                return False
-        elif operator == "<":
-            if semver(bound) < semver(upper_limit):
-                has_refreshable_upper = True
-        else:
-            return False
-    return has_refreshable_upper
-
-
-def refresh_consumer_testing_bounds(project, testing, library, upper_limit):
-    ensure_consumer_dev_bounds(project, upper_limit)
-    tree, changed = build_dependency_tree(project, testing, upper_limit)
-    if not changed:
-        return testing
-    refresh_sha = api(project, "git/commits", "POST", {
-        "message": f"chore(deps): set NytheraLib upper limit to <{upper_limit}",
-        "tree": tree,
-        "parents": [testing],
-    })["sha"]
-    dev_tip = tip(project, "dev")
-    create_commit(
-        project,
-        dev_tip,
-        f"chore(deps): record NytheraLib <{upper_limit} testing constraint refresh",
-        extra_parent=refresh_sha,
-    )
-    return refresh_sha
 
 
 def needs_lib(project, revision, library, *, published_library=False):
@@ -390,22 +294,6 @@ def prepare(requested):
                  for project, pinned in successors.items()}
         if exact != successors:
             library = revisions["lib"] = record_successors(library, exact)
-        upper_limit = lib_upper_limit(read("lib", library, "VERSION"))
-        for consumer in CONSUMERS:
-            if consumer not in revisions:
-                ensure_consumer_dev_bounds(consumer, upper_limit)
-        for consumer in ACTIVE_CONSUMERS:
-            if consumer in revisions:
-                continue
-            testing, baseline = state(consumer)
-            if baseline is None:
-                continue
-            if testing != baseline:
-                raise ValueError(f"{consumer} testing {testing} is awaiting publication")
-            if testing_needs_upper_bound_refresh(consumer, testing, library, upper_limit):
-                refresh_sha = refresh_consumer_testing_bounds(consumer, testing, library, upper_limit)
-                revisions[consumer] = refresh_sha
-                targets[consumer] = {"source": refresh_sha, "testing": testing, "published": baseline, "pr": None, "parent": None}
     consumers = []
     for project in ACTIVE_CONSUMERS:
         if project in revisions:

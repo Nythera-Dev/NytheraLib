@@ -8,11 +8,11 @@ In a consumer `meson.build`:
 
 ```meson
 nythera_lib_dep = dependency('nythera-lib', method: 'pkg-config',
-  version: ['>=0.1.0', '<0.2.1'], static: false, allow_fallback: false)
+  version: '>=0.1.0', static: false, allow_fallback: false)
 ```
 
-- **Nythera Shell** currently constrains `nythera-lib` to `>=0.1.0, <0.2.1`.
-- **Nythera Files** currently constrains `nythera-lib` to `>=0.1.1, <0.2.1`.
+- **Nythera Shell** requires `nythera-lib >= 0.1.0`.
+- **Nythera Files** requires `nythera-lib >= 0.1.1`.
 
 Privileged helpers that must not load the user-local shared object can link the static `nythera-checksum` pkg-config module instead:
 

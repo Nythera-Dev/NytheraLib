@@ -47,9 +47,8 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/version-tool/node_modules
         run: node --test pipeline/.github/scripts/version-pr.test.cjs
-      - name: Update the development version PR and Lib consumer bounds
+      - name: Update the development version PR
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
-          NYTHERA_RELEASE_TOKEN: ${{ github.repository == 'Nythera-Dev/NytheraLib' && secrets.NYTHERA_RELEASE_TOKEN || '' }}
           NODE_PATH: ${{ runner.temp }}/version-tool/node_modules
         run: node pipeline/.github/scripts/version-pr.cjs source
