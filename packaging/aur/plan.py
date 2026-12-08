@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS, CONSUMERS
 
@@ -52,8 +52,14 @@ def published(project, target):
             if project != target:
                 raise ValueError(f"{PACKAGES[project]} testing HEAD differs from its AUR metadata; wait for its publication")
             # The triggering branch may already point at the new candidate.
-            with urlopen(f"https://api.github.com/repos/{REPOSITORIES[project]}/commits/{suffix}",
-                         timeout=30) as response:
+            headers = {"Accept": "application/vnd.github+json"}
+            if token := os.environ.get("GH_TOKEN"):
+                headers["Authorization"] = f"Bearer {token}"
+            request = Request(
+                f"https://api.github.com/repos/{REPOSITORIES[project]}/commits/{suffix}",
+                headers=headers,
+            )
+            with urlopen(request, timeout=30) as response:
                 revision = json.load(response)["sha"]
         if not revision.startswith(suffix):
             raise ValueError(f"Published {PACKAGES[project]} source disagrees with pkgver")

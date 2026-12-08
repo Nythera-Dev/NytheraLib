@@ -227,5 +227,54 @@ class ReuseTests(unittest.TestCase):
         search.assert_called_once()
 
 
+class PublishedAuthTests(unittest.TestCase):
+    def test_published_lookup_sends_gh_token_when_set(self):
+        revision = "a" * 40
+        suffix = revision[:12]
+        captured = {}
+
+        def fake_git(*args):
+            if args[0] == "clone":
+                checkout = Path(args[-1])
+                checkout.mkdir(parents=True, exist_ok=True)
+                (checkout / ".SRCINFO").write_text(
+                    f"\tpkgver = 0.2.1.r1.g{suffix}\n"
+                    "\tsource = lib::git+https://github.com/Nythera-Dev/NytheraLib.git#branch=testing\n"
+                )
+                (checkout / "PKGBUILD").write_text("pkgver=0.2.1\npkgrel=1\n")
+                return ""
+            if args[0] == "ls-remote":
+                return f"{'b' * 40}\trefs/heads/testing"
+            if args[-1] == "HEAD":
+                return "c" * 40
+            raise AssertionError(f"Unexpected git {args}")
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def read(self):
+                return json.dumps({"sha": revision}).encode()
+
+        def fake_urlopen(request, timeout=30):
+            captured["url"] = request.full_url
+            captured["auth"] = request.get_header("Authorization")
+            return FakeResponse()
+
+        with (
+            patch.dict(plan.os.environ, {"GH_TOKEN": "test-secret"}),
+            patch.object(plan, "git", side_effect=fake_git),
+            patch.object(plan, "urlopen", side_effect=fake_urlopen),
+        ):
+            result = plan.published("lib", "lib")
+
+        self.assertEqual(result["revision"], revision)
+        self.assertEqual(captured["auth"], "Bearer test-secret")
+        self.assertTrue(captured["url"].endswith(f"/commits/{suffix}"))
+
+
 if __name__ == "__main__":
     unittest.main()

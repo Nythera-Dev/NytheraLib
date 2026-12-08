@@ -85,6 +85,7 @@ jobs:
         id: plan
         if: steps.handoff.outputs.handoff == ''
         env:
+          GH_TOKEN: ${{ github.token }}
           NYTHERA_LIB_REF: ${{ vars.NYTHERA_LIB_REF }}
           RELEASE_VALIDATION: ${{ inputs.release_validation }}
         run: |
@@ -377,6 +378,7 @@ jobs:
           path: metadata
       - name: Publish changed metadata
         env:
+          GH_TOKEN: ${{ github.token }}
           AUR_STATE: ${{ needs.plan.outputs.handoff != '' && toJSON(fromJSON(needs.plan.outputs.handoff).aur) || needs.plan.outputs.aur }}
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           AUR_SSH_KNOWN_HOSTS: ${{ secrets.AUR_SSH_KNOWN_HOSTS }}
