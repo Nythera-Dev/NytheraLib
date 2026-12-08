@@ -154,7 +154,7 @@ function consumerApi() {
       const entry = repositories.get(branch.repositoryNameWithOwner);
       assert.equal(branch.branchName, 'dev');
       assert.equal(expectedHeadOid, entry.sha);
-      assert.match(message.headline, /^fix\(deps\): .*<0\.2\.1$/);
+      assert.match(message.headline, /^chore\(deps\): .*<0\.2\.1$/);
       const files = Object.fromEntries(fileChanges.additions.map(({path, contents}) => [
         path, Buffer.from(contents, 'base64').toString('utf8'),
       ]));
@@ -186,6 +186,9 @@ test('each consumer gets one atomic update that preserves all other declaration 
     ])));
   }
   updateConsumerBounds('0.2.0', api);
+  assert.equal(commits.length, 2);
+  // A higher existing upper limit is never downgraded.
+  updateConsumerBounds('0.1.5', api);
   assert.equal(commits.length, 2);
 });
 

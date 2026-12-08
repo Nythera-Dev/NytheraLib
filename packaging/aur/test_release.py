@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import call, patch
@@ -318,3 +319,202 @@ class ValidationPlanTests(unittest.TestCase):
             result = dict(line.split("=", 1) for line in output.read_text().splitlines())
         self.assertEqual(result["has_consumers"], "false")
         self.assertEqual(json.loads(result["matrix"]), {"include": []})
+
+
+class ConsumerBoundRefreshTests(unittest.TestCase):
+    def _consumer_files(self, minimum, upper):
+        return {
+            "meson.build": (
+                "nythera_lib_dep = dependency('nythera-lib', method: 'pkg-config',\n"
+                f"  version: ['>={minimum}', '<{upper}'], static: false, allow_fallback: false)\n"
+            ),
+            "packaging/arch/PKGBUILD": f"depends=('nythera-lib>={minimum}' 'nythera-lib<{upper}' libnythera_lib.so)\n",
+            "packaging/aur/PKGBUILD": f"depends=('nythera-lib-git>={minimum}' 'nythera-lib-git<{upper}' libnythera_lib.so)\n",
+        }
+
+    def test_lib_release_refreshes_files_testing_and_shell_dev_without_releasing_app_versions(self):
+        lib_sha = "1" * 40
+        lib_prev = "0" * 40
+        files_dev = "2" * 40
+        files_testing = "3" * 40
+        shell_dev = "4" * 40
+        files_refresh = "5" * 40
+        files_dev_merged = "6" * 40
+        shell_dev_updated = "7" * 40
+        trees = {
+            files_dev: self._consumer_files("0.1.1", "0.2.2"),
+            files_testing: self._consumer_files("0.1.1", "0.2.1"),
+            shell_dev: self._consumer_files("0.1.0", "0.2.1"),
+        }
+        tips = {"lib": {"dev": lib_sha, "testing": lib_prev}, "files": {"dev": files_dev, "testing": files_testing}, "shell": {"dev": shell_dev}}
+        created_commits = []
+
+        def fake_read(project, revision, path, optional=False, *, strip=True):
+            if project == "lib" and path == "VERSION":
+                return "0.2.1"
+            if project == "lib" and path == "packaging/aur/participation.py":
+                return "ACTIVE_PROJECTS = ('lib', 'files')"
+            if path in trees.get(revision, {}):
+                text = trees[revision][path]
+                return text.strip() if strip else text
+            if optional:
+                return None
+            raise AssertionError(f"Unexpected read({project}, {revision}, {path})")
+
+        def fake_api(project, endpoint, method="GET", data=None):
+            if endpoint == "git/trees" and method == "POST":
+                new_tree = f"tree-{project}-{len(created_commits)}"
+                base = dict(trees[files_testing if project == "files" and data["base_tree"] == f"tree-{files_testing}" else tips[project]["dev"]])
+                for entry in data["tree"]:
+                    base[entry["path"]] = entry["content"]
+                trees[new_tree] = base
+                return {"sha": new_tree}
+            if endpoint == "git/commits" and method == "POST":
+                created_commits.append((project, data))
+                if project == "files" and data["parents"] == [files_testing]:
+                    trees[files_refresh] = trees[data["tree"]]
+                    return {"sha": files_refresh}
+                if project == "files":
+                    return {"sha": files_dev_merged}
+                return {"sha": shell_dev_updated}
+            if endpoint.startswith("git/commits/") and method == "GET":
+                rev = endpoint.removeprefix("git/commits/")
+                return {"tree": {"sha": f"tree-{rev}"}}
+            raise AssertionError(f"Unexpected api({project}, {endpoint}, {method})")
+
+        with (
+            patch.object(release, "tip", side_effect=lambda project, branch: tips[project][branch]),
+            patch.object(release, "state", side_effect=lambda project: (tips[project]["testing"], tips[project]["testing"])),
+            patch.object(release, "published", side_effect=lambda key, _: {"revision": tips[key]["testing"]}),
+            patch.object(release, "read", side_effect=fake_read),
+            patch.object(release, "ancestor", side_effect=lambda project, a, b: a == b or (project == "lib" and a == lib_prev and b == lib_sha)),
+            patch.object(release, "version_pr", return_value=None),
+            patch.object(release, "update_ref", side_effect=lambda project, branch, rev, prev: tips[project].__setitem__(branch, rev)),
+            patch.object(release, "api", side_effect=fake_api),
+        ):
+            result = release.prepare({"lib"})
+
+        self.assertEqual(result["validation"]["lib"], lib_sha)
+        self.assertEqual(result["validation"]["consumers"], [{"project": "files", "sha": files_refresh}])
+        self.assertEqual(set(result["promotions"]), {"lib", "files"})
+        self.assertEqual(result["promotions"]["files"], {"sha": files_refresh, "previous": files_testing})
+        self.assertEqual(set(result["validation"]["aur"]), {"lib", "files"})
+        self.assertEqual(tips["shell"]["dev"], shell_dev_updated)
+        self.assertEqual(tips["files"]["dev"], files_dev_merged)
+        # Testing refresh commit branches from files_testing and dev merges it cleanly.
+        self.assertEqual(created_commits[0][1]["parents"], [shell_dev])
+        self.assertTrue(created_commits[0][1]["message"].startswith("chore(deps):"))
+        self.assertEqual(created_commits[1][1]["parents"], [files_testing])
+        self.assertEqual(created_commits[2][1]["parents"], [files_dev, files_refresh])
+
+    def test_lib_release_skips_consumer_refresh_when_testing_already_satisfies_lib(self):
+        lib_sha = "1" * 40
+        files_dev = "2" * 40
+        files_testing = "3" * 40
+        shell_dev = "4" * 40
+        trees = {
+            files_dev: self._consumer_files("0.1.1", "0.2.2"),
+            files_testing: self._consumer_files("0.1.1", "0.2.2"),
+            shell_dev: self._consumer_files("0.1.0", "0.2.2"),
+        }
+        tips = {"lib": {"dev": lib_sha, "testing": lib_sha}, "files": {"dev": files_dev, "testing": files_testing}, "shell": {"dev": shell_dev}}
+
+        def fake_read(project, revision, path, optional=False, *, strip=True):
+            if project == "lib" and path == "VERSION":
+                return "0.2.1"
+            if project == "lib" and path == "packaging/aur/participation.py":
+                return "ACTIVE_PROJECTS = ('lib', 'files')"
+            if path in trees.get(revision, {}):
+                text = trees[revision][path]
+                return text.strip() if strip else text
+            return None if optional else "0.2.1"
+
+        with (
+            patch.object(release, "tip", side_effect=lambda project, branch: tips[project][branch]),
+            patch.object(release, "state", side_effect=lambda project: (tips[project]["testing"], tips[project]["testing"])),
+            patch.object(release, "published", side_effect=lambda key, _: {"revision": tips[key]["testing"]}),
+            patch.object(release, "read", side_effect=fake_read),
+            patch.object(release, "ancestor", return_value=True),
+            patch.object(release, "version_pr", return_value=None),
+            patch.object(release, "api", side_effect=AssertionError("No GitHub writes expected")),
+        ):
+            result = release.prepare({"lib"})
+
+        self.assertEqual(result["validation"]["consumers"], [])
+        self.assertEqual(set(result["promotions"]), {"lib"})
+
+    def test_lib_release_does_not_bypass_unsatisfied_lib_revision_or_lower_bound(self):
+        lib_sha = "1" * 40
+        files_testing = "3" * 40
+        trees = {files_testing: self._consumer_files("0.3.0", "0.3.1")}
+        with (
+            patch.object(release, "read", side_effect=lambda project, rev, path, optional=False, **_: (
+                "0.2.1" if project == "lib" and path == "VERSION"
+                else trees[rev][path] if path in trees.get(rev, {})
+                else ("9" * 40 if path == "packaging/aur/lib-revision" else None)
+            )),
+            patch.object(release, "ancestor", return_value=False),
+        ):
+            self.assertFalse(release.testing_needs_upper_bound_refresh("files", files_testing, lib_sha, "0.2.2"))
+
+    def test_real_git_refresh_preserves_version_and_fast_forward_ancestry(self):
+        with TemporaryDirectory() as repo:
+            def run_git(*args, stdin=None):
+                return subprocess.check_output(
+                    ["git", "-C", repo, *args], input=stdin, text=True
+                ).strip()
+
+            def commit_tree(tree_sha, parents, message):
+                args = ["commit-tree", tree_sha]
+                for parent in parents:
+                    args.extend(["-p", parent])
+                args.extend(["-m", message])
+                return run_git(*args)
+
+            run_git("init", "-b", "dev")
+            run_git("config", "user.name", "Test")
+            run_git("config", "user.email", "test@example.com")
+
+            for path, content in self._consumer_files("0.1.1", "0.2.1").items():
+                target = Path(repo, path)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content)
+            Path(repo, "VERSION").write_text("0.1.2\n")
+            Path(repo, "feature.txt").write_text("base\n")
+            run_git("add", ".")
+            run_git("commit", "-m", "chore: release 0.1.2")
+            testing_sha = run_git("rev-parse", "HEAD")
+            run_git("branch", "testing", testing_sha)
+
+            # Advance dev with an unreleased feature and an upper-limit bump.
+            Path(repo, "feature.txt").write_text("unreleased\n")
+            run_git("add", "feature.txt")
+            run_git("commit", "-m", "feat: unreleased feature")
+            for path, content in self._consumer_files("0.1.1", "0.2.2").items():
+                Path(repo, path).write_text(content)
+            run_git("add", ".")
+            run_git("commit", "-m", "chore(deps): set NytheraLib upper limit to <0.2.2")
+            dev_sha = run_git("rev-parse", "HEAD")
+            dev_tree = run_git("rev-parse", "dev^{tree}")
+
+            # Simulate refresh_consumer_testing_bounds against real git objects.
+            run_git("checkout", "--detach", testing_sha)
+            for path, content in self._consumer_files("0.1.1", "0.2.2").items():
+                Path(repo, path).write_text(content)
+            run_git("add", ".")
+            refresh_tree = run_git("write-tree")
+            refresh_sha = commit_tree(refresh_tree, [testing_sha], "chore(deps): set NytheraLib upper limit to <0.2.2")
+            dev_merged = commit_tree(
+                dev_tree, [dev_sha, refresh_sha], "chore(deps): record NytheraLib <0.2.2 testing constraint refresh"
+            )
+            run_git("update-ref", "refs/heads/dev", dev_merged)
+            run_git("update-ref", "refs/heads/testing", refresh_sha)
+
+            changed = set(run_git("diff", "--name-only", testing_sha, refresh_sha).splitlines())
+            self.assertEqual(changed, {"meson.build", "packaging/arch/PKGBUILD", "packaging/aur/PKGBUILD"})
+            self.assertEqual(run_git("show", f"{refresh_sha}:VERSION"), "0.1.2")
+            self.assertEqual(run_git("show", f"{refresh_sha}:feature.txt"), "base")
+            run_git("merge-base", "--is-ancestor", testing_sha, refresh_sha)
+            run_git("merge-base", "--is-ancestor", refresh_sha, dev_merged)
+            first_parent_versions = run_git("log", "--first-parent", "--format=%H", "dev", "--", "VERSION").splitlines()
+            self.assertEqual(first_parent_versions, [testing_sha])

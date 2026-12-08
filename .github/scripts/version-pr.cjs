@@ -14,6 +14,15 @@ const dependencyBounds = {
   'packaging/aur/PKGBUILD': new RegExp(`('nythera-lib-git<)${stableVersion.source}(?=')`, 'g'),
 };
 
+function compareSemver(left, right) {
+  const a = left.split('.').map(Number);
+  const b = right.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
 function libUpperLimit(version) {
   if (!new RegExp(`^${stableVersion.source}$`).test(version)) {
     throw new Error(`Expected a stable NytheraLib version, got ${version}`);
@@ -24,10 +33,14 @@ function libUpperLimit(version) {
 
 function updateDependencyBound(file, contents, upperLimit) {
   const pattern = dependencyBounds[file];
-  if ([...contents.matchAll(pattern)].length !== 1) {
+  const matches = [...contents.matchAll(pattern)];
+  if (matches.length !== 1) {
     throw new Error(`Expected one NytheraLib upper dependency limit in ${file}`);
   }
-  return contents.replace(pattern, (_, prefix) => `${prefix}${upperLimit}`);
+  return contents.replace(pattern, (full, prefix) => {
+    const current = full.slice(prefix.length);
+    return compareSemver(current, upperLimit) >= 0 ? full : `${prefix}${upperLimit}`;
+  });
 }
 
 function versionCheckpoint(source) {
@@ -105,7 +118,7 @@ function updateConsumerBounds(version, api) {
         input: {
           branch: {repositoryNameWithOwner: repository, branchName: 'dev'},
           expectedHeadOid: sha,
-          message: {headline: `fix(deps): set NytheraLib upper limit to <${upperLimit}`},
+          message: {headline: `chore(deps): set NytheraLib upper limit to <${upperLimit}`},
           fileChanges: {additions},
         },
       },
