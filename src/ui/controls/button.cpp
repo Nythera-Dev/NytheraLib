@@ -411,6 +411,11 @@ void Button::setHoverSuppressed(bool suppressed) {
   applyVisualState();
 }
 
+void Button::useForegroundHover() {
+  m_foregroundHover = true;
+  applyVisualState();
+}
+
 void Button::setHoveredVisual(bool hovered) {
   if (m_hoveredVisual == hovered) {
     return;
@@ -678,10 +683,8 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
       && (m_variant == ButtonVariant::TabActive
           || m_variant == ButtonVariant::Tab
           || m_variant == ButtonVariant::Ghost);
-  bool isHovered = m_enabled && (m_hoveredVisual || (!m_hoverSuppressed && hovered()));
-  if (isInputFocused && m_focusHighlightEnabled && !keyboardNavFocus) {
-    isHovered = true;
-  }
+  const bool isHovered = m_enabled && (m_hoveredVisual || (!m_hoverSuppressed && hovered()));
+  const bool showFocusHighlight = isInputFocused && m_focusHighlightEnabled;
   bool isPressed = m_enabled && (m_pressedVisual || pressed());
   bool isSelected = m_enabled && m_selected;
 
@@ -701,7 +704,11 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
     targetBg = resolveColorSpec(colorSpecFromRole(ColorRole::Secondary));
     targetBorder = resolveColorSpec(clearColorSpec());
     targetLabel = resolveColorSpec(colorSpecFromRole(ColorRole::OnSecondary));
-  } else if (isHovered || isSelected) {
+  } else if (isHovered && m_foregroundHover && !isSelected && !showFocusHighlight) {
+    targetBg = clearColor();
+    targetBorder = clearColor();
+    targetLabel = colorForRole(ColorRole::Primary);
+  } else if (isHovered || isSelected || showFocusHighlight) {
     targetBg = resolveColorSpec(m_palette.hover.bg);
     targetBorder = resolveColorSpec(m_palette.hover.border);
     targetLabel = resolveColorSpec(m_palette.hover.label);

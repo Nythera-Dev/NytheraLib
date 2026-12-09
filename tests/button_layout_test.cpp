@@ -1,10 +1,12 @@
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
 #include "ui/controls/button.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/label.h"
+#include "ui/palette.h"
 #include "ui/style.h"
 
 #include <algorithm>
@@ -75,9 +77,51 @@ namespace {
 
   bool near(float actual, float expected) { return std::abs(actual - expected) < 0.001F; }
 
+  bool checkForegroundHover() {
+    Button button;
+    button.setVariant(ButtonVariant::Ghost);
+    button.setText("Copy");
+    InputDispatcher dispatcher;
+    dispatcher.setSceneRoot(&button);
+    const auto matches = [&button](ColorRole role, bool filled, std::string_view state) {
+      if (button.label()->color() == colorForRole(role) && button.hasBackgroundFill() == filled)
+        return true;
+      std::println(stderr, "button_layout_test: incorrect foreground or fill for {}", state);
+      return false;
+    };
+
+    button.setHoveredVisual(true);
+    if (!matches(ColorRole::OnHover, true, "default Ghost hover"))
+      return false;
+    button.useForegroundHover();
+    if (!matches(ColorRole::Primary, false, "foreground hover"))
+      return false;
+    dispatcher.setFocus(button.inputArea());
+    if (!matches(ColorRole::OnHover, true, "input focus while hovered"))
+      return false;
+    dispatcher.setFocus(nullptr);
+    button.setKeyboardFocusHint(true);
+    if (!matches(ColorRole::OnSecondary, true, "roving keyboard focus while hovered"))
+      return false;
+    button.setKeyboardFocusHint(false);
+    button.setSelected(true);
+    if (!matches(ColorRole::OnPrimary, true, "selection while hovered"))
+      return false;
+    button.setSelected(false);
+    button.setPressedVisual(true);
+    if (!matches(ColorRole::OnSurface, true, "press while hovered"))
+      return false;
+    button.setPressedVisual(false);
+    button.setHoveredVisual(false);
+    return matches(ColorRole::OnSurface, false, "after pointer leaves");
+  }
+
 } // namespace
 
 int main() {
+  if (!checkForegroundHover())
+    return 1;
+
   StubRenderer renderer;
   Button button;
   button.setGlyph("home");

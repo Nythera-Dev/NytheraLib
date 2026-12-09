@@ -183,11 +183,13 @@ ColorPicker::ColorPicker() {
           .controlHeight = Style::controlHeightSm,
           .variant = ButtonVariant::Ghost,
           .tooltip = i18n::tr("ui.dialogs.color-picker.copy"),
-          .onClick = [this] {
-            if (TextClipboard* clipboard = Input::textClipboard(); clipboard != nullptr) {
-              clipboard->setClipboardText(colorText());
-            }
-          },
+          .onClick =
+              [this] {
+                if (TextClipboard* clipboard = Input::textClipboard(); clipboard != nullptr) {
+                  clipboard->setClipboardText(colorText());
+                }
+              },
+          .configure = &Button::useForegroundHover,
       })
   );
   m_alphaField->setOnChange([this](const std::string& /*value*/) { onAlphaInputChange(); });

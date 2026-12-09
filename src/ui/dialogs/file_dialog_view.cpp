@@ -163,15 +163,17 @@ void FileDialogView::create() {
             .minHeight = Style::controlHeightSm * scale,
             .padding = Style::spaceXs * scale,
             .radius = Style::scaledRadiusMd(scale),
-            .onClick = [this] {
-              const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-              DeferredCall::callLater([this, aliveGuard] {
-                if (aliveGuard.expired()) {
-                  return;
-                }
-                cancelDialog();
-              });
-            },
+            .onClick =
+                [this] {
+                  const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+                  DeferredCall::callLater([this, aliveGuard] {
+                    if (aliveGuard.expired()) {
+                      return;
+                    }
+                    cancelDialog();
+                  });
+                },
+            .configure = &Button::useForegroundHover,
         })
     );
   }
@@ -229,6 +231,7 @@ void FileDialogView::create() {
                       setShowHiddenFiles(!m_showHiddenFiles);
                     });
                   },
+              .configure = &Button::useForegroundHover,
           }),
           ui::button({
               .out = &m_viewToggle,
@@ -238,15 +241,17 @@ void FileDialogView::create() {
               .minHeight = Style::controlHeightSm * scale,
               .padding = Style::spaceXs * scale,
               .radius = Style::scaledRadiusMd(scale),
-              .onClick = [this] {
-                const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-                DeferredCall::callLater([this, aliveGuard] {
-                  if (aliveGuard.expired()) {
-                    return;
-                  }
-                  setViewMode(m_viewMode == ViewMode::List ? ViewMode::Grid : ViewMode::List);
-                });
-              },
+              .onClick =
+                  [this] {
+                    const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+                    DeferredCall::callLater([this, aliveGuard] {
+                      if (aliveGuard.expired()) {
+                        return;
+                      }
+                      setViewMode(m_viewMode == ViewMode::List ? ViewMode::Grid : ViewMode::List);
+                    });
+                  },
+              .configure = &Button::useForegroundHover,
           })
       )
   );
@@ -872,15 +877,17 @@ void FileDialogView::rebuildBreadcrumb() {
           .minHeight = Style::controlHeightSm * scale,
           .padding = Style::spaceXs * scale,
           .radius = Style::scaledRadiusMd(scale),
-          .onClick = [this] {
-            const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-            DeferredCall::callLater([this, aliveGuard] {
-              if (aliveGuard.expired()) {
-                return;
-              }
-              navigateUp();
-            });
-          },
+          .onClick =
+              [this] {
+                const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+                DeferredCall::callLater([this, aliveGuard] {
+                  if (aliveGuard.expired()) {
+                    return;
+                  }
+                  navigateUp();
+                });
+              },
+          .configure = &Button::useForegroundHover,
       })
   );
 
@@ -894,15 +901,17 @@ void FileDialogView::rebuildBreadcrumb() {
           .minHeight = Style::controlHeightSm * scale,
           .padding = Style::spaceXs * scale,
           .radius = Style::scaledRadiusMd(scale),
-          .onClick = [this] {
-            const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-            DeferredCall::callLater([this, aliveGuard] {
-              if (aliveGuard.expired()) {
-                return;
-              }
-              navigateHome();
-            });
-          },
+          .onClick =
+              [this] {
+                const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+                DeferredCall::callLater([this, aliveGuard] {
+                  if (aliveGuard.expired()) {
+                    return;
+                  }
+                  navigateHome();
+                });
+              },
+          .configure = &Button::useForegroundHover,
       })
   );
 
@@ -922,15 +931,17 @@ void FileDialogView::rebuildBreadcrumb() {
             .text = component.string(),
             .variant = ButtonVariant::Ghost,
             .padding = Style::spaceXs * scale,
-            .onClick = [this, target] {
-              const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-              DeferredCall::callLater([this, aliveGuard, target] {
-                if (aliveGuard.expired()) {
-                  return;
-                }
-                navigateInto(target);
-              });
-            },
+            .onClick =
+                [this, target] {
+                  const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+                  DeferredCall::callLater([this, aliveGuard, target] {
+                    if (aliveGuard.expired()) {
+                      return;
+                    }
+                    navigateInto(target);
+                  });
+                },
+            .configure = &Button::useForegroundHover,
         })
     );
   }

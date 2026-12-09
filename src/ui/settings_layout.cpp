@@ -202,6 +202,7 @@ namespace ui {
               .padding = Style::spaceXs * scale,
               .radius = Style::scaledRadiusSm(scale),
               .onClick = std::move(props.onDismiss),
+              .configure = &Button::useForegroundHover,
           })
       );
     }

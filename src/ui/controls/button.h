@@ -78,6 +78,8 @@ public:
   void setOnEnter(std::function<void()> callback);
   void setOnLeave(std::function<void()> callback);
   void setHoverSuppressed(bool suppressed);
+  // Use a transparent background and Primary foreground for pointer hover.
+  void useForegroundHover();
   // Navigation rows have a separate active selection; pointer focus must not
   // leave a second row looking hovered after the pointer has moved away.
   void setFocusHighlightEnabled(bool enabled) {
@@ -147,6 +149,8 @@ private:
   std::function<void()> m_onEnter;
   std::function<void()> m_onLeave;
   ButtonVariant m_variant = ButtonVariant::Default;
+  // Keep this in the alignment padding before m_palette to preserve the existing Button layout.
+  bool m_foregroundHover = false;
   ButtonPalette m_palette;
   std::optional<ButtonPalette> m_customPalette;
   Color m_displayedBg{};

@@ -277,12 +277,14 @@ void ListEditor::rebuildRows() {
         .padding = Style::spaceXs * m_scale,
         .styleRadius = Style::radiusSm,
         .styleRadiusScale = m_scale,
-        .onClick = [this, addInputPtr] {
-          const auto& text = addInputPtr->value();
-          if (!text.empty() && m_onAddRequested) {
-            m_onAddRequested(text);
-          }
-        },
+        .onClick =
+            [this, addInputPtr] {
+              const auto& text = addInputPtr->value();
+              if (!text.empty() && m_onAddRequested) {
+                m_onAddRequested(text);
+              }
+            },
+        .configure = &Button::useForegroundHover,
     });
 
     addRow->addChild(std::move(addInput));
@@ -332,6 +334,7 @@ void ListEditor::addGhostIconButton(Flex& row, std::string_view glyph, float siz
           .styleRadius = Style::radiusSm,
           .styleRadiusScale = m_scale,
           .onClick = std::move(callback),
+          .configure = &Button::useForegroundHover,
       })
   );
 }
