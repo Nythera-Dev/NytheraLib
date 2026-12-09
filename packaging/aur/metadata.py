@@ -415,10 +415,13 @@ def _load_aur_json(raw: str | None) -> dict[str, Any] | None:
     stripped = raw.strip()
     if not stripped or stripped == "null":
         return None
-    candidate = Path(stripped)
-    if candidate.is_file():
-        stripped = candidate.read_text(encoding="utf-8").strip()
-    data = json.loads(stripped)
+    try:
+        data = json.loads(stripped)
+    except json.JSONDecodeError:
+        candidate = Path(stripped)
+        if not candidate.is_file():
+            raise
+        data = json.loads(candidate.read_text(encoding="utf-8"))
     return data if isinstance(data, dict) else None
 
 

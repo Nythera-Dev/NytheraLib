@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -7,6 +8,26 @@ from unittest.mock import patch
 
 import metadata
 import plan
+
+
+class AurJsonInputTests(unittest.TestCase):
+    def test_parses_full_inline_aur_state_without_checking_the_filesystem(self):
+        # Complete inline payload from GitHub Actions run 48209125174.
+        payload = (
+            '{"revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754", '
+            '"version": "0.2.1.r104.ga02bac72cbc3", "base_version": "0.2.1", '
+            '"pkgrel": 1, "aur": "a611a80602a0f11a6f8ec9958ac486c39095ca22", '
+            '"recipe": "35fb3efef77c6c4581df660579ddf48d62a2a98e3324960642d38872562e3b4d"}'
+        )
+        with patch.object(metadata, "Path", side_effect=AssertionError("inline JSON must not be read as a file")):
+            self.assertEqual(metadata._load_aur_json(payload), json.loads(payload))
+
+    def test_reads_aur_state_from_a_file(self):
+        state = {"base_version": "0.2.1", "pkgrel": 1}
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "aur-state.json"
+            path.write_text(json.dumps(state), encoding="utf-8")
+            self.assertEqual(metadata._load_aur_json(str(path)), state)
 
 
 class ComputePkgrelTests(unittest.TestCase):
