@@ -231,6 +231,7 @@ _protocol_headers = []
 _protocol_sources = []
 foreach protocol : [
   ['xdg-output-unstable-v1', wayland_protos_dir / 'unstable/xdg-output/xdg-output-unstable-v1.xml'],
+  ['xdg-decoration-unstable-v1', wayland_protos_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml'],
   ['xdg-shell', wayland_protos_dir / 'stable/xdg-shell/xdg-shell.xml'],
   ['xdg-dialog-v1', wayland_protos_dir / 'staging/xdg-dialog/xdg-dialog-v1.xml'],
   ['xdg-activation-v1', wayland_protos_dir / 'staging/xdg-activation/xdg-activation-v1.xml'],
@@ -1255,6 +1256,23 @@ if build_tests
   endif
 
   wayland_server_dep = dependency('wayland-server')
+  xdg_shell_server_h = custom_target('xdg-shell-server-header',
+    input: wayland_protos_dir / 'stable/xdg-shell/xdg-shell.xml',
+    output: 'xdg-shell-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+  )
+  xdg_decoration_server_h = custom_target('xdg-decoration-unstable-v1-server-header',
+    input: wayland_protos_dir / 'unstable/xdg-decoration/xdg-decoration-unstable-v1.xml',
+    output: 'xdg-decoration-unstable-v1-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
+  )
+  toplevel_decoration_test_exe = executable('toplevel_decoration_test',
+    sources: [files('tests/toplevel_decoration_test.cpp'), xdg_shell_server_h, xdg_decoration_server_h],
+    dependencies: [nythera_lib_test_dep, wayland_server_dep],
+    override_options: ['b_ndebug=false'],
+  )
+  test('toplevel_decoration', toplevel_decoration_test_exe, env: _lib_test_env, timeout: 15)
+
   native_data_transfer_test_exe = executable('native_data_transfer_test',
     sources: files('tests/native_data_transfer_test.cpp'),
     dependencies: [nythera_lib_test_dep, wayland_server_dep],

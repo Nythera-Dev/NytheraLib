@@ -9,6 +9,7 @@
 #include "wayland/native_data_transfer.h"
 #include "wayland/text_input_service.h"
 #include "xdg-activation-v1-client-protocol.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-output-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -34,6 +35,7 @@ namespace {
   constexpr std::uint32_t kShmVersion = 1;
   constexpr std::uint32_t kSubcompositorVersion = 1;
   constexpr std::uint32_t kXdgOutputManagerVersion = 3;
+  constexpr std::uint32_t kXdgDecorationManagerVersion = 1;
   constexpr std::uint32_t kXdgWmBaseVersion = 6;
   constexpr std::uint32_t kCursorShapeManagerVersion = 1;
   constexpr std::uint32_t kXdgActivationVersion = 1;
@@ -815,6 +817,10 @@ bool WaylandConnection::hasSubcompositor() const noexcept { return m_subcomposit
 bool WaylandConnection::hasXdgOutputManager() const noexcept { return m_xdgOutputManager != nullptr; }
 bool WaylandConnection::hasXdgShell() const noexcept { return m_xdgWmBase != nullptr; }
 
+bool WaylandConnection::hasXdgDecorationManager() const noexcept { return m_xdgDecorationManager != nullptr; }
+
+zxdg_decoration_manager_v1* WaylandConnection::xdgDecorationManager() const noexcept { return m_xdgDecorationManager; }
+
 bool WaylandConnection::hasXdgActivation() const noexcept { return m_xdgActivation != nullptr; }
 bool WaylandConnection::hasFractionalScale() const noexcept {
   return m_fractionalScaleManager != nullptr && m_viewporter != nullptr;
@@ -1131,6 +1137,14 @@ void WaylandConnection::bindGlobal(
     return;
   }
 
+  if (interfaceName == zxdg_decoration_manager_v1_interface.name) {
+    const auto bindVersion = std::min(version, kXdgDecorationManagerVersion);
+    m_xdgDecorationManager = static_cast<zxdg_decoration_manager_v1*>(
+        wl_registry_bind(registry, name, &zxdg_decoration_manager_v1_interface, bindVersion)
+    );
+    return;
+  }
+
   if (interfaceName == xdg_wm_base_interface.name) {
     const auto bindVersion = std::min(version, kXdgWmBaseVersion);
     m_xdgWmBase = static_cast<xdg_wm_base*>(wl_registry_bind(registry, name, &xdg_wm_base_interface, bindVersion));
@@ -1244,6 +1258,11 @@ void WaylandConnection::cleanup() {
     m_xdgOutputManager = nullptr;
   }
 
+  if (m_xdgDecorationManager != nullptr) {
+    zxdg_decoration_manager_v1_destroy(m_xdgDecorationManager);
+    m_xdgDecorationManager = nullptr;
+  }
+
   if (m_xdgWmBase != nullptr) {
     xdg_wm_base_destroy(m_xdgWmBase);
     m_xdgWmBase = nullptr;
@@ -1325,9 +1344,10 @@ void WaylandConnection::cleanup() {
 
 void WaylandConnection::logStartupSummary() const {
   kLog.info(
-      "connected compositor={} shm={} xdg-shell={} xdg-output={} fractional-scale={} outputs={}",
+      "connected compositor={} shm={} xdg-shell={} xdg-decoration={} xdg-output={} fractional-scale={} outputs={}",
       m_compositor != nullptr ? "yes" : "no", m_shm != nullptr ? "yes" : "no", hasXdgShell() ? "yes" : "no",
-      hasXdgOutputManager() ? "yes" : "no", hasFractionalScale() ? "yes" : "no", m_outputs.size()
+      hasXdgDecorationManager() ? "yes" : "no", hasXdgOutputManager() ? "yes" : "no",
+      hasFractionalScale() ? "yes" : "no", m_outputs.size()
   );
 
   for (const auto& output : m_outputs) {

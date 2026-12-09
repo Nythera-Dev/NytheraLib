@@ -2,6 +2,7 @@
 
 #include "core/log.h"
 #include "wayland/wayland_connection.h"
+#include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-dialog-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
 
@@ -22,6 +23,10 @@ namespace {
       .close = &ToplevelSurface::handleToplevelClose,
       .configure_bounds = &ToplevelSurface::handleToplevelConfigureBounds,
       .wm_capabilities = &ToplevelSurface::handleToplevelWmCapabilities,
+  };
+
+  const zxdg_toplevel_decoration_v1_listener kDecorationListener = {
+      .configure = &ToplevelSurface::handleDecorationConfigure,
   };
 
 } // namespace
@@ -57,6 +62,9 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   m_floatingWidth = m_pendingWidth;
   m_floatingHeight = m_pendingHeight;
   m_maximized = config.maximized;
+  m_decorationMode = ToplevelDecorationMode::Unknown;
+  m_pendingDecorationMode.reset();
+  m_requestedDecorationPreference.reset();
   m_lastToplevelWidth = 0;
   m_lastToplevelHeight = 0;
 
@@ -92,6 +100,15 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   if (config.maximized) {
     xdg_toplevel_set_maximized(m_toplevel);
   }
+  if (config.enableDecorationNegotiation && m_connection.xdgDecorationManager() != nullptr) {
+    m_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(m_connection.xdgDecorationManager(), m_toplevel);
+    if (m_decoration != nullptr) {
+      zxdg_toplevel_decoration_v1_add_listener(m_decoration, &kDecorationListener, this);
+      if (config.decorationPreference != ToplevelDecorationPreference::Unset) {
+        setDecorationPreference(config.decorationPreference);
+      }
+    }
+  }
 
   wl_surface_commit(m_surface);
   wl_display_flush(m_connection.display());
@@ -116,6 +133,10 @@ void ToplevelSurface::setSuspendedCallback(std::function<void(bool)> callback) {
   m_suspendedCallback = std::move(callback);
 }
 
+void ToplevelSurface::setDecorationModeCallback(std::function<void(ToplevelDecorationMode)> callback) {
+  m_decorationModeCallback = std::move(callback);
+}
+
 void ToplevelSurface::setTitle(std::string_view title) {
   if (m_toplevel == nullptr) {
     return;
@@ -138,6 +159,33 @@ void ToplevelSurface::setMaximized(bool maximized) {
     xdg_toplevel_set_maximized(m_toplevel);
   } else {
     xdg_toplevel_unset_maximized(m_toplevel);
+  }
+}
+
+void ToplevelSurface::setMinimized() {
+  if (m_toplevel != nullptr) {
+    xdg_toplevel_set_minimized(m_toplevel);
+  }
+}
+
+void ToplevelSurface::setDecorationPreference(ToplevelDecorationPreference preference) {
+  if (m_decoration == nullptr) {
+    return;
+  }
+  if (m_requestedDecorationPreference.has_value() && *m_requestedDecorationPreference == preference) {
+    return;
+  }
+  m_requestedDecorationPreference = preference;
+  switch (preference) {
+  case ToplevelDecorationPreference::Unset:
+    zxdg_toplevel_decoration_v1_unset_mode(m_decoration);
+    break;
+  case ToplevelDecorationPreference::ClientSide:
+    zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+    break;
+  case ToplevelDecorationPreference::ServerSide:
+    zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+    break;
   }
 }
 
@@ -221,6 +269,17 @@ void ToplevelSurface::handleXdgSurfaceConfigure(void* data, xdg_surface* surface
   auto* self = static_cast<ToplevelSurface*>(data);
   xdg_surface_ack_configure(surface, serial);
 
+  if (self->m_pendingDecorationMode.has_value()) {
+    const auto nextMode = *self->m_pendingDecorationMode;
+    self->m_pendingDecorationMode.reset();
+    if (nextMode != self->m_decorationMode) {
+      self->m_decorationMode = nextMode;
+      if (self->m_decorationModeCallback) {
+        self->m_decorationModeCallback(nextMode);
+      }
+    }
+  }
+
   std::uint32_t width = self->m_pendingWidth;
   std::uint32_t height = self->m_pendingHeight;
   if (self->m_lastToplevelWidth > 0) {
@@ -294,7 +353,27 @@ void ToplevelSurface::handleToplevelConfigureBounds(
 void ToplevelSurface::
     handleToplevelWmCapabilities(void* /*data*/, xdg_toplevel* /*toplevel*/, wl_array* /*capabilities*/) {}
 
+void ToplevelSurface::handleDecorationConfigure(
+    void* data, zxdg_toplevel_decoration_v1* /*decoration*/, std::uint32_t mode
+) {
+  auto* self = static_cast<ToplevelSurface*>(data);
+  switch (mode) {
+  case ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE:
+    self->m_pendingDecorationMode = ToplevelDecorationMode::ClientSide;
+    break;
+  case ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE:
+    self->m_pendingDecorationMode = ToplevelDecorationMode::ServerSide;
+    break;
+  default:
+    break;
+  }
+}
+
 void ToplevelSurface::destroyRoleObjects() {
+  if (m_decoration != nullptr) {
+    zxdg_toplevel_decoration_v1_destroy(m_decoration);
+    m_decoration = nullptr;
+  }
   if (m_toplevel != nullptr) {
     xdg_toplevel_destroy(m_toplevel);
     m_toplevel = nullptr;

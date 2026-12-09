@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -14,6 +15,19 @@ struct xdg_dialog_v1;
 struct xdg_surface;
 struct xdg_toplevel;
 struct xdg_wm_dialog_v1;
+struct zxdg_toplevel_decoration_v1;
+
+enum class ToplevelDecorationPreference : std::uint8_t {
+  Unset,
+  ClientSide,
+  ServerSide,
+};
+
+enum class ToplevelDecorationMode : std::uint8_t {
+  Unknown,
+  ClientSide,
+  ServerSide,
+};
 
 struct ToplevelSurfaceConfig {
   std::uint32_t width = 720;
@@ -26,6 +40,8 @@ struct ToplevelSurfaceConfig {
   std::string title = "Nythera";
   const char* appId = "dev.nythera.Nythera";
   bool maximized = false;
+  bool enableDecorationNegotiation = false;
+  ToplevelDecorationPreference decorationPreference = ToplevelDecorationPreference::Unset;
 };
 
 class ToplevelSurface : public Surface {
@@ -40,10 +56,14 @@ public:
   void setClosedCallback(std::function<void()> callback);
   void setCloseRequestCallback(std::function<bool()> callback);
   void setSuspendedCallback(std::function<void(bool)> callback);
+  void setDecorationModeCallback(std::function<void(ToplevelDecorationMode)> callback);
   void setTitle(std::string_view title);
   void setMinSize(std::uint32_t minWidth, std::uint32_t minHeight);
   void setMaximized(bool maximized);
+  void setMinimized();
+  void setDecorationPreference(ToplevelDecorationPreference preference);
   [[nodiscard]] bool isMaximized() const noexcept { return m_maximized; }
+  [[nodiscard]] ToplevelDecorationMode decorationMode() const noexcept { return m_decorationMode; }
   [[nodiscard]] std::uint32_t floatingWidth() const noexcept { return m_floatingWidth; }
   [[nodiscard]] std::uint32_t floatingHeight() const noexcept { return m_floatingHeight; }
   // Resize a floating toplevel by committing a new client-selected buffer size.
@@ -70,17 +90,23 @@ public:
   static void
   handleToplevelConfigureBounds(void* data, xdg_toplevel* toplevel, std::int32_t width, std::int32_t height);
   static void handleToplevelWmCapabilities(void* data, xdg_toplevel* toplevel, wl_array* capabilities);
+  static void handleDecorationConfigure(void* data, zxdg_toplevel_decoration_v1* decoration, std::uint32_t mode);
 
 private:
   void destroyRoleObjects();
 
   xdg_surface* m_xdgSurface = nullptr;
   xdg_toplevel* m_toplevel = nullptr;
+  zxdg_toplevel_decoration_v1* m_decoration = nullptr;
   std::function<void()> m_closedCallback;
   std::function<bool()> m_closeRequestCallback;
   std::function<void(bool)> m_suspendedCallback;
+  std::function<void(ToplevelDecorationMode)> m_decorationModeCallback;
   bool m_suspended = false;
   bool m_maximized = false;
+  ToplevelDecorationMode m_decorationMode = ToplevelDecorationMode::Unknown;
+  std::optional<ToplevelDecorationMode> m_pendingDecorationMode;
+  std::optional<ToplevelDecorationPreference> m_requestedDecorationPreference;
   std::uint32_t m_pendingWidth = 0;
   std::uint32_t m_pendingHeight = 0;
   std::uint32_t m_floatingWidth = 0;

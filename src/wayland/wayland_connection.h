@@ -30,6 +30,7 @@ struct wl_shm;
 struct wl_subcompositor;
 struct zxdg_output_manager_v1;
 struct zxdg_output_v1;
+struct zxdg_decoration_manager_v1;
 struct xdg_wm_base;
 struct wp_cursor_shape_manager_v1;
 struct xdg_activation_v1;
@@ -192,6 +193,8 @@ public:
   bool hasSubcompositor() const noexcept;
   bool hasXdgOutputManager() const noexcept;
   bool hasXdgShell() const noexcept;
+  [[nodiscard]] bool hasXdgDecorationManager() const noexcept;
+  [[nodiscard]] zxdg_decoration_manager_v1* xdgDecorationManager() const noexcept;
   bool hasFractionalScale() const noexcept;
   wp_fractional_scale_manager_v1* fractionalScaleManager() const noexcept;
   // The focus-grab owner that popups enroll with instead of taking xdg_popup_grab, or nullptr.
@@ -271,6 +274,7 @@ private:
   wl_shm* m_shm = nullptr;
   wl_subcompositor* m_subcompositor = nullptr;
   zxdg_output_manager_v1* m_xdgOutputManager = nullptr;
+  zxdg_decoration_manager_v1* m_xdgDecorationManager = nullptr;
   xdg_wm_base* m_xdgWmBase = nullptr;
   wp_cursor_shape_manager_v1* m_cursorShapeManager = nullptr;
   xdg_activation_v1* m_xdgActivation = nullptr;
