@@ -4,7 +4,7 @@ NytheraLib provides the Wayland/EGL rendering backend, scene graph, layout conta
 
 ## Scene graph and layout
 
-- **Wayland and EGL**: `src/wayland/` and `src/render/backend/` wrap `xdg-shell`, `wlr-layer-shell`, fractional scaling, input handling, and EGL surface lifecycles.
+- **Wayland and EGL**: `src/wayland/` and `src/render/backend/` wrap `xdg-shell`, `wlr-layer-shell`, fractional scaling, input handling, and EGL surface lifecycles. `ToplevelSurface` also provides opt-in per-surface `xdg-decoration-unstable-v1` negotiation (`ToplevelSurfaceConfig::enableDecorationNegotiation`, `ToplevelDecorationPreference`, `ToplevelDecorationMode`, `setDecorationPreference()`, `setDecorationModeCallback()`) and `setMinimized()`.
 - **Layout containers**: `Flex` (`ui/controls/flex.h`) and `Box` (`ui/controls/box.h`) with declarative builder helpers in `src/ui/builders.h`.
 - **Text and glyphs**: Pango/Cairo handles ordinary UI text, while the FreeType/Cairo glyph renderer powers `NytheraDisplay-Regular.ttf` wordmarks and `nythera-tabler.ttf` icons (`ui/controls/glyph.h`, `ui/controls/label.h`, `ui/controls/fill_label.h`).
 
@@ -20,7 +20,7 @@ Reusable controls under `src/ui/controls/` include:
   NYTHERA_LIB_ASSETS_DIR="$PWD/assets" ./build-debug/awakening-preview
   ```
 
-- **`VirtualGridView` & `VirtualGridAdapter`** (`virtual_grid_view.h`), **`GridView`** (`grid_view.h`), **`Input`** (`input.h`), **`Button`** (`button.h`), **`RangeSlider`** (`range_slider.h`), **`Ring`** (`ring.h`), **`MarkdownView`** (`markdown_view.h`), **`ColorPicker`** (`color_picker.h`), **`ContextMenu`** (`context_menu.h`), and **`CalendarView`** (`calendar_view.h`).
+- **`VirtualGridView` & `VirtualGridAdapter`** (`virtual_grid_view.h`), **`GridView`** (`grid_view.h`), **`Input`** (`input.h`), **`Button`** (`button.h`, including opt-in transparent-background `Primary` foreground hover via `useForegroundHover()`), **`RangeSlider`** (`range_slider.h`), **`Ring`** (`ring.h`), **`MarkdownView`** (`markdown_view.h`), **`ColorPicker`** (`color_picker.h`), **`ContextMenu`** (`context_menu.h`), and **`CalendarView`** (`calendar_view.h`).
 
 ## Deferred callback ownership
 

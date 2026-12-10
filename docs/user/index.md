@@ -1,6 +1,6 @@
 # NytheraLib
 
-NytheraLib (`0.2.0`, SONAME `libnythera_lib.so.0`) is the shared C++23 infrastructure library powering **Nythera Shell** and **Nythera Files**. Applications link against it via the `nythera-lib` pkg-config module (and `nythera-checksum` for static checksum helpers).
+NytheraLib (`0.3.0`, SONAME `libnythera_lib.so.0`) is the shared C++23 infrastructure library powering **Nythera Shell** and **Nythera Files**. Applications link against it via the `nythera-lib` pkg-config module (and `nythera-checksum` for static checksum helpers).
 
 NytheraLib is application-agnostic: it provides rendering, Wayland surface wrappers, reusable UI controls, configuration and state persistence, semantic theming, logging, instance locking, and shared file-management utilities without depending on either Shell or Files.
 

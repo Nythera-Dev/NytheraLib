@@ -5,7 +5,7 @@ NytheraLib provides shared application lifecycle, logging, OS utilities, file-ma
 ## Lifecycle and logging
 
 - **`SingleInstanceLock`** (`src/app/single_instance_lock.cpp`) — display-scoped exclusive `flock` protecting against duplicate instances; restores `FD_CLOEXEC` on adoption so launched child processes do not inherit the lock descriptor across intentional restarts.
-- **Logging** (`src/core/`) — supports size-based rotation alongside daily rotation; production Shell and Files route logs to `~/.local/state/nythera/<app>/logs/`.
+- **Logging** (`src/core/`) — supports size-based rotation alongside daily rotation; production Shell and Files route logs to `~/.local/state/nythera/<app>/logs/`. `installCrashDiagnostics()` and `fatalSignalHandler()` emit async-signal-safe backtraces to `stderr` and the crash log file descriptor before forwarding fatal signals to `systemd-coredump`.
 - **Core utilities** (`src/core/`) — `inotify` watchers, async process execution, input helpers, and filesystem utilities.
 
 ## Shared file-management and metadata infrastructure
