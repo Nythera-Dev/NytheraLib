@@ -328,8 +328,14 @@ _nythera_lib_sources = files(
   'src/net/http_client.cpp',
   'src/net/uri.cpp',
   'src/net/url_open.cpp',
+  'src/net/discovery/avahi_discovery.cpp',
   'src/net/discovery/network_discovery_merger.cpp',
+  'src/net/discovery/network_discovery_service.cpp',
   'src/net/discovery/network_interfaces.cpp',
+  'src/net/discovery/nmap_discovery.cpp',
+  'src/net/discovery/ws_discovery.cpp',
+  'src/net/discovery/ws_discovery_metadata.cpp',
+  'src/net/discovery/ws_discovery_protocol.cpp',
   'src/render/animation/animation.cpp',
   'src/render/animation/animation_manager.cpp',
   'src/render/animation/motion_service.cpp',
@@ -831,10 +837,21 @@ install_headers(
 )
 
 install_headers(
+  'src/net/discovery/avahi_discovery.h',
   'src/net/discovery/network_discovery_merger.h',
+  'src/net/discovery/network_discovery_service.h',
   'src/net/discovery/network_interfaces.h',
+  'src/net/discovery/nmap_discovery.h',
   'src/net/discovery/types.h',
+  'src/net/discovery/ws_discovery.h',
+  'src/net/discovery/ws_discovery_metadata.h',
+  'src/net/discovery/ws_discovery_protocol.h',
   subdir: 'nythera-lib/net/discovery',
+)
+
+install_data('src/net/discovery/LICENSE.luciole',
+  rename: 'LICENSE.luciole-wsd',
+  install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
 )
 
 install_headers(
@@ -1166,6 +1183,7 @@ if build_tests
   _cpp_test_names = [
     'animation_manager',
     'application_paths',
+    'avahi_discovery',
     'awakening_toggle',
     'button_layout',
     'cairo_glyph_renderer',
@@ -1205,7 +1223,9 @@ if build_tests
     'log',
     'monitor_selector',
     'network_discovery_merger',
+    'network_discovery_service',
     'network_interfaces',
+    'nmap_discovery',
     'notification_filter',
     'process',
     'resource_paths',
@@ -1229,6 +1249,7 @@ if build_tests
     'wayland_seat_keyboard',
     'webp_decoder',
     'work_scheduler',
+    'ws_discovery_protocol',
   ]
 
   foreach test_name : _cpp_test_names
