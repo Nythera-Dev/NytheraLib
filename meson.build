@@ -328,6 +328,8 @@ _nythera_lib_sources = files(
   'src/net/http_client.cpp',
   'src/net/uri.cpp',
   'src/net/url_open.cpp',
+  'src/net/discovery/network_discovery_merger.cpp',
+  'src/net/discovery/network_interfaces.cpp',
   'src/render/animation/animation.cpp',
   'src/render/animation/animation_manager.cpp',
   'src/render/animation/motion_service.cpp',
@@ -829,6 +831,13 @@ install_headers(
 )
 
 install_headers(
+  'src/net/discovery/network_discovery_merger.h',
+  'src/net/discovery/network_interfaces.h',
+  'src/net/discovery/types.h',
+  subdir: 'nythera-lib/net/discovery',
+)
+
+install_headers(
   'src/notification/notification.h',
   'src/notification/notification_filter.h',
   'src/notification/notification_sink.h',
@@ -1195,6 +1204,8 @@ if build_tests
     'jxl_decoder',
     'log',
     'monitor_selector',
+    'network_discovery_merger',
+    'network_interfaces',
     'notification_filter',
     'process',
     'resource_paths',
