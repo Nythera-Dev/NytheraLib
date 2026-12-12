@@ -5,6 +5,7 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
+#include "ui/controls/action_reveal.h"
 #include "ui/controls/button.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/joined_action_row.h"
@@ -82,6 +83,95 @@ namespace {
 
   bool near(float actual, float expected) { return std::abs(actual - expected) < 0.001F; }
 
+  bool checkToolbarReveal(StubRenderer& renderer) {
+    constexpr float toolbarWidth = 400.0F;
+    constexpr float gap = 2.0F;
+    constexpr float refreshWidth = 32.0F;
+    constexpr float controlsWidth = 96.0F + 32.0F + 32.0F + 3.0F * gap;
+    AnimationManager animations;
+    Flex toolbar;
+    toolbar.setGap(gap);
+    auto* address = toolbar.addChild(std::make_unique<Flex>());
+    address->setFlexGrow(1.0F);
+    const auto fixedControl = [](float width) {
+      auto control = std::make_unique<Node>();
+      control->setSize(width, 32.0F);
+      return control;
+    };
+    auto* refresh = toolbar.addChild(fixedControl(refreshWidth));
+    auto fileControls = std::make_unique<Flex>();
+    fileControls->setGap(gap);
+    fileControls->setPadding(0.0F, 0.0F, 0.0F, gap);
+    fileControls->addChild(fixedControl(96.0F));
+    fileControls->addChild(fixedControl(32.0F));
+    fileControls->addChild(fixedControl(32.0F));
+    auto* group =
+        static_cast<ActionReveal*>(toolbar.addChild(std::make_unique<ActionReveal>(std::move(fileControls), true)));
+    toolbar.setChildGapExcluded(group, true);
+    toolbar.setAnimationManager(&animations);
+    const Node& viewport = *group->children().front();
+    const Node& controls = *viewport.children().front();
+    const auto arrange = [&] { toolbar.arrange(renderer, {0.0F, 0.0F, toolbarWidth, 32.0F}); };
+    const auto refreshRight = [&] { return refresh->x() + refresh->width(); };
+    const auto noScaleOrFade = [&] {
+      return near(viewport.opacity(), 1.0F) && near(viewport.scaleX(), 1.0F) && near(viewport.scaleY(), 1.0F);
+    };
+    const float expandedAddress = toolbarWidth - gap - refreshWidth;
+    const auto animate = [&](bool reveal) {
+      group->setRevealed(reveal);
+      bool consistent = true;
+      bool sawIntermediateFrame = false;
+      float previousAddressWidth = address->width();
+      float previousRefreshRight = refreshRight();
+      while (animations.hasActive()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(4));
+        animations.tick(0.0F);
+        arrange();
+        const float slotWidth = controlsWidth * group->progress();
+        consistent = consistent
+            && refresh->visible()
+            && near(refresh->width(), refreshWidth)
+            && near(address->width(), expandedAddress - slotWidth)
+            && std::abs(refreshRight() - (toolbarWidth - slotWidth)) <= 0.501F;
+        if (reveal)
+          consistent = consistent && address->width() <= previousAddressWidth && refreshRight() <= previousRefreshRight;
+        else
+          consistent = consistent && address->width() >= previousAddressWidth && refreshRight() >= previousRefreshRight;
+        previousAddressWidth = address->width();
+        previousRefreshRight = refreshRight();
+        if (group->progress() > 0.05F && group->progress() < 0.95F) {
+          sawIntermediateFrame = true;
+          consistent = consistent
+              && viewport.clipChildren()
+              && near(viewport.width(), slotWidth)
+              && near(controls.width(), controlsWidth)
+              && noScaleOrFade()
+              && !group->hitTestVisible()
+              && group->excludeSubtreeFromTabOrder();
+        }
+      }
+      return consistent && sawIntermediateFrame;
+    };
+
+    arrange();
+    const bool retracts = animate(false);
+    const bool collapsesFully =
+        !group->visible() && near(address->width(), expandedAddress) && near(refreshRight(), toolbarWidth);
+    const bool reveals = animate(true);
+    const bool restoresLayout = group->hitTestVisible()
+        && !viewport.clipChildren()
+        && near(address->width(), expandedAddress - controlsWidth)
+        && near(refreshRight(), toolbarWidth - controlsWidth);
+
+    if (retracts && collapsesFully && reveals && restoresLayout)
+      return true;
+    std::println(
+        stderr, "button_layout_test: toolbar slide failed (retract {}, collapsed {}, reveal {}, restored {})", retracts,
+        collapsesFully, reveals, restoresLayout
+    );
+    return false;
+  }
+
   bool checkForegroundHover() {
     Button button;
     button.setVariant(ButtonVariant::Ghost);
@@ -128,6 +218,9 @@ int main() {
     return 1;
 
   StubRenderer renderer;
+  if (!checkToolbarReveal(renderer))
+    return 1;
+
   Button button;
   button.setGlyph("home");
   button.setGlyphSize(21.0F);

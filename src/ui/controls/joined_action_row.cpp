@@ -1,6 +1,6 @@
 #include "ui/controls/joined_action_row.h"
 
-#include "render/animation/animation_manager.h"
+#include "ui/controls/action_reveal.h"
 #include "ui/controls/button.h"
 #include "ui/controls/separator.h"
 #include "ui/palette.h"
@@ -11,90 +11,6 @@
 #include <utility>
 
 namespace {
-  class ActionReveal final : public Node {
-  public:
-    ActionReveal(std::unique_ptr<Node> action, float gap, bool revealed) : m_gap(gap) {
-      m_viewport = addChild(std::make_unique<Node>());
-      m_action = m_viewport->addChild(std::move(action));
-      m_revealed = revealed;
-      setProgress(revealed ? 1.0F : 0.0F);
-    }
-
-    void setRevealed(bool revealed) {
-      if (m_revealed == revealed)
-        return;
-      m_revealed = revealed;
-      const float end = revealed ? 1.0F : 0.0F;
-      auto* manager = animationManager();
-      if (!manager) {
-        setProgress(end);
-        return;
-      }
-      manager->cancel(m_animation);
-      if (m_progress == end) {
-        m_animation = 0;
-        setProgress(end);
-        return;
-      }
-      setHitTestVisible(false);
-      setExcludeSubtreeFromTabOrder(true);
-      m_animation = manager->animate(
-          m_progress, end, Style::animNormal, Easing::EaseInOutCubic, [this](float progress) { setProgress(progress); },
-          {}, this
-      );
-      markLayoutDirty();
-    }
-
-    void setAnimationManager(AnimationManager* manager) override {
-      if (auto* previous = animationManager(); previous && previous != manager) {
-        previous->cancel(m_animation);
-        m_animation = 0;
-        setProgress(m_revealed ? 1.0F : 0.0F);
-      }
-      Node::setAnimationManager(manager);
-    }
-
-    [[nodiscard]] float progress() const { return m_progress; }
-    [[nodiscard]] float trailingGap() const { return std::min(width(), m_gap * m_progress); }
-
-  private:
-    void setProgress(float progress) {
-      m_progress = progress;
-      const bool fullyRevealed = progress >= 1.0F;
-      setVisible(progress > 0.0F);
-      setHitTestVisible(fullyRevealed);
-      setExcludeSubtreeFromTabOrder(!fullyRevealed);
-      m_viewport->setClipChildren(!fullyRevealed);
-      markLayoutDirty();
-    }
-
-    LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override {
-      LayoutConstraints natural = constraints;
-      natural.minWidth = 0.0F;
-      natural.hasMaxWidth = false;
-      const auto size = m_action->measure(renderer, natural);
-      return {(size.width + m_gap) * m_progress, size.height};
-    }
-
-    void doArrange(Renderer& renderer, const LayoutRect& rect) override {
-      setPosition(rect.x, rect.y);
-      setSize(rect.width, rect.height);
-      const auto size = m_action->measure(renderer, {});
-      const float gap = trailingGap();
-      const float visibleWidth = rect.width - gap;
-      const bool rtl = Style::rtl();
-      m_viewport->arrange(renderer, {rtl ? gap : 0.0F, 0.0F, visibleWidth, rect.height});
-      m_action->arrange(renderer, {rtl ? visibleWidth - size.width : 0.0F, 0.0F, size.width, rect.height});
-    }
-
-    Node* m_viewport = nullptr;
-    Node* m_action = nullptr;
-    float m_gap;
-    float m_progress = 0.0F;
-    bool m_revealed = false;
-    AnimationManager::Id m_animation = 0;
-  };
-
   void configureDecoration(Node& node) {
     node.setParticipatesInLayout(false);
     node.setHitTestVisible(false);
@@ -191,7 +107,7 @@ void JoinedActionRow::setLeadingActionRevealed(Node& action, bool revealed) {
       std::ranges::find_if(parent->children(), [&action](const auto& child) { return child.get() == &action; });
   const auto index = static_cast<std::size_t>(it - parent->children().begin());
   // Leading slots carry their following gap so it contracts with the action.
-  auto slot = std::make_unique<ActionReveal>(parent->removeChild(&action), parent->gap(), revealed);
+  auto slot = std::make_unique<ActionReveal>(parent->removeChild(&action), revealed, parent->gap());
   parent->setChildGapExcluded(parent->insertChildAt(index, std::move(slot)), true);
 }
 
