@@ -52,11 +52,9 @@ Keep Nythera lightweight, responsive, reliable and maintainable. Prefer proven a
 
 - Follow the shared [release process in the Nythera Knowledge Base](https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md). `dev` is the ordinary development branch. Pushing to `dev` does not automatically run heavyweight GitHub builds; Release Please still maintains version PRs there. AUR publication targets `testing`. Leave application `main` untouched.
 - A maintainer's explicit instruction to release one or more projects authorises the release. Normal development publication and manual acceptance are separate.
-- After authorisation and once the entry point is deployed, dispatch `orchestrate-release.yml` on NytheraLib's `dev` using `gh workflow run orchestrate-release.yml -R Nythera-Dev/NytheraLib --ref dev -f projects=files`. Supply the authorised project keys as a comma-separated subset of `lib` and `files`. Follow the resulting run through publication.
+- Use `just release files`, `just release lib` or `just release lib files` from either checkout for the authorised projects. The command dispatches and watches the NytheraLib release workflow. After success, it fast-forwards only the released local `dev` branches from `github/dev`. Report any local sync failure separately from publication. GitGud catches up on the next ordinary push.
 - Lib and Files are the active participants in shared validation and AUR publication. Shell retains its own development CI. Keep Shell out of Lib and Files validation, artifact lookup and release coordination until its first AUR release is separately approved.
 - The workflow validates and promotes only explicitly authorised projects. If a dependency or pending coordinated successor also needs a release, obtain explicit authorisation for it before proceeding. The workflow merges applicable Release Please PRs and validates the exact revisions before promoting to `testing`. Dependent consumer promotions wait for confirmed Lib publication.
-- Orchestrated `testing` pushes publish from the retained validation artefacts. Retry failed orchestration jobs to reuse the same artefacts. Ordinary `testing` pushes continue through the full shared validation path.
-- The release guide tracks deployment of the retained-publication workflow and verification through a separately authorised release.
 - Implementation validation must leave `testing` and AUR untouched. Report local checks, hosted CI and actual release verification separately.
 
 ### Baseline test isolation and data safety
