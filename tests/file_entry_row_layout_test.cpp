@@ -6,6 +6,7 @@
 #include "render/scene/glyph_node.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/text/glyph_registry.h"
+#include "ui/controls/box.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/glyph.h"
@@ -286,6 +287,24 @@ int main(int argc, char** argv) {
   menu.setHighlightedIndex(ContextMenuControl::NoHighlight);
   assert(menu.moveHighlight(-1) && menu.highlightedIndex() == 3);
 
+  {
+    InputDispatcher pointer;
+    pointer.setSceneRoot(&menu);
+    const auto rowCenter = [&](std::size_t index) { return (menu.rowTop(index) + menu.rowBottom(index)) * 0.5F; };
+    const auto checkPointerHighlight = [&](std::size_t index) {
+      assert(menu.highlightedIndex() == index);
+      const auto& children = menu.children().at(index)->children();
+      assert(dynamic_cast<const Box&>(*children.at(0)).style().fill == clearColor());
+      assert(dynamic_cast<const Label&>(*children.at(1)).color() == colorForRole(ColorRole::Primary));
+    };
+    pointer.pointerEnter(60, rowCenter(1), 1);
+    pointer.pointerMotion(60, rowCenter(2), 1);
+    checkPointerHighlight(1);
+    pointer.pointerMotion(60, rowCenter(3), 1);
+    pointer.pointerMotion(60, rowCenter(2), 1);
+    checkPointerHighlight(3);
+  }
+
   // An asynchronously configured submenu can flip direction while a
   // stationary pointer is pressing a different row in the same menu, and only
   // the open submenu row's chevron reverses until cleared.
@@ -370,6 +389,23 @@ int main(int argc, char** argv) {
   InputDispatcher input;
   input.setSceneRoot(&splitMenu);
   const float y = (splitMenu.rowTop(0) + splitMenu.rowBottom(0)) * 0.5F;
+  const auto& splitRow = splitMenu.children().front()->children();
+  const auto& background = dynamic_cast<const Box&>(*splitRow.at(0));
+  const auto& label = dynamic_cast<const Label&>(*splitRow.at(2));
+  assert(background.style().fill == colorForRole(ColorRole::Hover));
+  assert(label.color() == colorForRole(ColorRole::OnHover));
+  input.pointerEnter(60, y, 1);
+  assert(background.style().fill == clearColor());
+  assert(label.color() == colorForRole(ColorRole::Primary));
+  assert(glyphNode->color() == colorForRole(ColorRole::Primary));
+  input.pointerMotion(182, y, 1);
+  assert(background.style().fill == clearColor());
+  assert(label.color() == colorForRole(ColorRole::Primary));
+  splitMenu.setPointerHoverEnabled(false);
+  assert(background.style().fill == colorForRole(ColorRole::Hover));
+  assert(label.color() == colorForRole(ColorRole::OnHover));
+  splitMenu.setPointerHoverEnabled(true);
+
   const auto click = [&](float pressX, float releaseX) {
     (void)input.pointerButton(pressX, y, BTN_LEFT, true, 1, 1, false);
     (void)input.pointerButton(releaseX, y, BTN_LEFT, false, 2, 2, false);
