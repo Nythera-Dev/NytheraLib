@@ -13,6 +13,7 @@
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/input.h"
+#include "ui/controls/joined_action_row.h"
 #include "ui/controls/label.h"
 #include "ui/controls/scroll_view.h"
 #include "ui/controls/virtual_grid_view.h"
@@ -440,65 +441,73 @@ void FileDialogView::create() {
 
   root->addChild(std::move(gridContainer));
 
-  root->addChild(
-      ui::row(
-          {
-              .align = FlexAlign::Center,
-              .gap = Style::spaceSm * scale,
-          },
-          ui::input({
-              .out = &m_filenameInput,
-              .placeholder = i18n::tr("ui.dialogs.file.filename-placeholder"),
-              .fontSize = Style::fontSizeBody * scale,
-              .controlHeight = Style::controlHeight * scale,
-              .horizontalPadding = Style::spaceMd * scale,
-              .flexGrow = 1.0F,
-              .onChange = [this](const std::string&) { updateControls(); },
-              .onSubmit = [this](const std::string&) { submitDialog(); },
-          }),
-          ui::spacer(),
-          ui::button({
-              .out = &m_cancelButton,
-              .text = i18n::tr("common.actions.cancel"),
-              .variant = ButtonVariant::Secondary,
-              // Dialog footer action style.
-              .minWidth = 92.0F * scale,
-              .minHeight = Style::controlHeight * scale,
-              .paddingV = Style::spaceSm * scale,
-              .paddingH = Style::spaceMd * scale,
-              .radius = Style::scaledRadiusMd(scale),
-              .onClick =
-                  [this] {
-                    const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-                    DeferredCall::callLater([this, aliveGuard] {
-                      if (aliveGuard.expired()) {
-                        return;
-                      }
-                      cancelDialog();
-                    });
-                  },
-          }),
-          ui::button({
-              .out = &m_okButton,
-              .variant = ButtonVariant::Primary,
-              // Dialog footer action style.
-              .minWidth = 92.0F * scale,
-              .minHeight = Style::controlHeight * scale,
-              .paddingV = Style::spaceSm * scale,
-              .paddingH = Style::spaceMd * scale,
-              .radius = Style::scaledRadiusMd(scale),
-              .onClick = [this] {
-                const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-                DeferredCall::callLater([this, aliveGuard] {
-                  if (aliveGuard.expired()) {
-                    return;
-                  }
-                  submitDialog();
-                });
-              },
-          })
-      )
+  auto footer = ui::row(
+      {
+          .align = FlexAlign::Center,
+          .gap = Style::spaceSm * scale,
+      },
+      ui::input({
+          .out = &m_filenameInput,
+          .placeholder = i18n::tr("ui.dialogs.file.filename-placeholder"),
+          .fontSize = Style::fontSizeBody * scale,
+          .controlHeight = Style::controlHeight * scale,
+          .horizontalPadding = Style::spaceMd * scale,
+          .flexGrow = 1.0F,
+          .onChange = [this](const std::string&) { updateControls(); },
+          .onSubmit = [this](const std::string&) { submitDialog(); },
+      }),
+      ui::spacer()
   );
+  auto cancelButton = ui::button({
+      .out = &m_cancelButton,
+      .text = i18n::tr("common.actions.cancel"),
+      .variant = ButtonVariant::Secondary,
+      // Dialog footer action style.
+      .minWidth = 92.0F * scale,
+      .minHeight = Style::controlHeight * scale,
+      .paddingV = Style::spaceSm * scale,
+      .paddingH = Style::spaceMd * scale,
+      .radius = Style::scaledRadiusMd(scale),
+      .onClick = [this] {
+        const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+        DeferredCall::callLater([this, aliveGuard] {
+          if (aliveGuard.expired()) {
+            return;
+          }
+          cancelDialog();
+        });
+      },
+  });
+  auto okButton = ui::button({
+      .out = &m_okButton,
+      .variant = ButtonVariant::Primary,
+      // Dialog footer action style.
+      .minWidth = 92.0F * scale,
+      .minHeight = Style::controlHeight * scale,
+      .paddingV = Style::spaceSm * scale,
+      .paddingH = Style::spaceMd * scale,
+      .radius = Style::scaledRadiusMd(scale),
+      .onClick = [this] {
+        const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+        DeferredCall::callLater([this, aliveGuard] {
+          if (aliveGuard.expired()) {
+            return;
+          }
+          submitDialog();
+        });
+      },
+  });
+  if (Style::embeddedControls()) {
+    auto actions = std::make_unique<JoinedActionRow>();
+    m_okButton->setText(i18n::tr("ui.dialogs.file.actions.open"));
+    actions->addAction(std::move(cancelButton));
+    actions->addAction(std::move(okButton), JoinedActionRow::Action::Primary);
+    footer->addChild(std::move(actions));
+  } else {
+    footer->addChild(std::move(cancelButton));
+    footer->addChild(std::move(okButton));
+  }
+  root->addChild(std::move(footer));
   setRoot(std::move(root));
 
   if (m_animations != nullptr && this->root() != nullptr) {

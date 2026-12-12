@@ -33,9 +33,58 @@ namespace {
     );
   }
 
+  bool usesEmbeddedPalette(ButtonVariant variant) {
+    return variant == ButtonVariant::Embedded
+        || (Style::embeddedControls() && (variant == ButtonVariant::Default || variant == ButtonVariant::Outline));
+  }
+
+  bool usesPrimaryCapsule(ButtonVariant variant) {
+    return variant == ButtonVariant::PrimaryCapsule
+        || variant == ButtonVariant::SingleActionCapsule
+        || (Style::embeddedControls() && variant == ButtonVariant::Primary);
+  }
+
   Button::ButtonPalette paletteForVariant(ButtonVariant variant) {
     constexpr float kDisabledAlpha = 0.55F;
+    if (usesEmbeddedPalette(variant))
+      variant = ButtonVariant::Embedded;
+    else if (usesPrimaryCapsule(variant))
+      variant = ButtonVariant::PrimaryCapsule;
     switch (variant) {
+    case ButtonVariant::Embedded: {
+      const auto normal = makeState(clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface));
+      const auto hover = makeState(clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::Primary));
+      return {
+          .normal = normal,
+          .hover = hover,
+          .pressed = hover,
+          .disabled = makeState(
+              clearColorSpec(), clearColorSpec(),
+              colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha)
+          ),
+          .selected = selectedState(),
+      };
+    }
+    case ButtonVariant::DestructiveCapsule:
+    case ButtonVariant::SingleActionCapsule:
+    case ButtonVariant::PrimaryCapsule: {
+      const bool destructive = variant == ButtonVariant::DestructiveCapsule;
+      const auto fill = destructive ? ColorRole::Error : ColorRole::Primary;
+      const auto ink = destructive ? ColorRole::OnError : ColorRole::OnPrimary;
+      const auto normal = makeState(colorSpecFromRole(fill), clearColorSpec(), colorSpecFromRole(ink));
+      const auto hover = makeState(normal.bg, colorSpecFromRole(ink), normal.label);
+      return {
+          .borderWidth = Style::borderWidth,
+          .normal = normal,
+          .hover = hover,
+          .pressed = hover,
+          .disabled = makeState(
+              colorSpecFromRole(fill, Style::disabledForegroundAlpha), clearColorSpec(),
+              colorSpecFromRole(ink, Style::disabledForegroundAlpha)
+          ),
+          .selected = normal,
+      };
+    }
     case ButtonVariant::Default:
       return Button::ButtonPalette{
           .borderWidth = Style::borderWidth,
@@ -416,6 +465,62 @@ void Button::useForegroundHover() {
   applyVisualState();
 }
 
+void Button::useEmbeddedAction(std::string_view icon) {
+  setVariant(ButtonVariant::Embedded);
+  if (!icon.empty()) {
+    setGlyph(icon);
+    setGlyphSize(Style::actionGlyphSize);
+    constexpr float inset = Style::spaceMd - (Style::actionGlyphSize + Style::spaceXs) / 2.0F;
+    setPadding(Style::spaceSm, inset);
+  }
+}
+
+void Button::useJoinedAction(std::string_view icon) {
+  useEmbeddedAction(icon);
+  useJoinedActionGeometry();
+}
+
+void Button::useJoinedActionGeometry() {
+  constexpr float inset = Style::spaceMd - (Style::actionGlyphSize + Style::spaceXs) / 2.0F;
+  if (m_glyph && m_label)
+    setGlyphSize(Style::actionGlyphSize);
+  setControlHeight(Style::joinedActionHeight);
+  setMinWidth(0.0F);
+  setMaxWidth(0.0F);
+  setContentAlign(ButtonContentAlign::Center);
+  setPadding(Style::spaceXs, m_variant == ButtonVariant::Destructive ? Style::spaceSm : inset);
+}
+
+void Button::usePrimaryEndCap(std::string_view icon) {
+  setVariant(ButtonVariant::PrimaryCapsule);
+  if (!icon.empty()) {
+    setGlyph(icon);
+  }
+  usePrimaryEndCapGeometry();
+}
+
+void Button::usePrimaryEndCapGeometry() {
+  if (m_glyph && m_label)
+    setGlyphSize(Style::actionGlyphSize);
+  setControlHeight(Style::controlHeightSm);
+  setMinWidth(0.0F);
+  setMaxWidth(0.0F);
+  setContentAlign(ButtonContentAlign::Center);
+  setPadding(Style::spaceXs, Style::spaceSm);
+}
+
+void Button::useDialogCloseAction() {
+  constexpr float targetSize = Style::controlHeight + 2.0F * Style::borderWidth;
+  useEmbeddedAction();
+  setGlyph("x");
+  setGlyphSize(22.0F);
+  setControlHeight(targetSize);
+  setMinWidth(targetSize);
+  setMaxWidth(targetSize);
+  setPadding(Style::spaceSm);
+  setContentAlign(ButtonContentAlign::Center);
+}
+
 void Button::setHoveredVisual(bool hovered) {
   if (m_hoveredVisual == hovered) {
     return;
@@ -638,7 +743,15 @@ void Button::applyColors(const Color& bg, const Color& border, const Color& labe
     m_label->setColor(label);
   }
   if (m_glyph != nullptr) {
-    m_glyph->setColor(label);
+    if (!m_customPalette
+        && usesEmbeddedPalette(m_variant)
+        && m_label
+        && m_label->visible()
+        && (!m_selected || !m_enabled)) {
+      m_glyph->setColor(colorSpecFromRole(ColorRole::Primary, m_enabled ? 1.0F : Style::disabledForegroundAlpha));
+    } else {
+      m_glyph->setColor(label);
+    }
   }
   for (const auto& child : children()) {
     if (child.get() == m_label || child.get() == m_glyph || child.get() == m_badge) {
@@ -692,6 +805,18 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
     targetBg = resolveColorSpec(m_palette.disabled.bg);
     targetBorder = resolveColorSpec(m_palette.disabled.border);
     targetLabel = resolveColorSpec(m_palette.disabled.label);
+  } else if (
+      Style::embeddedControls()
+      && m_variant == ButtonVariant::Ghost
+      && m_foregroundHover
+      && !m_customPalette
+      && !isSelected
+      && !keyboardNavFocus
+      && (isHovered || showFocusHighlight || isPressed)
+  ) {
+    targetBg = clearColor();
+    targetBorder = clearColor();
+    targetLabel = colorForRole(ColorRole::Primary);
   } else if (isPressed) {
     targetBg = resolveColorSpec(m_palette.pressed.bg);
     targetBorder = resolveColorSpec(m_palette.pressed.border);
@@ -889,6 +1014,9 @@ void Button::doLayout(Renderer& renderer) {
       }
     }
   }
+
+  if (usesPrimaryCapsule(m_variant) || m_variant == ButtonVariant::DestructiveCapsule)
+    setRadius(std::min(width(), height()) / 2.0F);
 
   if (m_inputArea != nullptr) {
     m_inputArea->setPosition(0.0F, 0.0F);

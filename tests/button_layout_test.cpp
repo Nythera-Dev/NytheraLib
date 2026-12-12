@@ -1,3 +1,5 @@
+#include "render/animation/animation_manager.h"
+#include "render/animation/motion_service.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
@@ -5,16 +7,19 @@
 #include "render/scene/rect_node.h"
 #include "ui/controls/button.h"
 #include "ui/controls/glyph.h"
+#include "ui/controls/joined_action_row.h"
 #include "ui/controls/label.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <linux/input-event-codes.h>
 #include <print>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -297,6 +302,160 @@ int main() {
         stderr, "button_layout_test: expected 1/1/1 clicks, got {}/{}/{}", leftClicks, middleClicks, rightClicks
     );
     return 1;
+  }
+
+  Button legacy;
+  if (!legacy.hasBackgroundFill())
+    return 1;
+  Style::setEmbeddedControls(true);
+  Button ordinary;
+  ordinary.setText("Ordinary");
+  ordinary.setHoveredVisual(true);
+  if (ordinary.hasBackgroundFill() || ordinary.label()->color() != colorForRole(ColorRole::Primary))
+    return 1;
+  ordinary.setEnabled(false);
+  if (ordinary.hasBackgroundFill()
+      || ordinary.label()->color() != colorForRole(ColorRole::OnSurface, Style::disabledForegroundAlpha))
+    return 1;
+  Button primary;
+  primary.setText("Accept");
+  primary.setVariant(ButtonVariant::Primary);
+  primary.layout(renderer);
+  const auto* primaryFill = dynamic_cast<const RectNode*>(primary.children().front().get());
+  if (!primaryFill
+      || primaryFill->style().fill != colorForRole(ColorRole::Primary)
+      || primaryFill->style().radius != Radii{primary.height() / 2.0F})
+    return 1;
+
+  AnimationManager animations;
+  JoinedActionRow actions;
+  auto secondary = std::make_unique<Button>();
+  secondary->setText("Open With…");
+  secondary->setPadding(9.0F, 27.0F);
+  secondary->setMinWidth(220.0F);
+  auto* secondaryAction = actions.addAction(std::move(secondary));
+  auto accept = std::make_unique<Button>();
+  accept->setText("Open");
+  auto* primaryAction = actions.addAction(std::move(accept), JoinedActionRow::Action::Primary);
+  actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm});
+  const auto& backing = *actions.children().front();
+  const auto& pair = *primaryAction->parent();
+  constexpr float actionInset = Style::spaceMd - (Style::actionGlyphSize + Style::spaceXs) / 2.0F;
+  if (!near(secondaryAction->width(), secondaryAction->label()->width() + 2.0F * actionInset)
+      || !near(primaryAction->x() - secondaryAction->x() - secondaryAction->width(), Style::spaceSm)
+      || !near(backing.x() + backing.width(), pair.x() + primaryAction->x() + primaryAction->width()))
+    return 1;
+  primaryAction->setVisible(false);
+  actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm});
+  if (secondaryAction->variant() != ButtonVariant::SingleActionCapsule
+      || !secondaryAction->hasBackgroundFill()
+      || !near(backing.width(), secondaryAction->width())
+      || !near(backing.height(), Style::controlHeightSm)
+      || !near(pair.y() + secondaryAction->y(), 0.0F))
+    return 1;
+  primaryAction->setVisible(true);
+  actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm});
+  if (secondaryAction->variant() != ButtonVariant::Embedded
+      || secondaryAction->hasBackgroundFill()
+      || !near(secondaryAction->width(), secondaryAction->label()->width() + 2.0F * actionInset))
+    return 1;
+
+  const auto arrangeActions = [&] { actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm}); };
+  const float expandedWidth = backing.width();
+  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, false);
+  arrangeActions();
+  const auto& slot = *secondaryAction->parent()->parent();
+  const float collapsedWidth = backing.width();
+  const float primaryRight = backing.x() + backing.width();
+  if (slot.visible() || !slot.excludeSubtreeFromTabOrder() || !near(collapsedWidth, primaryAction->width())) {
+    std::println(
+        stderr, "Hidden action leaves a footprint: capsule {}, primary {}", collapsedWidth, primaryAction->width()
+    );
+    return 1;
+  }
+
+  actions.setAnimationManager(&animations);
+  auto& motion = MotionService::instance();
+  motion.setSpeed(0.25F);
+  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, true);
+  std::this_thread::sleep_for(std::chrono::milliseconds(Style::animNormal));
+  animations.tick(0.0F);
+  arrangeActions();
+  const float partialWidth = backing.width();
+  if (!slot.visible()
+      || slot.hitTestVisible()
+      || !slot.excludeSubtreeFromTabOrder()
+      || partialWidth <= collapsedWidth
+      || partialWidth >= expandedWidth
+      || std::abs(primaryRight - backing.x() - partialWidth) > 0.5F
+      || secondaryAction->variant() != ButtonVariant::Embedded
+      || secondaryAction->hasBackgroundFill()
+      || primaryAction->variant() != ButtonVariant::PrimaryCapsule) {
+    std::println(
+        stderr, "Incorrect partial reveal: capsule {}, expected between {} and {}, right edge {} vs {}", partialWidth,
+        collapsedWidth, expandedWidth, backing.x() + partialWidth, primaryRight
+    );
+    return 1;
+  }
+
+  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, false);
+  arrangeActions();
+  if (!near(backing.width(), partialWidth)) {
+    std::println(stderr, "Reversing the animation jumped from {} to {}", partialWidth, backing.width());
+    return 1;
+  }
+  motion.setEnabled(false);
+  arrangeActions();
+  if (slot.visible() || !near(backing.width(), collapsedWidth)) {
+    std::println(stderr, "Reduced motion didn't finish retraction: {} vs {}", backing.width(), collapsedWidth);
+    return 1;
+  }
+  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, true);
+  arrangeActions();
+  if (!slot.visible()
+      || !slot.hitTestVisible()
+      || slot.excludeSubtreeFromTabOrder()
+      || !near(backing.width(), expandedWidth)) {
+    std::println(
+        stderr, "Reduced motion didn't reveal the action at its original size: {} vs {}", backing.width(), expandedWidth
+    );
+    return 1;
+  }
+  actions.setAnimationManager(nullptr);
+  motion.setSpeed(1.0F);
+  motion.setEnabled(true);
+
+  for (const auto role : {JoinedActionRow::Action::Primary, JoinedActionRow::Action::DestructiveEndCap}) {
+    JoinedActionRow closeActions;
+    const auto append = [&](std::string_view text, JoinedActionRow::Action action) {
+      auto button = std::make_unique<Button>();
+      button->setText(text);
+      return closeActions.addAction(std::move(button), action);
+    };
+    const auto* cancel = append("Cancel", JoinedActionRow::Action::Secondary);
+    const auto* closeTab = append("Close current tab", JoinedActionRow::Action::Secondary);
+    const auto* closeWindow = append("Close entire window", role);
+    closeActions.arrange(renderer, {0.0F, 0.0F, 640.0F, Style::controlHeightSm});
+    const auto& surface = *closeActions.children().front();
+    const auto& finalPair = *closeWindow->parent();
+    const auto* fill = dynamic_cast<RectNode*>(closeWindow->children().front().get());
+    const auto fillRole = role == JoinedActionRow::Action::Primary ? ColorRole::Primary : ColorRole::Error;
+    if (closeTab->parent() != &finalPair
+        || !fill
+        || fill->style().fill != colorForRole(fillRole)
+        || fill->style().radius != Radii{Style::controlHeightSm / 2.0F}
+        || !near(cancel->x() - surface.x(), Style::spaceMd)
+        || !near(finalPair.x() - cancel->x() - cancel->width(), Style::spaceMd)
+        || !near(closeWindow->x() - closeTab->x() - closeTab->width(), Style::spaceSm)
+        || !near(finalPair.x() + closeWindow->x() + closeWindow->width(), surface.x() + surface.width())
+        || std::ranges::count_if(
+               closeActions.children(), [&surface](const auto& child) {
+                 return child.get() != &surface && child->visible() && !child->participatesInLayout();
+               }
+           ) != 1) {
+      std::println(stderr, "Three-action footer doesn't match the joined capsule geometry");
+      return 1;
+    }
   }
   return 0;
 }

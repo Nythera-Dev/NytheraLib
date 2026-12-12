@@ -13,6 +13,7 @@
 #include "ui/controls/box.h"
 #include "ui/controls/button.h"
 #include "ui/controls/checkbox.h"
+#include "ui/controls/joined_action_row.h"
 #include "ui/popup_chrome.h"
 #include "ui/style.h"
 #include "wayland/toplevel_surface.h"
@@ -605,49 +606,58 @@ void SearchPickerPopup::populateContent(Node* contentParent, std::uint32_t /*wid
   if (m_showCancelButton) {
     auto footer = ui::row({.align = FlexAlign::Center});
     footer->addChild(ui::spacer());
+    std::unique_ptr<Button> openButton;
     if (m_explicitConfirmation) {
-      footer->addChild(
-          ui::button(
-              {.out = &m_openButton,
-               .text = "Open",
-               .enabled = !m_selectedValue.empty(),
-               .variant = ButtonVariant::Primary,
-               .minWidth = 88.0F * m_scale,
-               .minHeight = Style::controlHeight * m_scale,
-               .radius = Style::scaledRadiusMd(m_scale),
-               .onClick = [this] {
-                 if (m_selectedValue.empty())
-                   return;
-                 m_restoreParentOnClose = false;
-                 if (m_onSelectWithOption)
-                   m_onSelectWithOption(m_selectedValue, m_optionToggleChecked);
-                 else if (m_onSelect)
-                   m_onSelect(m_selectedValue);
-                 const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-                 DeferredCall::callLater([this, aliveGuard] {
-                   if (!aliveGuard.expired())
-                     close();
-                 });
-               }}
-          )
+      openButton = ui::button(
+          {.out = &m_openButton,
+           .text = "Open",
+           .enabled = !m_selectedValue.empty(),
+           .variant = ButtonVariant::Primary,
+           .minWidth = 88.0F * m_scale,
+           .minHeight = Style::controlHeight * m_scale,
+           .radius = Style::scaledRadiusMd(m_scale),
+           .onClick = [this] {
+             if (m_selectedValue.empty())
+               return;
+             m_restoreParentOnClose = false;
+             if (m_onSelectWithOption)
+               m_onSelectWithOption(m_selectedValue, m_optionToggleChecked);
+             else if (m_onSelect)
+               m_onSelect(m_selectedValue);
+             const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+             DeferredCall::callLater([this, aliveGuard] {
+               if (!aliveGuard.expired())
+                 close();
+             });
+           }}
       );
     }
-    footer->addChild(
-        ui::button(
-            {.text = "Cancel",
-             .variant = ButtonVariant::Outline,
-             .minWidth = 88.0F * m_scale,
-             .minHeight = Style::controlHeight * m_scale,
-             .radius = Style::scaledRadiusMd(m_scale),
-             .onClick = [this] {
-               const std::weak_ptr<void> aliveGuard = m_aliveGuard;
-               DeferredCall::callLater([this, aliveGuard] {
-                 if (!aliveGuard.expired())
-                   close();
-               });
-             }}
-        )
+    auto cancelButton = ui::button(
+        {.text = "Cancel",
+         .variant = ButtonVariant::Outline,
+         .minWidth = 88.0F * m_scale,
+         .minHeight = Style::controlHeight * m_scale,
+         .radius = Style::scaledRadiusMd(m_scale),
+         .onClick = [this] {
+           const std::weak_ptr<void> aliveGuard = m_aliveGuard;
+           DeferredCall::callLater([this, aliveGuard] {
+             if (!aliveGuard.expired())
+               close();
+           });
+         }}
     );
+    if (Style::embeddedControls()) {
+      // The app chooser already places Open first. Keep the existing visual and tab order.
+      auto actions = std::make_unique<JoinedActionRow>();
+      if (openButton)
+        actions->addAction(std::move(openButton), JoinedActionRow::Action::Primary);
+      actions->addAction(std::move(cancelButton));
+      footer->addChild(std::move(actions));
+    } else {
+      if (openButton)
+        footer->addChild(std::move(openButton));
+      footer->addChild(std::move(cancelButton));
+    }
     content->addChild(std::move(footer));
   }
   contentParent->addChild(std::move(content));

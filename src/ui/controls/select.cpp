@@ -35,6 +35,10 @@ namespace {
 
 Select::Select() {
   setMinWidth(80.0F);
+  if (Style::embeddedControls()) {
+    m_horizontalPadding = Style::spaceXs;
+    m_glyphSize = Style::dropdownChevronSize;
+  }
   m_placeholder = i18n::tr("ui.controls.select.placeholder");
 
   auto triggerBackground = std::make_unique<RectNode>();
@@ -62,10 +66,14 @@ Select::Select() {
   triggerArea->setFocusable(true);
   triggerArea->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
   triggerArea->setOnEnter([this](const InputArea::PointerData& /*data*/) {
+    if (Style::embeddedControls() && m_enabled)
+      animateCaret(true);
     applyVisualState();
     markPaintDirty();
   });
   triggerArea->setOnLeave([this] {
+    if (Style::embeddedControls())
+      animateCaret(false);
     applyVisualState();
     markPaintDirty();
   });
@@ -171,6 +179,8 @@ void Select::setEnabled(bool enabled) {
   if (!m_enabled && m_open) {
     closeMenu();
   }
+  if (Style::embeddedControls())
+    animateCaret(m_enabled && m_triggerArea->hovered());
   applyVisualState();
   markPaintDirty();
 }
@@ -278,6 +288,13 @@ void Select::doLayout(Renderer& renderer) {
   m_triggerBackground->setPosition(0.0F, 0.0F);
   m_triggerBackground->setFrameSize(dropdownWidth, m_controlHeight);
 
+  const float triggerLabelLeft = m_horizontalPadding + leadingInset;
+  const float triggerLabelMax =
+      std::max(0.0F, dropdownWidth - (triggerLabelLeft + m_horizontalPadding + m_glyphSize + Style::spaceXs));
+  m_triggerLabel->setMaxWidth(triggerLabelMax);
+  m_triggerLabel->measure(renderer);
+  const float textOffset = Style::embeddedControls() ? std::max(0.0F, triggerLabelMax - m_triggerLabel->width()) : 0.0F;
+
   if (m_triggerIndicator != nullptr) {
     const bool showTriggerIndicator = hasIndicators && m_selectedIndex < m_indicatorColors.size();
     m_triggerIndicator->setVisible(showTriggerIndicator);
@@ -286,25 +303,22 @@ void Select::doLayout(Renderer& renderer) {
       m_triggerIndicator->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), indicatorBorder);
       m_triggerIndicator->setFrameSize(indicatorSize, indicatorSize);
       m_triggerIndicator->setRadius(indicatorSize * 0.5F);
-      const float indicatorX = Style::rtl() ? dropdownWidth - m_horizontalPadding - indicatorSize : m_horizontalPadding;
+      const float start = m_horizontalPadding + textOffset;
+      const float indicatorX = Style::rtl() ? dropdownWidth - start - indicatorSize : start;
       m_triggerIndicator->setPosition(indicatorX, std::round((m_controlHeight - indicatorSize) * 0.5F));
     }
   }
 
   if (m_triggerPreview != nullptr && hasSelectedPreview) {
-    const float previewX = Style::rtl() ? dropdownWidth - m_horizontalPadding - previewWidth : m_horizontalPadding;
+    const float start = m_horizontalPadding + textOffset;
+    const float previewX = Style::rtl() ? dropdownWidth - start - previewWidth : start;
     m_triggerPreview->setPosition(previewX, std::round((m_controlHeight - previewHeight) * 0.5F));
   }
 
-  const float triggerLabelLeft = m_horizontalPadding + leadingInset;
-  const float triggerLabelMax =
-      std::max(0.0F, dropdownWidth - (triggerLabelLeft + m_horizontalPadding + m_glyphSize + Style::spaceXs));
-  m_triggerLabel->setMaxWidth(triggerLabelMax);
-  m_triggerLabel->measure(renderer);
   float triggerLabelY = std::round((m_controlHeight - m_triggerLabel->height()) * 0.5F);
   float triggerGlyphY = std::round((m_controlHeight - m_triggerGlyph->height()) * 0.5F);
-  const float triggerLabelX =
-      Style::rtl() ? dropdownWidth - triggerLabelLeft - m_triggerLabel->width() : triggerLabelLeft;
+  const float labelStart = triggerLabelLeft + textOffset;
+  const float triggerLabelX = Style::rtl() ? dropdownWidth - labelStart - m_triggerLabel->width() : labelStart;
   m_triggerLabel->setPosition(triggerLabelX, triggerLabelY);
   const float triggerGlyphX =
       Style::rtl() ? m_horizontalPadding : dropdownWidth - m_horizontalPadding - m_triggerGlyph->width();
@@ -349,6 +363,21 @@ void Select::applyVisualState() {
   ColorSpec triggerText = selectedText().empty() ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
                                                  : colorSpecFromRole(ColorRole::OnSurface);
 
+  if (Style::embeddedControls()) {
+    const auto disabled = colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha);
+    const auto primary = colorSpecFromRole(ColorRole::Primary);
+    if (!m_enabled)
+      triggerText = disabled;
+    else if (triggerHovered || triggerFocused || triggerPressed)
+      triggerText = primary;
+    m_triggerLabel->setColor(triggerText);
+    m_triggerGlyph->setColor(m_enabled ? primary : disabled);
+    const float restingY = std::round((m_controlHeight - m_triggerGlyph->height()) * 0.5F);
+    m_triggerGlyph->setPosition(m_triggerGlyph->x(), restingY + 2.5F * m_caretProgress);
+    m_triggerBackground->setStyle({.fillMode = FillMode::None});
+    return;
+  }
+
   if (!m_enabled) {
     triggerBg = resolved(ColorRole::SurfaceContainer, m_surfaceOpacity * 0.75F);
     triggerBorder = resolved(ColorRole::OutlineVariant, Style::disabledOutlineAlpha);
@@ -390,7 +419,8 @@ void Select::animateCaret(bool open) {
       animationManager()->cancel(m_caretAnimId);
     }
     m_caretAnimId = animationManager()->animate(
-        m_caretProgress, to, Style::animNormal, Easing::EaseOutCubic,
+        m_caretProgress, to, Style::embeddedControls() ? 150.0F : static_cast<float>(Style::animNormal),
+        Easing::EaseOutCubic,
         [this](float t) {
           m_caretProgress = t;
           applyVisualState();
@@ -408,7 +438,10 @@ void Select::syncTriggerText() {
   if (m_triggerLabel == nullptr) {
     return;
   }
-  m_triggerLabel->setText(selectedText().empty() ? m_placeholder : std::string(selectedText()));
+  const bool textChanged =
+      m_triggerLabel->setText(selectedText().empty() ? m_placeholder : std::string(selectedText()));
+  if (Style::embeddedControls() && (textChanged || m_triggerLabel->fontSize() != m_fontSize))
+    m_triggerLabel->setMaxWidth(0.0F);
   m_triggerLabel->setFontSize(m_fontSize);
 }
 
@@ -432,7 +465,8 @@ void Select::closeMenu() {
   if (ctx != nullptr && ctx->isSelectDropdownOpen()) {
     ctx->closeSelectDropdown();
   }
-  animateCaret(false);
+  if (!Style::embeddedControls())
+    animateCaret(false);
 }
 
 void Select::openPopupDropdown(std::optional<std::uint32_t> inputSerial) {
@@ -475,17 +509,20 @@ void Select::openPopupDropdown(std::optional<std::uint32_t> inputSerial) {
       .onSelect =
           [this](std::size_t index) {
             m_open = false;
-            animateCaret(false);
+            if (!Style::embeddedControls())
+              animateCaret(false);
             setSelectedIndex(index);
           },
       .onDismiss =
           [this] {
             m_open = false;
-            animateCaret(false);
+            if (!Style::embeddedControls())
+              animateCaret(false);
           },
   };
 
   m_open = true;
-  animateCaret(true);
+  if (!Style::embeddedControls())
+    animateCaret(true);
   ctx->openSelectDropdown(request, std::move(callbacks));
 }

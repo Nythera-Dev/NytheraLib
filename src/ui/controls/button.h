@@ -29,6 +29,10 @@ enum class ButtonVariant : std::uint8_t {
   Ghost,
   Tab,
   TabActive,
+  Embedded,
+  PrimaryCapsule,
+  SingleActionCapsule,
+  DestructiveCapsule,
 };
 
 class Button : public Flex {
@@ -80,6 +84,10 @@ public:
   void setHoverSuppressed(bool suppressed);
   // Use a transparent background and Primary foreground for pointer hover.
   void useForegroundHover();
+  void useEmbeddedAction(std::string_view icon = {});
+  void useJoinedAction(std::string_view icon = {});
+  void usePrimaryEndCap(std::string_view icon = {});
+  void useDialogCloseAction();
   // Navigation rows have a separate active selection; pointer focus must not
   // leave a second row looking hovered after the pointer has moved away.
   void setFocusHighlightEnabled(bool enabled) {
@@ -110,6 +118,9 @@ public:
   [[nodiscard]] static ButtonPalette defaultPalette(ButtonVariant variant);
 
 private:
+  friend class JoinedActionRow;
+  void useJoinedActionGeometry();
+  void usePrimaryEndCapGeometry();
   void refreshInputAreaEnabled();
   void updateAcceptedButtons();
   void ensureLabel();

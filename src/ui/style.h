@@ -33,6 +33,8 @@ namespace Style {
   // Default inner inset for bar widget capsules (logical px, before bar content scale).
   inline constexpr float barCapsulePadding = 6.0F;
   inline constexpr float baseGlyphSize = 16.0F;
+  inline constexpr float actionGlyphSize = 14.0F;
+  inline constexpr float dropdownChevronSize = 20.0F;
 
   inline constexpr float fontSizeMini = 11.0F;
   inline constexpr float fontSizeCaption = 13.0F;
@@ -43,6 +45,7 @@ namespace Style {
   inline constexpr float controlHeightSm = 32.0F;
   inline constexpr float controlHeight = 38.0F;
   inline constexpr float controlHeightLg = 44.0F;
+  inline constexpr float joinedActionHeight = controlHeightSm - spaceXs;
   inline constexpr float scrollWheelStep = 56.0F;
   // Pointer distance in logical px before an armed drag becomes active.
   inline constexpr float dragStartThreshold = 6.0F;
@@ -103,6 +106,9 @@ namespace Style {
   [[nodiscard]] Signal<>& cornerRadiusChanged();
 
   [[nodiscard]] bool buttonBordersEnabled() noexcept;
+  // Select the action defaults once, before the application creates controls.
+  void setEmbeddedControls(bool enabled) noexcept;
+  [[nodiscard]] bool embeddedControls() noexcept;
   void setButtonBordersEnabled(bool enabled);
   Signal<>& buttonBordersChanged();
 
