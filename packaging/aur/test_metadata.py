@@ -287,13 +287,15 @@ class VersionTransitionTests(unittest.TestCase):
         metadata.validate_version_transition("lib", "0.2.2", 2, "c" * 40, new_aur)
 
     def test_generate_blocks_downgrade_before_writing_files(self):
-        repos_root = Path(__file__).resolve().parents[3]
-        lib_dir = repos_root / "nythera-lib"
-        if not (lib_dir / "packaging" / "aur" / "PKGBUILD").is_file():
-            self.skipTest("nythera-lib repo not present")
         with TemporaryDirectory() as tmp:
-            out_dir = Path(tmp)
-            with self.assertRaisesRegex(ValueError, "cannot switch from legacy AUR version"):
+            lib_dir = Path(tmp) / "source"
+            lib_dir.mkdir()
+            (lib_dir / "VERSION").write_text(self.LIB_AUR["base_version"], encoding="utf-8")
+            out_dir = Path(tmp) / "output"
+            with (
+                patch.object(metadata, "git_head_revision", return_value=self.LIB_AUR["revision"]),
+                self.assertRaisesRegex(ValueError, "cannot switch from legacy AUR version"),
+            ):
                 metadata.generate("lib", lib_dir, out_dir, aur_state=self.LIB_AUR)
             self.assertFalse((out_dir / "PKGBUILD").exists())
             self.assertFalse((out_dir / ".SRCINFO").exists())
