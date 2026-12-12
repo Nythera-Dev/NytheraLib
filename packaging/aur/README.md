@@ -26,11 +26,27 @@ The `dev → testing` release path generates and validates `PKGBUILD` and `.SRCI
 
 ## Maintainer setup
 
-Deploy the lightweight workflows and `packaging/aur/metadata.py` on `dev` in NytheraLib and Nythera Files. After explicit release authorisation, use the [shared release workflow][release-process]. Include Lib in the authorisation when a consumer needs a newer Lib or coordinated release. The orchestrator confirms Lib publication before promoting the consumer. Application `main` branches stay untouched.
+Deploy the lightweight workflows and `packaging/aur/metadata.py` on `dev` in NytheraLib and Nythera Files. Application `main` branches stay untouched.
 
 Enable release PR creation in each repository. If the repository's default Actions token suppresses CI on created PRs, set `RELEASE_PLEASE_TOKEN` to an authorised fine-grained token with Contents and Pull requests write access. Each repository that publishes to AUR needs `AUR_SSH_PRIVATE_KEY` configured.
 
 Shell's AUR publication remains disabled until separately approved.
+
+## Run an authorised release
+
+Use the standard local release command from either checkout once the maintainer has explicitly authorised the requested projects.
+
+```sh
+just release files
+just release lib
+just release lib files
+```
+
+Comma-separated inputs such as `just release lib,files` also work. Use an authenticated GitHub CLI. Files locates Lib at `../nythera-lib` by default and accepts a `NYTHERA_LIB_DIR` override. The command uses the Lib checkout and resolves the Files checkout as `nythera-files` beside it.
+
+The command dispatches the [shared release workflow][release-process] on Lib's `dev`, prints the run URL and watches that run through publication. Include Lib in the authorisation when a consumer needs a newer Lib or coordinated release. The orchestrator confirms Lib publication before promoting the consumer.
+
+After workflow success, the command fetches `github/dev` and fast-forwards each released local `dev` branch. From another branch or detached HEAD it advances only the `dev` ref. The command reports each branch's previous and updated SHA or that it is already up to date. A failed or cancelled workflow skips local sync. Sync failures are reported per checkout and return an error even after successful publication. GitGud catches up on the next ordinary push.
 
 ## Versioning and publication
 
