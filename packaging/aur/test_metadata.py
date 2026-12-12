@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import metadata
 import plan
@@ -56,6 +56,68 @@ class ComputePkgrelTests(unittest.TestCase):
 
 
 class MetadataGenerationTests(unittest.TestCase):
+    def files_source(self, root, minimum):
+        source = root / "source"
+        recipe_dir = source / "packaging" / "aur"
+        recipe_dir.mkdir(parents=True)
+        (source / "VERSION").write_text("0.3.0\n", encoding="utf-8")
+        (recipe_dir / "PKGBUILD").write_text(
+            "pkgname=nythera-files-git\n"
+            "pkgver=0.3.0\n"
+            "pkgrel=1\n"
+            "arch=(x86_64)\n"
+            f"depends=('nythera-lib-git>={minimum}' libnythera_lib.so)\n"
+            "provides=(\"nythera-files=${pkgver}\")\n"
+            "source=(nythera-files::git+https://github.com/Nythera-Dev/Nythera-Files.git#branch=testing)\n"
+            "sha256sums=(SKIP)\n",
+            encoding="utf-8",
+        )
+        return source
+
+    def test_files_uses_full_published_lib_version_and_preserves_stricter_minimum(self):
+        for source_min, lib_version, lib_pkgrel, expected in (
+            ("0.1.1", "0.5.0-2", 2, "0.5.0-2"),
+            ("0.5.0", "0.5.0-2", 2, "0.5.0-2"),
+            ("0.5.0-3", "0.5.0-2", 2, "0.5.0-3"),
+            ("0.6.0", "0.5.0-2", 2, "0.6.0"),
+            ("0.1.1", "0.2.1.r104.ga02bac72cbc3", 4, "0.2.1.r104.ga02bac72cbc3-4"),
+        ):
+            with self.subTest(source_min=source_min, lib=lib_version), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source = self.files_source(root, source_min)
+                lib = {"version": lib_version, "pkgrel": lib_pkgrel}
+                with (
+                    patch.object(metadata, "git_head_revision", return_value="b" * 40),
+                    patch.object(metadata, "published", side_effect=[None, lib]) as published,
+                ):
+                    result = metadata.generate("files", source, root / "output", from_aur=True)
+                self.assertEqual(published.call_args_list, [call("files", "files"), call("lib", "files")])
+                dependency = f"nythera-lib-git>={expected}"
+                self.assertIn(f"'{dependency}'", Path(result["pkgbuild"]).read_text(encoding="utf-8"))
+                srcinfo = Path(result["srcinfo"]).read_text(encoding="utf-8")
+                self.assertEqual(metadata.parse_srcinfo(srcinfo)["depends"], [dependency, "libnythera_lib.so"])
+                if shutil.which("makepkg"):
+                    self.assertEqual(srcinfo, subprocess.check_output(
+                        ["makepkg", "--printsrcinfo"], cwd=root / "output", text=True,
+                    ))
+
+    def test_retry_preserves_published_files_minimum_and_pkgrel(self):
+        revision = "b" * 40
+        state = {"revision": revision, "version": "0.3.0-2", "base_version": "0.3.0", "pkgrel": 2,
+                 "lib_minimum": "0.5.0-1"}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self.files_source(root, "0.1.1")
+            with (
+                patch.object(metadata, "git_head_revision", return_value=revision),
+                patch.object(metadata, "published", return_value=state) as published,
+            ):
+                result = metadata.generate("files", source, root / "output", from_aur=True)
+            published.assert_called_once_with("files", "files")
+            self.assertEqual(result["pkgver"], "0.3.0-2")
+            srcinfo = metadata.parse_srcinfo(Path(result["srcinfo"]).read_text(encoding="utf-8"))
+            self.assertEqual(srcinfo["depends"], ["nythera-lib-git>=0.5.0-1", "libnythera_lib.so"])
+
     def test_rejects_upper_dependency_limit(self):
         with TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -85,12 +147,14 @@ class MetadataGenerationTests(unittest.TestCase):
                 continue
             with self.subTest(project=project), TemporaryDirectory() as tmp:
                 out_dir = Path(tmp)
-                result = metadata.generate(
-                    project,
-                    repo_dir,
-                    out_dir,
-                    aur_state={"base_version": "0.0.0", "pkgrel": 9, "revision": "0" * 40},
-                )
+                prior = {"base_version": "0.0.0", "pkgrel": 9, "revision": "0" * 40}
+                with patch.object(metadata, "published", return_value=prior) as published:
+                    if project == "lib":
+                        result = metadata.generate(project, repo_dir, out_dir, from_aur=True)
+                        published.assert_called_once_with("lib", "lib")
+                    else:
+                        result = metadata.generate(project, repo_dir, out_dir, aur_state=prior)
+                        published.assert_not_called()
                 self.assertEqual(result["pkgrel"], 1)
                 if shutil.which("makepkg"):
                     makepkg_srcinfo = subprocess.check_output(
@@ -148,6 +212,22 @@ class DualFormatPublishedTests(unittest.TestCase):
         self.assertEqual(state["revision"], sha)
         self.assertEqual(state["base_version"], "0.2.1")
         self.assertEqual(state["pkgrel"], 1)
+
+    def test_reads_files_minimum_from_published_srcinfo(self):
+        sha = "b" * 40
+        srcinfo = (
+            "pkgbase = nythera-files-git\n"
+            "\tpkgver = 0.3.0\n"
+            "\tpkgrel = 2\n"
+            "\tdepends = nythera-lib-git>=0.5.0-1\n"
+            "\tdepends = libnythera_lib.so\n"
+            "\tsource = nythera-files::git+https://github.com/Nythera-Dev/Nythera-Files.git#branch=testing\n"
+            "pkgname = nythera-files-git\n"
+        )
+        recipe = f"# nythera-revision: {sha}\n"
+        with patch.object(plan, "git", side_effect=self._mock_clone(srcinfo, recipe, sha)):
+            state = plan.published("files", "files")
+        self.assertEqual(state["lib_minimum"], "0.5.0-1")
 
 
 class VersionTransitionTests(unittest.TestCase):

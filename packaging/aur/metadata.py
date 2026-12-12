@@ -12,12 +12,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from plan import PACKAGES
+from plan import LIB_MINIMUM, PACKAGES, published
 
 REVISION_COMMENT_RE = re.compile(r"^#\s*nythera-revision:\s*([0-9a-f]{7,40})\s*$", re.MULTILINE)
 LEGACY_GIT_SHA_RE = re.compile(r"\.g([0-9a-f]{7,40})$")
 LEGACY_PKGVER_RE = re.compile(r"^(\d+\.\d+\.\d+)\.r\d+\.g[0-9a-f]{7,40}(?:-\d+)?$")
 UPPER_LIB_LIMIT_RE = re.compile(r"^nythera-lib(?:-git)?<")
+LIB_MINIMUM_RE = re.compile(rf"""(['"]){LIB_MINIMUM}([^'"\s]+)\1""")
 
 SRCINFO_SCALARS = ("pkgdesc", "pkgver", "pkgrel", "url")
 SRCINFO_ARRAYS = (
@@ -374,6 +375,8 @@ def generate(
     source_dir: Path,
     output_dir: Path,
     aur_state: dict[str, Any] | None = None,
+    *,
+    from_aur: bool = False,
 ) -> dict[str, Any]:
     """Generate and validate PKGBUILD and .SRCINFO in output_dir from source_dir."""
     if project not in PACKAGES:
@@ -381,11 +384,34 @@ def generate(
 
     version = (source_dir / "VERSION").read_text(encoding="utf-8").strip()
     revision = git_head_revision(source_dir)
+    if from_aur:
+        aur_state = published(project, project)
     pkgrel = compute_pkgrel(version, revision, aur_state)
     validate_version_transition(project, version, pkgrel, revision, aur_state)
 
     template_path = source_dir / "packaging" / "aur" / "PKGBUILD"
     pkgbuild_text = render_pkgbuild(template_path.read_text(encoding="utf-8"), version, pkgrel, revision)
+
+    if project == "files" and from_aur:
+        minimums = list(LIB_MINIMUM_RE.finditer(pkgbuild_text))
+        if len(minimums) != 1:
+            raise ValueError(f"{template_path} must define one quoted {LIB_MINIMUM} dependency")
+        minimum = minimums[0]
+        if aur_state and _same_revision(aur_state["revision"], revision):
+            # Recreating metadata for a published revision must keep its dependency.
+            bound = aur_state.get("lib_minimum")
+            if not bound:
+                raise ValueError("Published Files metadata is missing its NytheraLib minimum")
+        else:
+            lib = published("lib", "files")
+            bound = lib["version"]
+            if _split_evr(bound)[2] is None:
+                bound = f"{bound}-{lib['pkgrel']}"
+            if vercmp(minimum[2], bound) > 0:
+                bound = minimum[2]
+        if not re.fullmatch(r"[a-zA-Z0-9._+:-]+", bound):
+            raise ValueError(f"Invalid NytheraLib dependency version: {bound!r}")
+        pkgbuild_text = pkgbuild_text[:minimum.start(2)] + bound + pkgbuild_text[minimum.end(2):]
 
     output_dir.mkdir(parents=True, exist_ok=True)
     pkgbuild_out = output_dir / "PKGBUILD"
@@ -433,12 +459,14 @@ def main(argv: list[str] | None = None) -> int:
     gen_parser.add_argument("project", choices=sorted(PACKAGES.keys()))
     gen_parser.add_argument("source_dir", type=Path)
     gen_parser.add_argument("output_dir", type=Path)
-    gen_parser.add_argument("--aur-json", default=None, help="Published AUR state JSON or file path")
+    aur_group = gen_parser.add_mutually_exclusive_group()
+    aur_group.add_argument("--aur-json", help="Published AUR state JSON or file path")
+    aur_group.add_argument("--from-aur", action="store_true", help="Read published package state from AUR")
 
     args = parser.parse_args(argv)
     if args.command == "generate":
         aur_state = _load_aur_json(args.aur_json)
-        result = generate(args.project, args.source_dir, args.output_dir, aur_state=aur_state)
+        result = generate(args.project, args.source_dir, args.output_dir, aur_state, from_aur=args.from_aur)
         print(json.dumps(result, indent=2))
         return 0
     return 1

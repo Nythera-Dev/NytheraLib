@@ -20,6 +20,7 @@ REPOSITORIES = {
 }
 PACKAGES = {"lib": "nythera-lib-git", "files": "nythera-files-git", "shell": "nythera-git"}
 SHA = r"[0-9a-f]{40}"
+LIB_MINIMUM = "nythera-lib-git>="
 
 
 def git(*args):
@@ -79,8 +80,13 @@ def published(project, target):
                 revision = json.load(response)["sha"]
         if not revision.startswith(suffix):
             raise ValueError(f"Published {PACKAGES[project]} source disagrees with pkgver")
-        return {"revision": revision, "version": version, "base_version": base_version, "pkgrel": pkgrel,
-                "aur": git("-C", checkout, "rev-parse", "HEAD"), "recipe": recipe_hash(pkgbuild_path)}
+        state = {"revision": revision, "version": version, "base_version": base_version, "pkgrel": pkgrel,
+                 "aur": git("-C", checkout, "rev-parse", "HEAD"), "recipe": recipe_hash(pkgbuild_path)}
+        if project == "files":
+            minimum = re.search(rf"^\s*depends = {LIB_MINIMUM}(\S+)$", info, re.M)
+            if minimum:
+                state["lib_minimum"] = minimum.group(1)
+        return state
 
 
 def coordinated_consumers(source):

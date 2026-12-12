@@ -77,18 +77,8 @@ jobs:
         run: |
           project='${{ steps.resolve.outputs.project }}'
           scripts_dir=${{ inputs.project != '' && 'lib-scripts/packaging/aur' || 'source/packaging/aur' }}
-          aur_json=$(PYTHONPATH="$scripts_dir" python3 - "$project" <<'PY'
-          import json
-          import sys
-          import plan
-
-          project = sys.argv[1]
-          print(json.dumps(plan.published(project, project)))
-          PY
-          )
-          mkdir -p "metadata/$project"
-          result=$(PYTHONPATH="$scripts_dir" python3 "$scripts_dir/metadata.py" \
-            generate "$project" source "metadata/$project" --aur-json "$aur_json")
+          result=$(python3 "$scripts_dir/metadata.py" \
+            generate "$project" source "metadata/$project" --from-aur)
           printf '%s\n' "$result"
           pkgname=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["pkgname"])' "$result")
           pkgver=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["pkgver"])' "$result")
