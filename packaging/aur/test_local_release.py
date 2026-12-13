@@ -90,7 +90,7 @@ class WorkflowTests(unittest.TestCase):
         ):
             self.assertEqual(release.main(["lib", "files"]), 1)
         self.assertEqual(sync.call_args_list, [call(release.LIB_DIR), call(release.LIB_DIR.parent / "nythera-files")])
-        self.assertIn("nythera-lib: dev synchronisation failed: fetch failed", self.stderr.getvalue())
+        self.assertIn(f"{release.LIB_DIR.name}: dev synchronisation failed: fetch failed", self.stderr.getvalue())
 
 
 class SynchronisationTests(unittest.TestCase):
