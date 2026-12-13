@@ -612,7 +612,7 @@ nythera_lib = shared_library('nythera_lib',
   include_directories: [include_directories('src', '.')] + _wuffs_inc,
   cpp_args: _nythera_cpp_args,
   version: meson.project_version(),
-  soversion: '0',
+  soversion: '1',
   install: true,
 )
 
