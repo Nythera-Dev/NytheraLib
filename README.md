@@ -8,10 +8,7 @@ On Arch Linux, build the package from a checkout using `makepkg -si` in `packagi
 
 Local builds require CMake and the system header-only toml11 development package (4.4 or newer within v4) for comment-preserving configuration writes. toml++ remains the parser used by configuration loading, schema validation and StateStore.
 
-Metadata extraction uses GdkPixbuf, Exiv2 (0.28 or newer), FFmpeg (libavformat, libavcodec and libavutil),
-Poppler GLib, libarchive and libxml2. SQLite stores extracted metadata in a caller-owned cache.
-The public service header keeps those dependency APIs private. Text normalization is adapted from
-[Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
+Metadata extraction uses GdkPixbuf, Exiv2 (0.28 or newer), FFmpeg (libavformat, libavcodec and libavutil), Poppler GLib, libarchive and libxml2. SQLite stores extracted metadata in a caller-owned cache. The public service header keeps those dependency APIs private. Text normalization is adapted from [Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
 
 The checksum engine requires GLib, libblake3 and libxxhash. The `nythera-checksum` pkg-config module provides the same implementation as a static archive for the privileged Files helper, which does not load the user-local NytheraLib shared object.
 
@@ -64,9 +61,9 @@ Consumers can include `ui/controls/awakening_toggle.h` and attach an `AwakeningT
 
 ## Coordinated development and rebuild discipline (`0.x`)
 
-The current `VERSION` is `0.2.0` (with `soversion` `0`). Shell currently requires NytheraLib `>=0.1.0, <0.2.1`, and Files requires `>=0.1.1, <0.2.1`. Keep coordinated development on `dev`. AUR snapshots use `testing`, and `main` is reserved for future stable releases. An incompatible binary interface outside coordinated `dev` iteration requires bumping `VERSION` (e.g., `0.3.0`) and `soversion`.
+See [VERSION](VERSION) and [meson.build](meson.build) for the current library release and SONAME. Shell and Files declare a minimum library version in their Meson and package files. Keep coordinated development on `dev`. AUR snapshots use `testing` and application `main` stays untouched. An incompatible binary interface outside coordinated `dev` iteration requires a version and SONAME change and compatibility coordination with affected consumers.
 
-Because NytheraLib exports a wide C++23 header surface under a fixed `soversion: '0'` during `0.1.x` development, follow these rules across repositories:
+NytheraLib exports a wide C++23 header surface. Follow these rebuild rules whenever a change can affect consumers.
 
 1. **Build and install order:** Always build and install `nythera-lib` (`just build` then `just install debug`) before configuring, building, or running tests in `nythera-shell` or `nythera-files` against library changes.
 2. **Implementation-only (`.cpp`) changes:** Changes confined to `.cpp` files that preserve exported signatures, class layouts, inline definitions, and binary compatibility only require rebuilding and reinstalling `nythera-lib`. Consumers do not need relinking; restart running `nythera` or `nythera-file-manager` processes to load the updated `libnythera_lib.so.0`.
