@@ -46,7 +46,7 @@ namespace Style {
   inline constexpr float controlHeight = 38.0F;
   inline constexpr float controlHeightLg = 44.0F;
   inline constexpr float joinedActionHeight = controlHeightSm - spaceXs;
-  inline constexpr float scrollWheelStep = 56.0F;
+  inline constexpr float scrollWheelStep = 120.0F;
   // Pointer distance in logical px before an armed drag becomes active.
   inline constexpr float dragStartThreshold = 6.0F;
 
