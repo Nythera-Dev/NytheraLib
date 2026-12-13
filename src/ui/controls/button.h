@@ -66,6 +66,7 @@ public:
   void setControlHeight(float height);
   void setEnabled(bool enabled);
   void setSelected(bool selected);
+  void setSelectedForeground(ColorSpec foreground);
   void setContentAlign(ButtonContentAlign align);
   void setVariant(ButtonVariant variant);
   void setCustomPalette(ButtonPalette customPalette);
@@ -178,6 +179,7 @@ private:
   float m_surfaceOpacity = 1.0F;
   bool m_enabled = true;
   bool m_selected = false;
+  std::optional<ColorSpec> m_selectedForeground;
   bool m_keyboardFocusHint = false;
   bool m_hoverSuppressed = false;
   bool m_focusHighlightEnabled = true;

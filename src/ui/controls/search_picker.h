@@ -29,6 +29,7 @@ struct SearchPickerOption {
   ColorSwatchPreview preview = {};
   std::vector<std::string> iconNames;
   bool compatible = true;
+  std::optional<ColorSpec> filledSelectionForeground;
 };
 
 class SearchPicker : public Flex, private VirtualListAdapter {

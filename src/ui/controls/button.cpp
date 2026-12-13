@@ -824,7 +824,10 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
   } else if (isSelected && m_palette.selected.has_value()) {
     targetBg = resolveColorSpec(m_palette.selected->bg);
     targetBorder = resolveColorSpec(m_palette.selected->border);
-    targetLabel = resolveColorSpec(m_palette.selected->label);
+    const auto role = m_palette.selected->bg.role;
+    const bool primaryFill = targetBg.a > 0.0F && (role == ColorRole::Primary || role == ColorRole::PrimaryContainer);
+    targetLabel =
+        resolveColorSpec(primaryFill && m_selectedForeground ? *m_selectedForeground : m_palette.selected->label);
   } else if (keyboardNavFocus) {
     targetBg = resolveColorSpec(colorSpecFromRole(ColorRole::Secondary));
     targetBorder = resolveColorSpec(clearColorSpec());
@@ -842,6 +845,11 @@ void Button::resolveVisualStateColors(Color& targetBg, Color& targetBorder, Colo
     targetBorder = resolveColorSpec(m_palette.normal.border);
     targetLabel = resolveColorSpec(m_palette.normal.label);
   }
+}
+
+void Button::setSelectedForeground(ColorSpec foreground) {
+  m_selectedForeground = foreground;
+  applyVisualState();
 }
 
 void Button::applyVisualState() {

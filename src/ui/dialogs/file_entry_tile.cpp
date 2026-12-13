@@ -241,8 +241,12 @@ void FileEntryTile::setVisualState(bool selected, bool hovered, bool disabled, b
 }
 
 void FileEntryTile::setSelectionRoles(ColorRole background, ColorRole foreground) {
-  m_selectedBackgroundRole = background;
-  m_selectedForegroundRole = foreground;
+  setSelectionColors(colorSpecFromRole(background), colorSpecFromRole(foreground));
+}
+
+void FileEntryTile::setSelectionColors(ColorSpec background, ColorSpec foreground) {
+  m_selectedBackground = background;
+  m_selectedForeground = foreground;
   applyVisualState();
 }
 
@@ -312,11 +316,11 @@ void FileEntryTile::setSearchLocation(std::string_view location) {
 }
 
 void FileEntryTile::applyVisualState() {
-  const Color bg = m_selected ? colorForRole(m_selectedBackgroundRole)
+  const Color bg = m_selected ? resolveColorSpec(m_selectedBackground)
       : m_hovered             ? colorForRole(ColorRole::Hover)
                               : clearColor();
   const Color glyphFg = colorForRole(ColorRole::OnSurface); // glyph sits on the preview's Surface bg
-  const Color labelFg = m_selected ? colorForRole(m_selectedForegroundRole)
+  const Color labelFg = m_selected ? resolveColorSpec(m_selectedForeground)
       : m_hovered                  ? colorForRole(ColorRole::OnHover)
                                    : colorForRole(ColorRole::OnSurface);
   const float alpha = filemanager::fileEntryIconNameAlpha(m_hidden, m_selected, m_hovered, m_disabled, m_cut);

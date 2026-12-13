@@ -431,8 +431,12 @@ void FileEntryRow::setVisualState(bool selected, bool hovered, bool disabled, bo
 }
 
 void FileEntryRow::setSelectionRoles(ColorRole background, ColorRole foreground) {
-  m_selectedBackgroundRole = background;
-  m_selectedForegroundRole = foreground;
+  setSelectionColors(colorSpecFromRole(background), colorSpecFromRole(foreground));
+}
+
+void FileEntryRow::setSelectionColors(ColorSpec background, ColorSpec foreground) {
+  m_selectedBackground = background;
+  m_selectedForeground = foreground;
   applyVisualState();
 }
 
@@ -445,13 +449,13 @@ void FileEntryRow::setSearchLocation(std::string_view location) {
 }
 
 void FileEntryRow::applyVisualState() {
-  const Color bg = m_selected ? colorForRole(m_selectedBackgroundRole)
+  const Color bg = m_selected ? resolveColorSpec(m_selectedBackground)
       : m_hovered             ? colorForRole(ColorRole::Hover)
                               : clearColor();
-  const Color fg = m_selected ? colorForRole(m_selectedForegroundRole)
+  const Color fg = m_selected ? resolveColorSpec(m_selectedForeground)
       : m_hovered             ? colorForRole(ColorRole::OnHover)
                               : colorForRole(ColorRole::OnSurface);
-  const Color sub = m_selected ? colorForRole(m_selectedForegroundRole)
+  const Color sub = m_selected ? resolveColorSpec(m_selectedForeground)
       : m_hovered              ? colorForRole(ColorRole::OnHover)
                                : colorForRole(ColorRole::OnSurfaceVariant);
   const float alpha = m_cut ? 0.5F : (m_disabled ? 0.55F : 1.0F);

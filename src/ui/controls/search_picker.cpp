@@ -107,7 +107,8 @@ namespace {
       const bool hasIcon = !option.icon.empty();
       const bool hasAppIcon = !option.iconNames.empty();
       const bool hasPreview = !option.preview.empty();
-      const Colors colors = applyState(option.enabled, highlighted, selected, hovered);
+      const Colors colors =
+          applyState(option.enabled, highlighted, selected, hovered, option.filledSelectionForeground);
 
       setPadding(Style::spaceXs, Style::spaceSm, Style::spaceXs, Style::spaceSm + (child ? kChildIndent : 0.0F));
       bindPreview(option.preview, hasPreview);
@@ -178,7 +179,10 @@ namespace {
       }
     }
 
-    Colors applyState(bool enabled, bool highlighted, bool selected, bool hovered) {
+    Colors applyState(
+        bool enabled, bool highlighted, bool selected, bool hovered,
+        std::optional<ColorSpec> filledSelectionForeground = std::nullopt
+    ) {
       if (highlighted) {
         setFill(colorSpecFromRole(ColorRole::Primary));
       } else if (hovered) {
@@ -190,13 +194,15 @@ namespace {
       }
 
       if (highlighted) {
-        return {colorSpecFromRole(ColorRole::OnPrimary), colorSpecFromRole(ColorRole::OnPrimary)};
+        const auto foreground = filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimary));
+        return {foreground, foreground};
       }
       if (hovered) {
         return {colorSpecFromRole(ColorRole::OnHover), colorSpecFromRole(ColorRole::OnHover)};
       }
       if (selected && enabled) {
-        return {colorSpecFromRole(ColorRole::OnPrimaryContainer), colorSpecFromRole(ColorRole::OnPrimaryContainer)};
+        const auto foreground = filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimaryContainer));
+        return {foreground, foreground};
       }
       return {
           enabled ? colorSpecFromRole(ColorRole::OnSurface)

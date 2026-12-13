@@ -40,6 +40,7 @@ public:
   void setVisualState(bool selected, bool hovered, bool disabled, bool cut = false, bool focused = false);
   [[nodiscard]] bool isCut() const noexcept { return m_cut; }
   void setSelectionRoles(ColorRole background, ColorRole foreground);
+  void setSelectionColors(ColorSpec background, ColorSpec foreground);
   // Presents a caller-owned thumbnail independently of file artwork queries.
   void setSearchLocation(std::string_view location);
   void showThumbnail(Renderer& renderer, TextureHandle handle);
@@ -70,8 +71,8 @@ private:
   bool m_hidden = false;
   bool m_manageThumbnail = true;
   bool m_allowThumbnailsAndMetadata = true;
-  ColorRole m_selectedBackgroundRole = ColorRole::Primary;
-  ColorRole m_selectedForegroundRole = ColorRole::OnPrimary;
+  ColorSpec m_selectedBackground = colorSpecFromRole(ColorRole::Primary);
+  ColorSpec m_selectedForeground = colorSpecFromRole(ColorRole::OnPrimary);
   bool m_thumbnailEligible = false;
   ThumbnailService* m_thumbnails = nullptr;
   Box* m_background = nullptr;
