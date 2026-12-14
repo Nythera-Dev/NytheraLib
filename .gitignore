@@ -66,3 +66,7 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
