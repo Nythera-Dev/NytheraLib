@@ -10,7 +10,10 @@ namespace net::discovery::wsd {
 
   // Worker-only HTTP lookup. The caller supplies a validated, sender-pinned metadataTarget.
   [[nodiscard]] std::string fetchMetadataName(
-      const MetadataTarget& target, const std::string& endpoint, bool modern, const std::atomic<bool>& cancel
+      const MetadataTarget& target,
+      const std::string& endpoint,
+      bool modern,
+      const std::atomic<bool>& cancel
   );
 
 } // namespace net::discovery::wsd

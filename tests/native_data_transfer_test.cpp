@@ -41,12 +41,20 @@ namespace {
       TEST_CHECK(wl_client_create(m_display, sockets[0]) != nullptr);
       m_client = wl_display_connect_to_fd(sockets[1]);
       TEST_CHECK(m_client != nullptr);
-      TEST_CHECK(wl_global_create(m_display, &wl_data_device_manager_interface, 3, this, &bindManager) != nullptr);
+      TEST_CHECK(
+          wl_global_create(m_display, &wl_data_device_manager_interface, 3, this, &bindManager)
+          != nullptr
+      );
       TEST_CHECK(wl_global_create(m_display, &wl_seat_interface, 1, this, &bindSeat) != nullptr);
-      TEST_CHECK(wl_global_create(m_display, &wl_compositor_interface, 4, this, &bindCompositor) != nullptr);
+      TEST_CHECK(
+          wl_global_create(m_display, &wl_compositor_interface, 4, this, &bindCompositor) != nullptr
+      );
 
       m_registry = wl_display_get_registry(m_client);
-      static const wl_registry_listener listener = {.global = &global, .global_remove = &globalRemove};
+      static const wl_registry_listener listener = {
+          .global = &global,
+          .global_remove = &globalRemove
+      };
       TEST_CHECK(wl_registry_add_listener(m_registry, &listener, this) == 0);
       pumpUntil([this] { return m_manager && m_seat && m_compositor; });
       m_origin = wl_compositor_create_surface(m_compositor);
@@ -85,7 +93,9 @@ namespace {
     [[nodiscard]] wl_resource* surfaceResource() const { return m_surfaceResource; }
 
     void pump() {
-      TEST_CHECK(wl_event_loop_dispatch(wl_display_get_event_loop(m_display), 0) >= 0 || errno == EINTR);
+      TEST_CHECK(
+          wl_event_loop_dispatch(wl_display_get_event_loop(m_display), 0) >= 0 || errno == EINTR
+      );
       wl_display_flush_clients(m_display);
 
       const int displayFd = wl_display_get_fd(m_client);
@@ -110,7 +120,10 @@ namespace {
     }
 
     template <typename Predicate>
-    void pumpUntil(Predicate predicate, std::source_location location = std::source_location::current()) {
+    void pumpUntil(
+        Predicate predicate,
+        std::source_location location = std::source_location::current()
+    ) {
       const auto waitNumber = ++m_waitCount;
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
       while (!predicate() && std::chrono::steady_clock::now() < deadline) {
@@ -118,7 +131,12 @@ namespace {
         usleep(1000);
       }
       if (!predicate()) {
-        std::println(stderr, "Wayland test wait {} timed out in {}", waitNumber, location.function_name());
+        std::println(
+            stderr,
+            "Wayland test wait {} timed out in {}",
+            waitNumber,
+            location.function_name()
+        );
         TEST_CHECK(false);
       }
     }
@@ -138,11 +156,14 @@ namespace {
     std::uint32_t receivedSourceActions() const { return m_receivedSourceActions; }
     std::uint32_t preferredAction() const { return m_preferredAction; }
     bool offerFinished() const { return m_offerFinished; }
-    [[nodiscard]] bool stalledReceiveStarted() const { return !m_offers.empty() && m_offers.back()->stalledFd >= 0; }
+    [[nodiscard]] bool stalledReceiveStarted() const {
+      return !m_offers.empty() && m_offers.back()->stalledFd >= 0;
+    }
 
     void offerSelection(std::map<std::string, std::string> payload, bool stall = false) {
       TEST_CHECK(m_device != nullptr);
-      auto data = std::make_unique<OfferData>(OfferData{this, std::move(payload), stall, -1, nullptr});
+      auto data =
+          std::make_unique<OfferData>(OfferData{this, std::move(payload), stall, -1, nullptr});
       auto* resource = wl_resource_create(m_serverClient, &wl_data_offer_interface, 3, 0);
       TEST_CHECK(resource != nullptr);
       data->resource = resource;
@@ -162,15 +183,22 @@ namespace {
       wl_data_device_send_selection(m_device, resource);
     }
 
-    wl_resource* offerDrag(std::map<std::string, std::string> payload, std::uint32_t sourceActions) {
+    wl_resource*
+    offerDrag(std::map<std::string, std::string> payload, std::uint32_t sourceActions) {
       TEST_CHECK(m_device != nullptr);
-      auto data = std::make_unique<OfferData>(OfferData{this, std::move(payload), false, -1, nullptr});
+      auto data =
+          std::make_unique<OfferData>(OfferData{this, std::move(payload), false, -1, nullptr});
       auto* resource = createOffer(std::move(data));
       wl_data_device_send_data_offer(m_device, resource);
       sendOfferMimes(resource);
       wl_data_offer_send_source_actions(resource, sourceActions);
       wl_data_device_send_enter(
-          m_device, 41, m_surfaceResource, wl_fixed_from_double(12.5), wl_fixed_from_double(7.25), resource
+          m_device,
+          41,
+          m_surfaceResource,
+          wl_fixed_from_double(12.5),
+          wl_fixed_from_double(7.25),
+          resource
       );
       wl_display_flush_clients(m_display);
       return resource;
@@ -194,8 +222,9 @@ namespace {
       wl_display_flush_clients(m_display);
     }
     void sendOfferMimes(wl_resource* resource) {
-      const auto it =
-          std::ranges::find_if(m_offers, [resource](const auto& offer) { return offer->resource == resource; });
+      const auto it = std::ranges::find_if(m_offers, [resource](const auto& offer) {
+        return offer->resource == resource;
+      });
       TEST_CHECK(it != m_offers.end());
       for (const auto& [mime, _] : (*it)->payload)
         wl_data_offer_send_offer(resource, mime.c_str());
@@ -238,7 +267,8 @@ namespace {
       return readFromSource(m_source, mime, closeReader);
     }
 
-    std::string readFromSource(wl_resource* source, std::string_view mime, bool closeReader = false) {
+    std::string
+    readFromSource(wl_resource* source, std::string_view mime, bool closeReader = false) {
       TEST_CHECK(source != nullptr);
       int pipeFds[2] = {-1, -1};
       TEST_CHECK(pipe2(pipeFds, O_CLOEXEC | O_NONBLOCK) == 0);
@@ -275,12 +305,20 @@ namespace {
     }
 
   private:
-    static void destroyResource(wl_client*, wl_resource* resource) { wl_resource_destroy(resource); }
+    static void destroyResource(wl_client*, wl_resource* resource) {
+      wl_resource_destroy(resource);
+    }
 
-    static void bindManager(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
+    static void
+    bindManager(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
       auto* self = static_cast<TestServer*>(data);
       self->m_serverClient = client;
-      auto* resource = wl_resource_create(client, &wl_data_device_manager_interface, static_cast<int>(version), id);
+      auto* resource = wl_resource_create(
+          client,
+          &wl_data_device_manager_interface,
+          static_cast<int>(version),
+          id
+      );
       TEST_CHECK(resource != nullptr);
       static const struct wl_data_device_manager_interface implementation = {
           .create_data_source = &createSource,
@@ -290,15 +328,18 @@ namespace {
     }
 
     static void bindSeat(wl_client* client, void*, std::uint32_t version, std::uint32_t id) {
-      auto* resource = wl_resource_create(client, &wl_seat_interface, static_cast<int>(version), id);
+      auto* resource =
+          wl_resource_create(client, &wl_seat_interface, static_cast<int>(version), id);
       TEST_CHECK(resource != nullptr);
       static const struct wl_seat_interface implementation = {.release = &destroyResource};
       wl_resource_set_implementation(resource, &implementation, nullptr, nullptr);
       wl_seat_send_capabilities(resource, 0);
     }
 
-    static void bindCompositor(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
-      auto* resource = wl_resource_create(client, &wl_compositor_interface, static_cast<int>(version), id);
+    static void
+    bindCompositor(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
+      auto* resource =
+          wl_resource_create(client, &wl_compositor_interface, static_cast<int>(version), id);
       TEST_CHECK(resource != nullptr);
       static const struct wl_compositor_interface implementation = {
           .create_surface = &createSurface,
@@ -308,8 +349,18 @@ namespace {
                 TEST_CHECK(region != nullptr);
                 static const struct wl_region_interface regionImplementation = {
                     .destroy = &destroyResource,
-                    .add = [](wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {},
-                    .subtract = [](wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {},
+                    .add = [](wl_client*,
+                              wl_resource*,
+                              std::int32_t,
+                              std::int32_t,
+                              std::int32_t,
+                              std::int32_t) {},
+                    .subtract = [](wl_client*,
+                                   wl_resource*,
+                                   std::int32_t,
+                                   std::int32_t,
+                                   std::int32_t,
+                                   std::int32_t) {},
                 };
                 wl_resource_set_implementation(region, &regionImplementation, nullptr, nullptr);
               },
@@ -326,14 +377,18 @@ namespace {
       static const struct wl_surface_interface implementation = {
           .destroy = &destroyResource,
           .attach = [](wl_client*, wl_resource*, wl_resource*, std::int32_t, std::int32_t) {},
-          .damage = [](wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {},
+          .damage =
+              [](wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {
+              },
           .frame = [](wl_client*, wl_resource*, std::uint32_t) {},
           .set_opaque_region = [](wl_client*, wl_resource*, wl_resource*) {},
           .set_input_region = [](wl_client*, wl_resource*, wl_resource*) {},
           .commit = [](wl_client*, wl_resource*) {},
           .set_buffer_transform = [](wl_client*, wl_resource*, std::int32_t) {},
           .set_buffer_scale = [](wl_client*, wl_resource*, std::int32_t) {},
-          .damage_buffer = [](wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {},
+          .damage_buffer =
+              [](wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {
+              },
           .offset = [](wl_client*, wl_resource*, std::int32_t, std::int32_t) {},
       };
       wl_resource_set_implementation(resource, &implementation, self, nullptr);
@@ -360,13 +415,18 @@ namespace {
       self->m_sources.push_back(sourceResource);
     }
 
-    static void getDataDevice(wl_client* client, wl_resource* manager, std::uint32_t id, wl_resource*) {
+    static void
+    getDataDevice(wl_client* client, wl_resource* manager, std::uint32_t id, wl_resource*) {
       auto* self = static_cast<TestServer*>(wl_resource_get_user_data(manager));
       self->m_device = wl_resource_create(client, &wl_data_device_interface, 3, id);
       TEST_CHECK(self->m_device != nullptr);
       static const struct wl_data_device_interface implementation = {
           .start_drag =
-              [](wl_client*, wl_resource* device, wl_resource* source, wl_resource* origin, wl_resource* icon,
+              [](wl_client*,
+                 wl_resource* device,
+                 wl_resource* source,
+                 wl_resource* origin,
+                 wl_resource* icon,
                  std::uint32_t serial) {
                 auto* self = static_cast<TestServer*>(wl_resource_get_user_data(device));
                 self->m_dragSource = source;
@@ -404,7 +464,10 @@ namespace {
                 data->owner->m_offerFinished = true;
               },
           .set_actions =
-              [](wl_client*, wl_resource* offer, std::uint32_t sourceActions, std::uint32_t preferred) {
+              [](wl_client*,
+                 wl_resource* offer,
+                 std::uint32_t sourceActions,
+                 std::uint32_t preferred) {
                 auto* data = static_cast<OfferData*>(wl_resource_get_user_data(offer));
                 data->owner->m_receivedSourceActions = sourceActions;
                 data->owner->m_preferredAction = preferred;
@@ -442,15 +505,24 @@ namespace {
       close(fd);
     }
 
-    static void
-    global(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version) {
+    static void global(
+        void* data,
+        wl_registry* registry,
+        std::uint32_t name,
+        const char* interface,
+        std::uint32_t version
+    ) {
       auto* self = static_cast<TestServer*>(data);
       if (std::string_view(interface) == wl_data_device_manager_interface.name)
-        self->m_manager = static_cast<wl_data_device_manager*>(
-            wl_registry_bind(registry, name, &wl_data_device_manager_interface, std::min(version, 3U))
-        );
+        self->m_manager = static_cast<wl_data_device_manager*>(wl_registry_bind(
+            registry,
+            name,
+            &wl_data_device_manager_interface,
+            std::min(version, 3U)
+        ));
       else if (std::string_view(interface) == wl_seat_interface.name)
-        self->m_seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, 1));
+        self->m_seat =
+            static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, 1));
       else if (std::string_view(interface) == wl_compositor_interface.name)
         self->m_compositor = static_cast<wl_compositor*>(
             wl_registry_bind(registry, name, &wl_compositor_interface, std::min(version, 4U))
@@ -521,9 +593,13 @@ namespace {
 
     server.pumpUntil([&server] { return server.deviceResource() != nullptr; });
     server.offerSelection({{"text/uri-list", "file:///tmp/compositor-echo\r\n"}});
-    server.pumpUntil([&transfer, ownedGeneration] { return transfer.selectionGeneration() > ownedGeneration; });
+    server.pumpUntil([&transfer, ownedGeneration] {
+      return transfer.selectionGeneration() > ownedGeneration;
+    });
     std::optional<NativeDataTransfer::Payload> compositorRead;
-    transfer.readSelection([&compositorRead](auto payload) { compositorRead = std::move(payload); });
+    transfer.readSelection([&compositorRead](auto payload) {
+      compositorRead = std::move(payload);
+    });
     server.pumpUntil([&compositorRead] { return compositorRead.has_value(); });
     TEST_CHECK(compositorRead->at("text/uri-list") == "file:///tmp/compositor-echo\r\n");
 
@@ -567,7 +643,9 @@ namespace {
     transfer.readSelection([&received](auto payload) { received = std::move(payload); }, true);
     server.pumpUntil([&received] { return received.has_value(); });
     TEST_CHECK(received->at("application/x-kde-cutselection") == "1");
-    TEST_CHECK(received->at("x-special/gnome-copied-files") == "cut\nfile:///tmp/from-offer%20one\n");
+    TEST_CHECK(
+        received->at("x-special/gnome-copied-files") == "cut\nfile:///tmp/from-offer%20one\n"
+    );
 
     server.offerSelection({{"text/uri-list", "file:///tmp/slow\r\n"}}, true);
     server.pumpUntil([&transfer] { return transfer.selectionGeneration() > 1; });
@@ -634,11 +712,20 @@ namespace {
     TEST_CHECK(server.dragOriginResource() == server.surfaceResource());
     TEST_CHECK(server.dragSerial() == 29);
     TEST_CHECK(
-        server.sourceActionMask() == (WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)
+        server.sourceActionMask()
+        == (WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)
     );
-    TEST_CHECK(std::ranges::find(server.sourceMimes(), "text/uri-list") != server.sourceMimes().end());
-    TEST_CHECK(std::ranges::find(server.sourceMimes(), "text/plain;charset=utf-8") != server.sourceMimes().end());
-    TEST_CHECK(server.readFromSource(server.dragSourceResource(), "text/uri-list") == "file:///tmp/drag-source\r\n");
+    TEST_CHECK(
+        std::ranges::find(server.sourceMimes(), "text/uri-list") != server.sourceMimes().end()
+    );
+    TEST_CHECK(
+        std::ranges::find(server.sourceMimes(), "text/plain;charset=utf-8")
+        != server.sourceMimes().end()
+    );
+    TEST_CHECK(
+        server.readFromSource(server.dragSourceResource(), "text/uri-list")
+        == "file:///tmp/drag-source\r\n"
+    );
 
     server.sendSourceAction(WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE);
     server.pump();
@@ -700,12 +787,16 @@ namespace {
         WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE
     );
     server.pumpUntil([&server] {
-      return server.acceptSerial() == 41 && server.preferredAction() == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+      return server.acceptSerial() == 41
+          && server.preferredAction() == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
     });
     server.pump();
     TEST_CHECK(motionCount == 1);
     TEST_CHECK(lastX == 12.5F && lastY == 7.25F);
-    TEST_CHECK(supported == (WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE));
+    TEST_CHECK(
+        supported
+        == (WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)
+    );
     TEST_CHECK(server.acceptedMime() == "text/uri-list");
     TEST_CHECK(server.receivedSourceActions() == WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE);
 
@@ -738,7 +829,8 @@ namespace {
     std::uint32_t dropCalls = 0;
     std::uint32_t leaveCalls = 0;
     transfer.setDragHandlers(
-        [](wl_surface*, float, float, std::uint32_t) { return 0U; }, [&leaveCalls] { ++leaveCalls; },
+        [](wl_surface*, float, float, std::uint32_t) { return 0U; },
+        [&leaveCalls] { ++leaveCalls; },
         [&dropCalls](std::uint32_t) {
           ++dropCalls;
           return NativeDataTransfer::DropReceiver{};
@@ -746,7 +838,10 @@ namespace {
         {}
     );
 
-    server.offerDrag({{"text/uri-list", "file:///tmp/rejected\r\n"}}, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+    server.offerDrag(
+        {{"text/uri-list", "file:///tmp/rejected\r\n"}},
+        WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY
+    );
     server.pumpUntil([&server] { return server.acceptSerial() == 41; });
     server.pump();
     TEST_CHECK(server.acceptedMime().empty());
@@ -772,7 +867,10 @@ namespace {
     std::optional<NativeDataTransfer::Payload> received;
     NativeDataTransfer::FinishDrop finishDrop;
     transfer.setDragHandlers(
-        [](wl_surface*, float, float, std::uint32_t) { return WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY; }, {},
+        [](wl_surface*, float, float, std::uint32_t) {
+          return WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+        },
+        {},
         [&](std::uint32_t) {
           return NativeDataTransfer::DropReceiver([&](auto payload, auto finish) {
             received = std::move(payload);
@@ -782,8 +880,13 @@ namespace {
         {}
     );
 
-    server.offerDrag({{"text/uri-list", "file:///tmp/cancelled-drop\r\n"}}, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-    server.pumpUntil([&server] { return server.preferredAction() == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY; });
+    server.offerDrag(
+        {{"text/uri-list", "file:///tmp/cancelled-drop\r\n"}},
+        WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY
+    );
+    server.pumpUntil([&server] {
+      return server.preferredAction() == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+    });
     server.pump();
     server.pump();
     server.sendDragDrop();
@@ -806,7 +909,9 @@ namespace {
 
     std::optional<bool> finished;
     transfer.setDragHandlers({}, {}, {}, [&finished](bool success) { finished = success; });
-    TEST_CHECK(transfer.startDrag({{"text/uri-list", "file:///tmp/cancel\r\n"}}, server.origin(), 31));
+    TEST_CHECK(
+        transfer.startDrag({{"text/uri-list", "file:///tmp/cancel\r\n"}}, server.origin(), 31)
+    );
     server.pumpUntil([&server] { return server.dragSourceResource() != nullptr; });
     transfer.cancelDrag();
     TEST_CHECK(!transfer.dragging());
@@ -822,15 +927,21 @@ namespace {
     server.pumpUntil([&server] { return server.deviceResource() != nullptr; });
 
     std::vector<bool> finishes;
-    transfer.setDragHandlers({}, {}, {}, [&finishes](bool success) { finishes.push_back(success); });
-    TEST_CHECK(transfer.startDrag({{"text/uri-list", "file:///tmp/first\r\n"}}, server.origin(), 51));
+    transfer.setDragHandlers({}, {}, {}, [&finishes](bool success) {
+      finishes.push_back(success);
+    });
+    TEST_CHECK(
+        transfer.startDrag({{"text/uri-list", "file:///tmp/first\r\n"}}, server.origin(), 51)
+    );
     server.pumpUntil([&server] { return server.dragSourceResource() != nullptr; });
     auto* firstSource = server.dragSourceResource();
     server.sendDropPerformed(firstSource);
     server.pumpUntil([&transfer] { return transfer.dragDropped(); });
     TEST_CHECK(transfer.busy());
 
-    TEST_CHECK(transfer.startDrag({{"text/uri-list", "file:///tmp/second\r\n"}}, server.origin(), 52));
+    TEST_CHECK(
+        transfer.startDrag({{"text/uri-list", "file:///tmp/second\r\n"}}, server.origin(), 52)
+    );
     server.pumpUntil([&server, firstSource] { return server.dragSourceResource() != firstSource; });
     auto* secondSource = server.dragSourceResource();
     TEST_CHECK(transfer.dragging());

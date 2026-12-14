@@ -76,9 +76,16 @@ namespace {
       }
     });
 
-    const bool ok = expect(fired, "global drain callback should fire when an event occurs in a watched directory")
+    const bool ok =
+        expect(
+            fired,
+            "global drain callback should fire when an event occurs in a watched directory"
+        )
         && expect((mask & IN_CREATE) != 0, "global callback event mask should contain IN_CREATE")
-        && expect(name == "child.txt", "global callback event name should carry the created file name");
+        && expect(
+            name == "child.txt",
+            "global callback event name should carry the created file name"
+        );
     cleanup(dir);
     return ok;
   }
@@ -99,7 +106,10 @@ namespace {
     in.drain([&](const inotify_event*) { ++globalHits; });
 
     // No events yet — nothing should fire.
-    if (!expect(globalHits == 0, "global callback should not fire before any events are generated")) {
+    if (!expect(
+            globalHits == 0,
+            "global callback should not fire before any events are generated"
+        )) {
       cleanup(dir);
       return false;
     }
@@ -115,7 +125,8 @@ namespace {
     std::ofstream{dirB / "file_b.txt"} << "y";
     in.drain([&](const inotify_event*) { ++globalHits; });
 
-    const bool ok = expect(globalHits == 2, "global callback should receive events from all watches");
+    const bool ok =
+        expect(globalHits == 2, "global callback should receive events from all watches");
     cleanup(dir);
     return ok;
   }
@@ -136,7 +147,10 @@ namespace {
     int fired = 0;
     std::ofstream{dir / "a.txt"} << "1";
     in.drain([&](const inotify_event*) { ++fired; });
-    if (!expect(fired == 1, "global callback should fire once for an event in a watched directory")) {
+    if (!expect(
+            fired == 1,
+            "global callback should fire once for an event in a watched directory"
+        )) {
       cleanup(dir);
       return false;
     }

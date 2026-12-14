@@ -24,11 +24,13 @@ namespace net::discovery {
     struct Providers {
       std::function<NetworkSystemSnapshot()> readSystem;
       std::function<WsDiscoveryResult(
-          const std::atomic<bool>& cancel, const std::function<void(DiscoveryObservation)>& onObservation
+          const std::atomic<bool>& cancel,
+          const std::function<void(DiscoveryObservation)>& onObservation
       )>
           runWsDiscovery;
       std::function<NmapDiscoveryResult(
-          const std::vector<AdapterInfo>& adapters, const std::shared_ptr<std::atomic<bool>>& cancel,
+          const std::vector<AdapterInfo>& adapters,
+          const std::shared_ptr<std::atomic<bool>>& cancel,
           const std::function<void(DiscoveryObservation)>& onObservation
       )>
           runNmap;
@@ -51,7 +53,8 @@ namespace net::discovery {
     NetworkDiscoveryService(const NetworkDiscoveryService&) = delete;
     NetworkDiscoveryService& operator=(const NetworkDiscoveryService&) = delete;
 
-    // Starts an asynchronous refresh if idle; returns false and reuses the active scan if already scanning.
+    // Starts an asynchronous refresh if idle; returns false and reuses the active scan if already
+    // scanning.
     bool startRefresh();
     void cancel();
     void waitForIdle();

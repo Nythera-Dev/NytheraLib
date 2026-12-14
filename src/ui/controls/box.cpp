@@ -82,7 +82,9 @@ void Box::setRadii(const Radii& radii) {
   syncStyle();
 }
 
-void Box::setStyleRadius(float baseRadius, float localScale) { setStyleRadii(Radii{baseRadius}, localScale); }
+void Box::setStyleRadius(float baseRadius, float localScale) {
+  setStyleRadii(Radii{baseRadius}, localScale);
+}
 
 void Box::setStyleRadii(const Radii& baseRadii, float localScale) {
   m_styleRadii = baseRadii;

@@ -9,7 +9,8 @@
 
 std::string formatTimeAgo(std::chrono::system_clock::time_point tp);
 
-// Same wording as formatTimeAgo, but duration is computed from steady_clock (e.g. Notification::receivedTime).
+// Same wording as formatTimeAgo, but duration is computed from steady_clock (e.g.
+// Notification::receivedTime).
 [[nodiscard]] std::string formatElapsedSince(std::chrono::steady_clock::time_point since);
 
 // Formats a duration using translated day/hour/minute units.
@@ -21,7 +22,8 @@ std::string formatTimeAgo(std::chrono::system_clock::time_point tp);
 // Formats the current local date using the locale's preferred format.
 [[nodiscard]] std::string formatCurrentDate();
 
-// First day of the week from the active LC_TIME locale (struct tm::tm_wday encoding: Sun=0 .. Sat=6).
+// First day of the week from the active LC_TIME locale (struct tm::tm_wday encoding: Sun=0 ..
+// Sat=6).
 [[nodiscard]] int localeFirstDayOfWeek();
 
 // Formats current local time with a C++20 chrono format string (e.g. "{:%H:%M}").
@@ -34,7 +36,8 @@ std::string formatTimeAgo(std::chrono::system_clock::time_point tp);
 // flag/width-prefixed forms such as %OS, %EX or %-S. "%%" is a literal percent.
 [[nodiscard]] bool formatShowsSeconds(std::string_view fmt) noexcept;
 
-// Empty selects system-local time. Non-empty values must name a zone in the active timezone database.
+// Empty selects system-local time. Non-empty values must name a zone in the active timezone
+// database.
 [[nodiscard]] bool isValidTimezone(std::string_view tzName);
 
 // Formats current time for a specific timezone with a C++20 chrono format string.
@@ -56,7 +59,8 @@ formatTimezoneUnixTime(std::int64_t unixSeconds, std::string_view fmt, std::stri
 [[nodiscard]] std::string formatStrftime(std::string_view fmt, const std::tm& tm);
 
 // Formats a time_point as UTC (gmtime) with strftime semantics, e.g. "%Y-%m-%dT%H:%M:%SZ".
-[[nodiscard]] std::string formatUtcTime(std::chrono::system_clock::time_point tp, std::string_view fmt);
+[[nodiscard]] std::string
+formatUtcTime(std::chrono::system_clock::time_point tp, std::string_view fmt);
 
 // Formats a filesystem modification time as "YYYY-MM-DD HH:MM".
 [[nodiscard]] std::string formatFileTime(const std::filesystem::file_time_type& time);

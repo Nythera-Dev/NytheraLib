@@ -20,12 +20,16 @@ int main() {
 
   // A 1x1 PNG deliberately declared as image/jpeg. The loader should trust the
   // decoded bytes, not the data URI media type.
-  const std::string mismatchedDataUri =
-      "data:image/jpeg;base64,"
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
+  const std::string mismatchedDataUri = "data:image/jpeg;base64,"
+                                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42m"
+                                        "P8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
 
   auto image = loadImageFile(mismatchedDataUri);
-  ok = check(image.has_value(), image ? "failed to decode mismatched data URI" : image.error().c_str()) && ok;
+  ok = check(
+           image.has_value(),
+           image ? "failed to decode mismatched data URI" : image.error().c_str()
+       )
+      && ok;
   if (image) {
     ok = check(image->width == 1, "decoded data URI width should be 1") && ok;
     ok = check(image->height == 1, "decoded data URI height should be 1") && ok;
@@ -34,16 +38,23 @@ int main() {
 
   const std::string pngDeclaredJpegDataUri =
       "data:image/png;base64,"
-      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8Q"
-      "EBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQ"
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/"
+      "2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8Q"
+      "EBEQCgwSExIQEw8QEBD/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/"
+      "EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQ"
       "EAAD8AVN//2Q==";
 
   image = loadImageFile(pngDeclaredJpegDataUri);
-  ok = check(image.has_value(), image ? "failed to decode PNG-declared JPEG data URI" : image.error().c_str()) && ok;
+  ok = check(
+           image.has_value(),
+           image ? "failed to decode PNG-declared JPEG data URI" : image.error().c_str()
+       )
+      && ok;
   if (image) {
     ok = check(image->width == 1, "decoded JPEG data URI width should be 1") && ok;
     ok = check(image->height == 1, "decoded JPEG data URI height should be 1") && ok;
-    ok = check(image->rgba.size() == 4, "decoded JPEG data URI should contain one RGBA pixel") && ok;
+    ok =
+        check(image->rgba.size() == 4, "decoded JPEG data URI should contain one RGBA pixel") && ok;
   }
 
   image = loadImageFile("data:image/png;base64,not_base64!");
@@ -65,7 +76,10 @@ int main() {
       "%3Crect%20width='8'%20height='4'%20fill='red'/%3E%3C/svg%3E",
       16
   );
-  ok = check(image && image->width == 16 && image->height == 8, "SVG bytes should override the declared raster type")
+  ok = check(
+           image && image->width == 16 && image->height == 8,
+           "SVG bytes should override the declared raster type"
+       )
       && ok;
 
   return ok ? 0 : 1;

@@ -82,13 +82,19 @@ bool isNodeInSubtree(const Node* node, const Node* ancestor) noexcept {
 }
 
 SplitPaneFocusResult handleSplitPaneFocusNavigation(
-    InputDispatcher& dispatcher, const SplitPaneFocusConfig& config, std::uint32_t sym, std::uint32_t modifiers,
-    bool pressed, bool preedit
+    InputDispatcher& dispatcher,
+    const SplitPaneFocusConfig& config,
+    std::uint32_t sym,
+    std::uint32_t modifiers,
+    bool pressed,
+    bool preedit
 ) {
   if (!pressed || preedit) {
     return SplitPaneFocusResult::NotHandled;
   }
-  if (config.sidebarFocus == nullptr || config.sidebarRoot == nullptr || config.contentRoot == nullptr) {
+  if (config.sidebarFocus == nullptr
+      || config.sidebarRoot == nullptr
+      || config.contentRoot == nullptr) {
     return SplitPaneFocusResult::NotHandled;
   }
 

@@ -12,7 +12,12 @@ void RingNode::draw(RenderBackend& backend, const CustomDrawContext& context) co
   auto& program = backend.extension<RingProgram>();
   program.ensureInitialized();
   program.draw(
-      context.surfaceWidth, context.surfaceHeight, context.width, context.height,
-      std::min(context.pixelScaleX, context.pixelScaleY), style, context.transform
+      context.surfaceWidth,
+      context.surfaceHeight,
+      context.width,
+      context.height,
+      std::min(context.pixelScaleX, context.pixelScaleY),
+      style,
+      context.transform
   );
 }

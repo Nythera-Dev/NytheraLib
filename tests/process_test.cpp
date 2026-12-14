@@ -66,25 +66,35 @@ namespace {
     options.timeout = std::chrono::seconds(2);
     options.maxOutputBytes = 3;
 
-    const bool launched =
-        process::runAsync({"/bin/sh", "-lc", "printf abcdef; printf XYZ >&2"}, std::move(callbacks), options);
+    const bool launched = process::runAsync(
+        {"/bin/sh", "-lc", "printf abcdef; printf XYZ >&2"},
+        std::move(callbacks),
+        options
+    );
     if (!expect(launched, "captured async command did not launch")) {
       return false;
     }
 
     std::unique_lock lock(mutex);
     bool ok = expect(
-        cv.wait_for(lock, std::chrono::seconds(5), [&] { return completed; }), "captured async command did not complete"
+        cv.wait_for(lock, std::chrono::seconds(5), [&] { return completed; }),
+        "captured async command did not complete"
     );
     ok = expect(result.has_value(), "captured async command did not provide a result") && ok;
     ok = expect(stdOut == "abcdef", "stdout callback did not receive full output") && ok;
     ok = expect(stdErr == "XYZ", "stderr callback did not receive full output") && ok;
     if (result.has_value()) {
       ok = expect(result->exitCode == 0, "captured async exit code was not zero") && ok;
-      ok = expect(result->out == "abc", "captured async stdout result did not respect output limit") && ok;
+      ok = expect(result->out == "abc", "captured async stdout result did not respect output limit")
+          && ok;
       ok = expect(result->err == "XYZ", "captured async stderr result was wrong") && ok;
-      ok = expect(result->outTruncated, "captured async stdout result was not marked truncated") && ok;
-      ok = expect(!result->errTruncated, "captured async stderr result was incorrectly marked truncated") && ok;
+      ok = expect(result->outTruncated, "captured async stdout result was not marked truncated")
+          && ok;
+      ok = expect(
+               !result->errTruncated,
+               "captured async stderr result was incorrectly marked truncated"
+           )
+          && ok;
       ok = expect(!result->timedOut, "captured async command timed out unexpectedly") && ok;
     }
     return ok;
@@ -104,7 +114,8 @@ namespace {
       cv.notify_one();
     };
 
-    const bool launched = process::runAsync({"/bin/sh", "-c", "printf ok; exit 7"}, std::move(callbacks));
+    const bool launched =
+        process::runAsync({"/bin/sh", "-c", "printf ok; exit 7"}, std::move(callbacks));
     if (!expect(launched, "completion-only async command did not launch")) {
       return false;
     }
@@ -131,7 +142,9 @@ namespace {
     options.env.push_back({"NYTHERA_PROCESS_UNSET_TEST", std::nullopt});
 
     const auto result = process::runSync(
-        {"/bin/sh", "-lc", R"(printf '%s/%s' "$NYTHERA_PROCESS_SET_TEST" "${NYTHERA_PROCESS_UNSET_TEST-unset}")"},
+        {"/bin/sh",
+         "-lc",
+         R"(printf '%s/%s' "$NYTHERA_PROCESS_SET_TEST" "${NYTHERA_PROCESS_UNSET_TEST-unset}")"},
         options
     );
     ::unsetenv("NYTHERA_PROCESS_UNSET_TEST");
@@ -144,13 +157,14 @@ namespace {
   bool stringCommandsSupportShellComposition() {
     const auto result = process::runSync("printf first && printf second");
     bool ok = expect(result.exitCode == 0, "composed shell command failed");
-    ok = expect(result.out == "firstsecond", "composed shell command did not execute both commands") && ok;
+    ok = expect(result.out == "firstsecond", "composed shell command did not execute both commands")
+        && ok;
     return ok;
   }
 
   bool detachedAsyncInheritsLaunchEnvironment() {
-    const std::filesystem::path outPath =
-        std::filesystem::temp_directory_path() / ("nythera_process_env_test_" + std::to_string(::getpid()));
+    const std::filesystem::path outPath = std::filesystem::temp_directory_path()
+        / ("nythera_process_env_test_" + std::to_string(::getpid()));
     std::error_code ec;
     std::filesystem::remove(outPath, ec);
 
@@ -158,7 +172,8 @@ namespace {
     ::setenv("NYTHERA_WALLPAPER_CONNECTOR", "DP-1", 1);
 
     const std::string command =
-        R"(printf '%s\n%s' "$NYTHERA_WALLPAPER_PATH" "$NYTHERA_WALLPAPER_CONNECTOR" > )" + shellQuote(outPath.string());
+        R"(printf '%s\n%s' "$NYTHERA_WALLPAPER_PATH" "$NYTHERA_WALLPAPER_CONNECTOR" > )"
+        + shellQuote(outPath.string());
     const bool launched = process::runAsync(command);
     ::unsetenv("NYTHERA_WALLPAPER_PATH");
     ::unsetenv("NYTHERA_WALLPAPER_CONNECTOR");
@@ -178,18 +193,33 @@ namespace {
     }
 
     std::filesystem::remove(outPath, ec);
-    return expect(contents == "/tmp/nythera test/wallpaper.png\nDP-1", "detached async env was not visible in child");
+    return expect(
+        contents == "/tmp/nythera test/wallpaper.png\nDP-1",
+        "detached async env was not visible in child"
+    );
   }
 
   bool commandExistsRejectsDirectories() {
     bool ok = true;
-    ok =
-        expect(!process::commandExists("/usr/bin"), "commandExists should return false for /usr/bin (directory)") && ok;
-    ok = expect(!process::commandExists("/"), "commandExists should return false for / (directory)") && ok;
-    ok = expect(process::commandExists("true"), "commandExists should return true for 'true' on PATH") && ok;
-    ok = expect(!process::commandExists(""), "commandExists should return false for empty string") && ok;
-    ok =
-        expect(!process::commandExists("/nonexistent"), "commandExists should return false for nonexistent path") && ok;
+    ok = expect(
+             !process::commandExists("/usr/bin"),
+             "commandExists should return false for /usr/bin (directory)"
+         )
+        && ok;
+    ok = expect(!process::commandExists("/"), "commandExists should return false for / (directory)")
+        && ok;
+    ok = expect(
+             process::commandExists("true"),
+             "commandExists should return true for 'true' on PATH"
+         )
+        && ok;
+    ok = expect(!process::commandExists(""), "commandExists should return false for empty string")
+        && ok;
+    ok = expect(
+             !process::commandExists("/nonexistent"),
+             "commandExists should return false for nonexistent path"
+         )
+        && ok;
     return ok;
   }
 
@@ -197,40 +227,51 @@ namespace {
     bool ok = true;
     ok = expect(
              process::cgroupIndicatesSystemdUserManager(
-                 "0::/user.slice/user-1000.slice/user@1000.service/session.slice/wayland-wm@niri.service\n", 1000
+                 "0::/user.slice/user-1000.slice/user@1000.service/session.slice/"
+                 "wayland-wm@niri.service\n",
+                 1000
              ),
              "uwsm compositor unit should be detected as user-manager managed"
          )
         && ok;
     ok = expect(
              process::cgroupIndicatesSystemdUserManager(
-                 "0::/user.slice/user-1000.slice/user@1000.service/app.slice/nythera.service\n", 1000
+                 "0::/user.slice/user-1000.slice/user@1000.service/app.slice/nythera.service\n",
+                 1000
              ),
              "nythera user service should be detected as user-manager managed"
          )
         && ok;
     ok = expect(
              !process::cgroupIndicatesSystemdUserManager(
-                 "0::/user.slice/user-1000.slice/session-2.scope/nythera\n", 1000
+                 "0::/user.slice/user-1000.slice/session-2.scope/nythera\n",
+                 1000
              ),
              "login session scope should not be detected as user-manager managed"
          )
         && ok;
     ok = expect(
              !process::cgroupIndicatesSystemdUserManager(
-                 "0::/user.slice/user-1001.slice/user@1001.service/app.slice/nythera.service\n", 1000
+                 "0::/user.slice/user-1001.slice/user@1001.service/app.slice/nythera.service\n",
+                 1000
              ),
              "another user's manager should not be detected as ours"
          )
         && ok;
     ok = expect(
              process::cgroupIndicatesSystemdUserManager(
-                 "1:name=systemd:/user.slice/user-1000.slice/user@1000.service/app.slice/nythera.service\n", 1000
+                 "1:name=systemd:/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                 "nythera.service\n",
+                 1000
              ),
              "legacy cgroup v1 dump should be detected as user-manager managed"
          )
         && ok;
-    ok = expect(!process::cgroupIndicatesSystemdUserManager("", 1000), "empty cgroup dump should not be managed") && ok;
+    ok = expect(
+             !process::cgroupIndicatesSystemdUserManager("", 1000),
+             "empty cgroup dump should not be managed"
+         )
+        && ok;
     return ok;
   }
 
@@ -247,12 +288,19 @@ int main() {
   process::RunOptions input;
   input.stdinData = "stage two stdin";
   const auto child = process::runSync(std::vector<std::string>{"/bin/cat"}, input);
-  if (!expect(child.exitCode == 0 && child.out == *input.stdinData, "child stdin and EOF were not delivered")) {
+  if (!expect(
+          child.exitCode == 0 && child.out == *input.stdinData,
+          "child stdin and EOF were not delivered"
+      )) {
     return 1;
   }
 
   bool ok = true;
-  ok = expect(!process::runAsync("true", process::RunCallbacks{}), "empty callback set should not launch") && ok;
+  ok = expect(
+           !process::runAsync("true", process::RunCallbacks{}),
+           "empty callback set should not launch"
+       )
+      && ok;
   ok = capturedAsyncDeliversCallbacksAndResult() && ok;
   ok = capturedAsyncDeliversCompletionOnly() && ok;
   ok = syncAppliesEnvOverrides() && ok;

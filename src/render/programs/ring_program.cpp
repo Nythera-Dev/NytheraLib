@@ -137,7 +137,12 @@ void RingProgram::destroy() {
 void RingProgram::abandon() noexcept { m_program.abandon(); }
 
 void RingProgram::draw(
-    float surfaceWidth, float surfaceHeight, float width, float height, float pixelScale, const RingStyle& style,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    float pixelScale,
+    const RingStyle& style,
     const Mat3& transform
 ) const {
   const float diameter = std::min(width, height);
@@ -146,7 +151,18 @@ void RingProgram::draw(
   }
 
   const std::array<GLfloat, 12> vertices = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   // The stroke sits inside the bounds; one px of padding keeps the outer anti-aliased edge.

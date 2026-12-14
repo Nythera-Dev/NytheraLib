@@ -249,9 +249,23 @@ void ImageProgram::destroy() {
 void ImageProgram::abandon() noexcept { m_program.abandon(); }
 
 void ImageProgram::draw(
-    TextureId texture, float surfaceWidth, float surfaceHeight, float width, float height, const Color& tint,
-    bool monochromeTint, bool alphaMaskTint, float opacity, float radius, const Color& borderColor, float borderWidth,
-    int fitMode, float textureWidth, float textureHeight, const Mat3& transform, const ImageScrim& scrim,
+    TextureId texture,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const Color& tint,
+    bool monochromeTint,
+    bool alphaMaskTint,
+    float opacity,
+    float radius,
+    const Color& borderColor,
+    float borderWidth,
+    int fitMode,
+    float textureWidth,
+    float textureHeight,
+    const Mat3& transform,
+    const ImageScrim& scrim,
     float saturation
 ) const {
   if (!m_program.isValid() || texture == 0 || width <= 0.0F || height <= 0.0F) {
@@ -259,11 +273,33 @@ void ImageProgram::draw(
   }
 
   const std::array<GLfloat, 12> positions = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   const std::array<GLfloat, 12> texcoords = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());
@@ -282,18 +318,49 @@ void ImageProgram::draw(
   glUniformMatrix3fv(m_transformLocation, 1, GL_FALSE, transform.m.data());
   glUniform1i(m_scrimEnabledLocation, scrim.enabled ? 1 : 0);
   glUniform2f(
-      m_scrimDirectionLocation, scrim.direction == GradientDirection::Horizontal ? 1.0F : 0.0F,
+      m_scrimDirectionLocation,
+      scrim.direction == GradientDirection::Horizontal ? 1.0F : 0.0F,
       scrim.direction == GradientDirection::Vertical ? 1.0F : 0.0F
   );
   const auto& scrim0 = scrim.stops[0];
   const auto& scrim1 = scrim.stops[1];
   const auto& scrim2 = scrim.stops[2];
   const auto& scrim3 = scrim.stops[3];
-  glUniform4f(m_scrimStopsLocation, scrim0.position, scrim1.position, scrim2.position, scrim3.position);
-  glUniform4f(m_scrimColor0Location, scrim0.color.r, scrim0.color.g, scrim0.color.b, scrim0.color.a);
-  glUniform4f(m_scrimColor1Location, scrim1.color.r, scrim1.color.g, scrim1.color.b, scrim1.color.a);
-  glUniform4f(m_scrimColor2Location, scrim2.color.r, scrim2.color.g, scrim2.color.b, scrim2.color.a);
-  glUniform4f(m_scrimColor3Location, scrim3.color.r, scrim3.color.g, scrim3.color.b, scrim3.color.a);
+  glUniform4f(
+      m_scrimStopsLocation,
+      scrim0.position,
+      scrim1.position,
+      scrim2.position,
+      scrim3.position
+  );
+  glUniform4f(
+      m_scrimColor0Location,
+      scrim0.color.r,
+      scrim0.color.g,
+      scrim0.color.b,
+      scrim0.color.a
+  );
+  glUniform4f(
+      m_scrimColor1Location,
+      scrim1.color.r,
+      scrim1.color.g,
+      scrim1.color.b,
+      scrim1.color.a
+  );
+  glUniform4f(
+      m_scrimColor2Location,
+      scrim2.color.r,
+      scrim2.color.g,
+      scrim2.color.b,
+      scrim2.color.a
+  );
+  glUniform4f(
+      m_scrimColor3Location,
+      scrim3.color.r,
+      scrim3.color.g,
+      scrim3.color.b,
+      scrim3.color.a
+  );
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture.value()));
   glUniform1i(m_samplerLocation, 0);

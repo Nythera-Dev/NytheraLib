@@ -28,18 +28,25 @@ namespace {
     if (!pango_layout_is_ellipsized(layout) || pango_layout_get_line_count(layout) != 1) {
       return;
     }
-    const bool roundPositions = pango_context_get_round_glyph_positions(pango_layout_get_context(layout));
+    const bool roundPositions =
+        pango_context_get_round_glyph_positions(pango_layout_get_context(layout));
     int padding = 0;
     const auto* line = pango_layout_get_line_readonly(layout, 0);
     for (auto* node = line->runs; node != nullptr; node = node->next) {
       const auto* run = static_cast<const PangoGlyphItem*>(node->data);
-      if ((run->item->analysis.flags & PANGO_ANALYSIS_FLAG_IS_ELLIPSIS) == 0 || run->item->analysis.font == nullptr) {
+      if ((run->item->analysis.flags & PANGO_ANALYSIS_FLAG_IS_ELLIPSIS) == 0
+          || run->item->analysis.font == nullptr) {
         continue;
       }
       std::int64_t naturalWidth = 0;
       for (int i = 0; i < run->glyphs->num_glyphs; ++i) {
         PangoRectangle logical{};
-        pango_font_get_glyph_extents(run->item->analysis.font, run->glyphs->glyphs[i].glyph, nullptr, &logical);
+        pango_font_get_glyph_extents(
+            run->item->analysis.font,
+            run->glyphs->glyphs[i].glyph,
+            nullptr,
+            &logical
+        );
         naturalWidth += roundPositions ? PANGO_UNITS_ROUND(logical.width) : logical.width;
       }
       const int paddedWidth = pango_glyph_string_get_width(run->glyphs);
@@ -58,9 +65,13 @@ namespace {
 
   constexpr float kAxisAlignedEpsilon = 0.0001F;
 
-  inline std::uint32_t sizeKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
+  inline std::uint32_t sizeKey(float value) {
+    return std::bit_cast<std::uint32_t>(std::max(0.0F, value));
+  }
 
-  inline std::uint32_t scaleKey(float value) { return std::bit_cast<std::uint32_t>(std::max(0.0F, value)); }
+  inline std::uint32_t scaleKey(float value) {
+    return std::bit_cast<std::uint32_t>(std::max(0.0F, value));
+  }
 
   bool isUnitAxisAligned(const Mat3& transform) {
     return std::abs(std::abs(transform.m[0]) - 1.0F) <= kAxisAlignedEpsilon
@@ -74,7 +85,9 @@ namespace {
     return std::round(value * safeScale) / safeScale;
   }
 
-  void hashCombine(std::size_t& seed, std::size_t v) { seed ^= v + 0x9E3779B97F4A7C15ULL + (seed << 12) + (seed >> 4); }
+  void hashCombine(std::size_t& seed, std::size_t v) {
+    seed ^= v + 0x9E3779B97F4A7C15ULL + (seed << 12) + (seed >> 4);
+  }
 
   // Fixed salt seeded into the text cache key hash. Most keys share identical
   // text/family and differ only in the small integral fields (size, scale,
@@ -113,8 +126,10 @@ namespace {
   }
 
   bool containsColorGlyph(PangoLayout* layout) {
-    for (GSList* line = pango_layout_get_lines_readonly(layout); line != nullptr; line = line->next) {
-      for (GSList* run = static_cast<PangoLayoutLine*>(line->data)->runs; run != nullptr; run = run->next) {
+    for (GSList* line = pango_layout_get_lines_readonly(layout); line != nullptr;
+         line = line->next) {
+      for (GSList* run = static_cast<PangoLayoutLine*>(line->data)->runs; run != nullptr;
+           run = run->next) {
         const auto* glyphs = static_cast<PangoGlyphItem*>(run->data)->glyphs;
         for (int i = 0; i < glyphs->num_glyphs; ++i) {
           if (glyphs->glyphs[i].attr.is_color) {
@@ -144,8 +159,16 @@ namespace {
 
     hb_position_t ascent = 0;
     hb_position_t descent = 0;
-    hb_ot_metrics_get_position_with_fallback(hbFont, HB_OT_METRICS_TAG_HORIZONTAL_CLIPPING_ASCENT, &ascent);
-    hb_ot_metrics_get_position_with_fallback(hbFont, HB_OT_METRICS_TAG_HORIZONTAL_CLIPPING_DESCENT, &descent);
+    hb_ot_metrics_get_position_with_fallback(
+        hbFont,
+        HB_OT_METRICS_TAG_HORIZONTAL_CLIPPING_ASCENT,
+        &ascent
+    );
+    hb_ot_metrics_get_position_with_fallback(
+        hbFont,
+        HB_OT_METRICS_TAG_HORIZONTAL_CLIPPING_DESCENT,
+        &descent
+    );
 
     const float top = -static_cast<float>(ascent) * unitToLogicalPx;
     const float bottom = std::abs(static_cast<float>(descent) * unitToLogicalPx);
@@ -173,7 +196,8 @@ namespace {
         continue;
       }
 
-      const VerticalExtents runExtents = clippingExtentsFromFont(run->item->analysis.font, unitToLogicalPx);
+      const VerticalExtents runExtents =
+          clippingExtentsFromFont(run->item->analysis.font, unitToLogicalPx);
       if (!runExtents.valid) {
         continue;
       }
@@ -251,7 +275,8 @@ bool CairoTextRenderer::FontMetricsKey::operator==(const FontMetricsKey& other) 
   return sizeBits == other.sizeBits && scaleBits == other.scaleBits && font == other.font;
 }
 
-std::size_t CairoTextRenderer::FontMetricsKeyHash::operator()(const FontMetricsKey& k) const noexcept {
+std::size_t
+CairoTextRenderer::FontMetricsKeyHash::operator()(const FontMetricsKey& k) const noexcept {
   std::size_t seed = hashFont(k.font);
   hashCombine(seed, std::hash<std::uint32_t>{}(k.sizeBits));
   hashCombine(seed, std::hash<std::uint32_t>{}(k.scaleBits));
@@ -275,7 +300,10 @@ void CairoTextRenderer::initialize(RenderBackend* backend, TextureManager* textu
   }
 
   if (cairo_version() < CAIRO_VERSION_ENCODE(1, 18, 0)) {
-    kLog.warn("cairo version {} (<1.18): COLR v1 color emoji will not render", cairo_version_string());
+    kLog.warn(
+        "cairo version {} (<1.18): COLR v1 color emoji will not render",
+        cairo_version_string()
+    );
   }
 
   m_fontMap = pango_cairo_font_map_new();
@@ -286,7 +314,10 @@ void CairoTextRenderer::initialize(RenderBackend* backend, TextureManager* textu
     pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(m_fontMap), FcConfigGetCurrent());
   }
   m_pangoContext = pango_font_map_create_context(m_fontMap);
-  pango_context_set_base_dir(m_pangoContext, m_baseDirRtl ? PANGO_DIRECTION_RTL : PANGO_DIRECTION_LTR);
+  pango_context_set_base_dir(
+      m_pangoContext,
+      m_baseDirRtl ? PANGO_DIRECTION_RTL : PANGO_DIRECTION_LTR
+  );
 
   // Force grayscale AA only. The tinted fast path rasterizes to A8 coverage and
   // tints in the shader (u_tint), which cannot carry per-channel subpixel/LCD
@@ -410,21 +441,33 @@ void CairoTextRenderer::maybeSyncFontConfig() {
 
 // ── Layout construction ─────────────────────────────────────────────────────
 
-PangoFontDescription* CairoTextRenderer::newFontDescription(const TextFont& font, float rasterSize) const {
+PangoFontDescription*
+CairoTextRenderer::newFontDescription(const TextFont& font, float rasterSize) const {
   PangoFontDescription* desc = pango_font_description_new();
-  pango_font_description_set_family(desc, font.family.empty() ? m_fontFamily.c_str() : font.family.c_str());
+  pango_font_description_set_family(
+      desc,
+      font.family.empty() ? m_fontFamily.c_str() : font.family.c_str()
+  );
   pango_font_description_set_weight(desc, static_cast<PangoWeight>(font.weight));
   pango_font_description_set_absolute_size(desc, static_cast<double>(rasterSize) * PANGO_SCALE);
   return desc;
 }
 
 PangoLayout* CairoTextRenderer::buildLayout(
-    float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidthPxScaled,
-    int maxLines, TextAlign align, TextEllipsize ellipsize, bool useMarkup
+    float contentScale,
+    std::string_view text,
+    float fontSize,
+    const TextFont& font,
+    float maxWidthPxScaled,
+    int maxLines,
+    TextAlign align,
+    TextEllipsize ellipsize,
+    bool useMarkup
 ) const {
-  const PangoEllipsizeMode pangoEllipsize = ellipsize == TextEllipsize::Start ? PANGO_ELLIPSIZE_START
-      : ellipsize == TextEllipsize::Middle                                    ? PANGO_ELLIPSIZE_MIDDLE
-                                                                              : PANGO_ELLIPSIZE_END;
+  const PangoEllipsizeMode pangoEllipsize = ellipsize == TextEllipsize::Start
+      ? PANGO_ELLIPSIZE_START
+      : ellipsize == TextEllipsize::Middle ? PANGO_ELLIPSIZE_MIDDLE
+                                           : PANGO_ELLIPSIZE_END;
   PangoLayout* layout = pango_layout_new(m_pangoContext);
 
   PangoFontDescription* desc = newFontDescription(font, std::max(1.0F, fontSize * contentScale));
@@ -453,7 +496,8 @@ PangoLayout* CairoTextRenderer::buildLayout(
   constexpr int kHardMaxLines = 500;
   if (!font.features.empty() || maxWidthPxScaled > 0.0F) {
     PangoAttrList* existingAttrs = pango_layout_get_attributes(layout);
-    PangoAttrList* attrs = existingAttrs != nullptr ? pango_attr_list_copy(existingAttrs) : pango_attr_list_new();
+    PangoAttrList* attrs =
+        existingAttrs != nullptr ? pango_attr_list_copy(existingAttrs) : pango_attr_list_new();
     if (!font.features.empty()) {
       PangoAttribute* featureAttr = pango_attr_font_features_new(font.features.c_str());
       featureAttr->start_index = 0;
@@ -461,7 +505,8 @@ PangoLayout* CairoTextRenderer::buildLayout(
       pango_attr_list_insert(attrs, featureAttr);
     }
     if (maxWidthPxScaled > 0.0F) {
-      // Avoid Pango inserting hyphens at intra-word line breaks (looks like stray "-" in wrapped UI text).
+      // Avoid Pango inserting hyphens at intra-word line breaks (looks like stray "-" in wrapped UI
+      // text).
       PangoAttribute* hyphens = pango_attr_insert_hyphens_new(FALSE);
       hyphens->start_index = 0;
       hyphens->end_index = PANGO_ATTR_INDEX_TO_TEXT_END;
@@ -493,14 +538,18 @@ PangoLayout* CairoTextRenderer::buildLayout(
     pangoAlign = PANGO_ALIGN_RIGHT;
   }
   pango_layout_set_alignment(layout, pangoAlign);
-  if (ellipsize == TextEllipsize::Middle && maxLines == 1 && !useMarkup && maxWidthPxScaled > 0.0F) {
+  if (ellipsize == TextEllipsize::Middle
+      && maxLines == 1
+      && !useMarkup
+      && maxWidthPxScaled > 0.0F) {
     compactMiddleEllipsis(layout);
   }
 
   return layout;
 }
 
-CairoTextRenderer::TextMetrics CairoTextRenderer::metricsFromLayout(float contentScale, PangoLayout* layout) const {
+CairoTextRenderer::TextMetrics
+CairoTextRenderer::metricsFromLayout(float contentScale, PangoLayout* layout) const {
   PangoRectangle ink;
   PangoRectangle logical;
   pango_layout_get_extents(layout, &ink, &logical);
@@ -513,9 +562,11 @@ CairoTextRenderer::TextMetrics CairoTextRenderer::metricsFromLayout(float conten
 
   // Pango logical rect y is 0 at top of layout box; baseline is offset from top.
   const float ascent = static_cast<float>(baselinePango - logical.y) * pscale * invScale;
-  const float descent = static_cast<float>(logical.height - (baselinePango - logical.y)) * pscale * invScale;
+  const float descent =
+      static_cast<float>(logical.height - (baselinePango - logical.y)) * pscale * invScale;
   const float inkTop = static_cast<float>(ink.y - baselinePango) * pscale * invScale;
-  const float inkBottom = static_cast<float>(ink.y + ink.height - baselinePango) * pscale * invScale;
+  const float inkBottom =
+      static_cast<float>(ink.y + ink.height - baselinePango) * pscale * invScale;
   const float inkLeft = static_cast<float>(ink.x) * pscale * invScale;
   const float inkRight = static_cast<float>(ink.x + ink.width) * pscale * invScale;
   const auto stableExtents = clippingExtentsFromSingleLineRuns(layout, pscale * invScale);
@@ -539,8 +590,15 @@ CairoTextRenderer::TextMetrics CairoTextRenderer::metricsFromLayout(float conten
 // ── measure / truncate ──────────────────────────────────────────────────────
 
 CairoTextRenderer::TextMetrics CairoTextRenderer::measure(
-    float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool useMarkup
+    float contentScale,
+    std::string_view text,
+    float fontSize,
+    const TextFont& font,
+    float maxWidth,
+    int maxLines,
+    TextAlign align,
+    TextEllipsize ellipsize,
+    bool useMarkup
 ) {
   maybeSyncFontConfig();
   if (m_pangoContext == nullptr || text.empty()) {
@@ -563,8 +621,17 @@ CairoTextRenderer::TextMetrics CairoTextRenderer::measure(
     return it->second;
   }
 
-  PangoLayout* layout =
-      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, maxLines, align, ellipsize, useMarkup);
+  PangoLayout* layout = buildLayout(
+      contentScale,
+      text,
+      fontSize,
+      font,
+      maxWidth * contentScale,
+      maxLines,
+      align,
+      ellipsize,
+      useMarkup
+  );
   const auto metrics = metricsFromLayout(contentScale, layout);
   g_object_unref(layout);
 
@@ -591,7 +658,8 @@ CairoTextRenderer::measureFont(float contentScale, float fontSize, const TextFon
 
   PangoFontDescription* desc = newFontDescription(font, std::max(1.0F, fontSize * contentScale));
 
-  PangoFontMetrics* metrics = pango_context_get_metrics(m_pangoContext, desc, pango_language_get_default());
+  PangoFontMetrics* metrics =
+      pango_context_get_metrics(m_pangoContext, desc, pango_language_get_default());
   if (metrics == nullptr) {
     pango_font_description_free(desc);
     return {};
@@ -599,8 +667,10 @@ CairoTextRenderer::measureFont(float contentScale, float fontSize, const TextFon
 
   const float invScale = 1.0F / contentScale;
   const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
-  const float ascent = static_cast<float>(pango_font_metrics_get_ascent(metrics)) * pscale * invScale;
-  const float descent = static_cast<float>(pango_font_metrics_get_descent(metrics)) * pscale * invScale;
+  const float ascent =
+      static_cast<float>(pango_font_metrics_get_ascent(metrics)) * pscale * invScale;
+  const float descent =
+      static_cast<float>(pango_font_metrics_get_descent(metrics)) * pscale * invScale;
   pango_font_metrics_unref(metrics);
 
   TextMetrics out;
@@ -639,8 +709,12 @@ CairoTextRenderer::measureFont(float contentScale, float fontSize, const TextFon
 }
 
 void CairoTextRenderer::measureCursorStops(
-    float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<float>& outStops, const TextFont& font
+    float contentScale,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    std::vector<float>& outStops,
+    const TextFont& font
 ) {
   maybeSyncFontConfig();
   outStops.clear();
@@ -672,8 +746,13 @@ void CairoTextRenderer::measureCursorStops(
 }
 
 void CairoTextRenderer::measureCursorStopsWrapped(
-    float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    float maxWidth, std::vector<TextCursorStop>& outStops, const TextFont& font
+    float contentScale,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    float maxWidth,
+    std::vector<TextCursorStop>& outStops,
+    const TextFont& font
 ) {
   maybeSyncFontConfig();
   outStops.clear();
@@ -690,7 +769,8 @@ void CairoTextRenderer::measureCursorStopsWrapped(
 
   // Same layout parameters as the draw path for a wrapping maxLines=0 text
   // node, so caret geometry matches rendered pixels.
-  PangoLayout* layout = buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, 0, TextAlign::Start);
+  PangoLayout* layout =
+      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, 0, TextAlign::Start);
   const float invScale = 1.0F / contentScale;
   const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
   for (const std::size_t offset : byteOffsets) {
@@ -714,8 +794,12 @@ void CairoTextRenderer::measureCursorStopsWrapped(
 }
 
 void CairoTextRenderer::measureCharSpans(
-    float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<TextCharSpan>& outSpans, const TextFont& font
+    float contentScale,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    std::vector<TextCharSpan>& outSpans,
+    const TextFont& font
 ) {
   maybeSyncFontConfig();
   outSpans.clear();
@@ -747,7 +831,11 @@ void CairoTextRenderer::measureCharSpans(
 // ── Rasterization ───────────────────────────────────────────────────────────
 
 void CairoTextRenderer::rasterizeLayout(
-    float contentScale, PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry
+    float contentScale,
+    PangoLayout* layout,
+    const Color& color,
+    bool tinted,
+    CacheEntry& entry
 ) {
   entry.tinted = tinted;
   // Pixel-sized surface: ceil the logical rect up.
@@ -765,13 +853,19 @@ void CairoTextRenderer::rasterizeLayout(
   const int blockLeftPx = logicalLayout.x / PANGO_SCALE;
 
   // Expand surface when ink extends beyond logical bounds (e.g. Nerd Font icons).
-  const int extraLeftPx = (std::max(0, logicalLayout.x - inkLayout.x) + PANGO_SCALE - 1) / PANGO_SCALE;
+  const int extraLeftPx =
+      (std::max(0, logicalLayout.x - inkLayout.x) + PANGO_SCALE - 1) / PANGO_SCALE;
   const int extraRightPx =
-      (std::max(0, (inkLayout.x + inkLayout.width) - (logicalLayout.x + logicalLayout.width)) + PANGO_SCALE - 1)
+      (std::max(0, (inkLayout.x + inkLayout.width) - (logicalLayout.x + logicalLayout.width))
+       + PANGO_SCALE
+       - 1)
       / PANGO_SCALE;
-  const int extraTopPx = (std::max(0, logicalLayout.y - inkLayout.y) + PANGO_SCALE - 1) / PANGO_SCALE;
+  const int extraTopPx =
+      (std::max(0, logicalLayout.y - inkLayout.y) + PANGO_SCALE - 1) / PANGO_SCALE;
   const int extraBottomPx =
-      (std::max(0, (inkLayout.y + inkLayout.height) - (logicalLayout.y + logicalLayout.height)) + PANGO_SCALE - 1)
+      (std::max(0, (inkLayout.y + inkLayout.height) - (logicalLayout.y + logicalLayout.height))
+       + PANGO_SCALE
+       - 1)
       / PANGO_SCALE;
   pxWidth += extraLeftPx + extraRightPx;
   pxHeight += extraTopPx + extraBottomPx;
@@ -839,7 +933,8 @@ void CairoTextRenderer::rasterizeLayout(
       PangoRectangle logical;
       pango_layout_iter_get_line_extents(iter, nullptr, &logical);
       const int lineTopPx = logical.y / PANGO_SCALE + extraTopPx;
-      const int lineBottomPx = (logical.y + logical.height + PANGO_SCALE - 1) / PANGO_SCALE + extraTopPx;
+      const int lineBottomPx =
+          (logical.y + logical.height + PANGO_SCALE - 1) / PANGO_SCALE + extraTopPx;
       const int lineBaselinePx = pango_layout_iter_get_baseline(iter) / PANGO_SCALE + extraTopPx;
 
       // If adding this line would push the current tile past maxTex, close
@@ -910,7 +1005,11 @@ void CairoTextRenderer::rasterizeLayout(
     for (const auto& ls : tilePlan.lines) {
       const auto baselineInTile = static_cast<double>(ls.baselinePx - tilePlan.yTopPx);
       cairo_save(cr);
-      cairo_translate(cr, static_cast<double>(ls.xLeftPx - blockLeftPx + extraLeftPx), baselineInTile);
+      cairo_translate(
+          cr,
+          static_cast<double>(ls.xLeftPx - blockLeftPx + extraLeftPx),
+          baselineInTile
+      );
       pango_cairo_show_layout_line(cr, ls.line);
       cairo_restore(cr);
     }
@@ -927,7 +1026,11 @@ void CairoTextRenderer::rasterizeLayout(
     // Repack tightly because the backend upload path expects contiguous rows.
     tight.resize(static_cast<std::size_t>(tightRowBytes) * static_cast<std::size_t>(tileH));
     for (int y = 0; y < tileH; ++y) {
-      std::memcpy(tight.data() + y * tightRowBytes, data + y * stride, static_cast<std::size_t>(tightRowBytes));
+      std::memcpy(
+          tight.data() + y * tightRowBytes,
+          data + y * stride,
+          static_cast<std::size_t>(tightRowBytes)
+      );
     }
     cairo_surface_destroy(surface);
 
@@ -939,7 +1042,11 @@ void CairoTextRenderer::rasterizeLayout(
     }
 
     TextureHandle texture = m_textureManager->loadFromPixels(
-        tight.data(), pxWidth, tileH, tinted ? TextureDataFormat::Alpha : TextureDataFormat::Rgba, TextureFilter::Linear
+        tight.data(),
+        pxWidth,
+        tileH,
+        tinted ? TextureDataFormat::Alpha : TextureDataFormat::Rgba,
+        TextureFilter::Linear
     );
     if (texture.id == 0) {
       for (auto& tile : entry.tiles) {
@@ -998,8 +1105,16 @@ void CairoTextRenderer::evictIfNeeded() {
 }
 
 CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
-    float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, const Color& color, TextEllipsize ellipsize, bool useMarkup
+    float contentScale,
+    std::string_view text,
+    float fontSize,
+    const TextFont& font,
+    float maxWidth,
+    int maxLines,
+    TextAlign align,
+    const Color& color,
+    TextEllipsize ellipsize,
+    bool useMarkup
 ) {
   // Tinted (A8 coverage) entries are color-independent — the shader applies
   // u_tint at draw time, so one cache entry serves every color. RGBA entries
@@ -1030,8 +1145,17 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
     return &it->second;
   }
 
-  PangoLayout* layout =
-      buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, maxLines, align, ellipsize, useMarkup);
+  PangoLayout* layout = buildLayout(
+      contentScale,
+      text,
+      fontSize,
+      font,
+      maxWidth * contentScale,
+      maxLines,
+      align,
+      ellipsize,
+      useMarkup
+  );
   const bool tinted = !containsColorGlyph(layout);
   if (tinted) {
     key.colorRgba = 0U;
@@ -1071,23 +1195,49 @@ CairoTextRenderer::CacheEntry* CairoTextRenderer::lookupOrRasterize(
 // ── draw ────────────────────────────────────────────────────────────────────
 
 void CairoTextRenderer::draw(
-    float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-    float fontSize, const Color& color, const Mat3& transform, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool useMarkup
+    float contentScale,
+    float surfaceWidth,
+    float surfaceHeight,
+    float x,
+    float baselineY,
+    std::string_view text,
+    float fontSize,
+    const Color& color,
+    const Mat3& transform,
+    const TextFont& font,
+    float maxWidth,
+    int maxLines,
+    TextAlign align,
+    TextEllipsize ellipsize,
+    bool useMarkup
 ) {
   maybeSyncFontConfig();
   if (m_pangoContext == nullptr || m_backend == nullptr || text.empty()) {
     return;
   }
 
-  CacheEntry* entry =
-      lookupOrRasterize(contentScale, text, fontSize, font, maxWidth, maxLines, align, color, ellipsize, useMarkup);
+  CacheEntry* entry = lookupOrRasterize(
+      contentScale,
+      text,
+      fontSize,
+      font,
+      maxWidth,
+      maxLines,
+      align,
+      color,
+      ellipsize,
+      useMarkup
+  );
   if (entry == nullptr || entry->tiles.empty()) {
     return;
   }
   if (entry->tiles.size() > 1) {
     kLog.warn(
-        "draw tiles={} pxW={} pxH={} baseXY=({}, {})", entry->tiles.size(), entry->pixelWidth, entry->pixelHeight, x,
+        "draw tiles={} pxW={} pxH={} baseXY=({}, {})",
+        entry->tiles.size(),
+        entry->pixelWidth,
+        entry->pixelHeight,
+        x,
         baselineY
     );
   }

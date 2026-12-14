@@ -89,8 +89,9 @@ namespace {
   };
 
   std::optional<std::filesystem::path> thumbnailCacheDir(int pngSize = 0) {
-    const auto subdir = pngSize == 0 ? std::filesystem::path("nythera/thumbnails")
-                                     : std::filesystem::path("thumbnails") / freedesktop_thumbnail::directory(pngSize);
+    const auto subdir = pngSize == 0
+        ? std::filesystem::path("nythera/thumbnails")
+        : std::filesystem::path("thumbnails") / freedesktop_thumbnail::directory(pngSize);
     if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg != nullptr && xdg[0] != '\0') {
       const std::filesystem::path base(xdg);
       if (base.is_absolute()) {
@@ -132,7 +133,9 @@ namespace {
     const auto leaf = dir.filename();
     if (create && ::mkdirat(parent.get(), leaf.c_str(), 0700) != 0 && errno != EEXIST)
       return {};
-    OwnedFd bucket(::openat(parent.get(), leaf.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC));
+    OwnedFd bucket(
+        ::openat(parent.get(), leaf.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    );
     if (!ensureOwnerOnly(bucket))
       return {};
     return bucket;
@@ -178,8 +181,11 @@ namespace {
   }
 
   std::string sha256Hex(std::string_view text) {
-    g_autofree gchar* digest =
-        g_compute_checksum_for_data(G_CHECKSUM_SHA256, reinterpret_cast<const guchar*>(text.data()), text.size());
+    g_autofree gchar* digest = g_compute_checksum_for_data(
+        G_CHECKSUM_SHA256,
+        reinterpret_cast<const guchar*>(text.data()),
+        text.size()
+    );
     return digest != nullptr ? std::string(digest) : std::string{};
   }
 
@@ -212,7 +218,8 @@ namespace {
     if (!S_ISREG(st.st_mode) || st.st_size <= 0) {
       return false;
     }
-    return allowLarge || static_cast<std::uint64_t>(st.st_size) <= ThumbnailService::kMaxSourceFileBytes;
+    return allowLarge
+        || static_cast<std::uint64_t>(st.st_size) <= ThumbnailService::kMaxSourceFileBytes;
   }
 
   OwnedFd openRegularSource(const std::string& sourcePath, struct stat& st, bool allowLarge) {
@@ -226,7 +233,8 @@ namespace {
     if (::fstat(fd.get(), &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
       return {};
     }
-    if (!allowLarge && static_cast<std::uint64_t>(st.st_size) > ThumbnailService::kMaxSourceFileBytes) {
+    if (!allowLarge
+        && static_cast<std::uint64_t>(st.st_size) > ThumbnailService::kMaxSourceFileBytes) {
       return {};
     }
     return fd;
@@ -284,7 +292,11 @@ namespace {
         || static_cast<std::uint64_t>(st.st_size) > ThumbnailService::kMaxCacheFileBytes) {
       return {};
     }
-    return readBoundedFd(fd.get(), ThumbnailService::kMaxCacheFileBytes, static_cast<std::size_t>(st.st_size));
+    return readBoundedFd(
+        fd.get(),
+        ThumbnailService::kMaxCacheFileBytes,
+        static_cast<std::size_t>(st.st_size)
+    );
   }
 
   void removeCorruptCacheEntry(int dirFd, const std::string& leaf) {
@@ -317,7 +329,12 @@ namespace {
     return true;
   }
 
-  bool writeCacheEntryAtomic(int dirFd, const std::string& leaf, const std::uint8_t* data, std::size_t size) {
+  bool writeCacheEntryAtomic(
+      int dirFd,
+      const std::string& leaf,
+      const std::uint8_t* data,
+      std::size_t size
+  ) {
     if (dirFd < 0 || leaf.empty() || data == nullptr || size == 0) {
       return false;
     }
@@ -338,9 +355,20 @@ namespace {
     std::string tempName;
     for (int attempt = 0; attempt < 32; ++attempt) {
       char buf[64];
-      std::snprintf(buf, sizeof(buf), ".tmp-%016llx-%lu.webp", static_cast<unsigned long long>(rng()), pid);
+      std::snprintf(
+          buf,
+          sizeof(buf),
+          ".tmp-%016llx-%lu.webp",
+          static_cast<unsigned long long>(rng()),
+          pid
+      );
       tempName = buf;
-      const int fd = ::openat(dirFd, tempName.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+      const int fd = ::openat(
+          dirFd,
+          tempName.c_str(),
+          O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+          0600
+      );
       if (fd >= 0) {
         tempFd = OwnedFd(fd);
         break;
@@ -393,7 +421,14 @@ namespace {
       return true;
     }
 
-    auto resized = resizeToRgba(rgba.data(), width, height, ResizeSourceLayout::Rgba, fitted.width, fitted.height);
+    auto resized = resizeToRgba(
+        rgba.data(),
+        width,
+        height,
+        ResizeSourceLayout::Rgba,
+        fitted.width,
+        fitted.height
+    );
     if (resized.empty()) {
       return false;
     }
@@ -411,14 +446,16 @@ std::size_t ThumbnailService::RequestKeyHash::operator()(const RequestKey& key) 
   return pathHash ^ (sizeHash + 0x9e3779b97f4a7c15ULL + (pathHash << 6U) + (pathHash >> 2U));
 }
 
-ThumbnailService::Subscription::Subscription(std::function<void()> disconnect) : m_disconnect(std::move(disconnect)) {}
+ThumbnailService::Subscription::Subscription(std::function<void()> disconnect)
+    : m_disconnect(std::move(disconnect)) {}
 
 ThumbnailService::Subscription::~Subscription() { disconnect(); }
 
 ThumbnailService::Subscription::Subscription(Subscription&& other) noexcept
     : m_disconnect(std::move(other.m_disconnect)) {}
 
-ThumbnailService::Subscription& ThumbnailService::Subscription::operator=(Subscription&& other) noexcept {
+ThumbnailService::Subscription&
+ThumbnailService::Subscription::operator=(Subscription&& other) noexcept {
   if (this == &other) {
     return *this;
   }
@@ -478,12 +515,20 @@ void ThumbnailService::scheduleCachePrune() {
   m_queueCv.notify_all();
 }
 
-void ThumbnailService::requestFreedesktopCacheInfo(bool clear, std::function<void(DiskCacheInfo)> callback) {
+void ThumbnailService::requestFreedesktopCacheInfo(
+    bool clear,
+    std::function<void(DiskCacheInfo)> callback
+) {
   if (callback)
-    requestFreedesktopCacheDetails(clear, [callback = std::move(callback)](auto info) { callback(info.shared); });
+    requestFreedesktopCacheDetails(clear, [callback = std::move(callback)](auto info) {
+      callback(info.shared);
+    });
 }
 
-void ThumbnailService::requestFreedesktopCacheDetails(bool clear, std::function<void(FreedesktopCacheInfo)> callback) {
+void ThumbnailService::requestFreedesktopCacheDetails(
+    bool clear,
+    std::function<void(FreedesktopCacheInfo)> callback
+) {
   if (!m_cacheMaintenance || !callback)
     return;
   {
@@ -493,7 +538,8 @@ void ThumbnailService::requestFreedesktopCacheDetails(bool clear, std::function<
   m_queueCv.notify_all();
 }
 
-ThumbnailService::FreedesktopCacheInfo ThumbnailService::maintainFreedesktopCache(bool clear, std::size_t budget) {
+ThumbnailService::FreedesktopCacheInfo
+ThumbnailService::maintainFreedesktopCache(bool clear, std::size_t budget) {
   struct CachedFile {
     int bucket;
     std::string name;
@@ -518,7 +564,9 @@ ThumbnailService::FreedesktopCacheInfo ThumbnailService::maintainFreedesktopCach
   const auto ownedByService = [&](const CachedFile& file) {
     if (file.info.st_uid != ::geteuid())
       return false;
-    OwnedFd fd(::openat(file.bucket, file.name.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
+    OwnedFd fd(
+        ::openat(file.bucket, file.name.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    );
     struct stat current{};
     if (!fd || ::fstat(fd.get(), &current) != 0) {
       total.failures += errno != ENOENT;
@@ -536,7 +584,10 @@ ThumbnailService::FreedesktopCacheInfo ThumbnailService::maintainFreedesktopCach
         ++total.failures;
         return false;
       }
-      return freedesktop_thumbnail::writtenBy(buffer.first(static_cast<std::size_t>(count)), m_cacheSoftware);
+      return freedesktop_thumbnail::writtenBy(
+          buffer.first(static_cast<std::size_t>(count)),
+          m_cacheSoftware
+      );
     };
     if (const auto owned = check(prefix); owned)
       return *owned;
@@ -634,28 +685,45 @@ ThumbnailService::ThumbnailService(CacheBackend backend) : ThumbnailService(back
 ThumbnailService::ThumbnailService(std::filesystem::path privateCacheDir)
     : ThumbnailService(CacheBackend::PrivateWebP, {}, "NytheraLib", std::move(privateCacheDir)) {}
 
-ThumbnailService::ThumbnailService(CacheBackend backend, Provider provider, std::string cacheSoftware)
+ThumbnailService::ThumbnailService(
+    CacheBackend backend,
+    Provider provider,
+    std::string cacheSoftware
+)
     : ThumbnailService(
-          backend, std::move(provider), std::move(cacheSoftware),
-          backend == CacheBackend::PrivateWebP ? thumbnailCacheDir().value_or(std::filesystem::path{})
-                                               : std::filesystem::path{}
+          backend,
+          std::move(provider),
+          std::move(cacheSoftware),
+          backend == CacheBackend::PrivateWebP
+              ? thumbnailCacheDir().value_or(std::filesystem::path{})
+              : std::filesystem::path{}
       ) {}
 
 ThumbnailService::ThumbnailService(
-    CacheBackend backend, Provider provider, std::string cacheSoftware, std::filesystem::path privateCacheDir
+    CacheBackend backend,
+    Provider provider,
+    std::string cacheSoftware,
+    std::filesystem::path privateCacheDir
 )
-    : m_cacheBackend(backend), m_provider(std::move(provider)), m_cacheSoftware(std::move(cacheSoftware)),
-      m_cacheMaintenance(backend == CacheBackend::FreedesktopPng ? std::make_unique<CacheMaintenance>() : nullptr) {
+    : m_cacheBackend(backend),
+      m_provider(std::move(provider)),
+      m_cacheSoftware(std::move(cacheSoftware)),
+      m_cacheMaintenance(
+          backend == CacheBackend::FreedesktopPng ? std::make_unique<CacheMaintenance>() : nullptr
+      ) {
   m_eventFd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
   if (m_eventFd < 0) {
     kLog.warn("failed to create eventfd; thumbnail wakeups will be disabled");
   }
 
   const unsigned hc = std::thread::hardware_concurrency();
-  const std::size_t suggested = (hc == 0) ? kMinWorkers : std::max<std::size_t>(kMinWorkers, hc / 2);
+  const std::size_t suggested =
+      (hc == 0) ? kMinWorkers : std::max<std::size_t>(kMinWorkers, hc / 2);
   const std::size_t n = std::clamp<std::size_t>(suggested, kMinWorkers, kMaxWorkers);
   m_workers.reserve(n);
-  const auto worker = [this, privateCacheDir = std::move(privateCacheDir)] { workerLoop(privateCacheDir); };
+  const auto worker = [this, privateCacheDir = std::move(privateCacheDir)] {
+    workerLoop(privateCacheDir);
+  };
   for (std::size_t i = 0; i < n; ++i) {
     m_workers.emplace_back(worker);
   }
@@ -692,7 +760,8 @@ ThumbnailService::~ThumbnailService() {
   }
 }
 
-ThumbnailService::Subscription ThumbnailService::subscribePendingUpload(PendingUploadCallback callback) {
+ThumbnailService::Subscription
+ThumbnailService::subscribePendingUpload(PendingUploadCallback callback) {
   if (!callback) {
     return {};
   }
@@ -732,7 +801,11 @@ ThumbnailService::subscribeReady(const std::string& path, ReadyCallback callback
 
   const std::uint64_t id = m_nextListenerId++;
   m_readyListeners.emplace(
-      id, ReadyListener{.key = RequestKey{.path = path, .targetPx = targetPx}, .callback = std::move(callback)}
+      id,
+      ReadyListener{
+          .key = RequestKey{.path = path, .targetPx = targetPx},
+          .callback = std::move(callback)
+      }
   );
 
   std::weak_ptr<bool> token = m_lifetimeToken;
@@ -762,7 +835,8 @@ TextureHandle ThumbnailService::acquire(const std::string& path, int targetPx, b
 }
 
 TextureHandle ThumbnailService::peek(const std::string& path, int targetPx, bool diskCache) const {
-  const auto it = m_entries.find(RequestKey{.path = path, .targetPx = targetPx, .diskCache = diskCache});
+  const auto it =
+      m_entries.find(RequestKey{.path = path, .targetPx = targetPx, .diskCache = diskCache});
   if (it == m_entries.end()) {
     return {};
   }
@@ -770,7 +844,8 @@ TextureHandle ThumbnailService::peek(const std::string& path, int targetPx, bool
 }
 
 bool ThumbnailService::failed(const std::string& path, int targetPx, bool diskCache) const {
-  const auto it = m_entries.find(RequestKey{.path = path, .targetPx = targetPx, .diskCache = diskCache});
+  const auto it =
+      m_entries.find(RequestKey{.path = path, .targetPx = targetPx, .diskCache = diskCache});
   return it != m_entries.end() && it->second.failed;
 }
 
@@ -1082,7 +1157,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
       while (!m_shutdown.load()) {
         auto* cache = m_cacheMaintenance.get();
         if (cache && !cache->running) {
-          const bool prune = cache->nextPrune && CacheMaintenance::Clock::now() >= *cache->nextPrune;
+          const bool prune =
+              cache->nextPrune && CacheMaintenance::Clock::now() >= *cache->nextPrune;
           if (prune || !cache->requests.empty()) {
             maintain = cache->running = true;
             maintenance.swap(cache->requests);
@@ -1119,7 +1195,9 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         (void)maintainFreedesktopCache(false, pruneBudget);
       for (auto& request : maintenance) {
         const auto info = maintainFreedesktopCache(request.clear, 0);
-        completions.emplace_back([callback = std::move(request.callback), info] { callback(info); });
+        completions.emplace_back([callback = std::move(request.callback), info] {
+          callback(info);
+        });
       }
       {
         std::scoped_lock lock(m_queueMutex);
@@ -1150,7 +1228,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
     const int pngSize = key.diskCache && m_cacheBackend == CacheBackend::FreedesktopPng
         ? freedesktop_thumbnail::sizeClass(key.targetPx)
         : 0;
-    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(privateCacheDir, false) : OwnedFd{}; cacheDir) {
+    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(privateCacheDir, false) : OwnedFd{};
+        cacheDir) {
       const std::string leaf = cacheLeafForStat(path, inspectedStat, key.targetPx);
       auto cachedBytes = readCacheEntry(cacheDir.get(), leaf);
       if (!cachedBytes.empty()) {
@@ -1158,7 +1237,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
             .maxDimension = std::max(key.targetPx * 2, 2048),
             .maxDecodedBytes = kMaxCacheFileBytes * 4ULL,
         };
-        if (auto cached = decodeRasterImage(cachedBytes.data(), cachedBytes.size(), cacheDecodeLimits)) {
+        if (auto cached =
+                decodeRasterImage(cachedBytes.data(), cachedBytes.size(), cacheDecodeLimits)) {
           if (tryAbortIfCanceled(key)) {
             continue;
           }
@@ -1192,7 +1272,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         ? std::filesystem::path(path).lexically_normal().lexically_relative(pngDir->parent_path())
         : std::filesystem::path{};
     const bool insideCache = !relativeToCache.empty() && *relativeToCache.begin() != "..";
-    const auto pngIdentity = pngDir && !insideCache ? freedesktop_thumbnail::identify(path, openedStat) : std::nullopt;
+    const auto pngIdentity =
+        pngDir && !insideCache ? freedesktop_thumbnail::identify(path, openedStat) : std::nullopt;
     const int decodeTarget = pngIdentity ? pngSize : key.targetPx;
     if (pngIdentity) {
       std::array<int, 4> cacheSizes{128, 256, 512, 1024};
@@ -1211,14 +1292,18 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         if (match == freedesktop_thumbnail::Match::Invalid)
           continue;
         auto cached = decodeRasterImage(
-            bytes.data(), bytes.size(), {.maxDimension = side, .maxDecodedBytes = 8ULL * side * side + 65536}
+            bytes.data(),
+            bytes.size(),
+            {.maxDimension = side, .maxDecodedBytes = 8ULL * side * side + 65536}
         );
-        if (!cached || !resizeThumbnail(cached->pixels, cached->width, cached->height, key.targetPx))
+        if (!cached
+            || !resizeThumbnail(cached->pixels, cached->width, cached->height, key.targetPx))
           continue;
         if (!sourceStillCurrent(path, openedStat))
           continue;
         const int cachedSide = std::max(cached->width, cached->height);
-        const bool sufficient = cachedSide >= key.targetPx || match == freedesktop_thumbnail::Match::OriginalSize;
+        const bool sufficient =
+            cachedSide >= key.targetPx || match == freedesktop_thumbnail::Match::OriginalSize;
         if (sufficient || cachedSide > std::max(result.width, result.height)) {
           result.rgba = std::move(cached->pixels);
           result.width = cached->width;
@@ -1226,7 +1311,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         }
         // An application provider may already have tried this resolution. Its
         // smaller output is reusable once an adequate bucket has been rendered.
-        satisfied |= sufficient || (side >= pngSize && match == freedesktop_thumbnail::Match::RenderedSize);
+        satisfied |=
+            sufficient || (side >= pngSize && match == freedesktop_thumbnail::Match::RenderedSize);
         if (sufficient)
           break;
       }
@@ -1261,10 +1347,15 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         (void)tryAbortIfCanceled(key);
         continue;
       }
-      auto provided =
-          m_provider(sourceFd.get(), path, sourceSize, sourceLimit, providerSide, key.diskCache, [this, &key] {
-            return isCanceledOrShuttingDown(key);
-          });
+      auto provided = m_provider(
+          sourceFd.get(),
+          path,
+          sourceSize,
+          sourceLimit,
+          providerSide,
+          key.diskCache,
+          [this, &key] { return isCanceledOrShuttingDown(key); }
+      );
       releaseMemoryBudget(reserve);
       if (tryAbortIfCanceled(key))
         continue;
@@ -1281,9 +1372,15 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
     }
     if (pixels.empty()) {
       const bool svgExt = DirectoryScanner::isSvgPath(path);
-      const std::size_t maxSourceForPath = svgExt ? std::min(kMaxSvgSourceBytes, sourceLimit) : sourceLimit;
+      const std::size_t maxSourceForPath =
+          svgExt ? std::min(kMaxSvgSourceBytes, sourceLimit) : sourceLimit;
       if (sourceSize > maxSourceForPath) {
-        kLog.warn("rejecting oversized thumbnail source {} ({} bytes > {} limit)", path, sourceSize, maxSourceForPath);
+        kLog.warn(
+            "rejecting oversized thumbnail source {} ({} bytes > {} limit)",
+            path,
+            sourceSize,
+            maxSourceForPath
+        );
         finishWithoutSourceImage();
         continue;
       }
@@ -1325,9 +1422,12 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
       const bool svgLike = svg_rasterizer::looksLikeSvg(bytes);
       if (svgExt || svgLike) {
         const auto prepared = svg_rasterizer::inflateIfCompressed(bytes);
-        if (!prepared || bytes.size() > kMaxSvgSourceBytes || (!svgLike && !svg_rasterizer::looksLikeSvg(bytes))) {
+        if (!prepared
+            || bytes.size() > kMaxSvgSourceBytes
+            || (!svgLike && !svg_rasterizer::looksLikeSvg(bytes))) {
           kLog.warn(
-              "rejecting invalid SVG thumbnail source {}: {}", path,
+              "rejecting invalid SVG thumbnail source {}: {}",
+              path,
               prepared ? "payload is not SVG or exceeds the size limit" : prepared.error()
           );
           lease.release();
@@ -1335,15 +1435,19 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
           continue;
         }
 
-        const int clampedTargetPx = std::clamp(decodeTarget > 0 ? decodeTarget : kDefaultTargetPx, 1, kMaxSvgRenderPx);
-        const std::uint64_t surfaceBytes =
-            static_cast<std::uint64_t>(clampedTargetPx) * static_cast<std::uint64_t>(clampedTargetPx) * 4ULL;
+        const int clampedTargetPx =
+            std::clamp(decodeTarget > 0 ? decodeTarget : kDefaultTargetPx, 1, kMaxSvgRenderPx);
+        const std::uint64_t surfaceBytes = static_cast<std::uint64_t>(clampedTargetPx)
+            * static_cast<std::uint64_t>(clampedTargetPx)
+            * 4ULL;
         const std::uint64_t workingBytes = surfaceBytes * 2ULL;
-        const std::uint64_t totalEstimate = workingBytes <= (std::numeric_limits<std::uint64_t>::max() - bytes.size())
+        const std::uint64_t totalEstimate =
+            workingBytes <= (std::numeric_limits<std::uint64_t>::max() - bytes.size())
             ? static_cast<std::uint64_t>(bytes.size()) + workingBytes
             : std::numeric_limits<std::uint64_t>::max();
-        const std::size_t decodeReserveBytes =
-            static_cast<std::size_t>(std::min<std::uint64_t>(totalEstimate, std::numeric_limits<std::size_t>::max()));
+        const std::size_t decodeReserveBytes = static_cast<std::size_t>(
+            std::min<std::uint64_t>(totalEstimate, std::numeric_limits<std::size_t>::max())
+        );
 
         if (decodeReserveBytes > lease.bytes) {
           lease.release();
@@ -1375,7 +1479,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
           continue;
         }
 
-        auto rendered = svg_rasterizer::rasterize(bytes, clampedTargetPx, svg_rasterizer::Sizing::Thumbnail);
+        auto rendered =
+            svg_rasterizer::rasterize(bytes, clampedTargetPx, svg_rasterizer::Sizing::Thumbnail);
         bytes.clear();
         bytes.shrink_to_fit();
         if (!rendered) {
@@ -1396,30 +1501,37 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         };
         std::size_t decodeReserveBytes = bytes.size();
         if (const auto extent = probeRasterImageExtent(bytes.data(), bytes.size())) {
-          const std::uint64_t decodedBytes =
-              static_cast<std::uint64_t>(extent->width) * static_cast<std::uint64_t>(extent->height) * 4ULL;
+          const std::uint64_t decodedBytes = static_cast<std::uint64_t>(extent->width)
+              * static_cast<std::uint64_t>(extent->height)
+              * 4ULL;
           if (extent->width <= 0
               || extent->height <= 0
               || extent->width > decodeLimits.maxDimension
               || extent->height > decodeLimits.maxDimension
               || decodedBytes > decodeLimits.maxDecodedBytes) {
             kLog.warn(
-                "rejecting oversized thumbnail source {} ({}x{}, {} bytes decoded)", path, extent->width,
-                extent->height, decodedBytes
+                "rejecting oversized thumbnail source {} ({}x{}, {} bytes decoded)",
+                path,
+                extent->width,
+                extent->height,
+                decodedBytes
             );
             lease.release();
             finishWithoutSourceImage();
             continue;
           }
           // Account for compressed input + decoded RGBA pixels + decoder/resize working buffer.
-          const std::uint64_t workingBytes = decodedBytes <= (std::numeric_limits<std::uint64_t>::max() / 2ULL)
+          const std::uint64_t workingBytes =
+              decodedBytes <= (std::numeric_limits<std::uint64_t>::max() / 2ULL)
               ? decodedBytes * 2ULL
               : std::numeric_limits<std::uint64_t>::max();
-          const std::uint64_t totalEstimate = workingBytes <= (std::numeric_limits<std::uint64_t>::max() - bytes.size())
+          const std::uint64_t totalEstimate =
+              workingBytes <= (std::numeric_limits<std::uint64_t>::max() - bytes.size())
               ? static_cast<std::uint64_t>(bytes.size()) + workingBytes
               : std::numeric_limits<std::uint64_t>::max();
-          decodeReserveBytes =
-              static_cast<std::size_t>(std::min<std::uint64_t>(totalEstimate, std::numeric_limits<std::size_t>::max()));
+          decodeReserveBytes = static_cast<std::size_t>(
+              std::min<std::uint64_t>(totalEstimate, std::numeric_limits<std::size_t>::max())
+          );
         }
 
         if (decodeReserveBytes > lease.bytes) {
@@ -1482,10 +1594,12 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
       continue;
     }
 
-    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(privateCacheDir, true) : OwnedFd{}; cacheDir) {
+    if (OwnedFd cacheDir = webpCache ? openPrivateCacheDir(privateCacheDir, true) : OwnedFd{};
+        cacheDir) {
       const std::string leaf = cacheLeafForStat(path, openedStat, key.targetPx);
       std::uint8_t* encoded = nullptr;
-      const std::size_t encodedSize = WebPEncodeRGBA(pixels.data(), w, h, w * 4, kThumbnailWebPQuality, &encoded);
+      const std::size_t encodedSize =
+          WebPEncodeRGBA(pixels.data(), w, h, w * 4, kThumbnailWebPQuality, &encoded);
       if (encoded != nullptr && encodedSize > 0) {
         (void)writeCacheEntryAtomic(cacheDir.get(), leaf, encoded, encodedSize);
         WebPFree(encoded);
@@ -1503,14 +1617,24 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
     }
 
     if (pngIdentity) {
-      auto encoded =
-          freedesktop_thumbnail::encode(pixels.data(), w, h, *pngIdentity, m_cacheSoftware, pngSize, originalSize);
+      auto encoded = freedesktop_thumbnail::encode(
+          pixels.data(),
+          w,
+          h,
+          *pngIdentity,
+          m_cacheSoftware,
+          pngSize,
+          originalSize
+      );
       if (!encoded.empty()
           && encoded.size() <= kMaxCacheFileBytes
           && !isCanceledOrShuttingDown(key)
           && sourceStillCurrent(path, openedStat)) {
-        if (const auto directory = openFreedesktopCacheDir(true, pngSize);
-            directory && writeCacheEntryAtomic(directory.get(), pngIdentity->leaf, encoded.data(), encoded.size()))
+        if (const auto directory = openFreedesktopCacheDir(true, pngSize); directory
+            && writeCacheEntryAtomic(directory.get(),
+                                     pngIdentity->leaf,
+                                     encoded.data(),
+                                     encoded.size()))
           scheduleCachePrune();
       }
       if (!resizeThumbnail(pixels, w, h, key.targetPx)) {
@@ -1529,15 +1653,23 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
   }
 }
 
-void setThumbnailCacheWriteHookForTesting(std::function<bool(const std::string&, const std::string&)> hook);
-void setThumbnailDecodeObserverHookForTesting(std::function<void(const std::string&, std::size_t)> hook);
+void setThumbnailCacheWriteHookForTesting(
+    std::function<bool(const std::string&, const std::string&)> hook
+);
+void setThumbnailDecodeObserverHookForTesting(
+    std::function<void(const std::string&, std::size_t)> hook
+);
 
-void setThumbnailCacheWriteHookForTesting(std::function<bool(const std::string&, const std::string&)> hook) {
+void setThumbnailCacheWriteHookForTesting(
+    std::function<bool(const std::string&, const std::string&)> hook
+) {
   std::scoped_lock lock(g_testHookMutex);
   g_cacheWriteTestHook = std::move(hook);
 }
 
-void setThumbnailDecodeObserverHookForTesting(std::function<void(const std::string&, std::size_t)> hook) {
+void setThumbnailDecodeObserverHookForTesting(
+    std::function<void(const std::string&, std::size_t)> hook
+) {
   std::scoped_lock lock(g_testHookMutex);
   g_decodeObserverHook = std::move(hook);
 }

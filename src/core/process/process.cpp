@@ -80,7 +80,8 @@ namespace {
     }
   }
 
-  [[nodiscard]] std::optional<std::vector<std::string>> makeCommand(std::initializer_list<const char*> args) {
+  [[nodiscard]] std::optional<std::vector<std::string>>
+  makeCommand(std::initializer_list<const char*> args) {
     std::vector<std::string> command;
     command.reserve(args.size());
     for (const char* arg : args) {
@@ -102,7 +103,9 @@ namespace {
     return argv;
   }
 
-  [[nodiscard]] bool validEnvName(std::string_view name) { return !name.empty() && !name.contains('='); }
+  [[nodiscard]] bool validEnvName(std::string_view name) {
+    return !name.empty() && !name.contains('=');
+  }
 
   void applyEnvOverrides(const std::vector<process::EnvOverride>& env) {
     for (const auto& item : env) {
@@ -134,7 +137,9 @@ namespace {
     }
 
     const char* xdgDataDirs = std::getenv("XDG_DATA_DIRS");
-    std::string dirs = (xdgDataDirs != nullptr && xdgDataDirs[0] != '\0') ? xdgDataDirs : "/usr/local/share:/usr/share";
+    std::string dirs = (xdgDataDirs != nullptr && xdgDataDirs[0] != '\0')
+        ? xdgDataDirs
+        : "/usr/local/share:/usr/share";
     std::stringstream ss(dirs);
     std::string dir;
     while (std::getline(ss, dir, ':')) {
@@ -182,8 +187,11 @@ namespace {
   [[nodiscard]] std::vector<std::string> readProcessCommandLines() {
     std::vector<std::string> commandLines;
     std::error_code ec;
-    for (const auto& entry :
-         std::filesystem::directory_iterator("/proc", std::filesystem::directory_options::skip_permission_denied, ec)) {
+    for (const auto& entry : std::filesystem::directory_iterator(
+             "/proc",
+             std::filesystem::directory_options::skip_permission_denied,
+             ec
+         )) {
       if (ec) {
         break;
       }
@@ -222,7 +230,8 @@ namespace {
     std::scoped_lock lock(processCommandLineCacheMutex());
     auto& cache = processCommandLineCache();
     const auto now = std::chrono::steady_clock::now();
-    if (cache.capturedAt.time_since_epoch().count() == 0 || now - cache.capturedAt >= kProcessCommandLineCacheTtl) {
+    if (cache.capturedAt.time_since_epoch().count() == 0
+        || now - cache.capturedAt >= kProcessCommandLineCacheTtl) {
       cache.commandLines = readProcessCommandLines();
       cache.capturedAt = now;
     }
@@ -243,7 +252,8 @@ namespace {
     return flags >= 0 && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
   }
 
-  void emitOutputCallback(const process::OutputCallback* callback, const char* data, std::size_t len) {
+  void
+  emitOutputCallback(const process::OutputCallback* callback, const char* data, std::size_t len) {
     if (callback == nullptr || !*callback || len == 0) {
       return;
     }
@@ -255,8 +265,11 @@ namespace {
   }
 
   void drainAvailable(
-      int& fd, std::string& out, std::size_t maxBytes = std::numeric_limits<std::size_t>::max(),
-      bool* truncated = nullptr, const process::OutputCallback* outputCallback = nullptr
+      int& fd,
+      std::string& out,
+      std::size_t maxBytes = std::numeric_limits<std::size_t>::max(),
+      bool* truncated = nullptr,
+      const process::OutputCallback* outputCallback = nullptr
   ) {
     if (fd < 0) {
       return;
@@ -385,7 +398,11 @@ namespace {
   // How long the wait loop may sleep. Event-driven (pidfd) waits block until the deadline, or
   // indefinitely; the fallback keeps the original kProcessPollInterval cadence for exit checks,
   // which already bounds how long cancellation goes unnoticed.
-  int waitTimeoutMs(std::optional<std::chrono::steady_clock::time_point> deadline, bool exitIsEvent, bool cancellable) {
+  int waitTimeoutMs(
+      std::optional<std::chrono::steady_clock::time_point> deadline,
+      bool exitIsEvent,
+      bool cancellable
+  ) {
     if (!exitIsEvent) {
       return pollTimeoutMs(deadline);
     }
@@ -394,10 +411,12 @@ namespace {
       const auto now = std::chrono::steady_clock::now();
       const auto remaining = now >= *deadline
           ? std::chrono::milliseconds(0)
-          : std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - now) + std::chrono::milliseconds(1);
-      waitMs = static_cast<int>(
-          std::min<std::chrono::milliseconds::rep>(remaining.count(), std::numeric_limits<int>::max())
-      );
+          : std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - now)
+              + std::chrono::milliseconds(1);
+      waitMs = static_cast<int>(std::min<std::chrono::milliseconds::rep>(
+          remaining.count(),
+          std::numeric_limits<int>::max()
+      ));
     }
     // Cap the wait when cancellable so an idle stream still wakes to check the flag.
     const int cap = 250;
@@ -408,7 +427,8 @@ namespace {
   }
 
   process::RunResult runSyncProcess(
-      const std::vector<std::string>& args, const process::RunOptions& options,
+      const std::vector<std::string>& args,
+      const process::RunOptions& options,
       const process::RunCallbacks* callbacks = nullptr
   ) {
     if (args.empty() || args.front().empty()) {
@@ -446,7 +466,11 @@ namespace {
       }
       closeFd(inPipe[1]);
       if (!filled) {
-        kLog.warn("process stdin ({} bytes) could not be buffered for {}", input.size(), args.front());
+        kLog.warn(
+            "process stdin ({} bytes) could not be buffered for {}",
+            input.size(),
+            args.front()
+        );
         closePipe(inPipe);
         closePipe(outPipe);
         closePipe(errPipe);
@@ -470,7 +494,9 @@ namespace {
       closeFd(errPipe[0]);
       if (inPipe[0] >= 0) {
         const int flags = ::fcntl(inPipe[0], F_GETFL);
-        if (flags < 0 || ::fcntl(inPipe[0], F_SETFL, flags & ~O_NONBLOCK) < 0 || ::dup2(inPipe[0], STDIN_FILENO) < 0) {
+        if (flags < 0
+            || ::fcntl(inPipe[0], F_SETFL, flags & ~O_NONBLOCK) < 0
+            || ::dup2(inPipe[0], STDIN_FILENO) < 0) {
           ::_exit(127);
         }
         if (inPipe[0] != STDIN_FILENO) {
@@ -512,7 +538,8 @@ namespace {
     int exitCode = -1;
     std::optional<std::chrono::steady_clock::time_point> deadline;
     if (options.timeout.has_value()) {
-      deadline = std::chrono::steady_clock::now() + std::max(*options.timeout, std::chrono::milliseconds(0));
+      deadline = std::chrono::steady_clock::now()
+          + std::max(*options.timeout, std::chrono::milliseconds(0));
     }
     const auto* stdOutCallback = callbacks != nullptr ? &callbacks->stdOut : nullptr;
     const auto* stdErrCallback = callbacks != nullptr ? &callbacks->stdErr : nullptr;
@@ -565,7 +592,8 @@ namespace {
       }
 
       if (pipesOpen || exitIsEvent) {
-        const int waitMs = exited ? 0 : waitTimeoutMs(deadline, exitIsEvent, options.cancel != nullptr);
+        const int waitMs =
+            exited ? 0 : waitTimeoutMs(deadline, exitIsEvent, options.cancel != nullptr);
         if (::poll(fds.data(), count, waitMs) < 0 && errno != EINTR) {
           break;
         }
@@ -596,8 +624,11 @@ namespace {
   // execStatusPipe reports execvp failure: CLOEXEC write-end closes on success (EOF), or the
   // grandchild writes errno before exiting.
   bool doubleForkExecDetached(
-      const std::vector<std::string>& args, pid_t* reportPid, const std::string& activationToken,
-      const std::string& workingDir = {}, const std::vector<process::EnvOverride>& env = {}
+      const std::vector<std::string>& args,
+      pid_t* reportPid,
+      const std::string& activationToken,
+      const std::string& workingDir = {},
+      const std::vector<process::EnvOverride>& env = {}
   ) {
     // O_CLOEXEC atomically so concurrent forks on other threads cannot inherit the write ends
     // and hold the handshake open. The grandchild's exec closes its copy, signalling success.
@@ -750,7 +781,9 @@ namespace {
   }
 
   bool startSystemdService(
-      const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir,
+      const std::vector<std::string>& args,
+      const std::string& activationToken,
+      const std::string& workingDir,
       const std::string& appName
   ) {
     std::vector<std::string> systemdArgs;
@@ -766,14 +799,16 @@ namespace {
     systemdArgs.emplace_back("--property=OOMPolicy=continue");
 
     // We launch the app as a systemd service instead of a scope so the user can:
-    // 1. Place drop-in files in ~/.config/systemd/user/app-<desktop-id>@.service.d/ to set properties like resource
-    // limits or env vars.
+    // 1. Place drop-in files in ~/.config/systemd/user/app-<desktop-id>@.service.d/ to set
+    // properties like resource limits or env vars.
     // 2. See the app's output and exit code (if it fails) in `systemctl status`.
     if (!appName.empty()) {
       std::string uuid = StringUtils::generateUuid();
       std::erase(uuid, '-');
       if (!uuid.empty()) {
-        systemdArgs.push_back(std::format("--unit=app-{}@{}.service", escapeSystemdUnitName(appName), uuid));
+        systemdArgs.push_back(
+            std::format("--unit=app-{}@{}.service", escapeSystemdUnitName(appName), uuid)
+        );
       }
     }
     if (!workingDir.empty()) {
@@ -813,10 +848,12 @@ namespace {
             .onExit =
                 [](process::RunResult result) {
                   if (result.exitCode != 0) {
-                    // We'd like to show a toast or notification here, but the callback is not on the UI thread, so
-                    // unclear how to
+                    // We'd like to show a toast or notification here, but the callback is not on
+                    // the UI thread, so unclear how to
                     kLog.error(
-                        "startSystemdService: systemd-run failed with exit code {}: {}", result.exitCode, result.err
+                        "startSystemdService: systemd-run failed with exit code {}: {}",
+                        result.exitCode,
+                        result.err
                     );
                   }
                 }
@@ -857,11 +894,13 @@ namespace process {
     std::size_t start = 0;
     while (start <= path.size()) {
       const std::size_t end = path.find(':', start);
-      const std::string_view dir = end == std::string_view::npos ? path.substr(start) : path.substr(start, end - start);
+      const std::string_view dir =
+          end == std::string_view::npos ? path.substr(start) : path.substr(start, end - start);
       const std::filesystem::path candidate =
           dir.empty() ? std::filesystem::path(name) : (std::filesystem::path(dir) / name);
       std::error_code ec;
-      if (::access(candidate.c_str(), X_OK) == 0 && std::filesystem::is_regular_file(candidate, ec)) {
+      if (::access(candidate.c_str(), X_OK) == 0
+          && std::filesystem::is_regular_file(candidate, ec)) {
         return true;
       }
       if (end == std::string_view::npos) {
@@ -873,8 +912,11 @@ namespace process {
     return false;
   }
 
-  bool
-  runAsync(const std::vector<std::string>& args, const std::string& activationToken, const std::string& workingDir) {
+  bool runAsync(
+      const std::vector<std::string>& args,
+      const std::string& activationToken,
+      const std::string& workingDir
+  ) {
     if (args.empty() || args.front().empty()) {
       return false;
     }
@@ -911,12 +953,15 @@ namespace process {
     return command.has_value() && runAsync(*command);
   }
 
-  bool runAsync(std::initializer_list<const char*> args, RunCallbacks callbacks, RunOptions options) {
+  bool
+  runAsync(std::initializer_list<const char*> args, RunCallbacks callbacks, RunOptions options) {
     const auto command = makeCommand(args);
     return command.has_value() && runAsync(*command, std::move(callbacks), std::move(options));
   }
 
-  bool runAsync(const std::string& command) { return runAsync(command, std::vector<EnvOverride>{}); }
+  bool runAsync(const std::string& command) {
+    return runAsync(command, std::vector<EnvOverride>{});
+  }
 
   bool runAsync(const std::string& command, const std::vector<EnvOverride>& env) {
     if (command.empty()) {
@@ -929,7 +974,11 @@ namespace process {
     if (command.empty()) {
       return false;
     }
-    return runAsync(std::vector<std::string>{"/bin/sh", "-lc", command}, std::move(callbacks), std::move(options));
+    return runAsync(
+        std::vector<std::string>{"/bin/sh", "-lc", command},
+        std::move(callbacks),
+        std::move(options)
+    );
   }
 
   std::optional<int> launchDetachedTracked(const std::vector<std::string>& args) {
@@ -975,19 +1024,23 @@ namespace process {
     return command.has_value() ? runSync(*command) : RunResult{-1, {}, {}};
   }
 
-  RunResult runSyncWithTimeout(const std::vector<std::string>& args, std::chrono::milliseconds timeout) {
+  RunResult
+  runSyncWithTimeout(const std::vector<std::string>& args, std::chrono::milliseconds timeout) {
     RunOptions options;
     options.timeout = timeout;
     return runSyncProcess(args, options);
   }
 
-  RunResult runSyncWithTimeout(std::initializer_list<const char*> args, std::chrono::milliseconds timeout) {
+  RunResult
+  runSyncWithTimeout(std::initializer_list<const char*> args, std::chrono::milliseconds timeout) {
     const auto command = makeCommand(args);
     return command.has_value() ? runSyncWithTimeout(*command, timeout) : RunResult{-1, {}, {}};
   }
 
   RunResult runSyncWithTimeoutAndOutputLimit(
-      const std::vector<std::string>& args, std::chrono::milliseconds timeout, std::size_t maxOutputBytes
+      const std::vector<std::string>& args,
+      std::chrono::milliseconds timeout,
+      std::size_t maxOutputBytes
   ) {
     RunOptions options;
     options.timeout = timeout;
@@ -1017,8 +1070,11 @@ namespace process {
       return false;
     }
     return cachedProcessMatchesAny(
-        {"xdg-desktop-portal-wlr ", "xdg-desktop-portal-hyprland ", "xdg-desktop-portal-gnome ",
-         "xdg-desktop-portal-kde ", "niri-screenshare "}
+        {"xdg-desktop-portal-wlr ",
+         "xdg-desktop-portal-hyprland ",
+         "xdg-desktop-portal-gnome ",
+         "xdg-desktop-portal-kde ",
+         "niri-screenshare "}
     );
   }
 
@@ -1049,7 +1105,8 @@ namespace process {
     return runSyncProcess(std::vector<std::string>{"/bin/sh", "-lc", command}, options);
   }
 
-  bool launchFirstAvailable(std::initializer_list<std::initializer_list<const char*>> commandVariants) {
+  bool
+  launchFirstAvailable(std::initializer_list<std::initializer_list<const char*>> commandVariants) {
     return std::ranges::any_of(commandVariants, [&](const auto& variant) {
       const auto command = makeCommand(variant);
       if (!command.has_value() || command->empty()) {
@@ -1075,7 +1132,10 @@ namespace process {
       if (!file) {
         return false;
       }
-      const std::string contents{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+      const std::string contents{
+          std::istreambuf_iterator<char>(file),
+          std::istreambuf_iterator<char>()
+      };
       return cgroupIndicatesSystemdUserManager(contents, ::getuid());
     }();
     return managed;
@@ -1085,7 +1145,9 @@ namespace process {
   }
 
   bool runAsyncAsSystemdService(
-      const std::vector<std::string>& args, const std::string& appName, const std::string& activationToken,
+      const std::vector<std::string>& args,
+      const std::string& appName,
+      const std::string& activationToken,
       const std::string& workingDir
   ) {
 #ifdef __linux__

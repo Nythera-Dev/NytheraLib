@@ -16,7 +16,10 @@
 ColorPickerDialogPopup::~ColorPickerDialogPopup() { destroyPopup(); }
 
 void ColorPickerDialogPopup::initialize(
-    WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, LayerPopupHostRegistry& popupHosts
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext,
+    LayerPopupHostRegistry& popupHosts
 ) {
   initializeBase(wayland, config, renderContext, popupHosts);
   setHazeProfile("color-picker");
@@ -25,8 +28,9 @@ void ColorPickerDialogPopup::initialize(
 bool ColorPickerDialogPopup::openColorPicker() {
   const float scale = uiScale();
   const auto width = static_cast<std::uint32_t>(ColorPickerSheet::preferredDialogWidth(scale));
-  const auto height =
-      static_cast<std::uint32_t>(ColorPickerSheet::preferredDialogHeight(static_cast<float>(width), scale));
+  const auto height = static_cast<std::uint32_t>(
+      ColorPickerSheet::preferredDialogHeight(static_cast<float>(width), scale)
+  );
   return openPopup(width, height);
 }
 
@@ -53,16 +57,20 @@ void ColorPickerDialogPopup::onKeyboardEvent(const KeyboardEvent& event) {
   DialogPopupHost::onKeyboardEvent(event);
 }
 
-void ColorPickerDialogPopup::populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
+void ColorPickerDialogPopup::
+    populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
   auto sheet = std::make_unique<ColorPickerSheet>(uiScale());
   sheet->setTitle(ColorPickerDialog::currentOptions().title);
-  if (const auto& initialColor = ColorPickerDialog::currentOptions().initialColor; initialColor.has_value()) {
+  if (const auto& initialColor = ColorPickerDialog::currentOptions().initialColor;
+      initialColor.has_value()) {
     sheet->colorPicker()->setColor(*initialColor);
   } else {
     sheet->colorPicker()->setColor(colorForRole(ColorRole::Primary));
   }
   sheet->setOnCancel([this] { DeferredCall::callLater([this] { cancel(); }); });
-  sheet->setOnApply([this](const Color& color) { DeferredCall::callLater([this, color] { accept(color); }); });
+  sheet->setOnApply([this](const Color& color) {
+    DeferredCall::callLater([this, color] { accept(color); });
+  });
   m_sheet = sheet.get();
   contentParent->addChild(std::move(sheet));
 

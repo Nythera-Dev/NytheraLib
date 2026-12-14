@@ -96,12 +96,15 @@ void FillLabel::rebuildFills(Renderer& renderer) {
   }
   m_clips.clear();
   const auto& text = m_label->text();
-  if (text.empty() || m_ranges.empty() || !g_utf8_validate(text.data(), static_cast<gssize>(text.size()), nullptr)) {
+  if (text.empty()
+      || m_ranges.empty()
+      || !g_utf8_validate(text.data(), static_cast<gssize>(text.size()), nullptr)) {
     return;
   }
 
   std::vector<std::size_t> offsets;
-  for (const char* cursor = text.data(); cursor < text.data() + text.size(); cursor = g_utf8_next_char(cursor)) {
+  for (const char* cursor = text.data(); cursor < text.data() + text.size();
+       cursor = g_utf8_next_char(cursor)) {
     offsets.push_back(static_cast<std::size_t>(cursor - text.data()));
   }
   offsets.push_back(text.size());
@@ -165,9 +168,15 @@ void FillLabel::rebuildFills(Renderer& renderer) {
     static_cast<Node&>(*fill).arrange(renderer, {.width = width(), .height = height()});
     auto* labelPtr = static_cast<Label*>(clip->addChild(std::move(fill)));
     auto* clipPtr = addChild(std::move(clip));
-    const bool rtl = last > first + 1 ? spans[first].left > spans[last - 1].left : carets[first] > carets[last];
+    const bool rtl =
+        last > first + 1 ? spans[first].left > spans[last - 1].left : carets[first] > carets[last];
     m_clips.push_back(
-        {.clip = clipPtr, .label = labelPtr, .segment = segment, .left = left, .right = right, .rtl = rtl}
+        {.clip = clipPtr,
+         .label = labelPtr,
+         .segment = segment,
+         .left = left,
+         .right = right,
+         .rtl = rtl}
     );
   }
 }

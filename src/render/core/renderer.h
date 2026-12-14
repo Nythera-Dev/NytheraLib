@@ -77,8 +77,9 @@ struct TextMetrics {
   // consumer tell single-line from wrapped text from the measured result rather
   // than re-deriving it from the requested width/line budget.
   int lineCount = 0;
-  // Left edge of the leftmost line within maxWidth for wrapped text. Drawn text starts at the draw x, so a
-  // caller that needs each line where Pango placed it (e.g. right-aligned RTL paragraphs) offsets by this.
+  // Left edge of the leftmost line within maxWidth for wrapped text. Drawn text starts at the draw
+  // x, so a caller that needs each line where Pango placed it (e.g. right-aligned RTL paragraphs)
+  // offsets by this.
   float alignOffsetX = 0.0F;
 };
 
@@ -88,8 +89,14 @@ public:
   virtual ~Renderer() = default;
 
   [[nodiscard]] virtual TextMetrics measureText(
-      std::string_view text, float fontSize, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
-      TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
+      std::string_view text,
+      float fontSize,
+      const TextFont& font = {},
+      float maxWidth = 0.0F,
+      int maxLines = 0,
+      TextAlign align = TextAlign::Start,
+      TextEllipsize ellipsize = TextEllipsize::End,
+      bool useMarkup = false
   ) = 0;
   // Metrics of `font` at the given size.
   [[nodiscard]] virtual TextMetrics measureFont(float fontSize, const TextFont& font = {}) = 0;
@@ -104,22 +111,32 @@ public:
     return std::round(m.bottom - m.top);
   }
   virtual void measureTextCursorStops(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops,
       const TextFont& font = {}
   ) = 0;
   // Like measureTextCursorStops, but lays the text out wrapped at maxWidth
   // (word-char wrap, '\n' honored — the same layout the draw path uses for a
   // maxLines=0 text node) and reports full caret rects instead of x only.
   virtual void measureTextCursorStopsWrapped(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font = {}
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      float maxWidth,
+      std::vector<TextCursorStop>& outStops,
+      const TextFont& font = {}
   ) = 0;
   // Horizontal extent of each character on screen: span i covers the bytes from byteOffsets[i] to
-  // byteOffsets[i + 1], laid out on one line like measureTextCursorStops. Right-to-left runs put the
-  // spans out of byte order. Leaves outSpans empty when the renderer cannot shape text.
+  // byteOffsets[i + 1], laid out on one line like measureTextCursorStops. Right-to-left runs put
+  // the spans out of byte order. Leaves outSpans empty when the renderer cannot shape text.
   virtual void measureTextCharSpans(
-      std::string_view /*text*/, float /*fontSize*/, const std::vector<std::size_t>& /*byteOffsets*/,
-      std::vector<TextCharSpan>& outSpans, const TextFont& /*font*/ = {}
+      std::string_view /*text*/,
+      float /*fontSize*/,
+      const std::vector<std::size_t>& /*byteOffsets*/,
+      std::vector<TextCharSpan>& outSpans,
+      const TextFont& /*font*/ = {}
   ) {
     outSpans.clear();
   }

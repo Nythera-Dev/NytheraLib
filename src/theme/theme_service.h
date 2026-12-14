@@ -62,7 +62,8 @@ namespace nythera::theme {
 
     // Writes the current wallpaper-generated palette to ~/.config/nythera/shared/palettes/
     // and switches palette source to custom.
-    [[nodiscard]] bool saveWallpaperPaletteAsCustom(std::string* paletteNameOut, std::string* errorOut = nullptr);
+    [[nodiscard]] bool
+    saveWallpaperPaletteAsCustom(std::string* paletteNameOut, std::string* errorOut = nullptr);
 
   private:
     // Identifies one wallpaper palette generation. mtime makes an edited wallpaper at the
@@ -88,12 +89,17 @@ namespace nythera::theme {
     [[nodiscard]] bool wallpaperCacheMatches(const WallpaperPaletteKey& key) const;
     void storeWallpaperCache(const WallpaperPaletteKey& key, const GeneratedPalette& generated);
     // Decodes on the calling thread; for startup and the explicit save action.
-    std::optional<GeneratedPalette> resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
+    std::optional<GeneratedPalette>
+    resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
     // Serves the memoized palette, or queues a background decode and reports it pending.
-    WallpaperLookup lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
+    WallpaperLookup
+    lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
     void requestWallpaperPalette(const WallpaperPaletteKey& key);
     void wallpaperWorkerLoop();
-    void onWallpaperPaletteDecoded(const WallpaperPaletteKey& key, std::optional<GeneratedPalette> generated);
+    void onWallpaperPaletteDecoded(
+        const WallpaperPaletteKey& key,
+        std::optional<GeneratedPalette> generated
+    );
     void queueResolvedCallback(const GeneratedPalette& generated, std::string_view mode);
     void flushResolvedCallback(bool defer);
     void startTransition(const Palette& target);

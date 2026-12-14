@@ -12,7 +12,10 @@
 
 namespace {
 
-  bool sameMetrics(const CairoTextRenderer::TextMetrics& lhs, const CairoTextRenderer::TextMetrics& rhs) {
+  bool sameMetrics(
+      const CairoTextRenderer::TextMetrics& lhs,
+      const CairoTextRenderer::TextMetrics& rhs
+  ) {
     constexpr float epsilon = 0.0001F;
     return std::abs(lhs.width - rhs.width) < epsilon
         && std::abs(lhs.top - rhs.top) < epsilon
@@ -31,9 +34,11 @@ namespace {
 
     for (const float delta : deltas) {
       renderer.notifyFontConfigChanged();
-      const auto above = renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth + delta, 3);
+      const auto above =
+          renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth + delta, 3);
       renderer.notifyFontConfigChanged();
-      const auto expectedBelow = renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth - delta, 3);
+      const auto expectedBelow =
+          renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth - delta, 3);
       if (above.lineCount == expectedBelow.lineCount) {
         continue;
       }
@@ -41,13 +46,18 @@ namespace {
       renderer.notifyFontConfigChanged();
       [[maybe_unused]] const auto cachedAbove =
           renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth + delta, 3);
-      const auto cachedBelow = renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth - delta, 3);
+      const auto cachedBelow =
+          renderer.measure(1.0F, text, fontSize, {FontWeight::Normal}, naturalWidth - delta, 3);
       if (cachedBelow.lineCount != expectedBelow.lineCount) {
         std::println(
             stderr,
-            "cairo_text_renderer_test: FAIL: cached measurement at width {} reused metrics from width {} "
+            "cairo_text_renderer_test: FAIL: cached measurement at width {} reused metrics from "
+            "width {} "
             "(expected {} lines, got {})",
-            naturalWidth - delta, naturalWidth + delta, expectedBelow.lineCount, cachedBelow.lineCount
+            naturalWidth - delta,
+            naturalWidth + delta,
+            expectedBelow.lineCount,
+            cachedBelow.lineCount
         );
         return 1;
       }
@@ -75,7 +85,10 @@ namespace {
           stderr,
           "cairo_text_renderer_test: FAIL: 1.0x measurement not repeatable across a 1.25x call "
           "(width {} vs {}, lines {} vs {})",
-          oneA.width, oneB.width, oneA.lineCount, oneB.lineCount
+          oneA.width,
+          oneB.width,
+          oneA.lineCount,
+          oneB.lineCount
       );
       return 1;
     }
@@ -84,7 +97,10 @@ namespace {
           stderr,
           "cairo_text_renderer_test: FAIL: 1.25x measurement not repeatable across a 1.0x call "
           "(width {} vs {}, lines {} vs {})",
-          hiA.width, hiB.width, hiA.lineCount, hiB.lineCount
+          hiA.width,
+          hiB.width,
+          hiA.lineCount,
+          hiB.lineCount
       );
       return 1;
     }
@@ -94,11 +110,13 @@ namespace {
 } // namespace
 
 int main() {
-  const std::string wordmarkFamily = text::registerFontFile(paths::sharedAssetPath("fonts/NytheraDisplay-Regular.ttf"));
+  const std::string wordmarkFamily =
+      text::registerFontFile(paths::sharedAssetPath("fonts/NytheraDisplay-Regular.ttf"));
   CairoTextRenderer renderer;
   renderer.initialize(nullptr, nullptr);
   renderer.notifyFontConfigChanged();
-  const auto wordmark = renderer.measure(1.0F, "NYTHERA", 25.0F, TextFont{.family = wordmarkFamily});
+  const auto wordmark =
+      renderer.measure(1.0F, "NYTHERA", 25.0F, TextFont{.family = wordmarkFamily});
   FcPattern* query = FcPatternCreate();
   FcPatternAddString(query, FC_FAMILY, reinterpret_cast<const FcChar8*>(wordmarkFamily.c_str()));
   FcResult matchResult = FcResultNoMatch;
@@ -107,7 +125,10 @@ int main() {
   if (match != nullptr) {
     FcPatternGetString(match, FC_FILE, 0, &matchedFile);
   }
-  std::println("Fontconfig matched file '{}'", matchedFile ? reinterpret_cast<const char*>(matchedFile) : "(none)");
+  std::println(
+      "Fontconfig matched file '{}'",
+      matchedFile ? reinterpret_cast<const char*>(matchedFile) : "(none)"
+  );
   if (match != nullptr) {
     FcPatternDestroy(match);
   }
@@ -117,14 +138,19 @@ int main() {
   pango_fc_font_map_config_changed(PANGO_FC_FONT_MAP(map));
   FcConfig* const pangoConfig = pango_fc_font_map_get_config(PANGO_FC_FONT_MAP(map));
   FcPattern* pangoQuery = FcPatternCreate();
-  FcPatternAddString(pangoQuery, FC_FAMILY, reinterpret_cast<const FcChar8*>(wordmarkFamily.c_str()));
+  FcPatternAddString(
+      pangoQuery,
+      FC_FAMILY,
+      reinterpret_cast<const FcChar8*>(wordmarkFamily.c_str())
+  );
   FcResult pangoMatchResult = FcResultNoMatch;
   FcPattern* pangoMatch = FcFontMatch(pangoConfig, pangoQuery, &pangoMatchResult);
   FcChar8* pangoMatchedFile = nullptr;
   if (pangoMatch != nullptr)
     FcPatternGetString(pangoMatch, FC_FILE, 0, &pangoMatchedFile);
   std::println(
-      "Pango map Fontconfig file '{}'", pangoMatchedFile ? reinterpret_cast<const char*>(pangoMatchedFile) : "(none)"
+      "Pango map Fontconfig file '{}'",
+      pangoMatchedFile ? reinterpret_cast<const char*>(pangoMatchedFile) : "(none)"
   );
   if (pangoMatch != nullptr)
     FcPatternDestroy(pangoMatch);
@@ -149,8 +175,11 @@ int main() {
   if (wordmarkFamily.empty() || resolvedFamily != wordmarkFamily || wordmark.width < 135.0F) {
     std::println(
         stderr,
-        "cairo_text_renderer_test: FAIL: registered Nythera font fell back (requested '{}', resolved '{}', width {})",
-        wordmarkFamily, resolvedFamily, wordmark.width
+        "cairo_text_renderer_test: FAIL: registered Nythera font fell back (requested '{}', "
+        "resolved '{}', width {})",
+        wordmarkFamily,
+        resolvedFamily,
+        wordmark.width
     );
     return 1;
   }

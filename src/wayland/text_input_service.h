@@ -25,7 +25,9 @@ public:
   [[nodiscard]] bool isAvailable() const noexcept;
 
   void setFocusedClient(
-      wl_surface* surface, TextInputClient* client, bool acceptKeyboardFocusActivation = false,
+      wl_surface* surface,
+      TextInputClient* client,
+      bool acceptKeyboardFocusActivation = false,
       wl_surface* keyboardFocusParentSurface = nullptr
   );
   void clearFocusedClient(TextInputClient* client);

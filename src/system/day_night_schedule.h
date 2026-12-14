@@ -28,14 +28,18 @@ namespace day_night_schedule {
   // fallback when coordinates are unavailable.
   [[nodiscard]] std::optional<std::string> normalizedClock(std::string_view value);
   [[nodiscard]] GeoCoordinates resolveCoordinates(
-      const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude
+      const LocationConfig& config,
+      std::optional<double> resolvedLatitude,
+      std::optional<double> resolvedLongitude
   );
   // Both sunset and sunrise parse as HH:MM. Custom scheduling needs this; without it the times
   // cannot drive a schedule and the request is a misconfiguration to surface, not to absorb.
   [[nodiscard]] bool hasUsableCustomTimes(const LocationConfig& config);
   [[nodiscard]] bool isManualMode(const LocationConfig& config);
   [[nodiscard]] Evaluation evaluate(
-      const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude,
+      const LocationConfig& config,
+      std::optional<double> resolvedLatitude,
+      std::optional<double> resolvedLongitude,
       std::chrono::system_clock::time_point now = std::chrono::system_clock::now()
   );
 

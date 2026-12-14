@@ -25,7 +25,8 @@ namespace ImageSourceLog {
           && source[4] == ':';
     }
 
-    [[nodiscard]] inline std::string truncatedWithSize(std::string_view value, std::size_t maxBytes) {
+    [[nodiscard]] inline std::string
+    truncatedWithSize(std::string_view value, std::size_t maxBytes) {
       if (value.size() <= maxBytes) {
         return std::string(value);
       }
@@ -47,7 +48,8 @@ namespace ImageSourceLog {
     const std::string_view header =
         source.substr(5, comma == std::string_view::npos ? std::string_view::npos : comma - 5);
     std::string result = "data:";
-    result += header.empty() ? "<no-media-type>" : detail::truncatedWithSize(header, detail::kMaxLoggedDataHeaderBytes);
+    result += header.empty() ? "<no-media-type>"
+                             : detail::truncatedWithSize(header, detail::kMaxLoggedDataHeaderBytes);
 
     if (comma == std::string_view::npos) {
       result += " (malformed, uri=";

@@ -131,7 +131,8 @@ namespace net::discovery {
         const std::size_t payloadOffset = offset + sizeof(nlmsghdr);
         const std::size_t payloadLen = static_cast<std::size_t>(hdr.nlmsg_len) - sizeof(nlmsghdr);
         cb(hdr, buffer.subspan(payloadOffset, payloadLen));
-        const std::size_t alignedLen = (static_cast<std::size_t>(hdr.nlmsg_len) + NLMSG_ALIGNTO - 1U)
+        const std::size_t alignedLen =
+            (static_cast<std::size_t>(hdr.nlmsg_len) + NLMSG_ALIGNTO - 1U)
             & ~static_cast<std::size_t>(NLMSG_ALIGNTO - 1U);
         if (alignedLen == 0 || alignedLen > buffer.size() - offset)
           break;
@@ -162,7 +163,9 @@ namespace net::discovery {
         in6_addr addr{};
         if (inet_pton(AF_INET6, std::string(ip).c_str(), &addr) != 1)
           return false;
-        if (IN6_IS_ADDR_LOOPBACK(&addr) || IN6_IS_ADDR_MULTICAST(&addr) || IN6_IS_ADDR_UNSPECIFIED(&addr))
+        if (IN6_IS_ADDR_LOOPBACK(&addr)
+            || IN6_IS_ADDR_MULTICAST(&addr)
+            || IN6_IS_ADDR_UNSPECIFIED(&addr))
           return true;
         return false;
       }
@@ -208,7 +211,13 @@ namespace net::discovery {
       return kindLabel + " (" + adapter.name + ")";
     }
 
-    bool dumpNetlinkTable(int fd, std::uint16_t nlmsgType, std::uint32_t seq, std::vector<std::byte>& out, std::string& error) {
+    bool dumpNetlinkTable(
+        int fd,
+        std::uint16_t nlmsgType,
+        std::uint32_t seq,
+        std::vector<std::byte>& out,
+        std::string& error
+    ) {
       struct {
         nlmsghdr hdr{};
         rtgenmsg gen{};
@@ -237,7 +246,8 @@ namespace net::discovery {
         }
         if (received == 0)
           break;
-        const auto view = std::span<const std::byte>(chunk.data(), static_cast<std::size_t>(received));
+        const auto view =
+            std::span<const std::byte>(chunk.data(), static_cast<std::size_t>(received));
         bool sawError = false;
         forEachNlMsg(view, [&](const nlmsghdr& hdr, std::span<const std::byte> payload) {
           if (hdr.nlmsg_seq != seq)
@@ -263,7 +273,8 @@ namespace net::discovery {
           // Re-copy from view at current message boundaries:
           (void)rawStart;
         });
-        // Append the raw Netlink bytes directly; parsers filter by nlmsg_type and stop at NLMSG_DONE.
+        // Append the raw Netlink bytes directly; parsers filter by nlmsg_type and stop at
+        // NLMSG_DONE.
         out.insert(out.end(), view.begin(), view.end());
         if (sawError)
           return false;
@@ -350,7 +361,11 @@ namespace net::discovery {
   }
 
   AdapterKind classifyAdapterKind(
-      std::string_view ifName, std::string_view linkInfoKind, bool isLoopback, bool isWireless, bool isSysfsVirtual
+      std::string_view ifName,
+      std::string_view linkInfoKind,
+      bool isLoopback,
+      bool isWireless,
+      bool isSysfsVirtual
   ) {
     if (isLoopback || ifName == "lo")
       return AdapterKind::Loopback;
@@ -358,24 +373,36 @@ namespace net::discovery {
     const std::string lowerKind = asciiLower(linkInfoKind);
     const std::string lowerName = asciiLower(ifName);
 
-    if (lowerKind == "bridge" || lowerName.starts_with("br") || lowerName.starts_with("virbr")
+    if (lowerKind == "bridge"
+        || lowerName.starts_with("br")
+        || lowerName.starts_with("virbr")
         || lowerName.starts_with("docker"))
       return AdapterKind::Bridge;
     if (lowerKind == "vlan")
       return AdapterKind::Vlan;
     if (isWireless)
       return AdapterKind::Wireless;
-    if (isSysfsVirtual || lowerKind == "veth" || lowerKind == "dummy" || lowerKind == "macvlan"
-        || lowerKind == "ipvlan" || lowerKind == "tun" || lowerKind == "tap" || lowerKind == "wireguard"
-        || lowerName.starts_with("veth") || lowerName.starts_with("vnet") || lowerName.starts_with("wg")
-        || lowerName.starts_with("tun") || lowerName.starts_with("tap"))
+    if (isSysfsVirtual
+        || lowerKind == "veth"
+        || lowerKind == "dummy"
+        || lowerKind == "macvlan"
+        || lowerKind == "ipvlan"
+        || lowerKind == "tun"
+        || lowerKind == "tap"
+        || lowerKind == "wireguard"
+        || lowerName.starts_with("veth")
+        || lowerName.starts_with("vnet")
+        || lowerName.starts_with("wg")
+        || lowerName.starts_with("tun")
+        || lowerName.starts_with("tap"))
       return AdapterKind::Virtual;
     if (!isSysfsVirtual && (lowerName.starts_with("wl") || lowerName.starts_with("wlan")))
       return AdapterKind::Wireless;
     return AdapterKind::Ethernet;
   }
 
-  std::optional<std::string> computeNmapScanCidr(std::string_view ipv4Address, std::uint8_t prefixLength) {
+  std::optional<std::string>
+  computeNmapScanCidr(std::string_view ipv4Address, std::uint8_t prefixLength) {
     if (prefixLength == 0 || prefixLength > 32)
       return std::nullopt;
     bool isIpv6 = false;
@@ -394,8 +421,9 @@ namespace net::discovery {
       return std::nullopt;
 
     const std::uint8_t effectivePrefix = prefixLength < 22 ? 22 : prefixLength;
-    const std::uint32_t mask =
-        effectivePrefix == 32 ? 0xFFFFFFFFU : (0xFFFFFFFFU << static_cast<unsigned>(32U - effectivePrefix));
+    const std::uint32_t mask = effectivePrefix == 32
+        ? 0xFFFFFFFFU
+        : (0xFFFFFFFFU << static_cast<unsigned>(32U - effectivePrefix));
     const std::uint32_t netOrder = htonl(hostOrder & mask);
 
     in_addr netAddr{};
@@ -420,31 +448,43 @@ namespace net::discovery {
       adapter.isLoopback = (info.ifi_flags & IFF_LOOPBACK) != 0 || info.ifi_type == ARPHRD_LOOPBACK;
 
       std::string linkInfoKind;
-      forEachRtAttr(payload.subspan(sizeof(ifinfomsg)), [&](std::uint16_t type, std::span<const std::byte> attr) {
-        if (type == IFLA_IFNAME) {
-          adapter.name = extractRtAttrString(attr);
-        } else if (type == IFLA_ADDRESS) {
-          adapter.macAddress = formatMacBytes(attr);
-        } else if (type == IFLA_LINKINFO) {
-          forEachRtAttr(attr, [&](std::uint16_t subType, std::span<const std::byte> subAttr) {
-            if (subType == IFLA_INFO_KIND)
-              linkInfoKind = extractRtAttrString(subAttr);
-          });
-        }
-      });
+      forEachRtAttr(
+          payload.subspan(sizeof(ifinfomsg)),
+          [&](std::uint16_t type, std::span<const std::byte> attr) {
+            if (type == IFLA_IFNAME) {
+              adapter.name = extractRtAttrString(attr);
+            } else if (type == IFLA_ADDRESS) {
+              adapter.macAddress = formatMacBytes(attr);
+            } else if (type == IFLA_LINKINFO) {
+              forEachRtAttr(attr, [&](std::uint16_t subType, std::span<const std::byte> subAttr) {
+                if (subType == IFLA_INFO_KIND)
+                  linkInfoKind = extractRtAttrString(subAttr);
+              });
+            }
+          }
+      );
 
       if (adapter.name.empty() || adapter.ifIndex == 0)
         return;
-      adapter.kind = classifyAdapterKind(adapter.name, linkInfoKind, adapter.isLoopback, false, !linkInfoKind.empty());
-      adapter.isVirtual = adapter.kind == AdapterKind::Virtual || adapter.kind == AdapterKind::Bridge
-          || adapter.kind == AdapterKind::Vlan || adapter.kind == AdapterKind::Loopback;
+      adapter.kind = classifyAdapterKind(
+          adapter.name,
+          linkInfoKind,
+          adapter.isLoopback,
+          false,
+          !linkInfoKind.empty()
+      );
+      adapter.isVirtual = adapter.kind == AdapterKind::Virtual
+          || adapter.kind == AdapterKind::Bridge
+          || adapter.kind == AdapterKind::Vlan
+          || adapter.kind == AdapterKind::Loopback;
       adapter.displayLabel = buildAdapterDisplayLabel(adapter);
       out.push_back(std::move(adapter));
     });
   }
 
   void parseNetlinkAddresses(
-      std::span<const std::byte> buffer, std::unordered_map<std::uint32_t, std::vector<SubnetPrefix>>& out
+      std::span<const std::byte> buffer,
+      std::unordered_map<std::uint32_t, std::vector<SubnetPrefix>>& out
   ) {
     forEachNlMsg(buffer, [&](const nlmsghdr& hdr, std::span<const std::byte> payload) {
       if (hdr.nlmsg_type != RTM_NEWADDR || payload.size() < sizeof(ifaddrmsg))
@@ -456,12 +496,15 @@ namespace net::discovery {
 
       std::string localIp;
       std::string peerOrAddrIp;
-      forEachRtAttr(payload.subspan(sizeof(ifaddrmsg)), [&](std::uint16_t type, std::span<const std::byte> attr) {
-        if (type == IFA_LOCAL)
-          localIp = formatIpBytes(info.ifa_family, attr);
-        else if (type == IFA_ADDRESS)
-          peerOrAddrIp = formatIpBytes(info.ifa_family, attr);
-      });
+      forEachRtAttr(
+          payload.subspan(sizeof(ifaddrmsg)),
+          [&](std::uint16_t type, std::span<const std::byte> attr) {
+            if (type == IFA_LOCAL)
+              localIp = formatIpBytes(info.ifa_family, attr);
+            else if (type == IFA_ADDRESS)
+              peerOrAddrIp = formatIpBytes(info.ifa_family, attr);
+          }
+      );
 
       const std::string chosen = !localIp.empty() ? localIp : peerOrAddrIp;
       if (chosen.empty())
@@ -496,21 +539,24 @@ namespace net::discovery {
       entry.ipv6 = info.rtm_family == AF_INET6;
       entry.isDefault = info.rtm_dst_len == 0;
 
-      forEachRtAttr(payload.subspan(sizeof(rtmsg)), [&](std::uint16_t type, std::span<const std::byte> attr) {
-        if (type == RTA_DST) {
-          entry.destination = formatIpBytes(info.rtm_family, attr);
-        } else if (type == RTA_GATEWAY) {
-          entry.gateway = formatIpBytes(info.rtm_family, attr);
-        } else if (type == RTA_OIF && attr.size() == sizeof(std::uint32_t)) {
-          std::uint32_t ifIndex = 0;
-          std::memcpy(&ifIndex, attr.data(), sizeof(ifIndex));
-          entry.ifIndex = ifIndex;
-        } else if (type == RTA_PRIORITY && attr.size() == sizeof(std::uint32_t)) {
-          std::uint32_t metric = 0;
-          std::memcpy(&metric, attr.data(), sizeof(metric));
-          entry.metric = metric;
-        }
-      });
+      forEachRtAttr(
+          payload.subspan(sizeof(rtmsg)),
+          [&](std::uint16_t type, std::span<const std::byte> attr) {
+            if (type == RTA_DST) {
+              entry.destination = formatIpBytes(info.rtm_family, attr);
+            } else if (type == RTA_GATEWAY) {
+              entry.gateway = formatIpBytes(info.rtm_family, attr);
+            } else if (type == RTA_OIF && attr.size() == sizeof(std::uint32_t)) {
+              std::uint32_t ifIndex = 0;
+              std::memcpy(&ifIndex, attr.data(), sizeof(ifIndex));
+              entry.ifIndex = ifIndex;
+            } else if (type == RTA_PRIORITY && attr.size() == sizeof(std::uint32_t)) {
+              std::uint32_t metric = 0;
+              std::memcpy(&metric, attr.data(), sizeof(metric));
+              entry.metric = metric;
+            }
+          }
+      );
 
       if (entry.destination.empty() && entry.isDefault)
         entry.destination = entry.ipv6 ? "::" : "0.0.0.0";
@@ -535,12 +581,15 @@ namespace net::discovery {
       entry.state = mapNeighbourState(info.ndm_state);
       entry.isRouter = (info.ndm_flags & NTF_ROUTER) != 0;
 
-      forEachRtAttr(payload.subspan(sizeof(ndmsg)), [&](std::uint16_t type, std::span<const std::byte> attr) {
-        if (type == NDA_DST)
-          entry.ipAddress = formatIpBytes(info.ndm_family, attr);
-        else if (type == NDA_LLADDR)
-          entry.macAddress = formatMacBytes(attr);
-      });
+      forEachRtAttr(
+          payload.subspan(sizeof(ndmsg)),
+          [&](std::uint16_t type, std::span<const std::byte> attr) {
+            if (type == NDA_DST)
+              entry.ipAddress = formatIpBytes(info.ndm_family, attr);
+            else if (type == NDA_LLADDR)
+              entry.macAddress = formatMacBytes(attr);
+          }
+      );
 
       if (entry.ipAddress.empty())
         return;
@@ -552,7 +601,9 @@ namespace net::discovery {
     NetworkSystemSnapshot snapshot;
     const int fd = ::socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
     if (fd < 0) {
-      snapshot.warnings.emplace_back(std::string("Failed to open NETLINK_ROUTE socket: ") + std::strerror(errno));
+      snapshot.warnings.emplace_back(
+          std::string("Failed to open NETLINK_ROUTE socket: ") + std::strerror(errno)
+      );
       return snapshot;
     }
 
@@ -564,7 +615,9 @@ namespace net::discovery {
     sockaddr_nl localAddr{};
     localAddr.nl_family = AF_NETLINK;
     if (::bind(fd, reinterpret_cast<sockaddr*>(&localAddr), sizeof(localAddr)) < 0) {
-      snapshot.warnings.emplace_back(std::string("Failed to bind NETLINK_ROUTE socket: ") + std::strerror(errno));
+      snapshot.warnings.emplace_back(
+          std::string("Failed to bind NETLINK_ROUTE socket: ") + std::strerror(errno)
+      );
       ::close(fd);
       return snapshot;
     }
@@ -605,13 +658,16 @@ namespace net::discovery {
 
       std::error_code ec;
       const auto sysNet = std::filesystem::path("/sys/class/net") / adapter.name;
-      const bool hasWireless =
-          std::filesystem::exists(sysNet / "wireless", ec) || std::filesystem::exists(sysNet / "phy80211", ec);
-      const bool sysfsVirtual =
-          std::filesystem::exists(std::filesystem::path("/sys/devices/virtual/net") / adapter.name, ec);
+      const bool hasWireless = std::filesystem::exists(sysNet / "wireless", ec)
+          || std::filesystem::exists(sysNet / "phy80211", ec);
+      const bool sysfsVirtual = std::filesystem::exists(
+          std::filesystem::path("/sys/devices/virtual/net") / adapter.name,
+          ec
+      );
       if (hasWireless || sysfsVirtual) {
         if (adapter.kind == AdapterKind::Ethernet || adapter.kind == AdapterKind::Unknown)
-          adapter.kind = classifyAdapterKind(adapter.name, {}, adapter.isLoopback, hasWireless, sysfsVirtual);
+          adapter.kind =
+              classifyAdapterKind(adapter.name, {}, adapter.isLoopback, hasWireless, sysfsVirtual);
         else if (hasWireless && adapter.kind != AdapterKind::Wireless)
           adapter.kind = AdapterKind::Wireless;
         adapter.isVirtual = adapter.isVirtual || sysfsVirtual;
@@ -624,7 +680,8 @@ namespace net::discovery {
         auto& adapter = snapshot.adapters[it->second];
         route.adapterName = adapter.name;
         if (route.isDefault && !route.gateway.empty()) {
-          if (std::ranges::find(adapter.gatewayAddresses, route.gateway) == adapter.gatewayAddresses.end())
+          if (std::ranges::find(adapter.gatewayAddresses, route.gateway)
+              == adapter.gatewayAddresses.end())
             adapter.gatewayAddresses.push_back(route.gateway);
         }
       }
@@ -638,7 +695,8 @@ namespace net::discovery {
     return snapshot;
   }
 
-  std::vector<DiscoveryObservation> observationsFromSystemSnapshot(const NetworkSystemSnapshot& system) {
+  std::vector<DiscoveryObservation>
+  observationsFromSystemSnapshot(const NetworkSystemSnapshot& system) {
     std::vector<DiscoveryObservation> observations;
 
     std::unordered_set<std::string> loopbackIfs;
@@ -675,8 +733,10 @@ namespace net::discovery {
       if (!neigh.adapterName.empty() && loopbackIfs.contains(neigh.adapterName))
         continue;
 
-      const bool reachable = neigh.state == NeighbourState::Reachable || neigh.state == NeighbourState::Permanent
-          || neigh.state == NeighbourState::Delay || neigh.state == NeighbourState::Probe;
+      const bool reachable = neigh.state == NeighbourState::Reachable
+          || neigh.state == NeighbourState::Permanent
+          || neigh.state == NeighbourState::Delay
+          || neigh.state == NeighbourState::Probe;
 
       DiscoveryObservation obs;
       obs.source = DiscoverySource::Neighbour;
@@ -690,7 +750,8 @@ namespace net::discovery {
         obs.adapters.push_back(neigh.adapterName);
       obs.isGateway = neigh.isRouter;
       obs.activeReachability = reachable;
-      obs.infrastructureHint = neigh.isRouter ? InfrastructureHint::Router : InfrastructureHint::None;
+      obs.infrastructureHint =
+          neigh.isRouter ? InfrastructureHint::Router : InfrastructureHint::None;
       observations.push_back(std::move(obs));
     }
 

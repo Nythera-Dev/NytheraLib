@@ -112,7 +112,8 @@ namespace ui {
     std::optional<FlexJustify> justify = std::nullopt;
     std::optional<bool> wrap = std::nullopt;
     std::optional<float> gap = std::nullopt;
-    std::optional<float> padding = std::nullopt;  // uniform; overridden per-axis by paddingV/paddingH
+    std::optional<float> padding =
+        std::nullopt; // uniform; overridden per-axis by paddingV/paddingH
     std::optional<float> paddingV = std::nullopt; // vertical (top+bottom)
     std::optional<float> paddingH = std::nullopt; // horizontal (left+right)
     std::optional<ColorSpec> fill = std::nullopt;
@@ -660,7 +661,8 @@ namespace ui {
     return container;
   }
 
-  template <typename... Children> [[nodiscard]] std::unique_ptr<Node> node(NodeProps props, Children&&... children) {
+  template <typename... Children>
+  [[nodiscard]] std::unique_ptr<Node> node(NodeProps props, Children&&... children) {
     auto container = node(std::move(props));
     (container->addChild(std::forward<Children>(children)), ...);
     return container;

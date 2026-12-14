@@ -12,7 +12,8 @@
 #include <vector>
 
 int main() {
-  auto* display = eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
+  auto* display =
+      eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr);
   EGLint major = 0, minor = 0;
   if (!eglInitialize(display, &major, &minor)) {
     std::puts("No headless EGL display; skipping GPU check");
@@ -75,8 +76,10 @@ int main() {
     style.haze.seed = 0;
     style.fill.a = .55F;
     auto transparent = capture(style);
-    TEST_CHECK(transparent[(48 * 128 + 64) * 4 + 3] == 140); // preserves 0.55 backing alpha (~140/255)
-    TEST_CHECK(transparent[(48 * 128 + 1) * 4 + 1] > 230);   // border is untouched
+    TEST_CHECK(
+        transparent[(48 * 128 + 64) * 4 + 3] == 140
+    ); // preserves 0.55 backing alpha (~140/255)
+    TEST_CHECK(transparent[(48 * 128 + 1) * 4 + 1] > 230); // border is untouched
     glClearColor(.2F, .4F, .6F, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
@@ -86,7 +89,8 @@ int main() {
     glReadPixels(0, 0, 128, 96, GL_RGBA, GL_UNSIGNED_BYTE, composed.data());
     for (std::size_t i = 0; i < transparent.size(); i += 4) {
       for (int channel = 0; channel < 3; ++channel) {
-        const float expected = transparent[i + channel] + (channel + 1) * .2F * (255 - transparent[i + 3]);
+        const float expected =
+            transparent[i + channel] + (channel + 1) * .2F * (255 - transparent[i + 3]);
         TEST_CHECK(std::abs(composed[i + channel] - expected) <= 2);
       }
       TEST_CHECK(composed[i + 3] == 255);
@@ -94,12 +98,17 @@ int main() {
     glDisable(GL_BLEND);
     // Native backing opacity/tint and parent opacity are preserved: haze never
     // modifies the surface's alpha channel.
-    auto checkMaterial = [](const auto& reference, const auto& pixels, float alpha, float opacity,
-                            const std::array<float, 3>& tint, std::size_t i) {
+    auto checkMaterial = [](const auto& reference,
+                            const auto& pixels,
+                            float alpha,
+                            float opacity,
+                            const std::array<float, 3>& tint,
+                            std::size_t i) {
       const float expectedAlpha = alpha * opacity * 255.0F;
       TEST_CHECK(std::abs(pixels[i + 3] - expectedAlpha) <= 2);
       for (int c = 0; c < 3; ++c) {
-        const float expected = std::clamp(tint[c] + reference[i + c] / 255.0F, 0.0F, 1.0F) * expectedAlpha;
+        const float expected =
+            std::clamp(tint[c] + reference[i + c] / 255.0F, 0.0F, 1.0F) * expectedAlpha;
         TEST_CHECK(std::abs(pixels[i + c] - expected) <= 3);
       }
     };
@@ -195,7 +204,14 @@ int main() {
         tool.fill = rgba(.12F, .24F, .32F, alpha * opacity);
         tool.haze.opacity = opacity;
         const auto pixels = captureFrame();
-        checkMaterial(frameReference, pixels, alpha, opacity, {.12F, .24F, .32F}, (48 * 128 + 64) * 4);
+        checkMaterial(
+            frameReference,
+            pixels,
+            alpha,
+            opacity,
+            {.12F, .24F, .32F},
+            (48 * 128 + 64) * 4
+        );
       }
     }
     rect.destroy();

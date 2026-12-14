@@ -10,7 +10,9 @@ namespace wayland {
   inline constexpr std::int32_t kScaleNumeratorBase = 120;
 
   // A /120 numerator is usable only when strictly positive.
-  [[nodiscard]] inline bool isValidScaleNumerator(std::int32_t numerator) noexcept { return numerator > 0; }
+  [[nodiscard]] inline bool isValidScaleNumerator(std::int32_t numerator) noexcept {
+    return numerator > 0;
+  }
 
   // Convert a floating scale factor to a /120 numerator, or 0 when the input is
   // not a usable positive finite factor.
@@ -18,7 +20,8 @@ namespace wayland {
     if (!std::isfinite(factor) || factor <= 0.0) {
       return 0;
     }
-    const auto numerator = static_cast<std::int32_t>(std::lround(factor * static_cast<double>(kScaleNumeratorBase)));
+    const auto numerator =
+        static_cast<std::int32_t>(std::lround(factor * static_cast<double>(kScaleNumeratorBase)));
     return numerator > 0 ? numerator : 0;
   }
 
@@ -38,7 +41,10 @@ namespace wayland {
   // Rejects non-positive dimensions and anisotropic ratios (per-axis scale
   // disagreement beyond kScaleAxisTolerance).
   [[nodiscard]] inline DetectedScale detectScaleFromDimensions(
-      std::int32_t physW, std::int32_t physH, std::int32_t logicalW, std::int32_t logicalH
+      std::int32_t physW,
+      std::int32_t physH,
+      std::int32_t logicalW,
+      std::int32_t logicalH
   ) noexcept {
     if (physW <= 0 || physH <= 0 || logicalW <= 0 || logicalH <= 0) {
       return {};
@@ -74,9 +80,12 @@ namespace wayland {
   // otherwise the next capability is consulted. There is always exactly one
   // published numerator per output.
   [[nodiscard]] inline std::int32_t resolveConfiguredScaleNumerator(
-      double headScaleFactor, double detectedScaleFactor, std::int32_t wlOutputScale
+      double headScaleFactor,
+      double detectedScaleFactor,
+      std::int32_t wlOutputScale
   ) noexcept {
-    if (const std::int32_t numerator = scaleNumeratorFromFactor(headScaleFactor); isValidScaleNumerator(numerator)) {
+    if (const std::int32_t numerator = scaleNumeratorFromFactor(headScaleFactor);
+        isValidScaleNumerator(numerator)) {
       return numerator;
     }
     if (const std::int32_t numerator = scaleNumeratorFromFactor(detectedScaleFactor);

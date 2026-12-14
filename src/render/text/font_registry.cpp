@@ -47,7 +47,14 @@ namespace text {
       return {};
     }
 
-    if (!FcFileScan(fontSet, dirs, nullptr, nullptr, reinterpret_cast<const FcChar8*>(pathStr.c_str()), FcTrue)
+    if (!FcFileScan(
+            fontSet,
+            dirs,
+            nullptr,
+            nullptr,
+            reinterpret_cast<const FcChar8*>(pathStr.c_str()),
+            FcTrue
+        )
         || fontSet->nfont <= 0) {
       kLog.warn("failed to query font family from: {}", pathStr);
       FcStrSetDestroy(dirs);

@@ -43,10 +43,16 @@ namespace {
     if (getrlimit(RLIMIT_NOFILE, &limit) != 0) {
       return "rlimit_nofile=unavailable";
     }
-    return std::format("rlimit_nofile={}/{}", rlimitValue(limit.rlim_cur), rlimitValue(limit.rlim_max));
+    return std::format(
+        "rlimit_nofile={}/{}",
+        rlimitValue(limit.rlim_cur),
+        rlimitValue(limit.rlim_max)
+    );
   }
 
-  [[nodiscard]] bool startsWith(std::string_view value, std::string_view prefix) { return value.starts_with(prefix); }
+  [[nodiscard]] bool startsWith(std::string_view value, std::string_view prefix) {
+    return value.starts_with(prefix);
+  }
 
   [[nodiscard]] std::string bucketTarget(std::string target) {
     if (startsWith(target, "socket:")) {
@@ -61,8 +67,8 @@ namespace {
     if (startsWith(target, "anon_inode:")) {
       return target;
     }
-    // Unlinked files (shm pools, dmabuf format tables) carry random names, so each would be its own bucket of one and
-    // never rank. Group them by directory instead.
+    // Unlinked files (shm pools, dmabuf format tables) carry random names, so each would be its own
+    // bucket of one and never rank. Group them by directory instead.
     constexpr std::string_view kDeletedSuffix = " (deleted)";
     if (target.ends_with(kDeletedSuffix)) {
       const std::size_t slash = target.rfind('/');
@@ -114,20 +120,30 @@ void ProcessFds::raiseOpenFileLimit() {
   limit.rlim_cur = limit.rlim_max;
   if (setrlimit(RLIMIT_NOFILE, &limit) != 0) {
     kLog.error(
-        "RLIMIT_NOFILE setrlimit to {} failed: {} (soft limit stays {})", rlimitValue(limit.rlim_max),
-        std::strerror(errno), rlimitValue(previous)
+        "RLIMIT_NOFILE setrlimit to {} failed: {} (soft limit stays {})",
+        rlimitValue(limit.rlim_max),
+        std::strerror(errno),
+        rlimitValue(previous)
     );
     return;
   }
 
-  kLog.info("RLIMIT_NOFILE soft limit raised {} -> {}", rlimitValue(previous), rlimitValue(limit.rlim_max));
+  kLog.info(
+      "RLIMIT_NOFILE soft limit raised {} -> {}",
+      rlimitValue(previous),
+      rlimitValue(limit.rlim_max)
+  );
 }
 
 std::string ProcessFds::describeOpenFileDescriptors(std::size_t maxTargets) {
   const std::string limit = rlimitSummary();
   DIR* dir = opendir("/proc/self/fd");
   if (dir == nullptr) {
-    return std::format("open_fds=unavailable (opendir /proc/self/fd failed: {}), {}", std::strerror(errno), limit);
+    return std::format(
+        "open_fds=unavailable (opendir /proc/self/fd failed: {}), {}",
+        std::strerror(errno),
+        limit
+    );
   }
 
   std::size_t count = 0;

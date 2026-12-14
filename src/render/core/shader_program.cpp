@@ -32,7 +32,9 @@ namespace {
 
 ShaderProgram::~ShaderProgram() { destroy(); }
 
-ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept : m_program(other.m_program) { other.m_program = 0; }
+ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept : m_program(other.m_program) {
+  other.m_program = 0;
+}
 
 ShaderProgram& ShaderProgram::operator=(ShaderProgram&& other) noexcept {
   if (this == &other) {

@@ -26,7 +26,8 @@ struct LayerPopupParentContext {
   std::uint32_t height = 0;
   bool usedFallback = false;
 
-  [[nodiscard]] std::pair<std::int32_t, std::int32_t> centeringOffset(WaylandConnection& wayland) const;
+  [[nodiscard]] std::pair<std::int32_t, std::int32_t>
+  centeringOffset(WaylandConnection& wayland) const;
 };
 
 class LayerPopupHostRegistry {
@@ -36,13 +37,16 @@ public:
   using FallbackResolver = std::function<std::optional<LayerPopupParentContext>()>;
 
   void registerHost(
-      ContextResolver contextResolver, PopupHook beginAttachedPopup = {}, PopupHook endAttachedPopup = {},
+      ContextResolver contextResolver,
+      PopupHook beginAttachedPopup = {},
+      PopupHook endAttachedPopup = {},
       FallbackResolver fallbackResolver = {}
   );
 
   [[nodiscard]] std::optional<LayerPopupParentContext> contextForSurface(wl_surface* surface) const;
   [[nodiscard]] std::optional<LayerPopupParentContext> fallbackContext() const;
-  [[nodiscard]] std::optional<LayerPopupParentContext> resolveForInput(WaylandConnection& wayland) const;
+  [[nodiscard]] std::optional<LayerPopupParentContext>
+  resolveForInput(WaylandConnection& wayland) const;
 
   void beginAttachedPopup(wl_surface* surface) const;
   void endAttachedPopup(wl_surface* surface) const;

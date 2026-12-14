@@ -37,7 +37,8 @@ namespace {
     return 6.4F + (std::pow(2.5F, (30.0F - q) / 5.0F) / 6.25F);
   }
 
-  [[nodiscard]] bool validInput(const std::uint8_t* rgba, int width, int height, std::string* errorOut) {
+  [[nodiscard]] bool
+  validInput(const std::uint8_t* rgba, int width, int height, std::string* errorOut) {
     if (rgba == nullptr || width <= 0 || height <= 0) {
       setError(errorOut, "invalid image");
       return false;
@@ -53,7 +54,8 @@ namespace {
 
 } // namespace
 
-std::vector<std::uint8_t> encodePng(const std::uint8_t* rgba, int width, int height, std::string* errorOut) {
+std::vector<std::uint8_t>
+encodePng(const std::uint8_t* rgba, int width, int height, std::string* errorOut) {
   if (!validInput(rgba, width, height, errorOut)) {
     return {};
   }
@@ -81,9 +83,11 @@ encodeJpeg(const std::uint8_t* rgba, int width, int height, int quality, std::st
     return {};
   }
 
-  // The stb JPEG writer reads the first three of `comp` channels, so RGBA input drops alpha without a copy.
+  // The stb JPEG writer reads the first three of `comp` channels, so RGBA input drops alpha without
+  // a copy.
   std::vector<std::uint8_t> out;
-  if (stbi_write_jpg_to_func(appendBytes, &out, width, height, 4, rgba, std::clamp(quality, 1, 100)) == 0
+  if (stbi_write_jpg_to_func(appendBytes, &out, width, height, 4, rgba, std::clamp(quality, 1, 100))
+          == 0
       || out.empty()) {
     setError(errorOut, "JPEG encode failed");
     return {};
@@ -104,7 +108,14 @@ encodeWebp(const std::uint8_t* rgba, int width, int height, int quality, std::st
   std::uint8_t* encoded = nullptr;
   const std::size_t encodedSize = quality >= kLosslessQuality
       ? WebPEncodeLosslessRGBA(rgba, width, height, width * 4, &encoded)
-      : WebPEncodeRGBA(rgba, width, height, width * 4, static_cast<float>(std::clamp(quality, 1, 100)), &encoded);
+      : WebPEncodeRGBA(
+            rgba,
+            width,
+            height,
+            width * 4,
+            static_cast<float>(std::clamp(quality, 1, 100)),
+            &encoded
+        );
   if (encoded == nullptr || encodedSize == 0) {
     WebPFree(encoded);
     setError(errorOut, "WebP encode failed");
@@ -131,8 +142,12 @@ encodeJxl(const std::uint8_t* rgba, int width, int height, int quality, std::str
 
   const auto xsize = static_cast<std::uint32_t>(width);
   const auto ysize = static_cast<std::uint32_t>(height);
-  JxlResizableParallelRunnerSetThreads(runner.get(), JxlResizableParallelRunnerSuggestThreads(xsize, ysize));
-  if (JxlEncoderSetParallelRunner(encoder.get(), JxlResizableParallelRunner, runner.get()) != JXL_ENC_SUCCESS) {
+  JxlResizableParallelRunnerSetThreads(
+      runner.get(),
+      JxlResizableParallelRunnerSuggestThreads(xsize, ysize)
+  );
+  if (JxlEncoderSetParallelRunner(encoder.get(), JxlResizableParallelRunner, runner.get())
+      != JXL_ENC_SUCCESS) {
     setError(errorOut, "libjxl: failed to configure encoder");
     return {};
   }
@@ -164,8 +179,9 @@ encodeJxl(const std::uint8_t* rgba, int width, int height, int quality, std::str
     setError(errorOut, "libjxl: failed to create frame settings");
     return {};
   }
-  const JxlEncoderStatus frameStatus = lossless ? JxlEncoderSetFrameLossless(settings, JXL_TRUE)
-                                                : JxlEncoderSetFrameDistance(settings, jxlDistanceFromQuality(quality));
+  const JxlEncoderStatus frameStatus = lossless
+      ? JxlEncoderSetFrameLossless(settings, JXL_TRUE)
+      : JxlEncoderSetFrameDistance(settings, jxlDistanceFromQuality(quality));
   if (frameStatus != JXL_ENC_SUCCESS) {
     setError(errorOut, "libjxl: failed to set frame quality");
     return {};

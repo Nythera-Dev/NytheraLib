@@ -15,24 +15,39 @@ namespace {
   class RecordingTextures final : public TextureManager {
   public:
     TextureHandle loadFromFile(const std::string&, int, bool) override { return {}; }
-    TextureHandle loadFromEncodedBytes(const std::uint8_t*, std::size_t, bool) override { return {}; }
-    TextureHandle loadFromRgba(const std::uint8_t*, int, int, bool) override { return {}; }
-    TextureHandle loadFromRaw(const std::uint8_t*, std::size_t, int, int, int, PixmapFormat, bool) override {
+    TextureHandle loadFromEncodedBytes(const std::uint8_t*, std::size_t, bool) override {
       return {};
     }
-    TextureHandle loadFromPixels(const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
+    TextureHandle loadFromRgba(const std::uint8_t*, int, int, bool) override { return {}; }
+    TextureHandle
+    loadFromRaw(const std::uint8_t*, std::size_t, int, int, int, PixmapFormat, bool) override {
+      return {};
+    }
+    TextureHandle
+    loadFromPixels(const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
       return {};
     }
     TextureHandle createEmpty(int, int, TextureDataFormat, TextureFilter) override { return {}; }
     bool replace(
-        TextureHandle& handle, const std::uint8_t* data, int width, int height, TextureDataFormat format, TextureFilter,
+        TextureHandle& handle,
+        const std::uint8_t* data,
+        int width,
+        int height,
+        TextureDataFormat format,
+        TextureFilter,
         bool
     ) override {
       handle = {.id = TextureId{1}, .width = width, .height = height};
       return updateSubImage(handle, data, 0, 0, width, height, format);
     }
     bool updateSubImage(
-        TextureHandle&, const std::uint8_t* data, int, int, int width, int height, TextureDataFormat format
+        TextureHandle&,
+        const std::uint8_t* data,
+        int,
+        int,
+        int width,
+        int height,
+        TextureDataFormat format
     ) override {
       TEST_CHECK(format == TextureDataFormat::Rgba);
       pixels.assign(data, data + width * height * 4);
@@ -53,7 +68,8 @@ namespace {
     int stride = 0;
   };
 
-  void checkVariant(Renderer& renderer, RecordingTextures& textures, StandardToggleVariant variant) {
+  void
+  checkVariant(Renderer& renderer, RecordingTextures& textures, StandardToggleVariant variant) {
     const bool horizontal = variant == StandardToggleVariant::Horizontal;
     StandardToggle compact(variant, StandardToggleSize::Compact);
     compact.layout(renderer);

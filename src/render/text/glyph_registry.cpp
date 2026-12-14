@@ -204,9 +204,14 @@ const std::unordered_map<std::string, std::string_view> kAliases = {
   const std::unordered_map<std::string, GlyphRegistry::TablerGlyphMetadata>& tablerMetadata() {
     static const std::unordered_map<std::string, GlyphRegistry::TablerGlyphMetadata> icons = [] {
       std::unordered_map<std::string, GlyphRegistry::TablerGlyphMetadata> metadata;
-      readTablerCatalog([&metadata](const std::string& name, char32_t codepoint, const std::string& category) {
-        metadata.emplace(name, GlyphRegistry::TablerGlyphMetadata{.codepoint = codepoint, .category = category});
-      });
+      readTablerCatalog(
+          [&metadata](const std::string& name, char32_t codepoint, const std::string& category) {
+            metadata.emplace(
+                name,
+                GlyphRegistry::TablerGlyphMetadata{.codepoint = codepoint, .category = category}
+            );
+          }
+      );
       return metadata;
     }();
     return icons;
@@ -215,9 +220,11 @@ const std::unordered_map<std::string, std::string_view> kAliases = {
   const std::unordered_map<std::string, char32_t>& tablerIcons() {
     static const std::unordered_map<std::string, char32_t> icons = [] {
       std::unordered_map<std::string, char32_t> flat;
-      readTablerCatalog([&flat](const std::string& name, char32_t codepoint, const std::string& /*category*/) {
-        flat.emplace(name, codepoint);
-      });
+      readTablerCatalog(
+          [&flat](const std::string& name, char32_t codepoint, const std::string& /*category*/) {
+            flat.emplace(name, codepoint);
+          }
+      );
       return flat;
     }();
     return icons;
@@ -264,11 +271,14 @@ char32_t GlyphRegistry::lookup(std::string_view name) {
   return kMissingGlyph;
 }
 
-const std::unordered_map<std::string, GlyphRegistry::TablerGlyphMetadata>& GlyphRegistry::tablerGlyphMetadata() {
+const std::unordered_map<std::string, GlyphRegistry::TablerGlyphMetadata>&
+GlyphRegistry::tablerGlyphMetadata() {
   return ::tablerMetadata();
 }
 
-const std::unordered_map<std::string, char32_t>& GlyphRegistry::tablerIcons() { return ::tablerIcons(); }
+const std::unordered_map<std::string, char32_t>& GlyphRegistry::tablerIcons() {
+  return ::tablerIcons();
+}
 
 std::optional<std::string_view> GlyphRegistry::categoryFor(std::string_view name) {
   const auto& metadata = tablerGlyphMetadata();
@@ -286,4 +296,6 @@ std::optional<std::string_view> GlyphRegistry::categoryFor(std::string_view name
   return std::nullopt;
 }
 
-const std::unordered_map<std::string, std::string_view>& GlyphRegistry::aliases() { return kAliases; }
+const std::unordered_map<std::string, std::string_view>& GlyphRegistry::aliases() {
+  return kAliases;
+}

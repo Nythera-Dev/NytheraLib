@@ -14,7 +14,8 @@ namespace {
   int g_failures = 0;
   int g_syntheticMigrationApplications = 0;
 
-  void countSyntheticMigration(toml::table&, const toml::table&, nythera::config::schema::Diagnostics&) {
+  void
+  countSyntheticMigration(toml::table&, const toml::table&, nythera::config::schema::Diagnostics&) {
     ++g_syntheticMigrationApplications;
   }
 
@@ -47,24 +48,47 @@ radius = -7
     nythera::config::LegacyConfigIssues issues;
     nythera::config::normalizeLegacyConfig(root, issues);
 
-    expect(root["bar"]["main"]["radius"].value<std::int64_t>() == 12, "base radius was not made positive");
     expect(
-        root["bar"]["main"]["radius_top_left"].value<std::int64_t>() == 20, "per-corner radius was not made positive"
+        root["bar"]["main"]["radius"].value<std::int64_t>() == 12,
+        "base radius was not made positive"
     );
-    expect(root["bar"]["main"]["radius_top_right"].value<std::int64_t>() == 8, "positive radius was changed");
-    expect(root["bar"]["main"]["concave_edge_corners"].value<bool>() == true, "base concave flag was not set");
     expect(
-        root["bar"]["main"]["monitor"]["dp1"]["radius"].value<std::int64_t>() == 16, "monitor radius was not migrated"
+        root["bar"]["main"]["radius_top_left"].value<std::int64_t>() == 20,
+        "per-corner radius was not made positive"
+    );
+    expect(
+        root["bar"]["main"]["radius_top_right"].value<std::int64_t>() == 8,
+        "positive radius was changed"
+    );
+    expect(
+        root["bar"]["main"]["concave_edge_corners"].value<bool>() == true,
+        "base concave flag was not set"
+    );
+    expect(
+        root["bar"]["main"]["monitor"]["dp1"]["radius"].value<std::int64_t>() == 16,
+        "monitor radius was not migrated"
     );
     expect(
         root["bar"]["main"]["monitor"]["dp1"]["concave_edge_corners"].value<bool>() == true,
         "monitor concave flag was not set"
     );
-    expect(root["dock"]["radius"].value<std::int64_t>() == -7, "dock radius was incorrectly migrated");
+    expect(
+        root["dock"]["radius"].value<std::int64_t>() == -7,
+        "dock radius was incorrectly migrated"
+    );
     expect(issues.size() == 3, "expected one migration issue per negative radius");
-    expect(hasIssuePath(issues, "bar.main.radius"), "base radius issue did not identify its source key");
-    expect(hasIssuePath(issues, "bar.main.radius_top_left"), "corner radius issue did not identify its source key");
-    expect(hasIssuePath(issues, "bar.main.monitor.dp1.radius"), "monitor radius issue did not identify its source key");
+    expect(
+        hasIssuePath(issues, "bar.main.radius"),
+        "base radius issue did not identify its source key"
+    );
+    expect(
+        hasIssuePath(issues, "bar.main.radius_top_left"),
+        "corner radius issue did not identify its source key"
+    );
+    expect(
+        hasIssuePath(issues, "bar.main.monitor.dp1.radius"),
+        "monitor radius issue did not identify its source key"
+    );
 
     nythera::config::LegacyConfigIssues secondPassIssues;
     nythera::config::normalizeLegacyConfig(root, secondPassIssues);
@@ -82,7 +106,8 @@ radius = -7
     nythera::config::LegacyConfigIssues issues;
     nythera::config::normalizeLegacyConfig(root, issues);
     expect(
-        root["bar"]["main"]["radius"].value<std::int64_t>() == 500, "extreme negative radius did not normalize safely"
+        root["bar"]["main"]["radius"].value<std::int64_t>() == 500,
+        "extreme negative radius did not normalize safely"
     );
   }
 
@@ -99,7 +124,10 @@ sunrise = "07:30"
         "a times-only location did not opt into custom scheduling"
     );
     expect(issues.size() == 1, "times-only location did not report a legacy issue");
-    expect(issues.front().path == "location.sunset", "custom schedule issue did not identify a source key");
+    expect(
+        issues.front().path == "location.sunset",
+        "custom schedule issue did not identify a source key"
+    );
 
     nythera::config::LegacyConfigIssues secondPassIssues;
     nythera::config::normalizeLegacyConfig(legacy, secondPassIssues);
@@ -107,9 +135,12 @@ sunrise = "07:30"
 
     // Coordinates won under the old rules, so these configs must keep using them.
     for (const std::string_view source :
-         {"auto_locate = true", "address = \"Toronto, ON\"", "latitude = 52.52\nlongitude = 13.405"}) {
-      toml::table coords =
-          toml::parse(std::format("[location]\nsunset = \"20:30\"\nsunrise = \"07:30\"\n{}\n", source));
+         {"auto_locate = true",
+          "address = \"Toronto, ON\"",
+          "latitude = 52.52\nlongitude = 13.405"}) {
+      toml::table coords = toml::parse(
+          std::format("[location]\nsunset = \"20:30\"\nsunrise = \"07:30\"\n{}\n", source)
+      );
       nythera::config::LegacyConfigIssues coordIssues;
       nythera::config::normalizeLegacyConfig(coords, coordIssues);
       expect(
@@ -148,8 +179,8 @@ sunrise = "07:30"
     );
     expect(settingsIssues.empty(), "settings sunset/sunrise reported a legacy issue");
 
-    // Older settings files relied on that implicit schedule; the upgrade keeps it unless config.toml
-    // supplies coordinates, which used to win.
+    // Older settings files relied on that implicit schedule; the upgrade keeps it unless
+    // config.toml supplies coordinates, which used to win.
     toml::table olderSettings =
         toml::parse("config_version = 16\n[location]\nsunset = \"20:30\"\nsunrise = \"07:30\"\n");
     nythera::config::schema::Diagnostics upgradeDiag;
@@ -161,8 +192,14 @@ sunrise = "07:30"
 
     toml::table coordinateSettings =
         toml::parse("config_version = 16\n[location]\nsunset = \"20:30\"\nsunrise = \"07:30\"\n");
-    const toml::table coordinateBase = toml::parse("[location]\nlatitude = 52.52\nlongitude = 13.405\n");
-    (void)nythera::config::applyPendingConfigMigrations(coordinateSettings, coordinateBase, 16, upgradeDiag);
+    const toml::table coordinateBase =
+        toml::parse("[location]\nlatitude = 52.52\nlongitude = 13.405\n");
+    (void)nythera::config::applyPendingConfigMigrations(
+        coordinateSettings,
+        coordinateBase,
+        16,
+        upgradeDiag
+    );
     expect(
         !coordinateSettings["location"]["custom_schedule"].value<bool>().has_value(),
         "upgrading settings times enabled a custom schedule over config.toml coordinates"
@@ -181,9 +218,13 @@ middle_click_opens_widget_settings = true
         !enabled["shell"]["middle_click_opens_widget_settings"].value<bool>().has_value(),
         "an enabled middle_click_opens_widget_settings was not dropped"
     );
-    expect(enabled["bar"].as_table() == nullptr, "an enabled config gained a spurious bar actions table");
     expect(
-        enabledIssues.size() == 1 && enabledIssues.front().path == "shell.middle_click_opens_widget_settings",
+        enabled["bar"].as_table() == nullptr,
+        "an enabled config gained a spurious bar actions table"
+    );
+    expect(
+        enabledIssues.size() == 1
+            && enabledIssues.front().path == "shell.middle_click_opens_widget_settings",
         "enabled widget action issue did not identify the removed source key"
     );
 
@@ -206,12 +247,14 @@ position = "bottom"
     );
     for (const std::string_view barName : {"default", "secondary"}) {
       expect(
-          disabled["bar"][barName]["actions"]["middle"].value<std::string>() == std::optional<std::string>{"none"},
+          disabled["bar"][barName]["actions"]["middle"].value<std::string>()
+              == std::optional<std::string>{"none"},
           "a disabled config did not unbind middle on every bar"
       );
     }
     expect(
-        disabledIssues.size() == 1 && disabledIssues.front().path == "shell.middle_click_opens_widget_settings",
+        disabledIssues.size() == 1
+            && disabledIssues.front().path == "shell.middle_click_opens_widget_settings",
         "disabled widget action reported generated bar actions instead of the source key"
     );
 
@@ -223,7 +266,8 @@ middle_click_opens_widget_settings = false
     nythera::config::LegacyConfigIssues noBarIssues;
     nythera::config::normalizeLegacyConfig(noBars, noBarIssues);
     expect(
-        noBars["bar"]["default"]["actions"]["middle"].value<std::string>() == std::optional<std::string>{"none"},
+        noBars["bar"]["default"]["actions"]["middle"].value<std::string>()
+            == std::optional<std::string>{"none"},
         "a disabled config without a [bar] table did not seed the default bar"
     );
 
@@ -273,7 +317,8 @@ enable_scroll = false
     // Disabled scroll becomes an explicit unbind on both scroll gestures.
     for (const std::string_view gesture : {"scroll_up", "scroll_down"}) {
       expect(
-          config["widget"]["workspaces"]["actions"][gesture].value<std::string>() == std::optional<std::string>{"none"},
+          config["widget"]["workspaces"]["actions"][gesture].value<std::string>()
+              == std::optional<std::string>{"none"},
           "enable_scroll = false did not unbind a workspaces scroll gesture"
       );
     }
@@ -311,7 +356,8 @@ enable_scroll = false
 
     // Plugin widgets still gate their own onScroll handler, so the key survives for them.
     expect(
-        config["widget"]["plugin_thing"]["enable_scroll"].value<bool>() == std::optional<bool>{false},
+        config["widget"]["plugin_thing"]["enable_scroll"].value<bool>()
+            == std::optional<bool>{false},
         "enable_scroll was dropped from a widget that still uses it"
     );
 
@@ -349,7 +395,8 @@ primary_click = "region"
 
     for (const std::string_view gesture : {"scroll_up", "scroll_down"}) {
       expect(
-          config["widget"]["media"]["actions"][gesture].value<std::string>() == std::optional<std::string>{"none"},
+          config["widget"]["media"]["actions"][gesture].value<std::string>()
+              == std::optional<std::string>{"none"},
           "media enable_scroll = false did not unbind a scroll gesture"
       );
     }
@@ -383,7 +430,8 @@ primary_click = "region"
     );
     // `region` is already the declared default, so it needs no binding.
     expect(
-        config["widget"]["shot2"]["actions"].as_table() == nullptr, "primary_click = region wrote a redundant binding"
+        config["widget"]["shot2"]["actions"].as_table() == nullptr,
+        "primary_click = region wrote a redundant binding"
     );
     expect(
         !config["widget"]["screenshot"]["primary_click"].value<std::string>().has_value(),
@@ -491,7 +539,8 @@ middle_command = ""
 
     // Monitor overrides carry their own dead zone table.
     expect(
-        config["bar"]["default"]["monitor"]["DP-1"]["dead_zone"]["actions"]["scroll_up"].value<std::string>()
+        config["bar"]["default"]["monitor"]["DP-1"]["dead_zone"]["actions"]["scroll_up"]
+                .value<std::string>()
             == std::optional<std::string>{"exec notify-send up"},
         "a monitor override dead zone command did not migrate"
     );
@@ -547,7 +596,8 @@ show_label = false
     nythera::config::normalizeLegacyConfig(config, issues);
 
     expect(
-        config["widget"]["gauge"]["visualization"].value<std::string>() == std::optional<std::string>{"gauge"},
+        config["widget"]["gauge"]["visualization"].value<std::string>()
+            == std::optional<std::string>{"gauge"},
         "gauge display was not migrated"
     );
     expect(
@@ -560,28 +610,35 @@ show_label = false
     );
     expect(
         config["widget"]["gauge"]["label_show_units"].value<bool>() == std::optional<bool>{false}
-            && config["widget"]["gauge"]["label_min_width"].value<std::int64_t>() == std::optional<std::int64_t>{42},
+            && config["widget"]["gauge"]["label_min_width"].value<std::int64_t>()
+                == std::optional<std::int64_t>{42},
         "unchanged label detail settings were not preserved"
     );
     expect(
-        config["widget"]["text"]["visualization"].value<std::string>() == std::optional<std::string>{"none"}
+        config["widget"]["text"]["visualization"].value<std::string>()
+                == std::optional<std::string>{"none"}
             && config["widget"]["text"]["show_value"].value<bool>() == std::optional<bool>{true},
         "text display did not preserve its always-visible value"
     );
     expect(
-        config["widget"]["none"]["visualization"].value<std::string>() == std::optional<std::string>{"none"}
+        config["widget"]["none"]["visualization"].value<std::string>()
+                == std::optional<std::string>{"none"}
             && config["widget"]["none"]["show_value"].value<bool>() == std::optional<bool>{false},
         "none display did not preserve its hidden value"
     );
     expect(
-        config["widget"]["sysmon"]["visualization"].value<std::string>() == std::optional<std::string>{"graph"}
+        config["widget"]["sysmon"]["visualization"].value<std::string>()
+                == std::optional<std::string>{"graph"}
             && config["widget"]["sysmon"]["show_value"].value<bool>() == std::optional<bool>{true},
         "implicit sysmon defaults were not preserved"
     );
     expect(
-        config["widget"]["canonical"]["visualization"].value<std::string>() == std::optional<std::string>{"graph"}
-            && config["widget"]["canonical"]["show_value"].value<bool>() == std::optional<bool>{false}
-            && config["widget"]["canonical"]["show_glyph"].value<bool>() == std::optional<bool>{true},
+        config["widget"]["canonical"]["visualization"].value<std::string>()
+                == std::optional<std::string>{"graph"}
+            && config["widget"]["canonical"]["show_value"].value<bool>()
+                == std::optional<bool>{false}
+            && config["widget"]["canonical"]["show_glyph"].value<bool>()
+                == std::optional<bool>{true},
         "legacy sysmon settings overwrote canonical settings"
     );
     expect(
@@ -591,13 +648,23 @@ show_label = false
         "legacy sysmon keys were retained"
     );
     expect(
-        config["widget"]["clock"]["display"].value<std::string>() == std::optional<std::string>{"text"},
+        config["widget"]["clock"]["display"].value<std::string>()
+            == std::optional<std::string>{"text"},
         "another widget type was migrated as sysmon"
     );
     expect(issues.size() == 11, "expected one migration issue per legacy sysmon key");
-    expect(hasIssuePath(issues, "widget.gauge.display"), "sysmon display issue did not identify its source key");
-    expect(hasIssuePath(issues, "widget.gauge.show_label"), "sysmon label issue did not identify its source key");
-    expect(hasIssuePath(issues, "widget.gauge.show_icon"), "sysmon glyph issue did not identify its source key");
+    expect(
+        hasIssuePath(issues, "widget.gauge.display"),
+        "sysmon display issue did not identify its source key"
+    );
+    expect(
+        hasIssuePath(issues, "widget.gauge.show_label"),
+        "sysmon label issue did not identify its source key"
+    );
+    expect(
+        hasIssuePath(issues, "widget.gauge.show_icon"),
+        "sysmon glyph issue did not identify its source key"
+    );
 
     nythera::config::LegacyConfigIssues secondPassIssues;
     nythera::config::normalizeLegacyConfig(config, secondPassIssues);
@@ -651,40 +718,49 @@ display = "id"
         "none display was not migrated to show_labels"
     );
     expect(
-        config["widget"]["none"]["labels_only_when_occupied"].value<bool>() == std::optional<bool>{true}
-            && config["widget"]["none"]["max_label_chars"].value<std::int64_t>() == std::optional<std::int64_t>{8},
+        config["widget"]["none"]["labels_only_when_occupied"].value<bool>()
+                == std::optional<bool>{true}
+            && config["widget"]["none"]["max_label_chars"].value<std::int64_t>()
+                == std::optional<std::int64_t>{8},
         "unchanged workspaces label settings were not preserved"
     );
     expect(
-        config["widget"]["named"]["label_source"].value<std::string>() == std::optional<std::string>{"name"}
+        config["widget"]["named"]["label_source"].value<std::string>()
+                == std::optional<std::string>{"name"}
             && !config["widget"]["named"].as_table()->contains("display"),
         "name display was not migrated to label_source"
     );
     expect(
-        config["widget"]["numbered"]["label_source"].value<std::string>() == std::optional<std::string>{"id"}
+        config["widget"]["numbered"]["label_source"].value<std::string>()
+                == std::optional<std::string>{"id"}
             && !config["widget"]["numbered"].as_table()->contains("display"),
         "id display was not migrated to label_source"
     );
     expect(
-        config["widget"]["canonical-labels"]["show_labels"].value<bool>() == std::optional<bool>{true}
+        config["widget"]["canonical-labels"]["show_labels"].value<bool>()
+                == std::optional<bool>{true}
             && !config["widget"]["canonical-labels"].as_table()->contains("display"),
         "legacy workspaces display overwrote canonical show_labels"
     );
     expect(
-        config["widget"]["canonical-source"]["label_source"].value<std::string>() == std::optional<std::string>{"id"}
+        config["widget"]["canonical-source"]["label_source"].value<std::string>()
+                == std::optional<std::string>{"id"}
             && !config["widget"]["canonical-source"].as_table()->contains("display"),
         "legacy workspaces display overwrote canonical label_source"
     );
     expect(
-        config["widget"]["lock_keys"]["display"].value<std::string>() == std::optional<std::string>{"short"},
+        config["widget"]["lock_keys"]["display"].value<std::string>()
+            == std::optional<std::string>{"short"},
         "another widget type was migrated as workspaces"
     );
     expect(
-        config["widget"]["invalid"]["display"].value<std::string>() == std::optional<std::string>{"icon"},
+        config["widget"]["invalid"]["display"].value<std::string>()
+            == std::optional<std::string>{"icon"},
         "unknown workspaces display was migrated"
     );
     expect(
-        config["widget"]["workspaces"]["label_source"].value<std::string>() == std::optional<std::string>{"id"}
+        config["widget"]["workspaces"]["label_source"].value<std::string>()
+                == std::optional<std::string>{"id"}
             && !config["widget"]["workspaces"].as_table()->contains("display"),
         "untyped [widget.workspaces] was not migrated"
     );
@@ -712,7 +788,8 @@ show_icon = false
     nythera::config::normalizeLegacyConfig(config, issues);
 
     expect(
-        config["widget"]["keyboard_layout"]["show_glyph"].value<bool>() == std::optional<bool>{false}
+        config["widget"]["keyboard_layout"]["show_glyph"].value<bool>()
+                == std::optional<bool>{false}
             && !config["widget"]["keyboard_layout"].as_table()->contains("show_icon"),
         "implicit keyboard layout show_icon was not migrated"
     );
@@ -779,13 +856,19 @@ German = "Clock"
     );
     expect(issues.size() == 2, "expected one migration issue per keyboard layout widget");
     expect(
-        std::ranges::any_of(issues, [](const auto& issue) { return issue.message.contains("conflicting canonical"); }),
+        std::ranges::any_of(
+            issues,
+            [](const auto& issue) { return issue.message.contains("conflicting canonical"); }
+        ),
         "conflicting canonical keyboard layout label was not reported"
     );
 
     nythera::config::LegacyConfigIssues secondPassIssues;
     nythera::config::normalizeLegacyConfig(config, secondPassIssues);
-    expect(secondPassIssues.empty(), "keyboard layout custom_labels normalization was not idempotent");
+    expect(
+        secondPassIssues.empty(),
+        "keyboard layout custom_labels normalization was not idempotent"
+    );
   }
 
   void checkPluginAutoUpdateModeMigration() {
@@ -808,9 +891,13 @@ German = "Clock"
     toml::table sidecar = toml::parse("config_version = 12\n[plugins]\nauto_update = false");
     nythera::config::schema::Diagnostics diagnostics;
     const int applied = nythera::config::applyPendingConfigMigrations(sidecar, {}, 12, diagnostics);
-    expect(applied == nythera::config::currentConfigVersion(), "plugin auto-update sidecar migration was not applied");
     expect(
-        sidecar["plugins"]["auto_update"].value<std::string_view>() == std::optional<std::string_view>{"none"},
+        applied == nythera::config::currentConfigVersion(),
+        "plugin auto-update sidecar migration was not applied"
+    );
+    expect(
+        sidecar["plugins"]["auto_update"].value<std::string_view>()
+            == std::optional<std::string_view>{"none"},
         "plugin auto-update sidecar migration did not preserve false as none"
     );
   }
@@ -824,7 +911,10 @@ event_time_format = "%I:%M %p"
 )");
     nythera::config::schema::Diagnostics diagnostics;
     const int applied = nythera::config::applyPendingConfigMigrations(sidecar, {}, 13, diagnostics);
-    expect(applied == nythera::config::currentConfigVersion(), "calendar event format migration was not applied");
+    expect(
+        applied == nythera::config::currentConfigVersion(),
+        "calendar event format migration was not applied"
+    );
     expect(
         sidecar["calendar"]["event_date_format"].value<std::string_view>()
             == std::optional<std::string_view>{"%Y-%m-%d"},
@@ -873,11 +963,13 @@ event_time_format = "%H:%M"
     nythera::config::schema::Diagnostics conflictDiagnostics;
     (void)nythera::config::applyPendingConfigMigrations(conflict, {}, 13, conflictDiagnostics);
     expect(
-        conflict["calendar"]["event_date_format"].value<std::string_view>() == std::optional<std::string_view>{"%d"},
+        conflict["calendar"]["event_date_format"].value<std::string_view>()
+            == std::optional<std::string_view>{"%d"},
         "calendar event format migration overwrote the canonical date format"
     );
     expect(
-        conflict["calendar"]["event_time_format"].value<std::string_view>() == std::optional<std::string_view>{"%H:%M"},
+        conflict["calendar"]["event_time_format"].value<std::string_view>()
+            == std::optional<std::string_view>{"%H:%M"},
         "calendar event format migration did not move a non-conflicting value"
     );
   }
@@ -891,9 +983,18 @@ monitors = ["DP-1", "Dell Inc."]
 )");
     nythera::config::schema::Diagnostics diagnostics;
     const int applied = nythera::config::applyPendingConfigMigrations(sidecar, {}, 14, diagnostics);
-    expect(applied == nythera::config::currentConfigVersion(), "dock monitor allow-list migration was not applied");
-    expect(sidecar["dock"]["monitors"].node() == nullptr, "legacy dock monitors key was not removed");
-    expect(sidecar["dock"]["enabled"].value<bool>() == false, "migrated dock was not disabled globally");
+    expect(
+        applied == nythera::config::currentConfigVersion(),
+        "dock monitor allow-list migration was not applied"
+    );
+    expect(
+        sidecar["dock"]["monitors"].node() == nullptr,
+        "legacy dock monitors key was not removed"
+    );
+    expect(
+        sidecar["dock"]["enabled"].value<bool>() == false,
+        "migrated dock was not disabled globally"
+    );
     expect(
         sidecar["dock"]["monitor"]["DP-1"]["enabled"].value<bool>() == true,
         "connector selector was not converted to an enabled monitor override"
@@ -927,15 +1028,30 @@ monitors = ["eDP-1"]
     toml::table emptyList = toml::parse("[dock]\nenabled = true\nmonitors = []");
     nythera::config::LegacyConfigIssues emptyIssues;
     nythera::config::normalizeLegacyConfig(emptyList, emptyIssues);
-    expect(emptyList["dock"]["enabled"].value<bool>() == true, "empty dock monitor list changed global enablement");
-    expect(emptyList["dock"]["monitors"].node() == nullptr, "empty dock monitor list was not removed");
-    expect(emptyList["dock"]["monitor"].node() == nullptr, "empty dock monitor list created overrides");
+    expect(
+        emptyList["dock"]["enabled"].value<bool>() == true,
+        "empty dock monitor list changed global enablement"
+    );
+    expect(
+        emptyList["dock"]["monitors"].node() == nullptr,
+        "empty dock monitor list was not removed"
+    );
+    expect(
+        emptyList["dock"]["monitor"].node() == nullptr,
+        "empty dock monitor list created overrides"
+    );
 
     toml::table disabled = toml::parse("[dock]\nenabled = false\nmonitors = [\"DP-1\"]");
     nythera::config::LegacyConfigIssues disabledIssues;
     nythera::config::normalizeLegacyConfig(disabled, disabledIssues);
-    expect(disabled["dock"]["enabled"].value<bool>() == false, "disabled dock was enabled by migration");
-    expect(disabled["dock"]["monitor"].node() == nullptr, "disabled dock gained enabled monitor overrides");
+    expect(
+        disabled["dock"]["enabled"].value<bool>() == false,
+        "disabled dock was enabled by migration"
+    );
+    expect(
+        disabled["dock"]["monitor"].node() == nullptr,
+        "disabled dock gained enabled monitor overrides"
+    );
   }
 
   void checkPaletteRoleNamesMigration() {
@@ -953,23 +1069,31 @@ accent = "outline"
 )");
     nythera::config::schema::Diagnostics diagnostics;
     const int applied = nythera::config::applyPendingConfigMigrations(sidecar, {}, 15, diagnostics);
-    expect(applied == nythera::config::currentConfigVersion(), "palette role migration was not applied");
     expect(
-        sidecar["bar"]["main"]["capsule_fill"].value<std::string>() == std::optional<std::string>{"surface_container"},
+        applied == nythera::config::currentConfigVersion(),
+        "palette role migration was not applied"
+    );
+    expect(
+        sidecar["bar"]["main"]["capsule_fill"].value<std::string>()
+            == std::optional<std::string>{"surface_container"},
         "surface_variant was not renamed"
     );
     expect(
-        sidecar["bar"]["main"]["capsule_border"].value<std::string>() == std::optional<std::string>{"outline_variant"},
+        sidecar["bar"]["main"]["capsule_border"].value<std::string>()
+            == std::optional<std::string>{"outline_variant"},
         "outline was not renamed with the role token normalization"
     );
     expect(
-        sidecar["session"]["actions"][0]["variant"].value<std::string>() == std::optional<std::string>{"outline"},
+        sidecar["session"]["actions"][0]["variant"].value<std::string>()
+            == std::optional<std::string>{"outline"},
         "button variant outline was treated as a color"
     );
     expect(
-        sidecar["desktop_widgets"]["widget"]["login"]["settings"]["background_color"].value<std::string>()
+        sidecar["desktop_widgets"]["widget"]["login"]["settings"]["background_color"]
+                    .value<std::string>()
                 == std::optional<std::string>{"surface_container"}
-            && sidecar["desktop_widgets"]["widget"]["login"]["settings"]["track_color"].value<std::string>()
+            && sidecar["desktop_widgets"]["widget"]["login"]["settings"]["track_color"]
+                    .value<std::string>()
                 == std::optional<std::string>{"on_surface_variant"},
         "nested widget colors were not migrated precisely"
     );
@@ -999,9 +1123,16 @@ radius = -10
     nythera::config::schema::Diagnostics diag;
     const auto stored = nythera::config::storedConfigVersion(legacy, diag);
     expect(stored == 0, "missing config_version was not treated as legacy version 0");
-    const int applied = nythera::config::applyPendingConfigMigrations(legacy, {}, stored.value_or(0), diag);
-    expect(applied == nythera::config::currentConfigVersion(), "pending migration did not reach current version");
-    expect(legacy["bar"]["main"]["radius"].value<std::int64_t>() == 10, "sidecar migration did not run");
+    const int applied =
+        nythera::config::applyPendingConfigMigrations(legacy, {}, stored.value_or(0), diag);
+    expect(
+        applied == nythera::config::currentConfigVersion(),
+        "pending migration did not reach current version"
+    );
+    expect(
+        legacy["bar"]["main"]["radius"].value<std::int64_t>() == 10,
+        "sidecar migration did not run"
+    );
 
     toml::table current = toml::parse(R"(
 config_version = 1
@@ -1011,33 +1142,49 @@ radius = -10
     nythera::config::schema::Diagnostics currentDiag;
     const auto currentStored = nythera::config::storedConfigVersion(current, currentDiag);
     expect(currentStored == 1, "current config_version was not read");
-    (void)nythera::config::applyPendingConfigMigrations(current, {}, currentStored.value_or(0), currentDiag);
+    (void)nythera::config::applyPendingConfigMigrations(
+        current,
+        {},
+        currentStored.value_or(0),
+        currentDiag
+    );
     expect(
-        current["bar"]["main"]["radius"].value<std::int64_t>() == -10, "current sidecar replayed a historical migration"
+        current["bar"]["main"]["radius"].value<std::int64_t>() == -10,
+        "current sidecar replayed a historical migration"
     );
 
     toml::table invalid = toml::parse("config_version = \"one\"");
     nythera::config::schema::Diagnostics invalidDiag;
     expect(
-        !nythera::config::storedConfigVersion(invalid, invalidDiag).has_value(), "invalid config_version was accepted"
+        !nythera::config::storedConfigVersion(invalid, invalidDiag).has_value(),
+        "invalid config_version was accepted"
     );
     expect(invalidDiag.hasErrors(), "invalid config_version did not produce an error");
     expect(invalidDiag.hasFatalErrors(), "invalid config_version was not document-fatal");
 
     toml::table future = toml::parse("config_version = 999");
     nythera::config::schema::Diagnostics futureDiag;
-    expect(!nythera::config::storedConfigVersion(future, futureDiag).has_value(), "future config_version was accepted");
+    expect(
+        !nythera::config::storedConfigVersion(future, futureDiag).has_value(),
+        "future config_version was accepted"
+    );
     expect(futureDiag.hasErrors(), "future config_version did not produce an error");
     expect(futureDiag.hasFatalErrors(), "future config_version was not document-fatal");
 
     nythera::config::schema::Diagnostics baseline;
-    baseline.componentError("widget.clock.timezone", "widget.clock", "unknown timezone", "clock.timezone.unknown");
+    baseline.componentError(
+        "widget.clock.timezone",
+        "widget.clock",
+        "unknown timezone",
+        "clock.timezone.unknown"
+    );
     nythera::config::schema::Diagnostics candidate = baseline;
     candidate.error("accessibility.ui_scale", "expected a number", "config.type.number");
     const auto introduced = candidate.introducedErrorsComparedTo(baseline);
     expect(introduced.entries.size() == 1, "diagnostic comparison did not isolate the new error");
     expect(
-        introduced.entries.front().path == "accessibility.ui_scale", "diagnostic comparison returned the wrong error"
+        introduced.entries.front().path == "accessibility.ui_scale",
+        "diagnostic comparison returned the wrong error"
     );
   }
 
@@ -1053,7 +1200,8 @@ radius = -10
     };
 
     const std::string firstFingerprint = nythera::config::legacyConfigIssueFingerprint(first);
-    const std::string expandedFingerprint = nythera::config::legacyConfigIssueFingerprint(reordered);
+    const std::string expandedFingerprint =
+        nythera::config::legacyConfigIssueFingerprint(reordered);
     expect(
         expandedFingerprint == nythera::config::legacyConfigIssueFingerprint(sameReordered),
         "fingerprint depends on issue ordering or display message"
@@ -1063,20 +1211,25 @@ radius = -10
         "new issue was not detected"
     );
     expect(
-        !nythera::config::legacyConfigFingerprintHasNewIssues(firstFingerprint, expandedFingerprint),
+        !nythera::config::legacyConfigFingerprintHasNewIssues(
+            firstFingerprint,
+            expandedFingerprint
+        ),
         "removing an issue was treated as introducing one"
     );
 
     constexpr std::int64_t kStart = 1'000'000;
     expect(
         !nythera::config::legacyConfigReminderIntervalElapsed(
-            kStart + nythera::config::kLegacyConfigReminderIntervalSeconds - 1, kStart
+            kStart + nythera::config::kLegacyConfigReminderIntervalSeconds - 1,
+            kStart
         ),
         "reminder became due before three days"
     );
     expect(
         nythera::config::legacyConfigReminderIntervalElapsed(
-            kStart + nythera::config::kLegacyConfigReminderIntervalSeconds, kStart
+            kStart + nythera::config::kLegacyConfigReminderIntervalSeconds,
+            kStart
         ),
         "reminder was not due at three days"
     );
@@ -1089,7 +1242,10 @@ radius = -10
   void checkRegistryOrdering() {
     int expectedVersion = 1;
     for (const auto& migration : nythera::config::configMigrations()) {
-      expect(migration.toVersion == expectedVersion, "migration registry has a gap or is out of order");
+      expect(
+          migration.toVersion == expectedVersion,
+          "migration registry has a gap or is out of order"
+      );
       expect(!migration.summary.empty(), "migration registry entry has no summary");
       expect(migration.apply != nullptr, "migration registry entry has no apply function");
       ++expectedVersion;
@@ -1110,10 +1266,22 @@ warning_threshold = 21
 )");
     nythera::config::LegacyConfigIssues issues;
     nythera::config::normalizeLegacyConfig(formerScarlet, issues);
-    expect(formerScarlet["theme"]["source"].value<std::string>() == "builtin", "Scarlet Protocol is now built-in");
-    expect(formerScarlet["theme"]["builtin"].value<std::string>() == "nythera", "Scarlet Protocol is now nythera");
-    expect(!formerScarlet["theme"]["custom_palette"], "retired selection remains under custom_palette");
-    expect(formerScarlet["battery"]["warning_threshold"].value<int>() == 21, "unrelated settings survive");
+    expect(
+        formerScarlet["theme"]["source"].value<std::string>() == "builtin",
+        "Scarlet Protocol is now built-in"
+    );
+    expect(
+        formerScarlet["theme"]["builtin"].value<std::string>() == "nythera",
+        "Scarlet Protocol is now nythera"
+    );
+    expect(
+        !formerScarlet["theme"]["custom_palette"],
+        "retired selection remains under custom_palette"
+    );
+    expect(
+        formerScarlet["battery"]["warning_threshold"].value<int>() == 21,
+        "unrelated settings survive"
+    );
 
     auto noctalia = toml::parse(R"(
 [theme]
@@ -1121,7 +1289,10 @@ source = "builtin"
 builtin = "noctalia"
 )");
     nythera::config::normalizeLegacyConfig(noctalia, issues);
-    expect(noctalia["theme"]["builtin"].value<std::string>() == "noctalia", "Noctalia has its own identity");
+    expect(
+        noctalia["theme"]["builtin"].value<std::string>() == "noctalia",
+        "Noctalia has its own identity"
+    );
   }
 
   void checkLargeCurrentRegistrySkipsBodies() {
@@ -1138,13 +1309,21 @@ builtin = "noctalia"
     toml::table root;
     nythera::config::schema::Diagnostics diag;
     g_syntheticMigrationApplications = 0;
-    const int current = nythera::config::applyPendingConfigMigrations(root, {}, 100, diag, migrations);
+    const int current =
+        nythera::config::applyPendingConfigMigrations(root, {}, 100, diag, migrations);
     expect(current == 100, "synthetic current version changed");
-    expect(g_syntheticMigrationApplications == 0, "current sidecar executed historical migration bodies");
+    expect(
+        g_syntheticMigrationApplications == 0,
+        "current sidecar executed historical migration bodies"
+    );
 
-    const int upgraded = nythera::config::applyPendingConfigMigrations(root, {}, 99, diag, migrations);
+    const int upgraded =
+        nythera::config::applyPendingConfigMigrations(root, {}, 99, diag, migrations);
     expect(upgraded == 100, "synthetic upgrade did not reach the current version");
-    expect(g_syntheticMigrationApplications == 1, "synthetic upgrade did not execute exactly one pending body");
+    expect(
+        g_syntheticMigrationApplications == 1,
+        "synthetic upgrade did not execute exactly one pending body"
+    );
   }
 
 } // namespace
@@ -1165,11 +1344,23 @@ wrap_width = 6
 )");
   nythera::config::schema::Diagnostics diag;
   auto version = nythera::config::applyPendingConfigMigrations(root, {}, 17, diag);
-  expect(version == nythera::config::currentConfigVersion(), "display frame migration reaches the current version");
-  expect(root["shell"]["screen_wrap"]["joined_corner_gap"].value<int>() == 9, "joined gap migration lost value");
-  expect(root["shell"]["screen_wrap"]["free_corner_gap"].value<int>() == 9, "free gap migration lost value");
+  expect(
+      version == nythera::config::currentConfigVersion(),
+      "display frame migration reaches the current version"
+  );
+  expect(
+      root["shell"]["screen_wrap"]["joined_corner_gap"].value<int>() == 9,
+      "joined gap migration lost value"
+  );
+  expect(
+      root["shell"]["screen_wrap"]["free_corner_gap"].value<int>() == 9,
+      "free gap migration lost value"
+  );
   expect(!root["shell"]["screen_wrap"]["corner_gap"], "retired corner gap retained");
-  expect(root["shell"]["screen_wrap"]["enabled"].value<bool>() == true, "display frame enable lost");
+  expect(
+      root["shell"]["screen_wrap"]["enabled"].value<bool>() == true,
+      "display frame enable lost"
+  );
   expect(root["shell"]["screen_wrap"]["width"].value<int>() == 9, "default frame width lost");
   expect(!root["shell"]["screen_wrap"]["monitor"], "retired frame monitor overrides retained");
   expect(!root["bar"]["default"]["screen_wrap"], "old per-bar toggle retained");
@@ -1177,7 +1368,10 @@ wrap_width = 6
   root["bar"]["default"].as_table()->insert_or_assign("screen_wrap", true);
   nythera::config::LegacyConfigIssues issues;
   nythera::config::normalizeLegacyConfig(root, issues);
-  expect(root["shell"]["screen_wrap"]["enabled"].value<bool>() == false, "new explicit setting overwritten");
+  expect(
+      root["shell"]["screen_wrap"]["enabled"].value<bool>() == false,
+      "new explicit setting overwritten"
+  );
 }
 
 int main() {

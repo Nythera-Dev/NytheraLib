@@ -31,7 +31,12 @@ void ActionReveal::setRevealed(bool revealed) {
   setHitTestVisible(false);
   setExcludeSubtreeFromTabOrder(true);
   m_animation = manager->animate(
-      m_progress, end, Style::animNormal, Easing::EaseInOutCubic, [this](float progress) { setProgress(progress); }, {},
+      m_progress,
+      end,
+      Style::animNormal,
+      Easing::EaseInOutCubic,
+      [this](float progress) { setProgress(progress); },
+      {},
       this
   );
   markLayoutDirty();
@@ -74,5 +79,8 @@ void ActionReveal::doArrange(Renderer& renderer, const LayoutRect& rect) {
   const float visibleWidth = rect.width - gap;
   const bool rtl = Style::rtl();
   m_viewport->arrange(renderer, {rtl ? gap : 0.0F, 0.0F, visibleWidth, rect.height});
-  m_action->arrange(renderer, {rtl ? visibleWidth - size.width : 0.0F, 0.0F, size.width, rect.height});
+  m_action->arrange(
+      renderer,
+      {rtl ? visibleWidth - size.width : 0.0F, 0.0F, size.width, rect.height}
+  );
 }

@@ -18,7 +18,11 @@ public:
   void setEnabled(bool enabled);
   void setOnChange(std::function<void(bool)> callback);
   void setScale(float scale);
-  void setCheckedColors(std::optional<ColorSpec> fill, std::optional<ColorSpec> border, std::optional<ColorSpec> glyph);
+  void setCheckedColors(
+      std::optional<ColorSpec> fill,
+      std::optional<ColorSpec> border,
+      std::optional<ColorSpec> glyph
+  );
 
   [[nodiscard]] bool checked() const noexcept { return m_checked; }
   [[nodiscard]] bool enabled() const noexcept { return m_enabled; }

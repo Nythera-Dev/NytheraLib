@@ -18,9 +18,16 @@
 
 namespace {
 
-  std::vector<std::uint8_t>
-  pixmapToRgba(const std::uint8_t* data, std::size_t size, int width, int height, int stride, PixmapFormat format) {
-    const std::size_t channels = (format == PixmapFormat::RGB || format == PixmapFormat::BGR) ? 3U : 4U;
+  std::vector<std::uint8_t> pixmapToRgba(
+      const std::uint8_t* data,
+      std::size_t size,
+      int width,
+      int height,
+      int stride,
+      PixmapFormat format
+  ) {
+    const std::size_t channels =
+        (format == PixmapFormat::RGB || format == PixmapFormat::BGR) ? 3U : 4U;
     const auto widthSize = static_cast<std::size_t>(width);
     const auto heightSize = static_cast<std::size_t>(height);
     const std::size_t minStride = widthSize * channels;
@@ -210,9 +217,15 @@ void Image::setPadding(float padding) {
   updateLayout();
 }
 
-void Image::setAsyncReadyCallback(AsyncReadyCallback callback) { m_asyncReadyCallback = std::move(callback); }
+void Image::setAsyncReadyCallback(AsyncReadyCallback callback) {
+  m_asyncReadyCallback = std::move(callback);
+}
 
-bool Image::setSourceFile(Renderer& renderer, const std::string& path, const ImageSourceOptions& options) {
+bool Image::setSourceFile(
+    Renderer& renderer,
+    const std::string& path,
+    const ImageSourceOptions& options
+) {
   bindRenderer(renderer);
   if (path.empty()) {
     clear(renderer);
@@ -220,11 +233,15 @@ bool Image::setSourceFile(Renderer& renderer, const std::string& path, const Ima
   }
 
   auto* cache = renderer.asyncTextureCache();
-  return cache == nullptr ? loadFileNow(renderer, path, options) : setFileRequest(renderer, *cache, path, options);
+  return cache == nullptr ? loadFileNow(renderer, path, options)
+                          : setFileRequest(renderer, *cache, path, options);
 }
 
 bool Image::setFileRequest(
-    Renderer& renderer, AsyncTextureCache& cache, const std::string& path, const ImageSourceOptions& options
+    Renderer& renderer,
+    AsyncTextureCache& cache,
+    const std::string& path,
+    const ImageSourceOptions& options
 ) {
   if (path.empty()) {
     clear(renderer);
@@ -242,20 +259,26 @@ bool Image::setFileRequest(
   return m_loadState == ImageLoadState::Ready;
 }
 
-bool Image::loadFileNow(Renderer& renderer, const std::string& path, const ImageSourceOptions& options, bool reload) {
+bool Image::loadFileNow(
+    Renderer& renderer,
+    const std::string& path,
+    const ImageSourceOptions& options,
+    bool reload
+) {
   if (path.empty()) {
     clear(renderer);
     return false;
   }
   bindRenderer(renderer);
-  const int size = options.targetSize > 0
-      ? std::max(
-            1,
-            static_cast<int>(std::round(
-                static_cast<float>(options.targetSize) * renderer.renderScale() * std::max(1.0F, options.oversample)
-            ))
-        )
-      : 0;
+  const int size = options.targetSize > 0 ? std::max(
+                                                1,
+                                                static_cast<int>(std::round(
+                                                    static_cast<float>(options.targetSize)
+                                                    * renderer.renderScale()
+                                                    * std::max(1.0F, options.oversample)
+                                                ))
+                                            )
+                                          : 0;
   if (!reload
       && m_cache == nullptr
       && path == m_filePath
@@ -279,47 +302,88 @@ bool Image::loadFileNow(Renderer& renderer, const std::string& path, const Image
     image_effects::symbolicMask(loaded->rgba, *nextOptions.symbolicColor);
   }
   image_effects::blur(
-      loaded->rgba, loaded->width, loaded->height,
+      loaded->rgba,
+      loaded->width,
+      loaded->height,
       static_cast<int>(std::round(nextOptions.blurRadius * renderer.renderScale()))
   );
-  return setDecodedRgba(renderer, std::move(loaded->rgba), loaded->width, loaded->height, nextOptions.mipmap);
+  return setDecodedRgba(
+      renderer,
+      std::move(loaded->rgba),
+      loaded->width,
+      loaded->height,
+      nextOptions.mipmap
+  );
 }
 
-bool Image::setSourceFile(Renderer& renderer, const std::string& path, int targetSize, bool mipmap) {
+bool Image::setSourceFile(
+    Renderer& renderer,
+    const std::string& path,
+    int targetSize,
+    bool mipmap
+) {
   return setSourceFile(renderer, path, targetSize, mipmap, false);
 }
 
 bool Image::setSourceFile(
-    Renderer& renderer, const std::string& path, int targetSize, bool mipmap, bool centerSquareCrop
+    Renderer& renderer,
+    const std::string& path,
+    int targetSize,
+    bool mipmap,
+    bool centerSquareCrop
 ) {
   return loadFileNow(
-      renderer, path, {.targetSize = targetSize, .mipmap = mipmap, .centerSquareCrop = centerSquareCrop}
+      renderer,
+      path,
+      {.targetSize = targetSize, .mipmap = mipmap, .centerSquareCrop = centerSquareCrop}
   );
 }
 
 bool Image::setSourceFileBlurred(
-    Renderer& renderer, const std::string& path, int targetSize, int blurRadius, bool mipmap
+    Renderer& renderer,
+    const std::string& path,
+    int targetSize,
+    int blurRadius,
+    bool mipmap
 ) {
   return loadFileNow(
-      renderer, path, {.targetSize = targetSize, .mipmap = mipmap, .blurRadius = static_cast<float>(blurRadius)}
+      renderer,
+      path,
+      {.targetSize = targetSize, .mipmap = mipmap, .blurRadius = static_cast<float>(blurRadius)}
   );
 }
 
 bool Image::reloadSourceFile(
-    Renderer& renderer, const std::string& path, int targetSize, bool mipmap, bool centerSquareCrop
+    Renderer& renderer,
+    const std::string& path,
+    int targetSize,
+    bool mipmap,
+    bool centerSquareCrop
 ) {
   return loadFileNow(
-      renderer, path, {.targetSize = targetSize, .mipmap = mipmap, .centerSquareCrop = centerSquareCrop}, true
+      renderer,
+      path,
+      {.targetSize = targetSize, .mipmap = mipmap, .centerSquareCrop = centerSquareCrop},
+      true
   );
 }
 
 bool Image::setSourceFileAsync(
-    Renderer& renderer, AsyncTextureCache& cache, const std::string& path, int targetSize, bool mipmap
+    Renderer& renderer,
+    AsyncTextureCache& cache,
+    const std::string& path,
+    int targetSize,
+    bool mipmap
 ) {
   return setFileRequest(renderer, cache, path, {.targetSize = targetSize, .mipmap = mipmap});
 }
 
-bool Image::setSourceBytes(Renderer& renderer, const std::uint8_t* data, std::size_t size, bool mipmap) {
+bool Image::setSourceBytes(
+    Renderer& renderer,
+    const std::uint8_t* data,
+    std::size_t size,
+    bool mipmap
+) {
   clear(renderer);
   if (data == nullptr || size == 0) {
     return false;
@@ -329,7 +393,13 @@ bool Image::setSourceBytes(Renderer& renderer, const std::uint8_t* data, std::si
     m_loadState = ImageLoadState::Failed;
     return false;
   }
-  return setDecodedRgba(renderer, std::move(decoded->pixels), decoded->width, decoded->height, mipmap);
+  return setDecodedRgba(
+      renderer,
+      std::move(decoded->pixels),
+      decoded->width,
+      decoded->height,
+      mipmap
+  );
 }
 
 void Image::reloadSourceFile(Renderer& renderer) {
@@ -346,8 +416,14 @@ void Image::reloadSourceFile(Renderer& renderer) {
 }
 
 bool Image::setSourceRaw(
-    Renderer& renderer, const std::uint8_t* data, std::size_t size, int width, int height, int stride,
-    PixmapFormat format, bool mipmap
+    Renderer& renderer,
+    const std::uint8_t* data,
+    std::size_t size,
+    int width,
+    int height,
+    int stride,
+    PixmapFormat format,
+    bool mipmap
 ) {
   clear(renderer);
 
@@ -355,10 +431,22 @@ bool Image::setSourceRaw(
     return false;
   }
 
-  return setDecodedRgba(renderer, pixmapToRgba(data, size, width, height, stride, format), width, height, mipmap);
+  return setDecodedRgba(
+      renderer,
+      pixmapToRgba(data, size, width, height, stride, format),
+      width,
+      height,
+      mipmap
+  );
 }
 
-bool Image::setDecodedRgba(Renderer& renderer, std::vector<std::uint8_t> rgba, int width, int height, bool mipmap) {
+bool Image::setDecodedRgba(
+    Renderer& renderer,
+    std::vector<std::uint8_t> rgba,
+    int width,
+    int height,
+    bool mipmap
+) {
   if (rgba.empty() || !commitRawRgba(renderer, rgba.data(), width, height, mipmap)) {
     m_loadState = ImageLoadState::Failed;
     return false;
@@ -437,7 +525,8 @@ ImageDecodeRequest Image::buildDecodeRequest(const Renderer& renderer) const {
   };
   if (m_fileOptions.blurRadius > 0.0F) {
     const float scale = std::max(1.0F, renderer.renderScale());
-    request.blurRadius = std::max(1, static_cast<int>(std::round(m_fileOptions.blurRadius * scale)));
+    request.blurRadius =
+        std::max(1, static_cast<int>(std::round(m_fileOptions.blurRadius * scale)));
   }
   if (m_appIconColorizeTint.has_value()) {
     request.appIconTint = resolveAppIconColorization(*m_appIconColorizeTint).tint;
@@ -457,7 +546,12 @@ int Image::decodeTargetSize(const Renderer& renderer) const {
   const float paddedHeight = height() - m_padding * 2.0F;
   if (paddedWidth <= 0.0F || paddedHeight <= 0.0F) {
     // Not laid out yet: the caller's display size stands in for the frame.
-    return std::max(1, static_cast<int>(std::round(static_cast<float>(m_fileOptions.targetSize) * scale * oversample)));
+    return std::max(
+        1,
+        static_cast<int>(
+            std::round(static_cast<float>(m_fileOptions.targetSize) * scale * oversample)
+        )
+    );
   }
 
   // The frame updateLayout() snaps to whole buffer pixels.
@@ -469,14 +563,16 @@ int Image::decodeTargetSize(const Renderer& renderer) const {
       && !m_ownsTexture
       && m_texture.sourceWidth > 0
       && m_texture.sourceHeight > 0) {
-    // Once the source aspect is known, bound the long edge so the fitted texture matches the frame exactly.
+    // Once the source aspect is known, bound the long edge so the fitted texture matches the frame
+    // exactly.
     auto sourceWidth = static_cast<float>(m_texture.sourceWidth);
     auto sourceHeight = static_cast<float>(m_texture.sourceHeight);
     if (m_fileOptions.centerSquareCrop) {
       sourceWidth = sourceHeight = std::min(sourceWidth, sourceHeight);
     }
-    const float fitScale = m_fit == ImageFit::Cover ? std::max(frameWidth / sourceWidth, frameHeight / sourceHeight)
-                                                    : std::min(frameWidth / sourceWidth, frameHeight / sourceHeight);
+    const float fitScale = m_fit == ImageFit::Cover
+        ? std::max(frameWidth / sourceWidth, frameHeight / sourceHeight)
+        : std::min(frameWidth / sourceWidth, frameHeight / sourceHeight);
     side = std::max(sourceWidth, sourceHeight) * fitScale;
   }
   return std::max(1, static_cast<int>(std::round(side * oversample)));
@@ -494,7 +590,8 @@ void Image::syncFileRequest() {
 
   m_readySub.disconnect();
   if (m_request.has_value()) {
-    // Keep the shown texture on screen until the new decode lands; a pending request was never shown.
+    // Keep the shown texture on screen until the new decode lands; a pending request was never
+    // shown.
     if (m_loadState == ImageLoadState::Ready && !m_retiringRequest.has_value()) {
       m_retiringRequest = std::move(m_request);
     } else {
@@ -514,7 +611,9 @@ void Image::syncFileRequest() {
   }
 
   m_loadState = ImageLoadState::Loading;
-  m_readySub = m_cache->subscribeReady(*m_request, [this](TextureHandle ready) { handleDecodeReady(ready); });
+  m_readySub = m_cache->subscribeReady(*m_request, [this](TextureHandle ready) {
+    handleDecodeReady(ready);
+  });
 }
 
 void Image::handleDecodeReady(TextureHandle handle) {
@@ -552,7 +651,13 @@ void Image::releaseFileRequests() {
   }
 }
 
-bool Image::commitRawRgba(Renderer& renderer, const std::uint8_t* rgba, int width, int height, bool mipmap) {
+bool Image::commitRawRgba(
+    Renderer& renderer,
+    const std::uint8_t* rgba,
+    int width,
+    int height,
+    bool mipmap
+) {
   bindRenderer(renderer);
   m_rawBakedTint = m_appIconColorizeTint.has_value()
       ? std::optional<Color>(resolveAppIconColorization(*m_appIconColorizeTint).tint)
@@ -561,7 +666,8 @@ bool Image::commitRawRgba(Renderer& renderer, const std::uint8_t* rgba, int widt
   TextureHandle texture;
   if (m_rawBakedTint.has_value()) {
     std::vector<std::uint8_t> baked(
-        rgba, rgba + static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U
+        rgba,
+        rgba + static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U
     );
     image_effects::colorizeAppIcon(baked.data(), width, height, *m_rawBakedTint, m_rawBakedLight);
     texture = renderer.textureManager().loadFromRgba(baked.data(), width, height, mipmap);
@@ -632,7 +738,9 @@ void Image::doInvalidateGpuResources(Renderer& renderer) {
     }
     setTexture({}, false);
     m_loadState = ImageLoadState::Loading;
-    m_readySub = m_cache->subscribeReady(*m_request, [this](TextureHandle ready) { handleDecodeReady(ready); });
+    m_readySub = m_cache->subscribeReady(*m_request, [this](TextureHandle ready) {
+      handleDecodeReady(ready);
+    });
     return;
   }
 
@@ -658,14 +766,16 @@ void Image::applyPalette() {
     m_image->setAlphaMaskTint(false);
   }
 
-  // The colorization bake depends on the palette: file sources request the new bake (keeping the old texture until
-  // it lands); raw sources rebake on the main thread. Both no-op when the bake inputs did not change.
+  // The colorization bake depends on the palette: file sources request the new bake (keeping the
+  // old texture until it lands); raw sources rebake on the main thread. Both no-op when the bake
+  // inputs did not change.
   syncFileRequest();
   const std::optional<Color> rawTint = m_appIconColorizeTint.has_value()
       ? std::optional<Color>(resolveAppIconColorization(*m_appIconColorizeTint).tint)
       : std::nullopt;
   const bool rawLightTheme = isResolvedLightTheme();
-  if (!m_rawRgba.empty() && (rawTint != m_rawBakedTint || (rawTint.has_value() && rawLightTheme != m_rawBakedLight))) {
+  if (!m_rawRgba.empty()
+      && (rawTint != m_rawBakedTint || (rawTint.has_value() && rawLightTheme != m_rawBakedLight))) {
     rebakeRawSource();
   }
 }
@@ -674,7 +784,8 @@ void Image::updateLayout() {
   float paddedWidth = std::max(0.0F, width() - m_padding * 2.0F);
   float paddedHeight = std::max(0.0F, height() - m_padding * 2.0F);
   if (m_renderer != nullptr && m_renderer->renderScale() > 0.0F) {
-    // Whole buffer pixels, so a texture decoded at this size maps 1:1 once the renderer snaps the origin.
+    // Whole buffer pixels, so a texture decoded at this size maps 1:1 once the renderer snaps the
+    // origin.
     const float scale = m_renderer->renderScale();
     paddedWidth = std::round(paddedWidth * scale) / scale;
     paddedHeight = std::round(paddedHeight * scale) / scale;

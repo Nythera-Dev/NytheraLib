@@ -17,7 +17,9 @@ namespace {
     node.setZIndex(-1);
   }
 
-  constexpr auto isAction = [](const auto& node) { return node->participatesInLayout() && node->visible(); };
+  constexpr auto isAction = [](const auto& node) {
+    return node->participatesInLayout() && node->visible();
+  };
 
   bool isEndCap(const Button* button) {
     return button
@@ -49,7 +51,10 @@ namespace {
   std::pair<float, float> actionEdges(const Node& action) {
     const auto* reveal = dynamic_cast<const ActionReveal*>(&action);
     const float gap = reveal ? reveal->trailingGap() : 0.0F;
-    return {action.x() + (Style::rtl() ? gap : 0.0F), action.x() + action.width() - (Style::rtl() ? 0.0F : gap)};
+    return {
+        action.x() + (Style::rtl() ? gap : 0.0F),
+        action.x() + action.width() - (Style::rtl() ? 0.0F : gap)
+    };
   }
 } // namespace
 
@@ -57,7 +62,10 @@ JoinedActionRow::JoinedActionRow() : JoinedActionRow(EndCap::Trailing) {}
 
 JoinedActionRow::JoinedActionRow(EndCap endCap) {
   setPadding(
-      0.0F, endCap == EndCap::Trailing ? 0.0F : Style::spaceMd, 0.0F, endCap == EndCap::Leading ? 0.0F : Style::spaceMd
+      0.0F,
+      endCap == EndCap::Trailing ? 0.0F : Style::spaceMd,
+      0.0F,
+      endCap == EndCap::Leading ? 0.0F : Style::spaceMd
   );
   setGap(Style::spaceMd);
   setJustify(FlexJustify::End);
@@ -85,9 +93,10 @@ Button* JoinedActionRow::addAction(std::unique_ptr<Button> button, Action action
     button->usePrimaryEndCapGeometry();
     break;
   }
-  return static_cast<Button*>(
-      appendAction(std::move(button), action == Action::Primary || action == Action::DestructiveEndCap)
-  );
+  return static_cast<Button*>(appendAction(
+      std::move(button),
+      action == Action::Primary || action == Action::DestructiveEndCap
+  ));
 }
 
 void JoinedActionRow::addSplitAction(std::unique_ptr<Button> button, std::unique_ptr<Button> menu) {
@@ -95,16 +104,20 @@ void JoinedActionRow::addSplitAction(std::unique_ptr<Button> button, std::unique
 }
 
 void JoinedActionRow::setLeadingActionRevealed(Node& action, bool revealed) {
-  if (auto* slot = action.parent() ? dynamic_cast<ActionReveal*>(action.parent()->parent()) : nullptr) {
+  if (auto* slot =
+          action.parent() ? dynamic_cast<ActionReveal*>(action.parent()->parent()) : nullptr) {
     slot->setRevealed(revealed);
     return;
   }
 
   auto* parent = dynamic_cast<Flex*>(action.parent());
-  if (!parent || (!dynamic_cast<JoinedActionRow*>(parent) && !dynamic_cast<JoinedActionRow*>(parent->parent())))
+  if (!parent
+      || (!dynamic_cast<JoinedActionRow*>(parent)
+          && !dynamic_cast<JoinedActionRow*>(parent->parent())))
     return;
-  const auto it =
-      std::ranges::find_if(parent->children(), [&action](const auto& child) { return child.get() == &action; });
+  const auto it = std::ranges::find_if(parent->children(), [&action](const auto& child) {
+    return child.get() == &action;
+  });
   const auto index = static_cast<std::size_t>(it - parent->children().begin());
   // Leading slots carry their following gap so it contracts with the action.
   auto slot = std::make_unique<ActionReveal>(parent->removeChild(&action), revealed, parent->gap());
@@ -113,13 +126,16 @@ void JoinedActionRow::setLeadingActionRevealed(Node& action, bool revealed) {
 
 Node* JoinedActionRow::appendAction(std::unique_ptr<Node> action, bool endCap) {
   const auto directActions = children() | std::views::reverse;
-  const auto previous =
-      std::ranges::find_if(directActions, [](const auto& node) { return node->participatesInLayout(); });
+  const auto previous = std::ranges::find_if(directActions, [](const auto& node) {
+    return node->participatesInLayout();
+  });
   Node* preceding = previous == directActions.end() ? nullptr : previous->get();
   auto* added = addChild(std::move(action));
   const auto* previousButton = dynamic_cast<const Button*>(preceding);
   if (preceding
-      && (endCap || (isEndCap(previousButton) && previousButton->variant() != ButtonVariant::SingleActionCapsule)))
+      && (endCap
+          || (isEndCap(previousButton)
+              && previousButton->variant() != ButtonVariant::SingleActionCapsule)))
     joinFinalActions(*preceding, *added);
   updatePadding();
   return added;
@@ -158,7 +174,8 @@ void JoinedActionRow::updatePadding() {
     if (progress > 0.0F && progress < 1.0F) {
       Button* firstPersistent = nullptr;
       visitButtons(
-          *this, true,
+          *this,
+          true,
           [&](Button& button) {
             if (!firstPersistent)
               firstPersistent = &button;
@@ -169,8 +186,9 @@ void JoinedActionRow::updatePadding() {
         leadingPadding *= progress;
     }
   }
-  const float vertical =
-      leadingEndCap || trailingEndCap ? 0.0F : (Style::controlHeightSm - Style::joinedActionHeight) / 2.0F;
+  const float vertical = leadingEndCap || trailingEndCap
+      ? 0.0F
+      : (Style::controlHeightSm - Style::joinedActionHeight) / 2.0F;
   setPadding(vertical, trailingEndCap ? 0.0F : Style::spaceMd, vertical, leadingPadding);
 }
 
@@ -202,7 +220,8 @@ void JoinedActionRow::doArrange(Renderer& renderer, const LayoutRect& rect) {
     right = std::max(right, childRight);
     if (previous) {
       const float top = std::max(previous->y(), child->y());
-      const float bottom = std::min(previous->y() + previous->height(), child->y() + child->height());
+      const float bottom =
+          std::min(previous->y() + previous->height(), child->y() + child->height());
       if (top < bottom) {
         const auto [previousLeft, previousRight] = actionEdges(*previous);
         const auto [childLeft, childContentRight] = actionEdges(*child);
@@ -215,7 +234,11 @@ void JoinedActionRow::doArrange(Renderer& renderer, const LayoutRect& rect) {
         const auto* reveal = dynamic_cast<const ActionReveal*>(previous);
         separator->setOpacity(reveal ? reveal->progress() : 1.0F);
         separator->arrange(
-            renderer, {x, std::round((top + bottom - separatorHeight) / 2.0F), Style::borderWidth, separatorHeight}
+            renderer,
+            {x,
+             std::round((top + bottom - separatorHeight) / 2.0F),
+             Style::borderWidth,
+             separatorHeight}
         );
       }
     }
@@ -232,7 +255,8 @@ void JoinedActionRow::doArrange(Renderer& renderer, const LayoutRect& rect) {
     m_separators[separatorIndex]->setVisible(false);
 }
 
-std::unique_ptr<Flex> makeJoinedSplitAction(std::unique_ptr<Button> action, std::unique_ptr<Button> menu) {
+std::unique_ptr<Flex>
+makeJoinedSplitAction(std::unique_ptr<Button> action, std::unique_ptr<Button> menu) {
   auto group = std::make_unique<Flex>();
   const float radius = Style::scaledRadiusMd();
   constexpr float segmentHeight = Style::joinedActionHeight - 2.0F * Style::borderWidth;

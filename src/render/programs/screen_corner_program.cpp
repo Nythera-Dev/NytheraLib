@@ -112,7 +112,11 @@ void ScreenCornerProgram::destroy() {
 void ScreenCornerProgram::abandon() noexcept { m_program.abandon(); }
 
 void ScreenCornerProgram::draw(
-    float surfaceWidth, float surfaceHeight, float width, float height, const ScreenCornerStyle& style,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const ScreenCornerStyle& style,
     const Mat3& transform
 ) const {
   if (!m_program.isValid() || width <= 0.0F || height <= 0.0F || style.color.a <= 0.0F) {
@@ -120,7 +124,18 @@ void ScreenCornerProgram::draw(
   }
 
   const std::array<GLfloat, 12> vertices = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());

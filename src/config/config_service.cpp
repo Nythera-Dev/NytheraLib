@@ -46,8 +46,13 @@ namespace {
 
   // Completed writes, renames, creates (dotfile managers create symlinks) and removals. In-progress
   // writes (IN_MODIFY) are skipped; the debounce below covers the steps of a multi-step save.
-  constexpr std::uint32_t inotifyMask =
-      IN_CLOSE_WRITE | IN_MOVED_TO | IN_CREATE | IN_DELETE | IN_MOVED_FROM | IN_DELETE_SELF | IN_MOVE_SELF;
+  constexpr std::uint32_t inotifyMask = IN_CLOSE_WRITE
+      | IN_MOVED_TO
+      | IN_CREATE
+      | IN_DELETE
+      | IN_MOVED_FROM
+      | IN_DELETE_SELF
+      | IN_MOVE_SELF;
   constexpr std::chrono::milliseconds kWatchReloadDebounce{150};
 
   constexpr Logger kLog("config");
@@ -61,8 +66,11 @@ namespace {
 
   template <typename T>
   void readConfigSection(
-      const toml::table& table, T& target, const nythera::config::schema::Schema<T>& sectionSchema,
-      std::string_view path, nythera::config::schema::Diagnostics& diagnostics
+      const toml::table& table,
+      T& target,
+      const nythera::config::schema::Schema<T>& sectionSchema,
+      std::string_view path,
+      nythera::config::schema::Diagnostics& diagnostics
   ) {
     T candidate = target;
     try {
@@ -89,9 +97,14 @@ namespace {
 
     std::int64_t epochSeconds = 0;
     const std::string_view encodedEpoch = value.substr(0, separator);
-    const auto [end, error] =
-        std::from_chars(encodedEpoch.data(), encodedEpoch.data() + encodedEpoch.size(), epochSeconds);
-    if (error != std::errc{} || end != encodedEpoch.data() + encodedEpoch.size() || epochSeconds < 0) {
+    const auto [end, error] = std::from_chars(
+        encodedEpoch.data(),
+        encodedEpoch.data() + encodedEpoch.size(),
+        epochSeconds
+    );
+    if (error != std::errc{}
+        || end != encodedEpoch.data() + encodedEpoch.size()
+        || epochSeconds < 0) {
       return std::nullopt;
     }
     return MigrationReminderState{
@@ -101,7 +114,9 @@ namespace {
   }
 
   std::int64_t currentEpochSeconds() {
-    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+    return std::chrono::duration_cast<std::chrono::seconds>(
+               std::chrono::system_clock::now().time_since_epoch()
+    )
         .count();
   }
 
@@ -138,7 +153,9 @@ namespace {
   }
 
   void restoreInvalidComponents(
-      Config& candidate, const Config& active, const nythera::config::schema::Diagnostics& diagnostics
+      Config& candidate,
+      const Config& active,
+      const nythera::config::schema::Diagnostics& diagnostics
   ) {
     const auto restorePlacementWidget = [](std::vector<DesktopWidgetState>& candidateWidgets,
                                            const std::vector<DesktopWidgetState>& activeWidgets,
@@ -158,24 +175,41 @@ namespace {
 
     for (const auto& entry : diagnostics.entries) {
       if (entry.severity != nythera::config::schema::Diagnostics::Severity::Error
-          || entry.recoveryScope != nythera::config::schema::Diagnostics::RecoveryScope::Component) {
+          || entry.recoveryScope
+              != nythera::config::schema::Diagnostics::RecoveryScope::Component) {
         continue;
       }
       if (const auto barId = componentOwnerId(entry.ownerPath, "widget.")) {
         candidate.widgets.erase(*barId);
-        if (const auto activeWidget = active.widgets.find(*barId); activeWidget != active.widgets.end()) {
+        if (const auto activeWidget = active.widgets.find(*barId);
+            activeWidget != active.widgets.end()) {
           candidate.widgets.emplace(*barId, activeWidget->second);
         }
-      } else if (const auto desktopId = componentOwnerId(entry.ownerPath, "desktop_widgets.widget.")) {
-        restorePlacementWidget(candidate.desktopWidgets.widgets, active.desktopWidgets.widgets, *desktopId);
-      } else if (const auto lockscreenId = componentOwnerId(entry.ownerPath, "lockscreen_widgets.widget.")) {
-        restorePlacementWidget(candidate.lockscreenWidgets.widgets, active.lockscreenWidgets.widgets, *lockscreenId);
+      } else if (
+          const auto desktopId = componentOwnerId(entry.ownerPath, "desktop_widgets.widget.")
+      ) {
+        restorePlacementWidget(
+            candidate.desktopWidgets.widgets,
+            active.desktopWidgets.widgets,
+            *desktopId
+        );
+      } else if (
+          const auto lockscreenId = componentOwnerId(entry.ownerPath, "lockscreen_widgets.widget.")
+      ) {
+        restorePlacementWidget(
+            candidate.lockscreenWidgets.widgets,
+            active.lockscreenWidgets.widgets,
+            *lockscreenId
+        );
       }
     }
   }
 
-  DesktopWidgetState
-  readDesktopWidgetState(std::string_view id, const toml::table& widgetTable, std::string_view /*colorSection*/) {
+  DesktopWidgetState readDesktopWidgetState(
+      std::string_view id,
+      const toml::table& widgetTable,
+      std::string_view /*colorSection*/
+  ) {
     DesktopWidgetState widget;
     widget.id = std::string(id);
     if (auto explicitId = widgetTable["id"].value<std::string>()) {
@@ -228,7 +262,9 @@ namespace {
   }
 
   void parseWidgetsPlacementSection(
-      const toml::table& sectionTbl, DesktopWidgetsGridState& grid, std::vector<DesktopWidgetState>& widgets,
+      const toml::table& sectionTbl,
+      DesktopWidgetsGridState& grid,
+      std::vector<DesktopWidgetState>& widgets,
       std::string_view colorSection
   ) {
     if (const auto* gridTable = sectionTbl["grid"].as_table()) {
@@ -393,7 +429,8 @@ ConfigService::ActiveConfigLocation ConfigService::resolveActiveConfigLocation()
   }
 
   std::error_code ec;
-  const bool hasLegacySettings = !legacySettings.empty() && std::filesystem::exists(legacySettings, ec) && !ec;
+  const bool hasLegacySettings =
+      !legacySettings.empty() && std::filesystem::exists(legacySettings, ec) && !ec;
   if ((!legacyDir.empty() && hasTomlFiles(legacyDir, "theme.toml")) || hasLegacySettings) {
     return {
         .configDir = legacyDir,
@@ -428,15 +465,22 @@ std::string ConfigService::resolveActiveStateDir() {
   return FileUtils::stateDir();
 }
 
-ConfigService::ConfigService(MergedConfigValidator validator, OverrideEffectivenessChecker effectiveness)
+ConfigService::ConfigService(
+    MergedConfigValidator validator,
+    OverrideEffectivenessChecker effectiveness
+)
     : ConfigService(SettingsAccess::ReadWrite, std::move(validator), std::move(effectiveness)) {}
 
 ConfigService::ConfigService(SettingsAccess access) : ConfigService(access, {}, {}) {}
 
 ConfigService::ConfigService(
-    SettingsAccess access, MergedConfigValidator validator, OverrideEffectivenessChecker effectiveness
+    SettingsAccess access,
+    MergedConfigValidator validator,
+    OverrideEffectivenessChecker effectiveness
 )
-    : m_settingsAccess(access), m_validator(std::move(validator)), m_effectivenessChecker(std::move(effectiveness)) {
+    : m_settingsAccess(access),
+      m_validator(std::move(validator)),
+      m_effectivenessChecker(std::move(effectiveness)) {
   if (const std::string dir = resolveActiveStateDir(); !dir.empty()) {
     if (access != SettingsAccess::InheritanceOnly) {
       std::error_code ec;
@@ -578,7 +622,9 @@ bool ConfigService::setStateBool(std::string_view owner, std::string_view key, b
   return m_stateStore.setBool(owner, key, value);
 }
 
-bool ConfigService::stateOwnerValid(std::string_view owner) const { return m_stateStore.ownerValid(owner); }
+bool ConfigService::stateOwnerValid(std::string_view owner) const {
+  return m_stateStore.ownerValid(owner);
+}
 
 bool ConfigService::stateContains(std::string_view owner, std::string_view key) const {
   return m_stateStore.contains(owner, key);
@@ -590,7 +636,9 @@ ConfigService::stateStringArray(std::string_view owner, std::string_view key) co
 }
 
 bool ConfigService::setStateStringArray(
-    std::string_view owner, std::string_view key, const std::vector<std::string>& value
+    std::string_view owner,
+    std::string_view key,
+    const std::vector<std::string>& value
 ) {
   if (m_settingsAccess == SettingsAccess::InheritanceOnly) {
     return false;
@@ -598,11 +646,16 @@ bool ConfigService::setStateStringArray(
   return m_stateStore.setStringArray(owner, key, value);
 }
 
-std::optional<std::string> ConfigService::stateString(std::string_view owner, std::string_view key) const {
+std::optional<std::string>
+ConfigService::stateString(std::string_view owner, std::string_view key) const {
   return m_stateStore.stringValue(owner, key);
 }
 
-bool ConfigService::setStateString(std::string_view owner, std::string_view key, std::string_view value) {
+bool ConfigService::setStateString(
+    std::string_view owner,
+    std::string_view key,
+    std::string_view value
+) {
   if (m_settingsAccess == SettingsAccess::InheritanceOnly) {
     return false;
   }
@@ -649,7 +702,8 @@ void ConfigService::checkReload() {
     }
 
     const std::string_view name{event->name};
-    if (!watch->second.names.contains(std::string(name)) && !(watch->second.scanToml && name.ends_with(".toml"))) {
+    if (!watch->second.names.contains(std::string(name))
+        && !(watch->second.scanToml && name.ends_with(".toml"))) {
       return;
     }
 
@@ -658,7 +712,9 @@ void ConfigService::checkReload() {
     if ((event->mask & IN_CREATE) != 0) {
       if ((event->mask & IN_ISDIR) != 0) {
         const auto createdDir = canonicalWatchPath(watch->second.directory / name);
-        if (std::ranges::any_of(m_watches, [&](const auto& entry) { return entry.second.directory == createdDir; })) {
+        if (std::ranges::any_of(m_watches, [&](const auto& entry) {
+              return entry.second.directory == createdDir;
+            })) {
           return;
         }
       } else {
@@ -723,7 +779,12 @@ BarConfig ConfigService::resolveForOutput(const BarConfig& base, const WaylandOu
       continue;
     }
 
-    kLog.debug("monitor override \"{}\" matched output {} ({})", ovr.match, output.connectorName, output.description);
+    kLog.debug(
+        "monitor override \"{}\" matched output {} ({})",
+        ovr.match,
+        output.connectorName,
+        output.description
+    );
 
     if (ovr.position)
       resolved.position = *ovr.position;
@@ -863,17 +924,20 @@ BarConfig ConfigService::resolveForOutput(const BarConfig& base, const WaylandOu
       resolved.widgetCapsuleGroups = *ovr.widgetCapsuleGroups;
     }
     if (ovr.widgetCapsulePadding) {
-      resolved.widgetCapsulePadding = std::clamp(static_cast<float>(*ovr.widgetCapsulePadding), 0.0F, 48.0F);
+      resolved.widgetCapsulePadding =
+          std::clamp(static_cast<float>(*ovr.widgetCapsulePadding), 0.0F, 48.0F);
     }
     if (ovr.widgetCapsuleRadius.has_value()) {
       resolved.widgetCapsuleRadius = std::clamp(*ovr.widgetCapsuleRadius, 0.0, 80.0);
     }
     if (ovr.widgetCapsuleOpacity) {
-      resolved.widgetCapsuleOpacity = std::clamp(static_cast<float>(*ovr.widgetCapsuleOpacity), 0.0F, 1.0F);
+      resolved.widgetCapsuleOpacity =
+          std::clamp(static_cast<float>(*ovr.widgetCapsuleOpacity), 0.0F, 1.0F);
     }
     if (ovr.widgetCapsuleBorderWidth) {
       resolved.widgetCapsuleBorderWidth = nythera::config::schema::applyRange(
-          *ovr.widgetCapsuleBorderWidth, nythera::config::schema::kBarCapsuleBorderWidthRange
+          *ovr.widgetCapsuleBorderWidth,
+          nythera::config::schema::kBarCapsuleBorderWidthRange
       );
     }
     if (ovr.hoverHighlight) {
@@ -894,8 +958,10 @@ BarConfig ConfigService::resolveForOutput(const BarConfig& base, const WaylandOu
   const bool vertical = resolved.position == "left" || resolved.position == "right";
   const auto axis = vertical ? output.effectiveLogicalHeight() : output.effectiveLogicalWidth();
   resolved.marginEnds = LengthSpec::fromPixels(resolved.marginEnds.resolve(axis));
-  resolved.backgroundOpacity =
-      barBackgroundOpacityForTransparencyMode(resolved.transparencyMode, resolved.backgroundOpacity);
+  resolved.backgroundOpacity = barBackgroundOpacityForTransparencyMode(
+      resolved.transparencyMode,
+      resolved.backgroundOpacity
+  );
   return resolved;
 }
 
@@ -906,7 +972,10 @@ DockConfig ConfigService::resolveForOutput(const DockConfig& base, const Wayland
     }
 
     kLog.debug(
-        "dock monitor override \"{}\" matched output {} ({})", ovr.match, output.connectorName, output.description
+        "dock monitor override \"{}\" matched output {} ({})",
+        ovr.match,
+        output.connectorName,
+        output.description
     );
 
     return resolveDockMonitorOverride(base, ovr);
@@ -920,7 +989,8 @@ DockConfig ConfigService::resolveForOutput(const DockConfig& base, const Wayland
 // ── Private helpers ──────────────────────────────────────────────────────────
 
 void ConfigService::updateWatches() {
-  if (m_inotify.fd() < 0 || (m_configDir.empty() && m_sharedThemePath.empty() && m_stateStore.path().empty())) {
+  if (m_inotify.fd() < 0
+      || (m_configDir.empty() && m_sharedThemePath.empty() && m_stateStore.path().empty())) {
     return;
   }
 
@@ -1023,7 +1093,10 @@ void ConfigService::updateWatches() {
 }
 
 bool ConfigService::overlayLegacySidecar(
-    toml::table& merged, nythera::config::ConfigOriginIndex& origins, toml::table& sidecar, bool& hasSidecar,
+    toml::table& merged,
+    nythera::config::ConfigOriginIndex& origins,
+    toml::table& sidecar,
+    bool& hasSidecar,
     ConfigProblem* errorOut
 ) const {
   sidecar.clear();
@@ -1056,9 +1129,16 @@ bool ConfigService::overlayLegacySidecar(
   schema::Diagnostics migrationDiag;
   if (const auto parsedVersion = nythera::config::storedConfigVersion(sidecar, migrationDiag);
       parsedVersion.has_value()) {
-    const int appliedVersion =
-        nythera::config::applyPendingConfigMigrations(sidecar, merged, *parsedVersion, migrationDiag);
-    sidecar.insert_or_assign(nythera::config::kConfigVersionKey, static_cast<std::int64_t>(appliedVersion));
+    const int appliedVersion = nythera::config::applyPendingConfigMigrations(
+        sidecar,
+        merged,
+        *parsedVersion,
+        migrationDiag
+    );
+    sidecar.insert_or_assign(
+        nythera::config::kConfigVersionKey,
+        static_cast<std::int64_t>(appliedVersion)
+    );
   }
   origins.annotate(migrationDiag);
 
@@ -1104,9 +1184,11 @@ void ConfigService::setConfigParseError(ConfigProblem problem) {
   // Title carries the location so the body has room for the whole message; with
   // no location to show, the title says what kind of problem this is instead.
   const bool located = problem.origin.valid();
-  std::string title = located ? problem.origin.shortFormat(m_configDir) : std::string("Config error");
+  std::string title =
+      located ? problem.origin.shortFormat(m_configDir) : std::string("Config error");
   std::string body = located ? "Error: " + problem.message : std::move(problem.message);
-  m_configErrorNotificationId = m_notificationManager->postConfigError(std::move(title), std::move(body));
+  m_configErrorNotificationId =
+      m_notificationManager->postConfigError(std::move(title), std::move(body));
 }
 
 void ConfigService::updateLegacyConfigIssues(nythera::config::LegacyConfigIssues issues) {
@@ -1115,7 +1197,9 @@ void ConfigService::updateLegacyConfigIssues(nythera::config::LegacyConfigIssues
   });
   issues.erase(
       std::ranges::unique(
-          issues, {}, [](const auto& issue) { return std::tie(issue.migrationVersion, issue.path); }
+          issues,
+          {},
+          [](const auto& issue) { return std::tie(issue.migrationVersion, issue.path); }
       ).begin(),
       issues.end()
   );
@@ -1124,7 +1208,10 @@ void ConfigService::updateLegacyConfigIssues(nythera::config::LegacyConfigIssues
   if (fingerprint != m_loggedLegacyIssueFingerprint) {
     for (const auto& issue : issues) {
       kLog.warn(
-          "{}", issue.origin.prefixed(issue.path + ": " + issue.message + " (source configuration needs updating)")
+          "{}",
+          issue.origin.prefixed(
+              issue.path + ": " + issue.message + " (source configuration needs updating)"
+          )
       );
     }
     m_loggedLegacyIssueFingerprint = fingerprint;
@@ -1145,10 +1232,15 @@ void ConfigService::updateLegacyConfigIssues(nythera::config::LegacyConfigIssues
   }
 
   const std::int64_t now = currentEpochSeconds();
-  const auto encodedState = m_stateStore.stringValue(kMigrationReminderOwner, kMigrationReminderKey);
-  const auto reminderState = encodedState.has_value() ? parseMigrationReminderState(*encodedState) : std::nullopt;
+  const auto encodedState =
+      m_stateStore.stringValue(kMigrationReminderOwner, kMigrationReminderKey);
+  const auto reminderState =
+      encodedState.has_value() ? parseMigrationReminderState(*encodedState) : std::nullopt;
   const bool hasNewIssues = !reminderState.has_value()
-      || nythera::config::legacyConfigFingerprintHasNewIssues(fingerprint, reminderState->issueFingerprint);
+      || nythera::config::legacyConfigFingerprintHasNewIssues(
+          fingerprint,
+          reminderState->issueFingerprint
+      );
   const bool intervalElapsed = !reminderState.has_value()
       || nythera::config::legacyConfigReminderIntervalElapsed(now, reminderState->epochSeconds);
   m_legacyReminderPending = hasNewIssues || intervalElapsed;
@@ -1158,31 +1250,48 @@ void ConfigService::updateLegacyConfigIssues(nythera::config::LegacyConfigIssues
   }
 
   const auto elapsed = std::chrono::seconds(now - reminderState->epochSeconds);
-  const auto remaining = std::chrono::seconds(nythera::config::kLegacyConfigReminderIntervalSeconds) - elapsed;
-  m_legacyReminderTimer.start(std::chrono::duration_cast<std::chrono::milliseconds>(remaining), [this] {
-    m_legacyReminderPending = true;
-    notifyLegacyConfigIssues();
-  });
+  const auto remaining =
+      std::chrono::seconds(nythera::config::kLegacyConfigReminderIntervalSeconds) - elapsed;
+  m_legacyReminderTimer.start(
+      std::chrono::duration_cast<std::chrono::milliseconds>(remaining),
+      [this] {
+        m_legacyReminderPending = true;
+        notifyLegacyConfigIssues();
+      }
+  );
 }
 
 void ConfigService::notifyLegacyConfigIssues() {
-  if (!m_legacyReminderPending || m_notificationManager == nullptr || m_legacyConfigIssues.empty()) {
+  if (!m_legacyReminderPending
+      || m_notificationManager == nullptr
+      || m_legacyConfigIssues.empty()) {
     return;
   }
 
   const auto& issue = m_legacyConfigIssues.front();
-  const std::string fingerprint = nythera::config::legacyConfigIssueFingerprint(m_legacyConfigIssues);
+  const std::string fingerprint =
+      nythera::config::legacyConfigIssueFingerprint(m_legacyConfigIssues);
   const std::int64_t now = currentEpochSeconds();
-  std::string title = issue.origin.valid() ? issue.origin.shortFormat(m_configDir)
-                                           : i18n::tr("notifications.internal.config-migration-title");
+  std::string title = issue.origin.valid()
+      ? issue.origin.shortFormat(m_configDir)
+      : i18n::tr("notifications.internal.config-migration-title");
   (void)m_notificationManager->postConfigMigration(
       std::move(title),
-      i18n::tr("notifications.internal.config-migration-body", "path", issue.path + ": " + issue.message)
+      i18n::tr(
+          "notifications.internal.config-migration-body",
+          "path",
+          issue.path + ": " + issue.message
+      )
   );
-  (void)m_stateStore.setString(kMigrationReminderOwner, kMigrationReminderKey, std::format("{}\n{}", now, fingerprint));
+  (void)m_stateStore.setString(
+      kMigrationReminderOwner,
+      kMigrationReminderKey,
+      std::format("{}\n{}", now, fingerprint)
+  );
   m_legacyReminderPending = false;
   m_legacyReminderTimer.start(
-      std::chrono::milliseconds(nythera::config::kLegacyConfigReminderIntervalSeconds * 1000), [this] {
+      std::chrono::milliseconds(nythera::config::kLegacyConfigReminderIntervalSeconds * 1000),
+      [this] {
         m_legacyReminderPending = true;
         notifyLegacyConfigIssues();
       }
@@ -1202,7 +1311,8 @@ namespace {
     for (std::size_t index = 0; index < overlay.size(); ++index) {
       const toml::node& overlayNode = overlay[index];
       const toml::table* overlayAction = overlayNode.as_table();
-      const toml::table* baseAction = index < baseActions->size() ? (*baseActions)[index].as_table() : nullptr;
+      const toml::table* baseAction =
+          index < baseActions->size() ? (*baseActions)[index].as_table() : nullptr;
       if (overlayAction == nullptr || baseAction == nullptr) {
         merged.push_back(overlayNode);
         continue;
@@ -1251,7 +1361,8 @@ void ConfigService::deepMerge(toml::table& base, const toml::table& overlay) {
 void ConfigService::loadAll() {
   const bool inheritanceOnly = m_settingsAccess == SettingsAccess::InheritanceOnly;
   nythera::profiling::ScopedTimer parseTimer(
-      inheritanceOnly ? kInheritanceLog : kLog, inheritanceOnly ? "load inherited settings" : "reload: parse (loadAll)"
+      inheritanceOnly ? kInheritanceLog : kLog,
+      inheritanceOnly ? "load inherited settings" : "reload: parse (loadAll)"
   );
   m_effectiveOverrideCache.clear();
 
@@ -1275,11 +1386,16 @@ void ConfigService::loadAll() {
   if (!m_sharedThemePath.empty()) {
     baseFiles.emplace_back(m_sharedThemePath);
   }
-  auto loaded =
-      nythera::config::mergeConfigWithSources(m_configDir, {}, baseFiles, FileUtils::kShellSystemConfigSubdir);
+  auto loaded = nythera::config::mergeConfigWithSources(
+      m_configDir,
+      {},
+      baseFiles,
+      FileUtils::kShellSystemConfigSubdir
+  );
   toml::table merged = std::move(loaded.config.merged);
   std::string firstError = std::move(loaded.config.firstError);
-  const nythera::config::schema::SourceOrigin firstErrorOrigin = std::move(loaded.config.firstErrorOrigin);
+  const nythera::config::schema::SourceOrigin firstErrorOrigin =
+      std::move(loaded.config.firstErrorOrigin);
   m_includeLoadedFiles = std::move(loaded.config.loadedFiles);
   m_includeDirs = std::move(loaded.config.includeDirs);
   m_watchPaths = std::move(loaded.watchPaths);
@@ -1295,16 +1411,21 @@ void ConfigService::loadAll() {
 
   merged.erase(nythera::config::kConfigVersionKey);
   nythera::config::LegacyConfigIssues legacyIssues;
-  nythera::config::normalizeLegacyConfig(merged, legacyIssues, hasLegacySidecar ? &legacySidecar : nullptr);
+  nythera::config::normalizeLegacyConfig(
+      merged,
+      legacyIssues,
+      hasLegacySidecar ? &legacySidecar : nullptr
+  );
   for (auto& issue : legacyIssues) {
     if (const auto* origin = origins.find(issue.path)) {
       issue.origin = *origin;
     }
   }
 
-  ConfigProblem semanticError = !firstError.empty() ? ConfigProblem{firstErrorOrigin, std::move(firstError)}
-      : !legacySidecarError.empty()                 ? std::move(legacySidecarError)
-                                                    : ConfigProblem{};
+  ConfigProblem semanticError = !firstError.empty()
+      ? ConfigProblem{firstErrorOrigin, std::move(firstError)}
+      : !legacySidecarError.empty() ? std::move(legacySidecarError)
+                                    : ConfigProblem{};
 
   if (semanticError.empty() && m_includeLoadedFiles.empty() && !hasLegacySidecar) {
     if (inheritanceOnly)
@@ -1401,7 +1522,9 @@ void ConfigService::loadAll() {
   }
 
   // semanticError already absorbed the merge / legacy sidecar / migration errors above.
-  setConfigParseError(!semanticError.empty() ? std::move(semanticError) : std::move(diagnosticError));
+  setConfigParseError(
+      !semanticError.empty() ? std::move(semanticError) : std::move(diagnosticError)
+  );
 
   // Included files may live in subdirectories or absolute paths outside the config
   // dir, and the include set can change on every reload — reconcile their watches.
@@ -1411,7 +1534,10 @@ void ConfigService::loadAll() {
 }
 
 void ConfigService::parseConfigTable(
-    const toml::table& tbl, Config& config, bool logSummary, bool logSchemaDiagnostics
+    const toml::table& tbl,
+    Config& config,
+    bool logSummary,
+    bool logSchemaDiagnostics
 ) {
   // Diagnostics raised by schema-driven sections (e.g. unknown enum values).
   // Flushed to the log below, preserving the legacy warn-and-continue behavior.
@@ -1443,10 +1569,15 @@ void ConfigService::parseConfigTable(
             continue;
           }
           BarMonitorOverride ovr;
-          ovr.match = std::string(monName.str()); // key is the match unless an explicit `match` overrides it
+          ovr.match = std::string(
+              monName.str()
+          ); // key is the match unless an explicit `match` overrides it
           readConfigSection(
-              *monTbl, ovr, schema::barMonitorOverrideSchema(),
-              "bar." + bar.name + ".monitor." + std::string(monName.str()), schemaDiag
+              *monTbl,
+              ovr,
+              schema::barMonitorOverrideSchema(),
+              "bar." + bar.name + ".monitor." + std::string(monName.str()),
+              schemaDiag
           );
           bar.monitorOverrides.push_back(std::move(ovr));
         }
@@ -1565,7 +1696,8 @@ void ConfigService::parseConfigTable(
   std::erase_if(config.shell.launcher.providers, [&](const LauncherProviderConfig& provider) {
     if (provider.name == "applications") {
       schemaDiag.warn(
-          "shell.launcher.providers.applications", "custom settings are not allowed (Applications is always global)"
+          "shell.launcher.providers.applications",
+          "custom settings are not allowed (Applications is always global)"
       );
       return true;
     }
@@ -1587,7 +1719,10 @@ void ConfigService::parseConfigTable(
         return true;
       }
       if (!enabledPlugins.contains(pluginIdStr)) {
-        schemaDiag.warn("shell.launcher.providers." + provider.name, "plugin '" + pluginIdStr + "' is not enabled");
+        schemaDiag.warn(
+            "shell.launcher.providers." + provider.name,
+            "plugin '" + pluginIdStr + "' is not enabled"
+        );
         return true;
       }
     }
@@ -1603,7 +1738,12 @@ void ConfigService::parseConfigTable(
     if (auto schemaVersion = (*desktopWidgetsTbl)["schema_version"].value<int64_t>()) {
       desktopWidgets.schemaVersion = static_cast<std::int32_t>(*schemaVersion);
     }
-    parseWidgetsPlacementSection(*desktopWidgetsTbl, desktopWidgets.grid, desktopWidgets.widgets, "desktop_widgets");
+    parseWidgetsPlacementSection(
+        *desktopWidgetsTbl,
+        desktopWidgets.grid,
+        desktopWidgets.widgets,
+        "desktop_widgets"
+    );
   }
 
   // Parse [lockscreen_widgets]
@@ -1616,7 +1756,10 @@ void ConfigService::parseConfigTable(
       lockscreenWidgets.schemaVersion = static_cast<std::int32_t>(*schemaVersion);
     }
     parseWidgetsPlacementSection(
-        *lockscreenWidgetsTbl, lockscreenWidgets.grid, lockscreenWidgets.widgets, "lockscreen_widgets"
+        *lockscreenWidgetsTbl,
+        lockscreenWidgets.grid,
+        lockscreenWidgets.widgets,
+        "lockscreen_widgets"
     );
   }
 
@@ -1672,7 +1815,11 @@ void ConfigService::parseConfigTable(
   }
 }
 
-bool ConfigService::matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const {
+bool ConfigService::matchesKeybind(
+    KeybindAction action,
+    std::uint32_t sym,
+    std::uint32_t modifiers
+) const {
   const auto& configured = keybindSet(m_config.keybinds, action);
   const auto active = configured.empty() ? defaultKeybindSet(action) : configured;
   return std::ranges::any_of(active, [sym, modifiers](const KeyChord& chord) {

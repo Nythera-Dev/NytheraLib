@@ -34,14 +34,23 @@ namespace {
     }
 
     xdg_positioner_set_size(
-        positioner, static_cast<std::int32_t>(config.width), static_cast<std::int32_t>(config.height)
+        positioner,
+        static_cast<std::int32_t>(config.width),
+        static_cast<std::int32_t>(config.height)
     );
-    xdg_positioner_set_anchor_rect(positioner, config.anchorX, config.anchorY, config.anchorWidth, config.anchorHeight);
+    xdg_positioner_set_anchor_rect(
+        positioner,
+        config.anchorX,
+        config.anchorY,
+        config.anchorWidth,
+        config.anchorHeight
+    );
     xdg_positioner_set_anchor(positioner, config.anchor);
     xdg_positioner_set_gravity(positioner, config.gravity);
     xdg_positioner_set_constraint_adjustment(positioner, config.constraintAdjustment);
     xdg_positioner_set_offset(positioner, config.offsetX, config.offsetY);
-    if (config.reactive && xdg_positioner_get_version(positioner) >= XDG_POSITIONER_SET_REACTIVE_SINCE_VERSION) {
+    if (config.reactive
+        && xdg_positioner_get_version(positioner) >= XDG_POSITIONER_SET_REACTIVE_SINCE_VERSION) {
       xdg_positioner_set_reactive(positioner);
     }
     if (xdg_positioner_get_version(positioner) >= XDG_POSITIONER_SET_PARENT_SIZE_SINCE_VERSION
@@ -54,7 +63,9 @@ namespace {
 
 } // namespace
 
-PopupSurface::PopupSurface(WaylandConnection& connection) : Surface(connection) { setHazeProfile("popups"); }
+PopupSurface::PopupSurface(WaylandConnection& connection) : Surface(connection) {
+  setHazeProfile("popups");
+}
 
 PopupSurface::~PopupSurface() {
   *m_alive = false;
@@ -73,7 +84,10 @@ void PopupSurface::wireGrab() {
     m_enrolledInGrabHost = true;
     return;
   }
-  if (m_config.grab && m_config.serial != 0 && m_connection.seat() != nullptr && m_popup != nullptr) {
+  if (m_config.grab
+      && m_config.serial != 0
+      && m_connection.seat() != nullptr
+      && m_popup != nullptr) {
     xdg_popup_grab(m_popup, m_connection.seat(), m_config.serial);
   }
 }
@@ -88,18 +102,29 @@ void PopupSurface::unenrollFromGrabHost() {
   }
 }
 
-bool PopupSurface::initialize(zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, PopupSurfaceConfig config) {
+bool PopupSurface::initialize(
+    zwlr_layer_surface_v1* parentLayerSurface,
+    wl_output* output,
+    PopupSurfaceConfig config
+) {
   if (parentLayerSurface == nullptr) {
     kLog.warn("context menu skipped: missing layer parent");
     return false;
   }
   return initialize(
-      [parentLayerSurface](xdg_popup* popup) { zwlr_layer_surface_v1_get_popup(parentLayerSurface, popup); }, output,
+      [parentLayerSurface](xdg_popup* popup) {
+        zwlr_layer_surface_v1_get_popup(parentLayerSurface, popup);
+      },
+      output,
       config
   );
 }
 
-bool PopupSurface::initialize(const PopupParentAttach& attachToParent, wl_output* output, PopupSurfaceConfig config) {
+bool PopupSurface::initialize(
+    const PopupParentAttach& attachToParent,
+    wl_output* output,
+    PopupSurfaceConfig config
+) {
   if (!attachToParent || !m_connection.hasXdgShell()) {
     kLog.warn("context menu skipped: missing parent attach or xdg-shell");
     return false;
@@ -109,7 +134,9 @@ bool PopupSurface::initialize(const PopupParentAttach& attachToParent, wl_output
   if (const auto* wlOutput = m_connection.findOutputByWl(output); wlOutput != nullptr) {
     bufferScale = wlOutput->scale;
     setConfiguredScaleNumerator(
-        wlOutput->configuredScaleNumerator > 0 ? static_cast<std::uint32_t>(wlOutput->configuredScaleNumerator) : 1U
+        wlOutput->configuredScaleNumerator > 0
+            ? static_cast<std::uint32_t>(wlOutput->configuredScaleNumerator)
+            : 1U
     );
   }
   setBufferScale(bufferScale);
@@ -180,7 +207,9 @@ bool PopupSurface::initialize(const PopupParentAttach& attachToParent, wl_output
   return true;
 }
 
-void PopupSurface::setDismissedCallback(std::function<void()> callback) { m_dismissedCallback = std::move(callback); }
+void PopupSurface::setDismissedCallback(std::function<void()> callback) {
+  m_dismissedCallback = std::move(callback);
+}
 
 bool PopupSurface::resize(std::uint32_t width, std::uint32_t height, bool commit) {
   if (m_surface == nullptr || m_popup == nullptr) {
@@ -221,7 +250,11 @@ bool PopupSurface::resize(std::uint32_t width, std::uint32_t height, bool commit
   return true;
 }
 
-bool PopupSurface::repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit, bool waitForConfigure) {
+bool PopupSurface::repositionAnchor(
+    const PopupSurfaceConfig& anchorConfig,
+    bool commit,
+    bool waitForConfigure
+) {
   if (m_popup == nullptr) {
     return false;
   }
@@ -271,17 +304,28 @@ bool PopupSurface::repositionOffsetX(std::int32_t offsetX, bool commit, bool wai
   return repositionAnchor(updated, commit, waitForConfigure);
 }
 
-void PopupSurface::handleXdgSurfaceConfigure(void* data, xdg_surface* surface, std::uint32_t serial) {
+void PopupSurface::handleXdgSurfaceConfigure(
+    void* data,
+    xdg_surface* surface,
+    std::uint32_t serial
+) {
   auto* self = static_cast<PopupSurface*>(data);
   xdg_surface_ack_configure(surface, serial);
 
-  const std::uint32_t width = self->m_pendingWidth == 0 ? self->m_config.width : self->m_pendingWidth;
-  const std::uint32_t height = self->m_pendingHeight == 0 ? self->m_config.height : self->m_pendingHeight;
+  const std::uint32_t width =
+      self->m_pendingWidth == 0 ? self->m_config.width : self->m_pendingWidth;
+  const std::uint32_t height =
+      self->m_pendingHeight == 0 ? self->m_config.height : self->m_pendingHeight;
   self->Surface::onConfigure(std::max(1U, width), std::max(1U, height));
 }
 
 void PopupSurface::handlePopupConfigure(
-    void* data, xdg_popup* /*popup*/, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height
+    void* data,
+    xdg_popup* /*popup*/,
+    std::int32_t x,
+    std::int32_t y,
+    std::int32_t width,
+    std::int32_t height
 ) {
   auto* self = static_cast<PopupSurface*>(data);
   self->m_configuredX = x;
@@ -306,9 +350,14 @@ void PopupSurface::handlePopupDone(void* data, xdg_popup* popup) {
   }
 }
 
-void PopupSurface::handlePopupRepositioned(void* /*data*/, xdg_popup* /*popup*/, std::uint32_t /*token*/) {}
+void PopupSurface::
+    handlePopupRepositioned(void* /*data*/, xdg_popup* /*popup*/, std::uint32_t /*token*/) {}
 
-bool PopupSurface::initializeAsChild(xdg_surface* parentXdgSurface, wl_output* output, PopupSurfaceConfig config) {
+bool PopupSurface::initializeAsChild(
+    xdg_surface* parentXdgSurface,
+    wl_output* output,
+    PopupSurfaceConfig config
+) {
   if (parentXdgSurface == nullptr || !m_connection.hasXdgShell()) {
     kLog.warn("submenu popup skipped: missing parent xdg_surface or xdg-shell");
     return false;
@@ -318,7 +367,9 @@ bool PopupSurface::initializeAsChild(xdg_surface* parentXdgSurface, wl_output* o
   if (const auto* wlOutput = m_connection.findOutputByWl(output); wlOutput != nullptr) {
     bufferScale = wlOutput->scale;
     setConfiguredScaleNumerator(
-        wlOutput->configuredScaleNumerator > 0 ? static_cast<std::uint32_t>(wlOutput->configuredScaleNumerator) : 1U
+        wlOutput->configuredScaleNumerator > 0
+            ? static_cast<std::uint32_t>(wlOutput->configuredScaleNumerator)
+            : 1U
     );
   }
   setBufferScale(bufferScale);

@@ -7,7 +7,10 @@
 namespace {
 
   WaylandOutput makeOutput(
-      std::string connectorName, std::string description, std::string make = {}, std::string model = {},
+      std::string connectorName,
+      std::string description,
+      std::string make = {},
+      std::string model = {},
       std::string serialNumber = {}
   ) {
     WaylandOutput output;

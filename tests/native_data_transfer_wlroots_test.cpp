@@ -69,8 +69,13 @@ namespace {
         display = nullptr;
       }
 
-      static void
-      global(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version) {
+      static void global(
+          void* data,
+          wl_registry* registry,
+          std::uint32_t name,
+          const char* interface,
+          std::uint32_t version
+      ) {
         auto& self = *static_cast<Client*>(data);
         if (std::string(interface) == wl_compositor_interface.name)
           self.compositor = static_cast<wl_compositor*>(
@@ -79,14 +84,21 @@ namespace {
         else if (std::string(interface) == wl_shm_interface.name)
           self.shm = static_cast<wl_shm*>(wl_registry_bind(registry, name, &wl_shm_interface, 1));
         else if (std::string(interface) == wl_seat_interface.name) {
-          self.seat =
-              static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, std::min(version, 7U)));
-          static const wl_seat_listener listener = {.capabilities = &seatCapabilities, .name = &seatName};
+          self.seat = static_cast<wl_seat*>(
+              wl_registry_bind(registry, name, &wl_seat_interface, std::min(version, 7U))
+          );
+          static const wl_seat_listener listener = {
+              .capabilities = &seatCapabilities,
+              .name = &seatName
+          };
           wl_seat_add_listener(self.seat, &listener, &self);
         } else if (std::string(interface) == wl_data_device_manager_interface.name)
-          self.manager = static_cast<wl_data_device_manager*>(
-              wl_registry_bind(registry, name, &wl_data_device_manager_interface, std::min(version, 3U))
-          );
+          self.manager = static_cast<wl_data_device_manager*>(wl_registry_bind(
+              registry,
+              name,
+              &wl_data_device_manager_interface,
+              std::min(version, 3U)
+          ));
       }
       static void globalRemove(void*, wl_registry*, std::uint32_t) {}
       static void seatCapabilities(void* data, wl_seat* seat, std::uint32_t capabilities) {
@@ -109,12 +121,19 @@ namespace {
           wl_pointer_add_listener(self.pointer, &listener, &self);
         }
       }
-      static void
-      pointerButton(void* data, wl_pointer*, std::uint32_t serial, std::uint32_t, std::uint32_t, std::uint32_t state) {
+      static void pointerButton(
+          void* data,
+          wl_pointer*,
+          std::uint32_t serial,
+          std::uint32_t,
+          std::uint32_t,
+          std::uint32_t state
+      ) {
         if (state == WL_POINTER_BUTTON_STATE_PRESSED)
           static_cast<Client*>(data)->buttonSerial = serial;
       }
-      static void pointerEnter(void*, wl_pointer*, std::uint32_t, wl_surface*, wl_fixed_t, wl_fixed_t) {}
+      static void
+      pointerEnter(void*, wl_pointer*, std::uint32_t, wl_surface*, wl_fixed_t, wl_fixed_t) {}
       static void pointerLeave(void*, wl_pointer*, std::uint32_t, wl_surface*) {}
       static void pointerMotion(void*, wl_pointer*, std::uint32_t, wl_fixed_t, wl_fixed_t) {}
       static void pointerAxis(void*, wl_pointer*, std::uint32_t, std::uint32_t, wl_fixed_t) {}
@@ -134,7 +153,10 @@ namespace {
         display = wl_display_connect_to_fd(sockets[1]);
         TEST_CHECK(display != nullptr);
         registry = wl_display_get_registry(display);
-        static const wl_registry_listener listener = {.global = &global, .global_remove = &globalRemove};
+        static const wl_registry_listener listener = {
+            .global = &global,
+            .global_remove = &globalRemove
+        };
         TEST_CHECK(wl_registry_add_listener(registry, &listener, this) == 0);
       }
     };
@@ -194,7 +216,9 @@ namespace {
     Client& targetClient() { return m_target; }
     wlr_seat* seat() const { return m_seat; }
     bool dragStarted() const { return m_seat->drag && m_seat->drag->started; }
-    bool dragIconCreated() const { return m_seat->drag && m_seat->drag->icon && m_seat->drag->icon->surface; }
+    bool dragIconCreated() const {
+      return m_seat->drag && m_seat->drag->icon && m_seat->drag->icon->surface;
+    }
     bool dragEnded() const { return m_seat->drag == nullptr; }
     wlr_surface* dragIconSurface() const {
       return m_seat->drag && m_seat->drag->icon ? m_seat->drag->icon->surface : nullptr;
@@ -208,7 +232,9 @@ namespace {
     }
     wlr_surface* sourceSurface() const { return findSurface(m_source, m_source.surface); }
     wlr_surface* targetSurface() const { return findSurface(m_target, m_target.surface); }
-    wlr_surface* sourceClientSurface(wl_surface* surface) const { return findSurface(m_source, surface); }
+    wlr_surface* sourceClientSurface(wl_surface* surface) const {
+      return findSurface(m_source, surface);
+    }
 
     void pump() {
       TEST_CHECK(wl_event_loop_dispatch(m_loop, 0) >= 0);
@@ -222,7 +248,10 @@ namespace {
     }
 
     template <typename Predicate>
-    void pumpUntil(Predicate predicate, std::source_location location = std::source_location::current()) {
+    void pumpUntil(
+        Predicate predicate,
+        std::source_location location = std::source_location::current()
+    ) {
       const auto waitNumber = ++m_waitCount;
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
       while (!predicate() && std::chrono::steady_clock::now() < deadline) {
@@ -230,7 +259,12 @@ namespace {
         usleep(1000);
       }
       if (!predicate()) {
-        std::println(stderr, "wlroots transfer wait {} timed out in {}", waitNumber, location.function_name());
+        std::println(
+            stderr,
+            "wlroots transfer wait {} timed out in {}",
+            waitNumber,
+            location.function_name()
+        );
         TEST_CHECK(false);
       }
     }
@@ -245,7 +279,8 @@ namespace {
       WlrootsServer* self = nullptr;
       self = wl_container_of(listener, self, m_startDragListener);
       auto* request = static_cast<wlr_seat_request_start_drag_event*>(data);
-      const bool valid = wlr_seat_validate_pointer_grab_serial(self->m_seat, request->origin, request->serial);
+      const bool valid =
+          wlr_seat_validate_pointer_grab_serial(self->m_seat, request->origin, request->serial);
       if (!valid) {
         return;
       }
@@ -325,7 +360,8 @@ namespace {
 
     wlr_seat_pointer_notify_enter(server.seat(), server.sourceSurface(), 2.0, 3.0);
     wlr_seat_pointer_notify_frame(server.seat());
-    const auto serial = wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+    const auto serial =
+        wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
     wlr_seat_pointer_notify_frame(server.seat());
     server.pumpUntil([&sourceClient] { return sourceClient.buttonSerial != 0; });
     TEST_CHECK(sourceClient.buttonSerial == serial && serial != 0);
@@ -336,23 +372,28 @@ namespace {
     std::optional<bool> targetFinished;
     bool targetMotion = false;
     target.setDragHandlers(
-        [&targetClient, &targetMotion, deferred](wl_surface* surface, float, float, std::uint32_t actions) {
+        [&targetClient,
+         &targetMotion,
+         deferred](wl_surface* surface, float, float, std::uint32_t actions) {
           targetMotion = true;
           if (deferred)
             TEST_CHECK(!(actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE));
-          return surface == targetClient.surface && (actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
+          return surface == targetClient.surface
+                  && (actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
               ? static_cast<std::uint32_t>(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
               : 0U;
         },
         {},
         [&received, &targetFinished](std::uint32_t action) {
           TEST_CHECK(action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-          return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, const auto& finish) {
-            received = std::move(payload);
-            const bool success = received && !received->at("text/uri-list").empty();
-            finish(success);
-            targetFinished = success;
-          });
+          return NativeDataTransfer::DropReceiver(
+              [&received, &targetFinished](auto payload, const auto& finish) {
+                received = std::move(payload);
+                const bool success = received && !received->at("text/uri-list").empty();
+                finish(success);
+                targetFinished = success;
+              }
+          );
         },
         {}
     );
@@ -389,7 +430,10 @@ namespace {
       externalIcon = wl_compositor_create_surface(sourceClient.compositor);
       TEST_CHECK(externalIcon != nullptr);
       TEST_CHECK(source.startFileDrag(
-          [&](auto reply) { sendUris = std::move(reply); }, sourceClient.surface, serial, externalIcon
+          [&](auto reply) { sendUris = std::move(reply); },
+          sourceClient.surface,
+          serial,
+          externalIcon
       ));
     } else {
       TEST_CHECK(source.startDrag(payload, sourceClient.surface, serial, &icon));
@@ -435,7 +479,8 @@ namespace {
 
     wlr_seat_pointer_notify_enter(server.seat(), server.sourceSurface(), 2.0, 3.0);
     wlr_seat_pointer_notify_frame(server.seat());
-    const auto serial = wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+    const auto serial =
+        wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
     wlr_seat_pointer_notify_frame(server.seat());
     server.pumpUntil([&sourceClient] { return sourceClient.buttonSerial != 0; });
     TEST_CHECK(sourceClient.buttonSerial == serial && serial != 0);
@@ -449,7 +494,10 @@ namespace {
         .pixels = std::vector<std::uint32_t>(16, 0xFF336699),
     };
     TEST_CHECK(source.startDrag(
-        {{"text/uri-list", "file:///tmp/wlroots-icon-cancel\r\n"}}, sourceClient.surface, serial, &icon
+        {{"text/uri-list", "file:///tmp/wlroots-icon-cancel\r\n"}},
+        sourceClient.surface,
+        serial,
+        &icon
     ));
     server.pumpUntil([&server] { return server.dragStarted() && server.dragIconCreated(); });
     TEST_CHECK(server.dragOrigin() == server.sourceSurface());
@@ -474,7 +522,8 @@ namespace {
 
     wlr_seat_pointer_notify_enter(server.seat(), server.sourceSurface(), 2.0, 3.0);
     wlr_seat_pointer_notify_frame(server.seat());
-    const auto serial = wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+    const auto serial =
+        wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
     wlr_seat_pointer_notify_frame(server.seat());
     server.pumpUntil([&sourceClient] { return sourceClient.buttonSerial != 0; });
     TEST_CHECK(sourceClient.buttonSerial == serial && serial != 0);
@@ -483,7 +532,9 @@ namespace {
     std::uint32_t finishCalls = 0;
     std::optional<bool> sourceFinished;
     source.setDragHandlers(
-        {}, {}, {},
+        {},
+        {},
+        {},
         [&sourceFinished, &finishCalls](bool success) {
           sourceFinished = success;
           ++finishCalls;
@@ -496,23 +547,28 @@ namespace {
     target.setDragHandlers(
         [&targetClient, &targetMotion](wl_surface* surface, float, float, std::uint32_t actions) {
           targetMotion = true;
-          return surface == targetClient.surface && (actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
+          return surface == targetClient.surface
+                  && (actions & WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
               ? static_cast<std::uint32_t>(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
               : 0U;
         },
         {},
         [&received, &targetFinished](std::uint32_t action) {
           TEST_CHECK(action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
-          return NativeDataTransfer::DropReceiver([&received, &targetFinished](auto payload, const auto& finish) {
-            received = std::move(payload);
-            finish(true);
-            targetFinished = true;
-          });
+          return NativeDataTransfer::DropReceiver(
+              [&received, &targetFinished](auto payload, const auto& finish) {
+                received = std::move(payload);
+                finish(true);
+                targetFinished = true;
+              }
+          );
         },
         {}
     );
 
-    const NativeDataTransfer::Payload payload{{"text/uri-list", "file:///tmp/wlroots-borrowed-icon\r\n"}};
+    const NativeDataTransfer::Payload payload{
+        {"text/uri-list", "file:///tmp/wlroots-borrowed-icon\r\n"}
+    };
     TEST_CHECK(source.startDrag(payload, sourceClient.surface, serial, nullptr, externalIcon));
     TEST_CHECK(source.dragIconVisible());
     server.pumpUntil([&server] { return server.dragStarted(); });
@@ -526,8 +582,13 @@ namespace {
     wlr_seat_pointer_notify_frame(server.seat());
     server.pumpUntil([&targetMotion] { return targetMotion; });
     server.pumpUntil([&server] { return server.dragAcceptedCopy(); });
-    server.pumpUntil([&source] { return source.dragAction() == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY; });
-    TEST_CHECK(std::ranges::find(actionChanges, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY) != actionChanges.end());
+    server.pumpUntil([&source] {
+      return source.dragAction() == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+    });
+    TEST_CHECK(
+        std::ranges::find(actionChanges, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY)
+        != actionChanges.end()
+    );
 
     wlr_seat_pointer_notify_button(server.seat(), 3, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
     wlr_seat_pointer_notify_frame(server.seat());
@@ -542,7 +603,9 @@ namespace {
     TEST_CHECK(finishCalls == 1);
     TEST_CHECK(!source.dragging() && source.dragAction() == 0 && !source.busy());
     TEST_CHECK(received && received->at("text/uri-list") == payload.at("text/uri-list"));
-    TEST_CHECK(server.sourceClientSurface(externalIcon) != nullptr); // Borrowed; the host owns destruction.
+    TEST_CHECK(
+        server.sourceClientSurface(externalIcon) != nullptr
+    );                   // Borrowed; the host owns destruction.
     source.cancelDrag(); // Finished sources are removed once; late cancellation is a no-op.
     TEST_CHECK(finishCalls == 1);
     wl_surface_destroy(externalIcon);
@@ -561,7 +624,8 @@ namespace {
 
     wlr_seat_pointer_notify_enter(server.seat(), server.sourceSurface(), 2.0, 3.0);
     wlr_seat_pointer_notify_frame(server.seat());
-    const auto serial = wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+    const auto serial =
+        wlr_seat_pointer_notify_button(server.seat(), 1, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
     wlr_seat_pointer_notify_frame(server.seat());
     server.pumpUntil([&sourceClient] { return sourceClient.buttonSerial != 0; });
     TEST_CHECK(sourceClient.buttonSerial == serial && serial != 0);
@@ -572,7 +636,9 @@ namespace {
       finished = success;
       ++finishCalls;
     });
-    const NativeDataTransfer::Payload payload{{"text/uri-list", "file:///tmp/wlroots-borrowed-icon-cancel\r\n"}};
+    const NativeDataTransfer::Payload payload{
+        {"text/uri-list", "file:///tmp/wlroots-borrowed-icon-cancel\r\n"}
+    };
     TEST_CHECK(source.startDrag(payload, sourceClient.surface, serial, nullptr, externalIcon));
     server.pumpUntil([&server] { return server.dragStarted() && server.dragIconCreated(); });
     TEST_CHECK(server.dragOrigin() == server.sourceSurface());

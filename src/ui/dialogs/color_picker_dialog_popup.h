@@ -15,7 +15,9 @@ public:
   ~ColorPickerDialogPopup() override;
 
   void initialize(
-      WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext,
+      WaylandConnection& wayland,
+      ConfigService& config,
+      RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
   );
 

@@ -20,7 +20,8 @@ namespace {
   }
 
   system_clock::time_point utc(int y, int m, int d, int h = 0) {
-    return sys_days{year{y} / month{static_cast<unsigned>(m)} / day{static_cast<unsigned>(d)}} + hours(h);
+    return sys_days{year{y} / month{static_cast<unsigned>(m)} / day{static_cast<unsigned>(d)}}
+    + hours(h);
   }
 
   system_clock::time_point localMidnight(int y, int m, int d) {
@@ -48,12 +49,24 @@ int main() {
   const auto now = localMidnight(2026, 8, 22) + hours{12};
 
   {
-    ok = expect(eventPassed(timedEvent(now - hours{2}, now - hours{1}), now), "finished event was not passed") && ok;
-    ok = expect(!eventPassed(timedEvent(now + hours{1}, now + hours{2}), now), "upcoming event was passed") && ok;
+    ok = expect(
+             eventPassed(timedEvent(now - hours{2}, now - hours{1}), now),
+             "finished event was not passed"
+         )
+        && ok;
+    ok = expect(
+             !eventPassed(timedEvent(now + hours{1}, now + hours{2}), now),
+             "upcoming event was passed"
+         )
+        && ok;
   }
 
   {
-    ok = expect(!eventPassed(timedEvent(now - hours{1}, now), now), "event ending exactly now was passed") && ok;
+    ok = expect(
+             !eventPassed(timedEvent(now - hours{1}, now), now),
+             "event ending exactly now was passed"
+         )
+        && ok;
   }
 
   {
@@ -87,7 +100,11 @@ int main() {
   // Feeds that omit DTEND leave end == start. An all-day event must still own its whole day.
   {
     const auto midnight = localMidnight(2026, 8, 22);
-    ok = expect(!eventPassed(allDayEvent(midnight, midnight), now), "all-day event without DTEND was passed") && ok;
+    ok = expect(
+             !eventPassed(allDayEvent(midnight, midnight), now),
+             "all-day event without DTEND was passed"
+         )
+        && ok;
     ok = expect(
              eventPassed(allDayEvent(localMidnight(2026, 8, 20), localMidnight(2026, 8, 20)), now),
              "past all-day event without DTEND was not passed"
@@ -96,21 +113,32 @@ int main() {
   }
 
   {
-    ok = expect(eventPassed(timedEvent(now - hours{1}, now - hours{1}), now), "zero-length event was not passed") && ok;
+    ok = expect(
+             eventPassed(timedEvent(now - hours{1}, now - hours{1}), now),
+             "zero-length event was not passed"
+         )
+        && ok;
   }
 
   {
-    ok = expect(!eventPassed(timedEvent(now + hours{2}, now - hours{2}), now), "inverted range was passed") && ok;
+    ok = expect(
+             !eventPassed(timedEvent(now + hours{2}, now - hours{2}), now),
+             "inverted range was passed"
+         )
+        && ok;
   }
 
   {
     const auto done = timedEvent(now - hours{2}, now - minutes{45});
     const auto recent = timedEvent(now - hours{1}, now - minutes{10});
     const auto upcoming = timedEvent(now + hours{1}, now + hours{2});
-    ok = expect(!eventHiddenAsPast(done, now, false, 30), "past event hidden with hide_past off") && ok;
-    ok = expect(!eventHiddenAsPast(recent, now, false, 0), "recent event hidden with hide_past off") && ok;
+    ok = expect(!eventHiddenAsPast(done, now, false, 30), "past event hidden with hide_past off")
+        && ok;
+    ok = expect(!eventHiddenAsPast(recent, now, false, 0), "recent event hidden with hide_past off")
+        && ok;
     ok = expect(eventHiddenAsPast(done, now, true, 30), "event past the threshold was kept") && ok;
-    ok = expect(!eventHiddenAsPast(recent, now, true, 30), "event within the threshold was hidden") && ok;
+    ok = expect(!eventHiddenAsPast(recent, now, true, 30), "event within the threshold was hidden")
+        && ok;
     ok = expect(eventHiddenAsPast(recent, now, true, 0), "threshold 0 kept a finished event") && ok;
     ok = expect(!eventHiddenAsPast(upcoming, now, true, 0), "upcoming event was hidden") && ok;
   }
@@ -124,10 +152,26 @@ int main() {
     };
     const calendar_view::Date today{.year = 2026, .month = 7, .day = 22};
     const calendar_view::Date other{.year = 2026, .month = 7, .day = 21};
-    ok = expect(countHiddenPastEvents(snapshot, today, now, true, 30) == 1, "hidden count with threshold") && ok;
-    ok = expect(countHiddenPastEvents(snapshot, today, now, true, 0) == 2, "hidden count with zero threshold") && ok;
-    ok = expect(countHiddenPastEvents(snapshot, today, now, false, 0) == 0, "hidden count with hiding off") && ok;
-    ok = expect(countHiddenPastEvents(snapshot, other, now, true, 0) == 0, "hidden count on another day") && ok;
+    ok = expect(
+             countHiddenPastEvents(snapshot, today, now, true, 30) == 1,
+             "hidden count with threshold"
+         )
+        && ok;
+    ok = expect(
+             countHiddenPastEvents(snapshot, today, now, true, 0) == 2,
+             "hidden count with zero threshold"
+         )
+        && ok;
+    ok = expect(
+             countHiddenPastEvents(snapshot, today, now, false, 0) == 0,
+             "hidden count with hiding off"
+         )
+        && ok;
+    ok = expect(
+             countHiddenPastEvents(snapshot, other, now, true, 0) == 0,
+             "hidden count on another day"
+         )
+        && ok;
   }
 
   return ok ? 0 : 1;

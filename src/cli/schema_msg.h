@@ -9,8 +9,17 @@
 namespace nythera::cli {
 
   inline constexpr std::array<std::string_view, 11> kBuiltinPaletteNames{
-      "Ayu",      "Catppuccin", "Dracula", "Eldritch",  "Gruvbox",     "Kanagawa",
-      "noctalia", "nythera",    "Nord",    "Rosé Pine", "Tokyo-Night",
+      "Ayu",
+      "Catppuccin",
+      "Dracula",
+      "Eldritch",
+      "Gruvbox",
+      "Kanagawa",
+      "noctalia",
+      "nythera",
+      "Nord",
+      "Rosé Pine",
+      "Tokyo-Night",
   };
 
   inline constexpr std::array kMsgColorSchemeSetBuiltinPositionals{
@@ -26,12 +35,46 @@ namespace nythera::cli {
       Positional{"name", {}, {}, true, false, false},
   };
   inline constexpr std::array kMsgColorSchemeSetSubcommands{
-      Command{"builtin", "Use a built-in palette", {}, {}, {}, kMsgColorSchemeSetBuiltinPositionals, {}, false},
       Command{
-          "wallpaper", "Use a wallpaper generator scheme", {}, {}, {}, kMsgColorSchemeSetWallpaperPositionals, {}, false
+          "builtin",
+          "Use a built-in palette",
+          {},
+          {},
+          {},
+          kMsgColorSchemeSetBuiltinPositionals,
+          {},
+          false
       },
-      Command{"community", "Use a community palette", {}, {}, {}, kMsgColorSchemeSetCommunityPositionals, {}, false},
-      Command{"custom", "Use a custom palette", {}, {}, {}, kMsgColorSchemeSetCustomPositionals, {}, false},
+      Command{
+          "wallpaper",
+          "Use a wallpaper generator scheme",
+          {},
+          {},
+          {},
+          kMsgColorSchemeSetWallpaperPositionals,
+          {},
+          false
+      },
+      Command{
+          "community",
+          "Use a community palette",
+          {},
+          {},
+          {},
+          kMsgColorSchemeSetCommunityPositionals,
+          {},
+          false
+      },
+      Command{
+          "custom",
+          "Use a custom palette",
+          {},
+          {},
+          {},
+          kMsgColorSchemeSetCustomPositionals,
+          {},
+          false
+      },
   };
 
   inline constexpr std::array kMsgPluginsEnablePositionals{
@@ -55,37 +98,97 @@ namespace nythera::cli {
   inline constexpr std::array kMsgPluginsSourceSubcommands{
       Command{"list", "List plugin sources", {}, {}, {}, {}, {}, false},
       Command{"add", "Add a plugin source", {}, {}, {}, kMsgPluginsSourceAddPositionals, {}, false},
-      Command{"remove", "Remove a plugin source", {}, {}, {}, kMsgPluginsSourceRemovePositionals, {}, false},
+      Command{
+          "remove",
+          "Remove a plugin source",
+          {},
+          {},
+          {},
+          kMsgPluginsSourceRemovePositionals,
+          {},
+          false
+      },
   };
   inline constexpr std::array kMsgPluginsSubcommands{
       Command{"list", "List installed plugins", {}, {}, {}, {}, {}, false},
       Command{"enable", "Enable a plugin", {}, {}, {}, kMsgPluginsEnablePositionals, {}, false},
       Command{"disable", "Disable a plugin", {}, {}, {}, kMsgPluginsDisablePositionals, {}, false},
-      Command{"update", "Update a plugin source", {}, {}, {}, kMsgPluginsUpdatePositionals, {}, false},
-      Command{"source", "Manage plugin sources", {}, {}, {}, {}, kMsgPluginsSourceSubcommands, false},
+      Command{
+          "update",
+          "Update a plugin source",
+          {},
+          {},
+          {},
+          kMsgPluginsUpdatePositionals,
+          {},
+          false
+      },
+      Command{
+          "source",
+          "Manage plugin sources",
+          {},
+          {},
+          {},
+          {},
+          kMsgPluginsSourceSubcommands,
+          false
+      },
   };
 
-  inline constexpr std::array<std::string_view, 7> kMsgBarAutoHideSetStateChoices{"on",    "off", "smart", "true",
-                                                                                  "false", "1",   "0"};
+  inline constexpr std::array<std::string_view, 7>
+      kMsgBarAutoHideSetStateChoices{"on", "off", "smart", "true", "false", "1", "0"};
   inline constexpr std::array<std::string_view, 2> kMsgBarLayerSetLayerChoices{"top", "overlay"};
-  inline constexpr std::array<std::string_view, 2> kMsgEffectsProfileSetKindChoices{"output", "input"};
-  inline constexpr std::array<std::string_view, 4> kMsgLogLevelSetLevelChoices{"debug", "info", "warn", "error"};
-  inline constexpr std::array<std::string_view, 11> kMsgMediaActionChoices{
-      "next",        "previous",        "toggle",    "play",        "pause",     "stop",
-      "next-player", "previous-player", "volume-up", "volume-down", "volume-set"
+  inline constexpr std::array<std::string_view, 2> kMsgEffectsProfileSetKindChoices{
+      "output",
+      "input"
   };
-  inline constexpr std::array<std::string_view, 6> kMsgNotificationDndSetStateChoices{"on",    "off", "true",
-                                                                                      "false", "1",   "0"};
+  inline constexpr std::array<std::string_view, 4>
+      kMsgLogLevelSetLevelChoices{"debug", "info", "warn", "error"};
+  inline constexpr std::array<std::string_view, 11> kMsgMediaActionChoices{
+      "next",
+      "previous",
+      "toggle",
+      "play",
+      "pause",
+      "stop",
+      "next-player",
+      "previous-player",
+      "volume-up",
+      "volume-down",
+      "volume-set"
+  };
+  inline constexpr std::array<std::string_view, 6>
+      kMsgNotificationDndSetStateChoices{"on", "off", "true", "false", "1", "0"};
   inline constexpr std::array<std::string_view, 2> kMsgPowerCycleDirectionChoices{"next", "prev"};
-  inline constexpr std::array<std::string_view, 7> kMsgSessionActionChoices{"lock",    "suspend", "lock-and-suspend",
-                                                                            "logout",  "reboot",  "reboot-uefi",
-                                                                            "shutdown"};
+  inline constexpr std::array<std::string_view, 7> kMsgSessionActionChoices{
+      "lock",
+      "suspend",
+      "lock-and-suspend",
+      "logout",
+      "reboot",
+      "reboot-uefi",
+      "shutdown"
+  };
   inline constexpr std::array<std::string_view, 2> kMsgTaskbarCycleDirectionChoices{"next", "prev"};
-  inline constexpr std::array<std::string_view, 3> kMsgThemeModeSetModeChoices{"dark", "light", "auto"};
-  inline constexpr std::array<std::string_view, 2> kMsgWorkspaceSwitchDirectionChoices{"next", "prev"};
+  inline constexpr std::array<std::string_view, 3> kMsgThemeModeSetModeChoices{
+      "dark",
+      "light",
+      "auto"
+  };
+  inline constexpr std::array<std::string_view, 2> kMsgWorkspaceSwitchDirectionChoices{
+      "next",
+      "prev"
+  };
 
   inline constexpr std::array kMsgAnnotatePositionals{
-      Positional{"path", "Image file to annotate instead of the live screen", {}, false, false, true},
+      Positional{
+          "path",
+          "Image file to annotate instead of the live screen",
+          {},
+          false,
+          false,
+          true
+      },
   };
   inline constexpr std::array kMsgBarAutoHideSetPositionals{
       Positional{"state", {}, kMsgBarAutoHideSetStateChoices, true, false, false},
@@ -135,8 +238,22 @@ namespace nythera::cli {
       Positional{"path", "Dotted config path (e.g. theme.shell_mode)", {}, true, false, false},
   };
   inline constexpr std::array kMsgIslandActivityPositionals{
-      Positional{"action", "timer-start, timer-cancel, alarm-arm, alarm-dismiss, alarm-snooze", {}, true, false, false},
-      Positional{"value", "Seconds for timer-start or local HH:MM for alarm-arm", {}, false, false, false},
+      Positional{
+          "action",
+          "timer-start, timer-cancel, alarm-arm, alarm-dismiss, alarm-snooze",
+          {},
+          true,
+          false,
+          false
+      },
+      Positional{
+          "value",
+          "Seconds for timer-start or local HH:MM for alarm-arm",
+          {},
+          false,
+          false,
+          false
+      },
   };
   inline constexpr std::array kMsgConfigMonitorStatusPositionals{
       Positional{"app-id", "Application whose configuration is monitored", {}, true, false, false},
@@ -160,7 +277,14 @@ namespace nythera::cli {
   };
   inline constexpr std::array kMsgMediaPositionals{
       Positional{"action", {}, kMsgMediaActionChoices, true, false, false},
-      Positional{"step", "Volume step for volume-up and volume-down, or value for volume-set", {}, false, false, false},
+      Positional{
+          "step",
+          "Volume step for volume-up and volume-down, or value for volume-set",
+          {},
+          false,
+          false,
+          false
+      },
   };
   inline constexpr std::array kMsgMicVolumeDownPositionals{
       Positional{"step", {}, {}, false, false, false},
@@ -268,10 +392,13 @@ namespace nythera::cli {
       Positional{"connector", {}, {}, false, false, false},
       Positional{"path", {}, {}, true, false, false},
   };
-  inline constexpr std::array<std::string_view, 3> kMsgWindowSwitcherActionChoices{"close", "hide", "hold"};
-  inline constexpr std::array<std::string_view, 4> kMsgWindowSwitcherScopeChoices{
-      "all", "output", "workspace", "current"
+  inline constexpr std::array<std::string_view, 3> kMsgWindowSwitcherActionChoices{
+      "close",
+      "hide",
+      "hold"
   };
+  inline constexpr std::array<std::string_view, 4>
+      kMsgWindowSwitcherScopeChoices{"all", "output", "workspace", "current"};
   inline constexpr std::array<std::string_view, 1> kMsgWindowSwitcherDirectionChoices{"reverse"};
   inline constexpr std::array kMsgWindowSwitcherPositionals{
       Positional{"action", {}, kMsgWindowSwitcherActionChoices, false, false, false},
@@ -290,22 +417,131 @@ namespace nythera::cli {
   inline constexpr std::array kMsgWorkspaceSwitchPositionals{
       Positional{"direction", {}, kMsgWorkspaceSwitchDirectionChoices, true, false, false},
   };
-  inline constexpr std::array<std::string_view, 4> kMsgScreenshotFormatChoices{"png", "jpeg", "webp", "jxl"};
+  inline constexpr std::array<std::string_view, 4>
+      kMsgScreenshotFormatChoices{"png", "jpeg", "webp", "jxl"};
   inline constexpr std::array kMsgScreenshotFlags{
       Flag{"--save-to-file", {}, {}, "Set save_to_file = true for this call", {}, {}, false, false},
-      Flag{"--no-save-to-file", {}, {}, "Set save_to_file = false for this call", {}, {}, false, false},
-      Flag{"--copy-to-clipboard", {}, {}, "Set copy_to_clipboard = true for this call", {}, {}, false, false},
-      Flag{"--no-copy-to-clipboard", {}, {}, "Set copy_to_clipboard = false for this call", {}, {}, false, false},
-      Flag{"--pipe-to-command", {}, {}, "Set pipe_to_command = true for this call", {}, {}, false, false},
-      Flag{"--no-pipe-to-command", {}, {}, "Set pipe_to_command = false for this call", {}, {}, false, false},
-      Flag{"--freeze-screen", {}, {}, "Set freeze_screen = true for this call", {}, {}, false, false},
-      Flag{"--no-freeze-screen", {}, {}, "Set freeze_screen = false for this call", {}, {}, false, false},
-      Flag{"--confirm-region", {}, {}, "Set confirm_region = true for this call", {}, {}, false, false},
-      Flag{"--no-confirm-region", {}, {}, "Set confirm_region = false for this call", {}, {}, false, false},
-      Flag{"--remember-last-region", {}, {}, "Set remember_last_region = true for this call", {}, {}, false, false},
-      Flag{"--no-remember-last-region", {}, {}, "Set remember_last_region = false for this call", {}, {}, false, false},
+      Flag{
+          "--no-save-to-file",
+          {},
+          {},
+          "Set save_to_file = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--copy-to-clipboard",
+          {},
+          {},
+          "Set copy_to_clipboard = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-copy-to-clipboard",
+          {},
+          {},
+          "Set copy_to_clipboard = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--pipe-to-command",
+          {},
+          {},
+          "Set pipe_to_command = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-pipe-to-command",
+          {},
+          {},
+          "Set pipe_to_command = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--freeze-screen",
+          {},
+          {},
+          "Set freeze_screen = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-freeze-screen",
+          {},
+          {},
+          "Set freeze_screen = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--confirm-region",
+          {},
+          {},
+          "Set confirm_region = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-confirm-region",
+          {},
+          {},
+          "Set confirm_region = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--remember-last-region",
+          {},
+          {},
+          "Set remember_last_region = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-remember-last-region",
+          {},
+          {},
+          "Set remember_last_region = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
       Flag{"--show-cursor", {}, {}, "Set show_cursor = true for this call", {}, {}, false, false},
-      Flag{"--no-show-cursor", {}, {}, "Set show_cursor = false for this call", {}, {}, false, false},
+      Flag{
+          "--no-show-cursor",
+          {},
+          {},
+          "Set show_cursor = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
       Flag{"--annotate", {}, {}, "Set annotate = true for this call", {}, {}, false, false},
       Flag{"--no-annotate", {}, {}, "Set annotate = false for this call", {}, {}, false, false},
       Flag{
@@ -328,13 +564,76 @@ namespace nythera::cli {
           false,
           false
       },
-      Flag{"--close-on-copy", {}, {}, "Set close_on_copy = true for this call", {}, {}, false, false},
-      Flag{"--no-close-on-copy", {}, {}, "Set close_on_copy = false for this call", {}, {}, false, false},
-      Flag{"--close-on-save", {}, {}, "Set close_on_save = true for this call", {}, {}, false, false},
-      Flag{"--no-close-on-save", {}, {}, "Set close_on_save = false for this call", {}, {}, false, false},
-      Flag{"--copy-on-close", {}, {}, "Set copy_on_close = true for this call", {}, {}, false, false},
-      Flag{"--no-copy-on-close", {}, {}, "Set copy_on_close = false for this call", {}, {}, false, false},
-      Flag{"--pipe-command", {}, "<command>", "Set pipe_command for this call", {}, {}, false, false},
+      Flag{
+          "--close-on-copy",
+          {},
+          {},
+          "Set close_on_copy = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-close-on-copy",
+          {},
+          {},
+          "Set close_on_copy = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--close-on-save",
+          {},
+          {},
+          "Set close_on_save = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-close-on-save",
+          {},
+          {},
+          "Set close_on_save = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--copy-on-close",
+          {},
+          {},
+          "Set copy_on_close = true for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--no-copy-on-close",
+          {},
+          {},
+          "Set copy_on_close = false for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--pipe-command",
+          {},
+          "<command>",
+          "Set pipe_command for this call",
+          {},
+          {},
+          false,
+          false
+      },
       Flag{
           "--directory",
           {},
@@ -345,15 +644,34 @@ namespace nythera::cli {
           false,
           false
       },
-      Flag{"--filename-pattern", {}, "<pattern>", "Set filename_pattern for this call", {}, {}, false, false},
-      Flag{"--format", {}, "<format>", "Set format for this call", kMsgScreenshotFormatChoices, {}, false, false},
+      Flag{
+          "--filename-pattern",
+          {},
+          "<pattern>",
+          "Set filename_pattern for this call",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--format",
+          {},
+          "<format>",
+          "Set format for this call",
+          kMsgScreenshotFormatChoices,
+          {},
+          false,
+          false
+      },
       Flag{"--quality", {}, "<1-100>", "Set quality for this call", {}, {}, false, false},
   };
 
   namespace msg {
     inline constexpr Command annotate{
         "annotate",
-        "Draw on the screen over running apps, or annotate an image file; press Z or the Freeze button to capture the "
+        "Draw on the screen over running apps, or annotate an image file; press Z or the Freeze "
+        "button to capture the "
         "background",
         {},
         {},
@@ -363,14 +681,34 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command barAutoHideSet{
-        "bar-auto-hide-set", "Set auto-hide state for a bar", {}, {}, {}, kMsgBarAutoHideSetPositionals, {}, false
+        "bar-auto-hide-set",
+        "Set auto-hide state for a bar",
+        {},
+        {},
+        {},
+        kMsgBarAutoHideSetPositionals,
+        {},
+        false
     };
-    inline constexpr Command barHide{"bar-hide", "Hide one or all bars and release their layout gaps",
-                                     {},         {},
-                                     {},         kMsgBarHidePositionals,
-                                     {},         false};
+    inline constexpr Command barHide{
+        "bar-hide",
+        "Hide one or all bars and release their layout gaps",
+        {},
+        {},
+        {},
+        kMsgBarHidePositionals,
+        {},
+        false
+    };
     inline constexpr Command barLayerSet{
-        "bar-layer-set", "Set one or all bar layers", {}, {}, {}, kMsgBarLayerSetPositionals, {}, false
+        "bar-layer-set",
+        "Set one or all bar layers",
+        {},
+        {},
+        {},
+        kMsgBarLayerSetPositionals,
+        {},
+        false
     };
     inline constexpr Command barReserveToggle{
         "bar-reserve-toggle",
@@ -382,25 +720,46 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command barShow{"bar-show", "Show one or all bars", {}, {}, {}, kMsgBarShowPositionals, {}, false};
-    inline constexpr Command islandActivity{"island-activity",
-                                            "Control the shared session timer/alarm",
-                                            {},
-                                            {},
-                                            {},
-                                            kMsgIslandActivityPositionals,
-                                            {},
-                                            false};
+    inline constexpr Command
+        barShow{"bar-show", "Show one or all bars", {}, {}, {}, kMsgBarShowPositionals, {}, false};
+    inline constexpr Command islandActivity{
+        "island-activity",
+        "Control the shared session timer/alarm",
+        {},
+        {},
+        {},
+        kMsgIslandActivityPositionals,
+        {},
+        false
+    };
     inline constexpr Command barIslandToggle{
-        "bar-island-toggle", "Expand or collapse Dynamic Island", {}, {}, {}, kMsgBarTogglePositionals, {}, false
+        "bar-island-toggle",
+        "Expand or collapse Dynamic Island",
+        {},
+        {},
+        {},
+        kMsgBarTogglePositionals,
+        {},
+        false
     };
     inline constexpr Command barToggle{
-        "bar-toggle", "Toggle visibility for one or all bars", {}, {}, {}, kMsgBarTogglePositionals, {}, false
+        "bar-toggle",
+        "Toggle visibility for one or all bars",
+        {},
+        {},
+        {},
+        kMsgBarTogglePositionals,
+        {},
+        false
     };
-    inline constexpr Command bluetoothDisable{"bluetooth-disable", "Disable Bluetooth", {}, {}, {}, {}, {}, false};
-    inline constexpr Command bluetoothEnable{"bluetooth-enable", "Enable Bluetooth", {}, {}, {}, {}, {}, false};
-    inline constexpr Command bluetoothStatus{"bluetooth-status", "Print Bluetooth state", {}, {}, {}, {}, {}, false};
-    inline constexpr Command bluetoothToggle{"bluetooth-toggle", "Toggle Bluetooth", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        bluetoothDisable{"bluetooth-disable", "Disable Bluetooth", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        bluetoothEnable{"bluetooth-enable", "Enable Bluetooth", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        bluetoothStatus{"bluetooth-status", "Print Bluetooth state", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        bluetoothToggle{"bluetooth-toggle", "Toggle Bluetooth", {}, {}, {}, {}, {}, false};
     inline constexpr Command brightnessDown{
         "brightness-down",
         "Decrease brightness (defaults to current monitor)",
@@ -412,7 +771,14 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command brightnessListBacklightDevices{
-        "brightness-list-backlight-devices", "List available sysfs backlight device names", {}, {}, {}, {}, {}, false
+        "brightness-list-backlight-devices",
+        "List available sysfs backlight device names",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command brightnessOsd{
         "brightness-osd",
@@ -424,14 +790,16 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command brightnessSet{"brightness-set",
-                                           "Set brightness (defaults to current monitor)",
-                                           {},
-                                           {},
-                                           {},
-                                           kMsgBrightnessSetPositionals,
-                                           {},
-                                           false};
+    inline constexpr Command brightnessSet{
+        "brightness-set",
+        "Set brightness (defaults to current monitor)",
+        {},
+        {},
+        {},
+        kMsgBrightnessSetPositionals,
+        {},
+        false
+    };
     inline constexpr Command brightnessUp{
         "brightness-up",
         "Increase brightness (defaults to current monitor)",
@@ -443,17 +811,46 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command caffeineDisable{
-        "caffeine-disable", "Disable caffeine (idle inhibitor)", {}, {}, {}, {}, {}, false
+        "caffeine-disable",
+        "Disable caffeine (idle inhibitor)",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command caffeineEnable{
-        "caffeine-enable", "Enable caffeine (idle inhibitor)", {}, {}, {}, {}, {}, false
+        "caffeine-enable",
+        "Enable caffeine (idle inhibitor)",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command caffeineToggle{
-        "caffeine-toggle", "Toggle caffeine (idle inhibitor)", {}, {}, {}, {}, {}, false
+        "caffeine-toggle",
+        "Toggle caffeine (idle inhibitor)",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
-    inline constexpr Command clipboardClear{"clipboard-clear", "Clear clipboard history", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        clipboardClear{"clipboard-clear", "Clear clipboard history", {}, {}, {}, {}, {}, false};
     inline constexpr Command clipboardCopy{
-        "clipboard-copy", "Copy text to the clipboard", {}, {}, {}, kMsgClipboardCopyPositionals, {}, false
+        "clipboard-copy",
+        "Copy text to the clipboard",
+        {},
+        {},
+        {},
+        kMsgClipboardCopyPositionals,
+        {},
+        false
     };
     inline constexpr Command clipboardText{
         "clipboard-text",
@@ -466,11 +863,19 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command colorPick{
-        "color-pick", "Pick a color from the screen and copy its hex value", {}, {}, {}, {}, {}, false
+        "color-pick",
+        "Pick a color from the screen and copy its hex value",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command colorSchemeGet{
         "color-scheme-get",
-        "Print active color scheme: <source> <name> (source is builtin, wallpaper, community, or custom)",
+        "Print active color scheme: <source> <name> (source is builtin, wallpaper, community, or "
+        "custom)",
         {},
         {},
         {},
@@ -480,7 +885,8 @@ namespace nythera::cli {
     };
     inline constexpr Command colorSchemeSet{
         "color-scheme-set",
-        "Set palette source and selection in settings.toml (builtin name, wallpaper generator scheme, community id, "
+        "Set palette source and selection in settings.toml (builtin name, wallpaper generator "
+        "scheme, community id, "
         "or custom scheme folder name)",
         {},
         {},
@@ -489,8 +895,16 @@ namespace nythera::cli {
         kMsgColorSchemeSetSubcommands,
         false
     };
-    inline constexpr Command configGet{"config-get", "Get a config value",     {}, {},
-                                       {},           kMsgConfigGetPositionals, {}, false};
+    inline constexpr Command configGet{
+        "config-get",
+        "Get a config value",
+        {},
+        {},
+        {},
+        kMsgConfigGetPositionals,
+        {},
+        false
+    };
     inline constexpr Command configMonitorStatus{
         "config-monitor-status",
         "Report whether the shell monitors an application's configuration",
@@ -501,14 +915,37 @@ namespace nythera::cli {
         {},
         true
     };
-    inline constexpr Command configSet{"config-set", "Set a config value",     {}, {},
-                                       {},           kMsgConfigSetPositionals, {}, false};
-    inline constexpr Command configReload{"config-reload", "Reload the config file", {}, {}, {}, {}, {}, false};
+    inline constexpr Command configSet{
+        "config-set",
+        "Set a config value",
+        {},
+        {},
+        {},
+        kMsgConfigSetPositionals,
+        {},
+        false
+    };
+    inline constexpr Command
+        configReload{"config-reload", "Reload the config file", {}, {}, {}, {}, {}, false};
     inline constexpr Command desktopWidgetsEdit{
-        "desktop-widgets-edit", "Open the desktop widgets editor", {}, {}, {}, {}, {}, false
+        "desktop-widgets-edit",
+        "Open the desktop widgets editor",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command desktopWidgetsExit{
-        "desktop-widgets-exit", "Close the desktop widgets editor", {}, {}, {}, {}, {}, false
+        "desktop-widgets-exit",
+        "Close the desktop widgets editor",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command desktopWidgetsHide{
         "desktop-widgets-hide",
@@ -541,13 +978,31 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command desktopWidgetsToggleEdit{
-        "desktop-widgets-toggle-edit", "Toggle desktop widgets edit mode", {}, {}, {}, {}, {}, false
+        "desktop-widgets-toggle-edit",
+        "Toggle desktop widgets edit mode",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
-    inline constexpr Command dockHide{"dock-hide", "Hide the dock (persists override)", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dockReload{"dock-reload", "Reload dock configuration", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dockShow{"dock-show", "Show the dock (persists override)", {}, {}, {}, {}, {}, false};
-    inline constexpr Command dockToggle{"dock-toggle", "Toggle dock visibility (persists override)", {}, {}, {}, {}, {},
-                                        false};
+    inline constexpr Command
+        dockHide{"dock-hide", "Hide the dock (persists override)", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        dockReload{"dock-reload", "Reload dock configuration", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        dockShow{"dock-show", "Show the dock (persists override)", {}, {}, {}, {}, {}, false};
+    inline constexpr Command dockToggle{
+        "dock-toggle",
+        "Toggle dock visibility (persists override)",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
+    };
     inline constexpr Command dpmsOff{"dpms-off", "Turn monitors off", {}, {}, {}, {}, {}, false};
     inline constexpr Command dpmsOn{"dpms-on", "Turn monitors on", {}, {}, {}, {}, {}, false};
     inline constexpr Command effectsProfileSet{
@@ -561,10 +1016,24 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command greeterSync{
-        "greeter-sync", "Sync wallpaper, colors, and monitor layout to Nythera Greeter", {}, {}, {}, {}, {}, false
+        "greeter-sync",
+        "Sync wallpaper, colors, and monitor layout to Nythera Greeter",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command keyboardBacklightDown{
-        "keyboard-backlight-down", "Decrease all keyboard backlights by 5%", {}, {}, {}, {}, {}, false
+        "keyboard-backlight-down",
+        "Decrease all keyboard backlights by 5%",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command keyboardBacklightOsd{
         "keyboard-backlight-osd",
@@ -587,34 +1056,106 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command keyboardBacklightToggle{
-        "keyboard-backlight-toggle", "Toggle all keyboard backlights on/off", {}, {}, {}, {}, {}, false
+        "keyboard-backlight-toggle",
+        "Toggle all keyboard backlights on/off",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command keyboardBacklightUp{
-        "keyboard-backlight-up", "Increase all keyboard backlights by 5%", {}, {}, {}, {}, {}, false
+        "keyboard-backlight-up",
+        "Increase all keyboard backlights by 5%",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command keyboardLayoutCycle{
-        "keyboard-layout-cycle", "Switch to the next keyboard layout", {}, {}, {}, {}, {}, false
+        "keyboard-layout-cycle",
+        "Switch to the next keyboard layout",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command lockscreenWidgetsEdit{
-        "lockscreen-widgets-edit", "Open the lockscreen widgets editor", {}, {}, {}, {}, {}, false
+        "lockscreen-widgets-edit",
+        "Open the lockscreen widgets editor",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command lockscreenWidgetsExit{
-        "lockscreen-widgets-exit", "Close the lockscreen widgets editor", {}, {}, {}, {}, {}, false
+        "lockscreen-widgets-exit",
+        "Close the lockscreen widgets editor",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command lockscreenWidgetsToggleEdit{
-        "lockscreen-widgets-toggle-edit", "Toggle lockscreen widgets edit mode", {}, {}, {}, {}, {}, false
+        "lockscreen-widgets-toggle-edit",
+        "Toggle lockscreen widgets edit mode",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command logLevelSet{
-        "log-level-set", "Set the console log level", {}, {}, {}, kMsgLogLevelSetPositionals, {}, false
+        "log-level-set",
+        "Set the console log level",
+        {},
+        {},
+        {},
+        kMsgLogLevelSetPositionals,
+        {},
+        false
     };
     inline constexpr Command logLevelStatus{
-        "log-level-status", "Print the current console log level", {}, {}, {}, {}, {}, false
+        "log-level-status",
+        "Print the current console log level",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
-    inline constexpr Command media{"media", "Control active media playback", {}, {}, {}, kMsgMediaPositionals, {},
-                                   false};
-    inline constexpr Command micMute{"mic-mute", "Toggle microphone mute", {}, {}, {}, {}, {}, false};
+    inline constexpr Command media{
+        "media",
+        "Control active media playback",
+        {},
+        {},
+        {},
+        kMsgMediaPositionals,
+        {},
+        false
+    };
+    inline constexpr Command
+        micMute{"mic-mute", "Toggle microphone mute", {}, {}, {}, {}, {}, false};
     inline constexpr Command micVolumeDown{
-        "mic-volume-down", "Decrease microphone volume", {}, {}, {}, kMsgMicVolumeDownPositionals, {}, false
+        "mic-volume-down",
+        "Decrease microphone volume",
+        {},
+        {},
+        {},
+        kMsgMicVolumeDownPositionals,
+        {},
+        false
     };
     inline constexpr Command micVolumeOsd{
         "mic-volume-osd",
@@ -627,36 +1168,94 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command micVolumeSet{
-        "mic-volume-set", "Set microphone volume", {}, {}, {}, kMsgMicVolumeSetPositionals, {}, false
+        "mic-volume-set",
+        "Set microphone volume",
+        {},
+        {},
+        {},
+        kMsgMicVolumeSetPositionals,
+        {},
+        false
     };
     inline constexpr Command micVolumeUp{
-        "mic-volume-up", "Increase microphone volume", {}, {}, {}, kMsgMicVolumeUpPositionals, {}, false
+        "mic-volume-up",
+        "Increase microphone volume",
+        {},
+        {},
+        {},
+        kMsgMicVolumeUpPositionals,
+        {},
+        false
     };
-    inline constexpr Command networkToggle{"network-toggle",
-                                           "Disconnect the active network, or reconnect when nothing is connected",
-                                           {},
-                                           {},
-                                           {},
-                                           {},
-                                           {},
-                                           false};
+    inline constexpr Command networkToggle{
+        "network-toggle",
+        "Disconnect the active network, or reconnect when nothing is connected",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
+    };
     inline constexpr Command nightlightDisable{
-        "nightlight-disable", "Disable night light schedule", {}, {}, {}, {}, {}, false
+        "nightlight-disable",
+        "Disable night light schedule",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command nightlightEnable{
-        "nightlight-enable", "Enable night light schedule", {}, {}, {}, {}, {}, false
+        "nightlight-enable",
+        "Enable night light schedule",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command nightlightForceToggle{
-        "nightlight-force-toggle", "Toggle forced night light mode", {}, {}, {}, {}, {}, false
+        "nightlight-force-toggle",
+        "Toggle forced night light mode",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command nightlightToggle{
-        "nightlight-toggle", "Toggle night light schedule", {}, {}, {}, {}, {}, false
+        "nightlight-toggle",
+        "Toggle night light schedule",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command notificationClearActive{
-        "notification-clear-active", "Dismiss all currently active notifications", {}, {}, {}, {}, {}, false
+        "notification-clear-active",
+        "Dismiss all currently active notifications",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command notificationClearHistory{
-        "notification-clear-history", "Clear notification history", {}, {}, {}, {}, {}, false
+        "notification-clear-history",
+        "Clear notification history",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command notificationDndSet{
         "notification-dnd-set",
@@ -669,10 +1268,24 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command notificationDndStatus{
-        "notification-dnd-status", "Print notification Do Not Disturb state", {}, {}, {}, {}, {}, false
+        "notification-dnd-status",
+        "Print notification Do Not Disturb state",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command notificationDndToggle{
-        "notification-dnd-toggle", "Toggle notification Do Not Disturb state", {}, {}, {}, {}, {}, false
+        "notification-dnd-toggle",
+        "Toggle notification Do Not Disturb state",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command notificationInvokeLatest{
         "notification-invoke-latest",
@@ -684,19 +1297,32 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command notificationShow{"notification-show",
-                                              "Show an internal Nythera notification",
-                                              {},
-                                              {},
-                                              {},
-                                              kMsgNotificationShowPositionals,
-                                              {},
-                                              false};
-    inline constexpr Command osdDisable{"osd-disable", "Disable OSD popups", {}, {}, {}, {}, {}, false};
-    inline constexpr Command osdEnable{"osd-enable", "Enable OSD popups", {}, {}, {}, {}, {}, false};
-    inline constexpr Command osdShow{"osd-show", "Show a custom OSD popup", {}, {},
-                                     {},         kMsgOsdShowPositionals,    {}, false};
-    inline constexpr Command osdToggle{"osd-toggle", "Toggle OSD popups", {}, {}, {}, {}, {}, false};
+    inline constexpr Command notificationShow{
+        "notification-show",
+        "Show an internal Nythera notification",
+        {},
+        {},
+        {},
+        kMsgNotificationShowPositionals,
+        {},
+        false
+    };
+    inline constexpr Command
+        osdDisable{"osd-disable", "Disable OSD popups", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        osdEnable{"osd-enable", "Enable OSD popups", {}, {}, {}, {}, {}, false};
+    inline constexpr Command osdShow{
+        "osd-show",
+        "Show a custom OSD popup",
+        {},
+        {},
+        {},
+        kMsgOsdShowPositionals,
+        {},
+        false
+    };
+    inline constexpr Command
+        osdToggle{"osd-toggle", "Toggle OSD popups", {}, {}, {}, {}, {}, false};
     inline constexpr Command panelClose{
         "panel-close",
         "Close the active panel, or close the named panel if it is active",
@@ -708,10 +1334,14 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command panelOpen{
-        "panel-open", "Open a panel by id, optionally with context (e.g. launcher /emo, control-center audio)",
-        {},           {},
-        {},           kMsgPanelOpenPositionals,
-        {},           false
+        "panel-open",
+        "Open a panel by id, optionally with context (e.g. launcher /emo, control-center audio)",
+        {},
+        {},
+        {},
+        kMsgPanelOpenPositionals,
+        {},
+        false
     };
     inline constexpr Command panelToggle{
         "panel-toggle",
@@ -724,7 +1354,14 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command plugin{
-        "plugin", "Dispatch an event to a plugin entry", {}, {}, {}, kMsgPluginPositionals, {}, false
+        "plugin",
+        "Dispatch an event to a plugin entry",
+        {},
+        {},
+        {},
+        kMsgPluginPositionals,
+        {},
+        false
     };
     inline constexpr Command plugins{
         "plugins",
@@ -747,35 +1384,96 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command powerSet{
-        "power-set", "Set the UPower power profile (e.g. performance, balanced, power-saver)",
-        {},          {},
-        {},          kMsgPowerSetPositionals,
-        {},          false
+        "power-set",
+        "Set the UPower power profile (e.g. performance, balanced, power-saver)",
+        {},
+        {},
+        {},
+        kMsgPowerSetPositionals,
+        {},
+        false
     };
     inline constexpr std::array recorderSourcePositionals{
-        Positional{"source", "Capture source override (focused, portal, region)", {}, false, false, false},
+        Positional{
+            "source",
+            "Capture source override (focused, portal, region)",
+            {},
+            false,
+            false,
+            false
+        },
     };
     inline constexpr Command screenRecorderStart{
-        "screen-recorder-start", "Start a recording", {}, {}, {}, recorderSourcePositionals, {}, false
+        "screen-recorder-start",
+        "Start a recording",
+        {},
+        {},
+        {},
+        recorderSourcePositionals,
+        {},
+        false
     };
-    inline constexpr Command screenRecorderStop{"screen-recorder-stop", "Stop a recording", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        screenRecorderStop{"screen-recorder-stop", "Stop a recording", {}, {}, {}, {}, {}, false};
     inline constexpr Command screenRecorderToggle{
-        "screen-recorder-toggle", "Toggle capture", {}, {}, {}, recorderSourcePositionals, {}, false
+        "screen-recorder-toggle",
+        "Toggle capture",
+        {},
+        {},
+        {},
+        recorderSourcePositionals,
+        {},
+        false
     };
     inline constexpr Command screenRecorderReplayStart{
-        "screen-recorder-replay-start", "Start the replay buffer", {}, {}, {}, recorderSourcePositionals, {}, false
+        "screen-recorder-replay-start",
+        "Start the replay buffer",
+        {},
+        {},
+        {},
+        recorderSourcePositionals,
+        {},
+        false
     };
     inline constexpr Command screenRecorderReplayStop{
-        "screen-recorder-replay-stop", "Stop the replay buffer", {}, {}, {}, {}, {}, false
+        "screen-recorder-replay-stop",
+        "Stop the replay buffer",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command screenRecorderReplayToggle{
-        "screen-recorder-replay-toggle", "Toggle the replay buffer", {}, {}, {}, recorderSourcePositionals, {}, false
+        "screen-recorder-replay-toggle",
+        "Toggle the replay buffer",
+        {},
+        {},
+        {},
+        recorderSourcePositionals,
+        {},
+        false
     };
     inline constexpr Command screenRecorderReplaySave{
-        "screen-recorder-replay-save", "Save a replay", {}, {}, {}, {}, {}, false
+        "screen-recorder-replay-save",
+        "Save a replay",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command screenRecorderSaveReplay{
-        "screen-recorder-save-replay", "Save a replay (alias)", {}, {}, {}, {}, {}, false
+        "screen-recorder-save-replay",
+        "Save a replay (alias)",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command screenshotAnnotate{
         "screenshot-annotate",
@@ -789,7 +1487,8 @@ namespace nythera::cli {
     };
     inline constexpr Command screenshotFullscreen{
         "screenshot-fullscreen",
-        "Capture the focused monitor by default, pick interactively with pick, or all outputs with all",
+        "Capture the focused monitor by default, pick interactively with pick, or all outputs with "
+        "all",
         {},
         {},
         kMsgScreenshotFlags,
@@ -798,16 +1497,41 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command screenshotRegion{
-        "screenshot-region", "Start an interactive region screenshot", {}, {}, kMsgScreenshotFlags, {}, {}, false
+        "screenshot-region",
+        "Start an interactive region screenshot",
+        {},
+        {},
+        kMsgScreenshotFlags,
+        {},
+        {},
+        false
     };
     inline constexpr Command screenshotWindow{
-        "screenshot-window", "Capture the focused window", {}, {}, kMsgScreenshotFlags, {}, {}, false
+        "screenshot-window",
+        "Capture the focused window",
+        {},
+        {},
+        kMsgScreenshotFlags,
+        {},
+        {},
+        false
     };
-    inline constexpr Command session{"session", "Run a built-in session action", {}, {},
-                                     {},        kMsgSessionPositionals,          {}, false};
-    inline constexpr Command restart{"restart", "Restart the running Nythera process", {}, {}, {}, {}, {}, true};
-    inline constexpr Command stop{"stop", "Stop the running Nythera process", {}, {}, {}, {}, {}, true};
-    inline constexpr Command settingsClose{"settings-close", "Close the settings window", {}, {}, {}, {}, {}, false};
+    inline constexpr Command session{
+        "session",
+        "Run a built-in session action",
+        {},
+        {},
+        {},
+        kMsgSessionPositionals,
+        {},
+        false
+    };
+    inline constexpr Command
+        restart{"restart", "Restart the running Nythera process", {}, {}, {}, {}, {}, true};
+    inline constexpr Command
+        stop{"stop", "Stop the running Nythera process", {}, {}, {}, {}, {}, true};
+    inline constexpr Command
+        settingsClose{"settings-close", "Close the settings window", {}, {}, {}, {}, {}, false};
     inline constexpr Command settingsOpen{
         "settings-open",
         "Open the settings window, or focus it if already open, optionally at a specific section",
@@ -848,7 +1572,8 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command status{"status", "Print current state as JSON", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        status{"status", "Print current state as JSON", {}, {}, {}, {}, {}, false};
     inline constexpr Command taskbarCycle{
         "taskbar-cycle",
         "Step to the adjacent task or workspace group in the invoking taskbar",
@@ -860,36 +1585,87 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command templatesApply{
-        "templates-apply", "Apply configured theme templates for the current palette", {}, {}, {}, {}, {}, false
+        "templates-apply",
+        "Apply configured theme templates for the current palette",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command themeModeGet{
-        "theme-mode-get", "Print the current resolved theme mode", {}, {}, {}, {}, {}, false
+        "theme-mode-get",
+        "Print the current resolved theme mode",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
-    inline constexpr Command themeModeSet{"theme-mode-set",
-                                          "Set theme mode and persist to settings.toml",
-                                          {},
-                                          {},
-                                          {},
-                                          kMsgThemeModeSetPositionals,
-                                          {},
-                                          false};
+    inline constexpr Command themeModeSet{
+        "theme-mode-set",
+        "Set theme mode and persist to settings.toml",
+        {},
+        {},
+        {},
+        kMsgThemeModeSetPositionals,
+        {},
+        false
+    };
     inline constexpr Command themeModeToggle{
-        "theme-mode-toggle", "Toggle theme mode between dark and light", {}, {}, {}, {}, {}, false
+        "theme-mode-toggle",
+        "Toggle theme mode between dark and light",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command volumeDown{
-        "volume-down", "Decrease speaker volume", {}, {}, {}, kMsgVolumeDownPositionals, {}, false
+        "volume-down",
+        "Decrease speaker volume",
+        {},
+        {},
+        {},
+        kMsgVolumeDownPositionals,
+        {},
+        false
     };
-    inline constexpr Command volumeMute{"volume-mute", "Toggle speaker mute", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        volumeMute{"volume-mute", "Toggle speaker mute", {}, {}, {}, {}, {}, false};
     inline constexpr Command volumeOsd{
-        "volume-osd", "Show the volume OSD without changing volume (defaults to the current volume)",
-        {},           {},
-        {},           kMsgVolumeOsdPositionals,
-        {},           false
+        "volume-osd",
+        "Show the volume OSD without changing volume (defaults to the current volume)",
+        {},
+        {},
+        {},
+        kMsgVolumeOsdPositionals,
+        {},
+        false
     };
-    inline constexpr Command volumeSet{"volume-set", "Set speaker volume",     {}, {},
-                                       {},           kMsgVolumeSetPositionals, {}, false};
-    inline constexpr Command volumeUp{"volume-up", "Increase speaker volume", {}, {},
-                                      {},          kMsgVolumeUpPositionals,   {}, false};
+    inline constexpr Command volumeSet{
+        "volume-set",
+        "Set speaker volume",
+        {},
+        {},
+        {},
+        kMsgVolumeSetPositionals,
+        {},
+        false
+    };
+    inline constexpr Command volumeUp{
+        "volume-up",
+        "Increase speaker volume",
+        {},
+        {},
+        {},
+        kMsgVolumeUpPositionals,
+        {},
+        false
+    };
     inline constexpr Command wallpaperGet{
         "wallpaper-get",
         "Print default wallpaper path, or effective path for an output",
@@ -900,14 +1676,16 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command wallpaperNext{"wallpaper-next",
-                                           "Switch to the next wallpaper immediately",
-                                           {},
-                                           {},
-                                           {},
-                                           kMsgWallpaperNextPositionals,
-                                           {},
-                                           false};
+    inline constexpr Command wallpaperNext{
+        "wallpaper-next",
+        "Switch to the next wallpaper immediately",
+        {},
+        {},
+        {},
+        kMsgWallpaperNextPositionals,
+        {},
+        false
+    };
     inline constexpr Command wallpaperPrevious{
         "wallpaper-previous",
         "Switch to the previous wallpaper immediately",
@@ -918,14 +1696,16 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command wallpaperRandom{"wallpaper-random",
-                                             "Switch to a random wallpaper immediately",
-                                             {},
-                                             {},
-                                             {},
-                                             kMsgWallpaperRandomPositionals,
-                                             {},
-                                             false};
+    inline constexpr Command wallpaperRandom{
+        "wallpaper-random",
+        "Switch to a random wallpaper immediately",
+        {},
+        {},
+        {},
+        kMsgWallpaperRandomPositionals,
+        {},
+        false
+    };
     inline constexpr Command wallpaperSet{
         "wallpaper-set",
         "Set wallpaper for all or a specific output (persisted)",
@@ -936,18 +1716,22 @@ namespace nythera::cli {
         {},
         false
     };
-    inline constexpr Command wifiDisable{"wifi-disable", "Disable Wi-Fi", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        wifiDisable{"wifi-disable", "Disable Wi-Fi", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiEnable{"wifi-enable", "Enable Wi-Fi", {}, {}, {}, {}, {}, false};
-    inline constexpr Command wifiStatus{"wifi-status", "Print Wi-Fi state", {}, {}, {}, {}, {}, false};
+    inline constexpr Command
+        wifiStatus{"wifi-status", "Print Wi-Fi state", {}, {}, {}, {}, {}, false};
     inline constexpr Command wifiToggle{"wifi-toggle", "Toggle Wi-Fi", {}, {}, {}, {}, {}, false};
-    inline constexpr Command windowSwitcher{"window-switcher",
-                                            "Open or close the window switcher overlay",
-                                            {},
-                                            {},
-                                            {},
-                                            kMsgWindowSwitcherPositionals,
-                                            {},
-                                            false};
+    inline constexpr Command windowSwitcher{
+        "window-switcher",
+        "Open or close the window switcher overlay",
+        {},
+        {},
+        {},
+        kMsgWindowSwitcherPositionals,
+        {},
+        false
+    };
     inline constexpr Command workspaceAlertAdd{
         "workspace-alert-add",
         "Add a workspace alert (by number, name, or id)",
@@ -969,13 +1753,34 @@ namespace nythera::cli {
         false
     };
     inline constexpr Command workspaceAlertClear{
-        "workspace-alert-clear", "Clear a workspace alert", {}, {}, {}, kMsgWorkspaceAlertClearPositionals, {}, false
+        "workspace-alert-clear",
+        "Clear a workspace alert",
+        {},
+        {},
+        {},
+        kMsgWorkspaceAlertClearPositionals,
+        {},
+        false
     };
     inline constexpr Command workspaceAlertClearAll{
-        "workspace-alert-clear-all", "Clear all workspace alerts", {}, {}, {}, {}, {}, false
+        "workspace-alert-clear-all",
+        "Clear all workspace alerts",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command workspaceAlertStatus{
-        "workspace-alert-status", "Print workspace alerts", {}, {}, {}, {}, {}, false
+        "workspace-alert-status",
+        "Print workspace alerts",
+        {},
+        {},
+        {},
+        {},
+        {},
+        false
     };
     inline constexpr Command workspaceSwitch{
         "workspace-switch",
@@ -1125,7 +1930,14 @@ namespace nythera::cli {
   };
 
   inline constexpr Command kMsgCmd{
-      "msg", "Send a command to the running instance", {}, {}, {}, {}, kMsgSubcommands, false,
+      "msg",
+      "Send a command to the running instance",
+      {},
+      {},
+      {},
+      {},
+      kMsgSubcommands,
+      false,
   };
 
   [[nodiscard]] constexpr const Command* findMsgCommand(std::string_view name) {

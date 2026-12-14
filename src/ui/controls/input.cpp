@@ -156,16 +156,24 @@ namespace {
       return GlyphRegistry::lookup("circle-filled");
     }
     static const std::array<char32_t, 7> randomCodepoints = {
-        GlyphRegistry::lookup("circle-filled"),        GlyphRegistry::lookup("pentagon-filled"),
-        GlyphRegistry::lookup("michelin-star-filled"), GlyphRegistry::lookup("square-rounded-filled"),
-        GlyphRegistry::lookup("guitar-pick-filled"),   GlyphRegistry::lookup("blob-filled"),
+        GlyphRegistry::lookup("circle-filled"),
+        GlyphRegistry::lookup("pentagon-filled"),
+        GlyphRegistry::lookup("michelin-star-filled"),
+        GlyphRegistry::lookup("square-rounded-filled"),
+        GlyphRegistry::lookup("guitar-pick-filled"),
+        GlyphRegistry::lookup("blob-filled"),
         GlyphRegistry::lookup("triangle-filled"),
     };
     return randomCodepoints[index % randomCodepoints.size()];
   }
 
   void layoutPasswordMaskGlyph(
-      Renderer& renderer, GlyphNode& glyph, char32_t codepoint, float glyphSize, float cellX, float cellSize,
+      Renderer& renderer,
+      GlyphNode& glyph,
+      char32_t codepoint,
+      float glyphSize,
+      float cellX,
+      float cellSize,
       float inputHeight
   ) {
     glyph.setCodepoint(codepoint);
@@ -178,7 +186,8 @@ namespace {
     const float inkCenterY = (metrics.top + metrics.bottom) * 0.5F;
     const float rowCenterY = inputHeight * 0.5F;
     glyph.setPosition(cellCenterX - emCenterX, rowCenterY - inkCenterY);
-    // The node origin is the glyph baseline, so the ink center is the pivot animated scale/rotation must use.
+    // The node origin is the glyph baseline, so the ink center is the pivot animated scale/rotation
+    // must use.
     glyph.setTransformOrigin((metrics.left + metrics.right) * 0.5F, inkCenterY);
   }
 
@@ -188,7 +197,9 @@ namespace {
 
   std::size_t clampToUtf8Start(const std::string& text, std::size_t pos) {
     pos = std::min(pos, text.size());
-    while (pos > 0 && pos < text.size() && isUtf8ContinuationByte(static_cast<unsigned char>(text[pos]))) {
+    while (pos > 0
+           && pos < text.size()
+           && isUtf8ContinuationByte(static_cast<unsigned char>(text[pos]))) {
       --pos;
     }
     return pos;
@@ -203,9 +214,10 @@ namespace {
   }
 
   std::int32_t byteOffsetToProtocolInt(std::size_t value) {
-    return static_cast<std::int32_t>(
-        std::min<std::size_t>(value, static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
-    );
+    return static_cast<std::int32_t>(std::min<std::size_t>(
+        value,
+        static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())
+    ));
   }
 
 } // namespace
@@ -307,7 +319,10 @@ Input::Input() {
       m_goalCaretX = -1.0F;
       const float textStartX = m_horizontalPadding + kTextInnerInset;
       const std::size_t offset = m_multiline
-          ? pointToByteOffset(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY)
+          ? pointToByteOffset(
+                data.localX - textStartX,
+                data.localY - kMultilinePadV + m_scrollOffsetY
+            )
           : xToByteOffset(data.localX - textStartX + m_scrollOffset - m_contentLeadSlack);
       const auto now = std::chrono::steady_clock::now();
       const bool inMultiClickWindow = data.button == BTN_LEFT
@@ -317,7 +332,8 @@ Input::Input() {
           && std::abs(data.localY - m_lastPrimaryPressY) <= kDoubleClickDistance;
 
       if (data.button == BTN_LEFT) {
-        m_primaryClickCount = inMultiClickWindow ? (m_primaryClickCount >= 3 ? 1 : m_primaryClickCount + 1) : 1;
+        m_primaryClickCount =
+            inMultiClickWindow ? (m_primaryClickCount >= 3 ? 1 : m_primaryClickCount + 1) : 1;
         m_lastPrimaryPressTime = now;
         m_lastPrimaryPressX = data.localX;
         m_lastPrimaryPressY = data.localY;
@@ -364,8 +380,10 @@ Input::Input() {
           m_scrollOffsetY += currentLineHeight();
         }
         clampScrollOffsetY();
-        const std::size_t offset =
-            pointToByteOffset(data.localX - textStartX, data.localY - kMultilinePadV + m_scrollOffsetY);
+        const std::size_t offset = pointToByteOffset(
+            data.localX - textStartX,
+            data.localY - kMultilinePadV + m_scrollOffsetY
+        );
         extendPointerSelectionToByteOffset(offset);
         updateInteractiveGeometry();
         updateCursorVisibility();
@@ -399,7 +417,9 @@ Input::Input() {
     }
   });
   area->setOnAxisHandler([this](const InputArea::PointerData& data) {
-    if (data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL || m_inputArea == nullptr || !m_inputArea->focused()) {
+    if (data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL
+        || m_inputArea == nullptr
+        || !m_inputArea->focused()) {
       return false;
     }
     if (m_multiline) {
@@ -448,7 +468,9 @@ Input::Input() {
   // Optional clear button, kept above the full-field input area for hit-testing.
   auto clearButtonArea = std::make_unique<InputArea>();
   clearButtonArea->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-  clearButtonArea->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyVisualState(); });
+  clearButtonArea->setOnEnter([this](const InputArea::PointerData& /*data*/) {
+    applyVisualState();
+  });
   clearButtonArea->setOnLeave([this] { applyVisualState(); });
   clearButtonArea->setOnClick([this](const InputArea::PointerData& data) {
     if (data.button == BTN_LEFT) {
@@ -652,7 +674,9 @@ void Input::setReadOnly(bool readOnly) {
   updateCursorVisibility();
 }
 
-void Input::setOnCopyText(std::function<void(std::string)> callback) { m_onCopyText = std::move(callback); }
+void Input::setOnCopyText(std::function<void(std::string)> callback) {
+  m_onCopyText = std::move(callback);
+}
 
 void Input::setFrameVisible(bool visible) {
   if (m_frameVisible == visible) {
@@ -696,9 +720,13 @@ void Input::setTextAlign(TextAlign align) {
   markLayoutDirty();
 }
 
-void Input::setOnChange(std::function<void(const std::string&)> callback) { m_onChange = std::move(callback); }
+void Input::setOnChange(std::function<void(const std::string&)> callback) {
+  m_onChange = std::move(callback);
+}
 
-void Input::setOnSubmit(std::function<void(const std::string&)> callback) { m_onSubmit = std::move(callback); }
+void Input::setOnSubmit(std::function<void(const std::string&)> callback) {
+  m_onSubmit = std::move(callback);
+}
 
 void Input::setOnKeyEvent(std::function<bool(std::uint32_t, std::uint32_t)> callback) {
   m_onKeyEvent = std::move(callback);
@@ -757,7 +785,9 @@ void Input::setTextClipboard(TextClipboard* clipboard) noexcept { g_clipboard = 
 
 TextClipboard* Input::textClipboard() noexcept { return g_clipboard; }
 
-void Input::setValidateKeyMatcher(std::function<bool(std::uint32_t, std::uint32_t)> matcher) noexcept {
+void Input::setValidateKeyMatcher(
+    std::function<bool(std::uint32_t, std::uint32_t)> matcher
+) noexcept {
   g_validateKeyMatcher = std::move(matcher);
 }
 
@@ -927,7 +957,8 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
   std::optional<std::string> permanentValue;
 
   if (edit.hasDelete) {
-    permanentChanged = deleteSurroundingText(edit.deleteBeforeLength, edit.deleteAfterLength) || permanentChanged;
+    permanentChanged =
+        deleteSurroundingText(edit.deleteBeforeLength, edit.deleteAfterLength) || permanentChanged;
     displayChanged = displayChanged || permanentChanged;
   }
 
@@ -958,9 +989,12 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
       m_preeditLen = edit.preeditText.size();
       m_value.insert(m_cursorPos, edit.preeditText);
       const std::size_t preeditEnd = m_preeditStart + m_preeditLen;
-      auto cursorOffset =
-          edit.preeditCursorBegin < 0 ? m_preeditLen : static_cast<std::size_t>(edit.preeditCursorBegin);
-      auto anchorOffset = edit.preeditCursorEnd < 0 ? cursorOffset : static_cast<std::size_t>(edit.preeditCursorEnd);
+      auto cursorOffset = edit.preeditCursorBegin < 0
+          ? m_preeditLen
+          : static_cast<std::size_t>(edit.preeditCursorBegin);
+      auto anchorOffset = edit.preeditCursorEnd < 0
+          ? cursorOffset
+          : static_cast<std::size_t>(edit.preeditCursorEnd);
       cursorOffset = clampToUtf8End(edit.preeditText, std::min(cursorOffset, m_preeditLen));
       anchorOffset = clampToUtf8End(edit.preeditText, std::min(anchorOffset, m_preeditLen));
       m_cursorPos = std::min(preeditEnd, m_preeditStart + cursorOffset);
@@ -980,7 +1014,8 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
     markPaintDirty();
   }
 
-  const std::optional<std::string> submitValue = edit.submit ? std::optional<std::string>{m_value} : std::nullopt;
+  const std::optional<std::string> submitValue =
+      edit.submit ? std::optional<std::string>{m_value} : std::nullopt;
   const auto onChange = m_onChange;
   const auto onSubmit = m_onSubmit;
   if (permanentValue.has_value() && onChange) {
@@ -1031,12 +1066,15 @@ void Input::rebuildCursorStopsFull(Renderer& renderer) {
 
   if (m_value.empty()) {
     if (m_multiline) {
-      m_stopRect.push_back(TextCursorStop{0.0F, 0.0F, renderer.fontRowExtent(m_fontSize, m_label->font())});
+      m_stopRect.push_back(
+          TextCursorStop{0.0F, 0.0F, renderer.fontRowExtent(m_fontSize, m_label->font())}
+      );
     }
     return;
   }
 
-  const float passwordCellSize = showPasswordGlyphs ? std::round(m_fontSize * kPasswordGlyphScale) : 0.0F;
+  const float passwordCellSize =
+      showPasswordGlyphs ? std::round(m_fontSize * kPasswordGlyphScale) : 0.0F;
   std::size_t pos = 0;
   float maskX = 0.0F;
   while (pos < m_value.size()) {
@@ -1049,7 +1087,12 @@ void Input::rebuildCursorStopsFull(Renderer& renderer) {
   }
   if (m_multiline) {
     renderer.measureTextCursorStopsWrapped(
-        m_value, m_fontSize, m_stopByte, m_stopsBuiltForWidth, m_stopRect, m_label->font()
+        m_value,
+        m_fontSize,
+        m_stopByte,
+        m_stopsBuiltForWidth,
+        m_stopRect,
+        m_label->font()
     );
     if (m_stopRect.size() != m_stopByte.size()) {
       m_stopRect.assign(m_stopByte.size(), TextCursorStop{0.0F, 0.0F, m_fontSize});
@@ -1058,9 +1101,11 @@ void Input::rebuildCursorStopsFull(Renderer& renderer) {
     for (std::size_t i = 0; i < m_stopRect.size(); ++i) {
       m_stopX[i] = m_stopRect[i].x;
     }
-    // The stops are in layout coordinates, but the label draws from its leftmost line: when every line is
-    // right-aligned (RTL paragraphs in an LTR UI) that line starts inside the viewport.
-    m_multilineLabelX = renderer.measureText(m_value, m_fontSize, m_label->font(), m_stopsBuiltForWidth).alignOffsetX;
+    // The stops are in layout coordinates, but the label draws from its leftmost line: when every
+    // line is right-aligned (RTL paragraphs in an LTR UI) that line starts inside the viewport.
+    m_multilineLabelX =
+        renderer.measureText(m_value, m_fontSize, m_label->font(), m_stopsBuiltForWidth)
+            .alignOffsetX;
   } else if (!showPasswordGlyphs) {
     renderer.measureTextCursorStops(m_value, m_fontSize, m_stopByte, m_stopX, m_label->font());
     if (m_stopX.size() != m_stopByte.size()) {
@@ -1100,9 +1145,12 @@ void Input::recomputeContentLeadSlack(Renderer& renderer) {
     textExtent = renderer.measureText(m_placeholder, m_fontSize, m_label->font()).width;
   }
   // An empty field without placeholder has zero extent but still places its caret by alignment.
-  if (viewportWidth > 0.0F && (textExtent > 0.0F || m_value.empty()) && textExtent + 0.5F < viewportWidth) {
-    m_contentLeadSlack = m_textAlign == TextAlign::Center ? std::round((viewportWidth - textExtent) * 0.5F)
-                                                          : std::max(0.0F, viewportWidth - textExtent - kCursorWidth);
+  if (viewportWidth > 0.0F
+      && (textExtent > 0.0F || m_value.empty())
+      && textExtent + 0.5F < viewportWidth) {
+    m_contentLeadSlack = m_textAlign == TextAlign::Center
+        ? std::round((viewportWidth - textExtent) * 0.5F)
+        : std::max(0.0F, viewportWidth - textExtent - kCursorWidth);
   }
 }
 
@@ -1204,7 +1252,10 @@ void Input::doLayout(Renderer& renderer) {
       LayoutConstraints constraints;
       constraints.setMaxWidth(budget);
       const auto size = static_cast<Node&>(*trailing).measure(renderer, constraints);
-      trailing->arrange(renderer, {right - size.width, std::round((h - size.height) * 0.5F), size.width, size.height});
+      trailing->arrange(
+          renderer,
+          {right - size.width, std::round((h - size.height) * 0.5F), size.width, size.height}
+      );
     } else {
       trailing->setSize(0.0F, 0.0F);
     }
@@ -1255,7 +1306,8 @@ void Input::doLayout(Renderer& renderer) {
     charCount = !m_stopByte.empty() ? m_stopByte.size() - 1 : 0;
   }
   float passwordGlyphSize = 0.0F;
-  const float passwordCellSize = showPasswordGlyphs ? std::round(m_fontSize * kPasswordGlyphScale) : 0.0F;
+  const float passwordCellSize =
+      showPasswordGlyphs ? std::round(m_fontSize * kPasswordGlyphScale) : 0.0F;
   if (showPasswordGlyphs) {
     passwordGlyphSize = m_fontSize * kPasswordGlyphScale;
   }
@@ -1266,7 +1318,13 @@ void Input::doLayout(Renderer& renderer) {
     for (std::size_t i = 0; i < m_passwordGlyphs.size(); ++i) {
       auto* glyph = m_passwordGlyphs[i];
       layoutPasswordMaskGlyph(
-          renderer, *glyph, passwordMaskCodepointForIndex(i), passwordGlyphSize, gx, passwordCellSize, h
+          renderer,
+          *glyph,
+          passwordMaskCodepointForIndex(i),
+          passwordGlyphSize,
+          gx,
+          passwordCellSize,
+          h
       );
       glyph->setVisible(true);
       gx += passwordCellSize;
@@ -1307,7 +1365,13 @@ void Input::doLayout(Renderer& renderer) {
   updateCursorVisibility();
 }
 
-void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit, bool repeat) {
+void Input::handleKey(
+    std::uint32_t sym,
+    std::uint32_t utf32,
+    std::uint32_t modifiers,
+    bool preedit,
+    bool repeat
+) {
   // onSubmit/onKeyEvent below can synchronously destroy this Input (e.g. closing a
   // dialog that owns it). Bail before touching members if that happens.
   const std::weak_ptr<int> alive = m_aliveToken;
@@ -1330,7 +1394,8 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       selectAll();
       return;
     }
-    const bool copy = ctrl && !shift && noAltSuper && (sym == 'c' || sym == 'C' || KeySymbol::isInsert(sym));
+    const bool copy =
+        ctrl && !shift && noAltSuper && (sym == 'c' || sym == 'C' || KeySymbol::isInsert(sym));
     if (copy) {
       (void)copySelectedText();
       return;
@@ -1370,18 +1435,27 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     }
   }
   const bool undoShortcut = ctrl && !shift && noAltSuper && (sym == 'z' || sym == 'Z');
-  const bool redoShortcut =
-      noAltSuper && ((ctrl && !shift && (sym == 'y' || sym == 'Y')) || (ctrl && shift && (sym == 'z' || sym == 'Z')));
+  const bool redoShortcut = noAltSuper
+      && ((ctrl && !shift && (sym == 'y' || sym == 'Y'))
+          || (ctrl && shift && (sym == 'z' || sym == 'Z')));
   const bool clearShortcut = ctrl && !shift && noAltSuper && (sym == 'u' || sym == 'U');
 
-  const bool lineEditCaretToEnd = g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'e' || sym == 'E');
-  const bool lineEditCaretBack = g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'b' || sym == 'B');
-  const bool lineEditCaretForward = g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'f' || sym == 'F');
-  const bool lineEditWordBack = g_readlineShortcuts && alt && !ctrl && !super && (sym == 'b' || sym == 'B');
-  const bool lineEditWordForward = g_readlineShortcuts && alt && !ctrl && !super && (sym == 'f' || sym == 'F');
-  const bool lineEditDeleteWordBack = g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'w' || sym == 'W');
-  const bool lineEditDeleteToEnd = g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'k' || sym == 'K');
-  const bool lineEditDeleteWordForward = g_readlineShortcuts && alt && !ctrl && !super && (sym == 'd' || sym == 'D');
+  const bool lineEditCaretToEnd =
+      g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'e' || sym == 'E');
+  const bool lineEditCaretBack =
+      g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'b' || sym == 'B');
+  const bool lineEditCaretForward =
+      g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'f' || sym == 'F');
+  const bool lineEditWordBack =
+      g_readlineShortcuts && alt && !ctrl && !super && (sym == 'b' || sym == 'B');
+  const bool lineEditWordForward =
+      g_readlineShortcuts && alt && !ctrl && !super && (sym == 'f' || sym == 'F');
+  const bool lineEditDeleteWordBack =
+      g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'w' || sym == 'W');
+  const bool lineEditDeleteToEnd =
+      g_readlineShortcuts && ctrl && !shift && noAltSuper && (sym == 'k' || sym == 'K');
+  const bool lineEditDeleteWordForward =
+      g_readlineShortcuts && alt && !ctrl && !super && (sym == 'd' || sym == 'D');
   const bool lineEditShortcut = lineEditCaretToEnd
       || lineEditCaretBack
       || lineEditCaretForward
@@ -1393,7 +1467,10 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
 
   const bool verticalNav = m_multiline
       && noAltSuper
-      && (KeySymbol::isUp(sym) || KeySymbol::isDown(sym) || KeySymbol::isPageUp(sym) || KeySymbol::isPageDown(sym));
+      && (KeySymbol::isUp(sym)
+          || KeySymbol::isDown(sym)
+          || KeySymbol::isPageUp(sym)
+          || KeySymbol::isPageDown(sym));
 
   // Any non-vertical key breaks an Up/Down run's sticky column.
   if (!verticalNav) {
@@ -1424,12 +1501,14 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
 
   const bool removedPreedit = removePreeditText();
 
-  const bool copyShortcut = ctrl && !shift && noAltSuper && (KeySymbol::isInsert(sym) || sym == 'c' || sym == 'C');
+  const bool copyShortcut =
+      ctrl && !shift && noAltSuper && (KeySymbol::isInsert(sym) || sym == 'c' || sym == 'C');
   const bool cutShortcut = noAltSuper
       && ((ctrl && !shift && (sym == 'x' || sym == 'X'))
           || (!ctrl && shift && KeySymbol::isDelete(sym) && hasSelection()));
-  const bool pasteShortcut =
-      noAltSuper && ((ctrl && !shift && (sym == 'v' || sym == 'V')) || (!ctrl && shift && KeySymbol::isInsert(sym)));
+  const bool pasteShortcut = noAltSuper
+      && ((ctrl && !shift && (sym == 'v' || sym == 'V'))
+          || (!ctrl && shift && KeySymbol::isInsert(sym)));
   const bool selectAllShortcut = ctrl && !shift && noAltSuper && (sym == 'a' || sym == 'A');
 
   if (undoShortcut) {
@@ -1565,39 +1644,41 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       }
       const EditSnapshot snapshot = currentEditSnapshot();
       const bool wasFocused = (m_inputArea != nullptr && m_inputArea->focused());
-      g_clipboard->requestClipboardText([this, alive, snapshot, wasFocused](std::optional<std::string> rawText) {
-        if (alive.expired() || m_readOnly || !m_enabled) {
-          return;
-        }
-        if (wasFocused && (m_inputArea == nullptr || !m_inputArea->focused())) {
-          return;
-        }
-        clampEditState();
-        if (currentEditSnapshot() != snapshot) {
-          return;
-        }
-        if (!rawText.has_value()) {
-          return;
-        }
-        const auto text = sanitizeClipboardPaste(*rawText, m_multiline);
-        if (!text.has_value()) {
-          return;
-        }
-        pushUndoSnapshot(EditCoalesceKind::Discrete);
-        if (hasSelection()) {
-          deleteSelection();
-        }
-        m_value.insert(m_cursorPos, *text);
-        m_cursorPos += text->size();
-        m_selectionAnchor = m_cursorPos;
-        updateDisplayText();
-        markTextContentChanged();
-        revealCursor();
-        notifyTextInputStateChanged(TextInputChangeCause::Other);
-        if (m_onChange) {
-          m_onChange(m_value);
-        }
-      });
+      g_clipboard->requestClipboardText(
+          [this, alive, snapshot, wasFocused](std::optional<std::string> rawText) {
+            if (alive.expired() || m_readOnly || !m_enabled) {
+              return;
+            }
+            if (wasFocused && (m_inputArea == nullptr || !m_inputArea->focused())) {
+              return;
+            }
+            clampEditState();
+            if (currentEditSnapshot() != snapshot) {
+              return;
+            }
+            if (!rawText.has_value()) {
+              return;
+            }
+            const auto text = sanitizeClipboardPaste(*rawText, m_multiline);
+            if (!text.has_value()) {
+              return;
+            }
+            pushUndoSnapshot(EditCoalesceKind::Discrete);
+            if (hasSelection()) {
+              deleteSelection();
+            }
+            m_value.insert(m_cursorPos, *text);
+            m_cursorPos += text->size();
+            m_selectionAnchor = m_cursorPos;
+            updateDisplayText();
+            markTextContentChanged();
+            revealCursor();
+            notifyTextInputStateChanged(TextInputChangeCause::Other);
+            if (m_onChange) {
+              m_onChange(m_value);
+            }
+          }
+      );
       return;
     }
   } else if (noAltSuper && KeySymbol::isBackspace(sym)) {
@@ -1607,7 +1688,8 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       changed = true;
     } else if (m_cursorPos > 0) {
       pushUndoSnapshot(EditCoalesceKind::Discrete);
-      const std::size_t prev = ctrl ? previousWordStartForByteOffset(m_cursorPos) : prevCharPos(m_value, m_cursorPos);
+      const std::size_t prev =
+          ctrl ? previousWordStartForByteOffset(m_cursorPos) : prevCharPos(m_value, m_cursorPos);
       m_value.erase(prev, m_cursorPos - prev);
       m_cursorPos = prev;
       m_selectionAnchor = prev;
@@ -1620,7 +1702,8 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
       changed = true;
     } else if (m_cursorPos < m_value.size()) {
       pushUndoSnapshot(EditCoalesceKind::Discrete);
-      const std::size_t next = ctrl ? nextWordEndForByteOffset(m_cursorPos) : nextCharPos(m_value, m_cursorPos);
+      const std::size_t next =
+          ctrl ? nextWordEndForByteOffset(m_cursorPos) : nextCharPos(m_value, m_cursorPos);
       m_value.erase(m_cursorPos, next - m_cursorPos);
       changed = true;
     }
@@ -1631,14 +1714,16 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     const bool visual = !m_stopsInLogicalOrder;
     if (!shift && hasSelection()) {
       // Collapse to the selection edge on the arrow's side
-      const bool startOnLeft = !visual || stopXForByte(selectionStart()) <= stopXForByte(selectionEnd());
+      const bool startOnLeft =
+          !visual || stopXForByte(selectionStart()) <= stopXForByte(selectionEnd());
       m_cursorPos = left == startOnLeft ? selectionStart() : selectionEnd();
       m_selectionAnchor = m_cursorPos;
     } else {
       if (visual) {
         m_cursorPos = visuallyAdjacentByte(m_cursorPos, left, ctrl);
       } else if (ctrl) {
-        m_cursorPos = left ? previousWordStartForByteOffset(m_cursorPos) : nextWordStartForByteOffset(m_cursorPos);
+        m_cursorPos = left ? previousWordStartForByteOffset(m_cursorPos)
+                           : nextWordStartForByteOffset(m_cursorPos);
       } else {
         m_cursorPos = left ? prevCharPos(m_value, m_cursorPos) : nextCharPos(m_value, m_cursorPos);
       }
@@ -1651,7 +1736,8 @@ void Input::handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modi
     const bool up = KeySymbol::isUp(sym) || KeySymbol::isPageUp(sym);
     int lineDelta = up ? -1 : 1;
     if (KeySymbol::isPageUp(sym) || KeySymbol::isPageDown(sym)) {
-      const int pageLines = std::max(1, static_cast<int>(std::floor(textViewportHeight() / currentLineHeight())));
+      const int pageLines =
+          std::max(1, static_cast<int>(std::floor(textViewportHeight() / currentLineHeight())));
       lineDelta *= pageLines;
     }
     if (!shift && hasSelection()) {
@@ -1811,7 +1897,8 @@ bool Input::deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afte
   const std::size_t start = clampToUtf8Start(m_value, rawStart);
   const std::size_t beforeEnd = clampToUtf8Start(m_value, baseStart);
   const std::size_t afterStart = clampToUtf8End(m_value, baseEnd);
-  const std::size_t rawEnd = std::min(m_value.size(), baseEnd + static_cast<std::size_t>(afterLength));
+  const std::size_t rawEnd =
+      std::min(m_value.size(), baseEnd + static_cast<std::size_t>(afterLength));
   const std::size_t end = clampToUtf8End(m_value, rawEnd);
   if (start >= beforeEnd && afterStart >= end) {
     return false;
@@ -1831,18 +1918,20 @@ bool Input::deleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afte
 void Input::applyVisualState() {
   const bool focused = m_inputArea != nullptr && m_inputArea->focused();
   const bool clearButtonHovered = m_clearButtonArea != nullptr && m_clearButtonArea->hovered();
-  const bool inputHovered = (m_inputArea != nullptr && m_inputArea->hovered()) || clearButtonHovered;
+  const bool inputHovered =
+      (m_inputArea != nullptr && m_inputArea->hovered()) || clearButtonHovered;
   const bool readOnly = isReadOnlyVisual();
   const float chromeScale = chromeScaleForControlHeight(m_controlHeight);
 
   if (m_frameVisible) {
     m_background->setVisible(true);
-    const Color fill =
-        focused ? resolved(ColorRole::Surface, m_surfaceOpacity) : resolved(m_surfaceRole, m_surfaceOpacity);
+    const Color fill = focused ? resolved(ColorRole::Surface, m_surfaceOpacity)
+                               : resolved(m_surfaceRole, m_surfaceOpacity);
     const Color border = m_invalid
         ? resolved(ColorRole::Error)
-        : (focused ? resolveColorSpec(focusRingColorSpec())
-                   : (inputHovered ? resolved(ColorRole::Hover) : resolved(ColorRole::OutlineVariant)));
+        : (focused
+               ? resolveColorSpec(focusRingColorSpec())
+               : (inputHovered ? resolved(ColorRole::Hover) : resolved(ColorRole::OutlineVariant)));
 
     float resolvedBorderWidth = 0.0F;
     if (focused) {
@@ -1894,12 +1983,15 @@ void Input::applyVisualState() {
     const Color passwordGlyphEmb = m_invalid
         ? resolved(ColorRole::Error)
         : (showingPlaceholder ? resolved(ColorRole::OnPrimary, kPrimaryPlaceholderAlpha)
-                              : (readOnly ? resolved(ColorRole::OnPrimary, 0.65F) : resolved(ColorRole::OnPrimary)));
+                              : (readOnly ? resolved(ColorRole::OnPrimary, 0.65F)
+                                          : resolved(ColorRole::OnPrimary)));
     for (auto* glyph : m_passwordGlyphs) {
       glyph->setColor(passwordGlyphEmb);
     }
     if (m_clearButtonGlyph != nullptr) {
-      m_clearButtonGlyph->setColor(resolved(ColorRole::OnPrimary, clearButtonHovered ? 1.0F : 0.72F));
+      m_clearButtonGlyph->setColor(
+          resolved(ColorRole::OnPrimary, clearButtonHovered ? 1.0F : 0.72F)
+      );
     }
     return;
   }
@@ -1922,16 +2014,18 @@ void Input::applyVisualState() {
   const bool showingPlaceholder = m_value.empty() && !m_placeholder.empty();
   const ColorSpec textColor = m_invalid
       ? colorSpecFromRole(ColorRole::Error)
-      : (showingPlaceholder
-             ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
-             : (readOnly ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : colorSpecFromRole(ColorRole::OnSurface)));
+      : (showingPlaceholder ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
+                            : (readOnly ? colorSpecFromRole(ColorRole::OnSurfaceVariant)
+                                        : colorSpecFromRole(ColorRole::OnSurface)));
   m_label->setColor(textColor);
   const Color passwordGlyphColor = resolveColorSpec(textColor);
   for (auto* glyph : m_passwordGlyphs) {
     glyph->setColor(passwordGlyphColor);
   }
   if (m_clearButtonGlyph != nullptr) {
-    m_clearButtonGlyph->setColor(resolved(clearButtonHovered ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant));
+    m_clearButtonGlyph->setColor(
+        resolved(clearButtonHovered ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant)
+    );
   }
 }
 
@@ -2016,8 +2110,8 @@ void Input::updateInteractiveGeometry() {
   }
 
   const float previousScrollOffset = m_scrollOffset;
-  const bool shouldRevealCursor =
-      m_inputArea != nullptr && (m_inputArea->focused() || m_inputArea->pressed() || hasSelection());
+  const bool shouldRevealCursor = m_inputArea != nullptr
+      && (m_inputArea->focused() || m_inputArea->pressed() || hasSelection());
   if (shouldRevealCursor) {
     ensureCursorVisible();
   } else {
@@ -2043,8 +2137,11 @@ void Input::updateInteractiveGeometry() {
 
   const float controlHeight = height() > 0.0F ? height() : m_controlHeight;
   const float maxCursorHeight = std::max(0.0F, controlHeight - kCursorPadV * 2.0F);
-  const float cursorHeight =
-      std::clamp(controlHeight * kCursorHeightRatio, std::min(kCursorMinHeight, maxCursorHeight), maxCursorHeight);
+  const float cursorHeight = std::clamp(
+      controlHeight * kCursorHeightRatio,
+      std::min(kCursorMinHeight, maxCursorHeight),
+      maxCursorHeight
+  );
   const float cursorY = std::round((controlHeight - cursorHeight) * 0.5F);
   const float cursorX = stopXForByte(m_cursorPos) - m_scrollOffset + m_contentLeadSlack;
   m_cursor->setPosition(cursorX, cursorY);
@@ -2122,7 +2219,8 @@ void Input::clampScrollOffset() {
     return;
   }
   const float textExtent = *std::ranges::max_element(m_stopX);
-  const float maxOffset = std::max(0.0F, textExtent - textViewportWidth() + kCursorWidth + kCursorRevealPadding);
+  const float maxOffset =
+      std::max(0.0F, textExtent - textViewportWidth() + kCursorWidth + kCursorRevealPadding);
   m_scrollOffset = std::clamp(m_scrollOffset, 0.0F, maxOffset);
 }
 
@@ -2475,19 +2573,27 @@ void Input::animatePasswordGlyphIn(GlyphNode& glyph) {
   glyph.setRotation(0.0F);
 
   auto* glyphPtr = &glyph;
-  // Driven linearly so each animated property carries its own curve. The owner is the glyph node, so a
-  // backspace that destroys it cancels this animation.
+  // Driven linearly so each animated property carries its own curve. The owner is the glyph node,
+  // so a backspace that destroys it cancels this animation.
   animations->animate(
-      0.0F, 1.0F, static_cast<float>(Style::animNormal), Easing::Linear,
+      0.0F,
+      1.0F,
+      static_cast<float>(Style::animNormal),
+      Easing::Linear,
       [glyphPtr](float t) {
         const float scaleEase = applyEasing(Easing::EaseOutCubic, t);
         glyphPtr->setScale(kStartScale + (1.0F - kStartScale) * scaleEase);
-        glyphPtr->setOpacity(applyEasing(Easing::EaseOutCubic, std::min(1.0F, t / kFadeInFraction)));
+        glyphPtr->setOpacity(
+            applyEasing(Easing::EaseOutCubic, std::min(1.0F, t / kFadeInFraction))
+        );
 
-        // Rotation stays on even for the rotationally symmetric circle mask: a non-zero rotation is what makes
-        // the glyph renderer skip pixel snapping, which would otherwise jump the glyph a whole pixel per frame.
+        // Rotation stays on even for the rotationally symmetric circle mask: a non-zero rotation is
+        // what makes the glyph renderer skip pixel snapping, which would otherwise jump the glyph a
+        // whole pixel per frame.
         const float wobbleDecay = applyEasing(Easing::EaseOutCubic, 1.0F - t);
-        const float wobble = kWobbleAmplitude * std::sin(t * kWobbleSwings * std::numbers::pi_v<float>) * wobbleDecay;
+        const float wobble = kWobbleAmplitude
+            * std::sin(t * kWobbleSwings * std::numbers::pi_v<float>)
+            * wobbleDecay;
         glyphPtr->setRotation(wobble);
       },
       [glyphPtr] {
@@ -2504,7 +2610,8 @@ float Input::textViewportWidth() const noexcept {
   const float textInset = m_horizontalPadding + kTextInnerInset;
   const bool clear = clearButtonVisible();
   float rightInset = clear ? clearButtonTextReserveWidth() : textInset;
-  if (const auto* trailing = trailingLabel(); trailing && trailing->visible() && trailing->width() > 0.0F)
+  if (const auto* trailing = trailingLabel();
+      trailing && trailing->visible() && trailing->width() > 0.0F)
     rightInset = (clear ? clearButtonHitWidth() : textInset) + trailing->width() + Style::spaceSm;
   return std::max(0.0F, w - textInset - rightInset);
 }
@@ -2612,7 +2719,10 @@ bool Input::undoEdit() { return !m_passwordMode && restoreFromHistory(m_undoStac
 
 bool Input::redoEdit() { return !m_passwordMode && restoreFromHistory(m_redoStack, m_undoStack); }
 
-bool Input::restoreFromHistory(std::vector<EditSnapshot>& source, std::vector<EditSnapshot>& target) {
+bool Input::restoreFromHistory(
+    std::vector<EditSnapshot>& source,
+    std::vector<EditSnapshot>& target
+) {
   if (source.empty()) {
     resetUndoCoalescing();
     return false;
@@ -2899,9 +3009,12 @@ std::size_t Input::visuallyAdjacentByte(std::size_t bytePos, bool left, bool wor
 }
 
 bool Input::valueLaidOutRtl() const noexcept {
-  // Pango resolves the paragraph direction from the text itself, independent of the UI direction. An RTL
-  // paragraph places the logical start on its right edge and the logical end on its left.
-  return !m_multiline && !passwordMasked() && m_stopX.size() > 1 && m_stopX.front() > m_stopX.back();
+  // Pango resolves the paragraph direction from the text itself, independent of the UI direction.
+  // An RTL paragraph places the logical start on its right edge and the logical end on its left.
+  return !m_multiline
+      && !passwordMasked()
+      && m_stopX.size() > 1
+      && m_stopX.front() > m_stopX.back();
 }
 
 bool Input::labelSlicingEnabled() const noexcept {

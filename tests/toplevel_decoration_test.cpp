@@ -61,11 +61,21 @@ namespace {
 
       m_display = wl_display_create();
       TEST_CHECK(m_display != nullptr);
-      TEST_CHECK(wl_global_create(m_display, &wl_compositor_interface, 4, this, &bindCompositor) != nullptr);
-      TEST_CHECK(wl_global_create(m_display, &xdg_wm_base_interface, 2, this, &bindXdgWmBase) != nullptr);
+      TEST_CHECK(
+          wl_global_create(m_display, &wl_compositor_interface, 4, this, &bindCompositor) != nullptr
+      );
+      TEST_CHECK(
+          wl_global_create(m_display, &xdg_wm_base_interface, 2, this, &bindXdgWmBase) != nullptr
+      );
       if (m_options.advertiseDecorationManager) {
         TEST_CHECK(
-            wl_global_create(m_display, &zxdg_decoration_manager_v1_interface, 1, this, &bindDecorationManager)
+            wl_global_create(
+                m_display,
+                &zxdg_decoration_manager_v1_interface,
+                1,
+                this,
+                &bindDecorationManager
+            )
             != nullptr
         );
       }
@@ -102,8 +112,10 @@ namespace {
       return m_events;
     }
 
-    [[nodiscard]] bool
-    waitForEvent(const std::string& name, std::chrono::milliseconds timeout = std::chrono::milliseconds(1000)) const {
+    [[nodiscard]] bool waitForEvent(
+        const std::string& name,
+        std::chrono::milliseconds timeout = std::chrono::milliseconds(1000)
+    ) const {
       std::unique_lock lock(m_mutex);
       return m_cv.wait_for(lock, timeout, [&] {
         return std::ranges::any_of(m_events, [&](const auto& event) { return event == name; });
@@ -135,7 +147,10 @@ namespace {
         return;
       }
       if (includeDecoration && m_decorationResource != nullptr) {
-        zxdg_toplevel_decoration_v1_send_configure(m_decorationResource, resolvedModeForRequest(m_lastRequestedMode));
+        zxdg_toplevel_decoration_v1_send_configure(
+            m_decorationResource,
+            resolvedModeForRequest(m_lastRequestedMode)
+        );
       }
       wl_array states;
       wl_array_init(&states);
@@ -144,16 +159,19 @@ namespace {
       xdg_surface_send_configure(m_xdgSurfaceResource, ++m_serial);
     }
 
-    static void bindCompositor(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
+    static void
+    bindCompositor(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
       static constexpr struct wl_compositor_interface impl = {
           .create_surface = &compositorCreateSurface,
           .create_region = &compositorCreateRegion,
       };
-      auto* res = wl_resource_create(client, &wl_compositor_interface, static_cast<int>(version), id);
+      auto* res =
+          wl_resource_create(client, &wl_compositor_interface, static_cast<int>(version), id);
       wl_resource_set_implementation(res, &impl, data, nullptr);
     }
 
-    static void compositorCreateSurface(wl_client* client, wl_resource* resource, std::uint32_t id) {
+    static void
+    compositorCreateSurface(wl_client* client, wl_resource* resource, std::uint32_t id) {
       static constexpr struct wl_surface_interface impl = {
           .destroy = &destroyResource,
           .attach = &surfaceAttach,
@@ -167,7 +185,8 @@ namespace {
           .damage_buffer = &surfaceDamage,
           .offset = &surfaceOffset,
       };
-      auto* res = wl_resource_create(client, &wl_surface_interface, wl_resource_get_version(resource), id);
+      auto* res =
+          wl_resource_create(client, &wl_surface_interface, wl_resource_get_version(resource), id);
       wl_resource_set_implementation(res, &impl, wl_resource_get_user_data(resource), nullptr);
     }
 
@@ -177,12 +196,20 @@ namespace {
           .add = &regionModify,
           .subtract = &regionModify,
       };
-      auto* res = wl_resource_create(client, &wl_region_interface, wl_resource_get_version(resource), id);
+      auto* res =
+          wl_resource_create(client, &wl_region_interface, wl_resource_get_version(resource), id);
       wl_resource_set_implementation(res, &impl, wl_resource_get_user_data(resource), nullptr);
     }
 
     static void surfaceAttach(wl_client*, wl_resource*, wl_resource*, std::int32_t, std::int32_t) {}
-    static void surfaceDamage(wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {}
+    static void surfaceDamage(
+        wl_client*,
+        wl_resource*,
+        std::int32_t,
+        std::int32_t,
+        std::int32_t,
+        std::int32_t
+    ) {}
     static void surfaceFrame(wl_client* client, wl_resource*, std::uint32_t callback) {
       auto* res = wl_resource_create(client, &wl_callback_interface, 1, callback);
       wl_callback_send_done(res, 0);
@@ -191,18 +218,23 @@ namespace {
     static void surfaceSetRegion(wl_client*, wl_resource*, wl_resource*) {}
     static void surfaceSetInt(wl_client*, wl_resource*, std::int32_t) {}
     static void surfaceOffset(wl_client*, wl_resource*, std::int32_t, std::int32_t) {}
-    static void regionModify(wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {}
+    static void
+    regionModify(wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {
+    }
 
     static void surfaceCommit(wl_client*, wl_resource* resource) {
       auto* self = static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource));
       self->recordEvent("wl_surface.commit");
-      if (!self->m_initialConfigured && self->m_xdgSurfaceResource != nullptr && self->m_toplevelResource != nullptr) {
+      if (!self->m_initialConfigured
+          && self->m_xdgSurfaceResource != nullptr
+          && self->m_toplevelResource != nullptr) {
         self->m_initialConfigured = true;
         self->sendSurfaceConfigure(self->m_decorationResource != nullptr);
       }
     }
 
-    static void bindXdgWmBase(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
+    static void
+    bindXdgWmBase(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
       static constexpr struct xdg_wm_base_interface impl = {
           .destroy = &destroyResource,
           .create_positioner = &wmBaseCreatePositioner,
@@ -214,13 +246,19 @@ namespace {
     }
 
     static void wmBaseCreatePositioner(wl_client* client, wl_resource* resource, std::uint32_t id) {
-      auto* res = wl_resource_create(client, &xdg_positioner_interface, wl_resource_get_version(resource), id);
+      auto* res = wl_resource_create(
+          client,
+          &xdg_positioner_interface,
+          wl_resource_get_version(resource),
+          id
+      );
       wl_resource_set_implementation(res, nullptr, nullptr, nullptr);
     }
 
     static void wmBasePong(wl_client*, wl_resource*, std::uint32_t) {}
 
-    static void wmBaseGetXdgSurface(wl_client* client, wl_resource* resource, std::uint32_t id, wl_resource*) {
+    static void
+    wmBaseGetXdgSurface(wl_client* client, wl_resource* resource, std::uint32_t id, wl_resource*) {
       static constexpr struct xdg_surface_interface impl = {
           .destroy = &xdgSurfaceDestroy,
           .get_toplevel = &xdgSurfaceGetToplevel,
@@ -229,7 +267,8 @@ namespace {
           .ack_configure = &xdgSurfaceAckConfigure,
       };
       auto* self = static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource));
-      auto* res = wl_resource_create(client, &xdg_surface_interface, wl_resource_get_version(resource), id);
+      auto* res =
+          wl_resource_create(client, &xdg_surface_interface, wl_resource_get_version(resource), id);
       self->m_xdgSurfaceResource = res;
       wl_resource_set_implementation(res, &impl, self, nullptr);
     }
@@ -259,21 +298,39 @@ namespace {
           .set_minimized = &toplevelSetMinimized,
       };
       auto* self = static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource));
-      auto* res = wl_resource_create(client, &xdg_toplevel_interface, wl_resource_get_version(resource), id);
+      auto* res = wl_resource_create(
+          client,
+          &xdg_toplevel_interface,
+          wl_resource_get_version(resource),
+          id
+      );
       self->m_toplevelResource = res;
       wl_resource_set_implementation(res, &impl, self, nullptr);
     }
 
-    static void
-    xdgSurfaceGetPopup(wl_client* client, wl_resource* resource, std::uint32_t id, wl_resource*, wl_resource*) {
-      auto* res = wl_resource_create(client, &xdg_popup_interface, wl_resource_get_version(resource), id);
+    static void xdgSurfaceGetPopup(
+        wl_client* client,
+        wl_resource* resource,
+        std::uint32_t id,
+        wl_resource*,
+        wl_resource*
+    ) {
+      auto* res =
+          wl_resource_create(client, &xdg_popup_interface, wl_resource_get_version(resource), id);
       wl_resource_set_implementation(res, nullptr, nullptr, nullptr);
     }
 
-    static void
-    xdgSurfaceSetWindowGeometry(wl_client*, wl_resource*, std::int32_t, std::int32_t, std::int32_t, std::int32_t) {}
+    static void xdgSurfaceSetWindowGeometry(
+        wl_client*,
+        wl_resource*,
+        std::int32_t,
+        std::int32_t,
+        std::int32_t,
+        std::int32_t
+    ) {}
     static void xdgSurfaceAckConfigure(wl_client*, wl_resource* resource, std::uint32_t) {
-      static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource))->recordEvent("xdg_surface.ack_configure");
+      static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource))
+          ->recordEvent("xdg_surface.ack_configure");
     }
 
     static void toplevelDestroy(wl_client*, wl_resource* resource) {
@@ -285,37 +342,59 @@ namespace {
 
     static void toplevelSetResource(wl_client*, wl_resource*, wl_resource*) {}
     static void toplevelSetString(wl_client*, wl_resource*, const char*) {}
-    static void
-    toplevelShowWindowMenu(wl_client*, wl_resource*, wl_resource*, std::uint32_t, std::int32_t, std::int32_t) {}
+    static void toplevelShowWindowMenu(
+        wl_client*,
+        wl_resource*,
+        wl_resource*,
+        std::uint32_t,
+        std::int32_t,
+        std::int32_t
+    ) {}
     static void toplevelMove(wl_client*, wl_resource*, wl_resource*, std::uint32_t) {}
-    static void toplevelResize(wl_client*, wl_resource*, wl_resource*, std::uint32_t, std::uint32_t) {}
+    static void
+    toplevelResize(wl_client*, wl_resource*, wl_resource*, std::uint32_t, std::uint32_t) {}
     static void toplevelSetSize(wl_client*, wl_resource*, std::int32_t, std::int32_t) {}
     static void toplevelNoop(wl_client*, wl_resource*) {}
     static void toplevelSetFullscreen(wl_client*, wl_resource*, wl_resource*) {}
 
     static void toplevelSetMinimized(wl_client*, wl_resource* resource) {
-      static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource))->recordEvent("xdg_toplevel.set_minimized");
+      static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource))
+          ->recordEvent("xdg_toplevel.set_minimized");
     }
 
-    static void bindDecorationManager(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
+    static void
+    bindDecorationManager(wl_client* client, void* data, std::uint32_t version, std::uint32_t id) {
       static constexpr struct zxdg_decoration_manager_v1_interface impl = {
           .destroy = &destroyResource,
           .get_toplevel_decoration = &decorationManagerGetToplevelDecoration,
       };
-      auto* res = wl_resource_create(client, &zxdg_decoration_manager_v1_interface, static_cast<int>(version), id);
+      auto* res = wl_resource_create(
+          client,
+          &zxdg_decoration_manager_v1_interface,
+          static_cast<int>(version),
+          id
+      );
       wl_resource_set_implementation(res, &impl, data, nullptr);
     }
 
-    static void
-    decorationManagerGetToplevelDecoration(wl_client* client, wl_resource* resource, std::uint32_t id, wl_resource*) {
+    static void decorationManagerGetToplevelDecoration(
+        wl_client* client,
+        wl_resource* resource,
+        std::uint32_t id,
+        wl_resource*
+    ) {
       static constexpr struct zxdg_toplevel_decoration_v1_interface impl = {
           .destroy = &decorationDestroy,
           .set_mode = &decorationSetMode,
           .unset_mode = &decorationUnsetMode,
       };
       auto* self = static_cast<MockWaylandServer*>(wl_resource_get_user_data(resource));
-      auto* res =
-          wl_resource_create(client, &zxdg_toplevel_decoration_v1_interface, wl_resource_get_version(resource), id);
+      auto* res = wl_resource_create(
+          client,
+          &zxdg_toplevel_decoration_v1_interface,
+          wl_resource_get_version(resource),
+          id
+      );
       self->m_decorationResource = res;
       wl_resource_set_implementation(res, &impl, self, nullptr);
       self->recordEvent("zxdg_decoration_manager_v1.get_toplevel_decoration");
@@ -349,7 +428,9 @@ namespace {
       }
     }
 
-    static void destroyResource(wl_client*, wl_resource* resource) { wl_resource_destroy(resource); }
+    static void destroyResource(wl_client*, wl_resource* resource) {
+      wl_resource_destroy(resource);
+    }
 
     Options m_options;
     int m_clientFd = -1;
@@ -374,7 +455,9 @@ namespace {
     TEST_CHECK(connection.hasXdgDecorationManager());
 
     ToplevelSurface surface(connection);
-    TEST_CHECK(surface.initialize(nullptr, {.title = "Test", .enableDecorationNegotiation = false}));
+    TEST_CHECK(
+        surface.initialize(nullptr, {.title = "Test", .enableDecorationNegotiation = false})
+    );
     TEST_CHECK(surface.decorationMode() == ToplevelDecorationMode::Unknown);
     for (const auto& event : server.events()) {
       TEST_CHECK(event != "zxdg_decoration_manager_v1.get_toplevel_decoration");
@@ -390,7 +473,9 @@ namespace {
     std::vector<ToplevelDecorationMode> observedModes;
     {
       ToplevelSurface surface(connection);
-      surface.setDecorationModeCallback([&](ToplevelDecorationMode mode) { observedModes.push_back(mode); });
+      surface.setDecorationModeCallback([&](ToplevelDecorationMode mode) {
+        observedModes.push_back(mode);
+      });
       TEST_CHECK(surface.initialize(
           nullptr,
           {
@@ -453,7 +538,9 @@ namespace {
 
     std::vector<ToplevelDecorationMode> observedModes;
     ToplevelSurface surface(connection);
-    surface.setDecorationModeCallback([&](ToplevelDecorationMode mode) { observedModes.push_back(mode); });
+    surface.setDecorationModeCallback([&](ToplevelDecorationMode mode) {
+      observedModes.push_back(mode);
+    });
     TEST_CHECK(surface.initialize(
         nullptr,
         {

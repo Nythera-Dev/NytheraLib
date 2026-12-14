@@ -43,13 +43,15 @@ public:
   class ScopedConnection {
   public:
     ScopedConnection() = default;
-    ScopedConnection(std::weak_ptr<State> state, std::uint64_t id) : m_state(std::move(state)), m_id(id) {}
+    ScopedConnection(std::weak_ptr<State> state, std::uint64_t id)
+        : m_state(std::move(state)), m_id(id) {}
     ~ScopedConnection() { disconnect(); }
 
     ScopedConnection(const ScopedConnection&) = delete;
     ScopedConnection& operator=(const ScopedConnection&) = delete;
 
-    ScopedConnection(ScopedConnection&& other) noexcept : m_state(std::move(other.m_state)), m_id(other.m_id) {
+    ScopedConnection(ScopedConnection&& other) noexcept
+        : m_state(std::move(other.m_state)), m_id(other.m_id) {
       other.m_id = 0;
     }
     ScopedConnection& operator=(ScopedConnection&& other) noexcept {
@@ -69,7 +71,11 @@ public:
       if (auto state = m_state.lock()) {
         auto& slots = state->slots;
         slots.erase(
-            std::remove_if(slots.begin(), slots.end(), [id = m_id](const Slot& slot) { return slot.id == id; }),
+            std::remove_if(
+                slots.begin(),
+                slots.end(),
+                [id = m_id](const Slot& slot) { return slot.id == id; }
+            ),
             slots.end()
         );
       }

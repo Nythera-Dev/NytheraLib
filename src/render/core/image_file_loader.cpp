@@ -26,7 +26,9 @@ namespace {
         && source[4] == ':';
   }
 
-  [[nodiscard]] char asciiLower(char ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch; }
+  [[nodiscard]] char asciiLower(char ch) {
+    return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch;
+  }
 
   [[nodiscard]] bool asciiEqualInsensitive(std::string_view lhs, std::string_view rhs) {
     if (lhs.size() != rhs.size()) {
@@ -67,7 +69,8 @@ namespace {
     return -1;
   }
 
-  [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string> percentDecode(std::string_view value) {
+  [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string>
+  percentDecode(std::string_view value) {
     std::vector<std::uint8_t> out;
     out.reserve(value.size());
 
@@ -114,7 +117,8 @@ namespace {
     return -1;
   }
 
-  [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string> base64Decode(std::string_view value) {
+  [[nodiscard]] std::expected<std::vector<std::uint8_t>, std::string>
+  base64Decode(std::string_view value) {
     std::vector<std::uint8_t> out;
     out.reserve((value.size() * 3U) / 4U);
 
@@ -220,9 +224,10 @@ namespace {
     bool firstToken = true;
     while (tokenStart <= header.size()) {
       const std::size_t tokenEnd = header.find(';', tokenStart);
-      const std::string_view token = trimAscii(
-          header.substr(tokenStart, tokenEnd == std::string_view::npos ? std::string_view::npos : tokenEnd - tokenStart)
-      );
+      const std::string_view token = trimAscii(header.substr(
+          tokenStart,
+          tokenEnd == std::string_view::npos ? std::string_view::npos : tokenEnd - tokenStart
+      ));
       if (firstToken && asciiEqualInsensitive(token, "image/svg+xml")) {
         declaredSvg = true;
       } else if (asciiEqualInsensitive(token, "base64")) {
@@ -266,12 +271,19 @@ namespace {
 
     const int offsetX = (image.width - side) / 2;
     const int offsetY = (image.height - side) / 2;
-    std::vector<std::uint8_t> cropped(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4U);
+    std::vector<std::uint8_t> cropped(
+        static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4U
+    );
     for (int row = 0; row < side; ++row) {
-      const auto srcRow = static_cast<std::size_t>(offsetY + row) * static_cast<std::size_t>(image.width) * 4U
+      const auto srcRow =
+          static_cast<std::size_t>(offsetY + row) * static_cast<std::size_t>(image.width) * 4U
           + static_cast<std::size_t>(offsetX) * 4U;
       const auto dstRow = static_cast<std::size_t>(row) * static_cast<std::size_t>(side) * 4U;
-      std::copy_n(image.rgba.data() + srcRow, static_cast<std::size_t>(side) * 4U, cropped.data() + dstRow);
+      std::copy_n(
+          image.rgba.data() + srcRow,
+          static_cast<std::size_t>(side) * 4U,
+          cropped.data() + dstRow
+      );
     }
 
     image.rgba = std::move(cropped);
@@ -280,8 +292,12 @@ namespace {
     return image;
   }
 
-  std::expected<LoadedImageFile, std::string>
-  loadImageBytes(std::vector<std::uint8_t> fileData, bool preferSvg, int targetSize, bool centerSquareCrop) {
+  std::expected<LoadedImageFile, std::string> loadImageBytes(
+      std::vector<std::uint8_t> fileData,
+      bool preferSvg,
+      int targetSize,
+      bool centerSquareCrop
+  ) {
     if (fileData.empty()) {
       return std::unexpected("empty image data");
     }
@@ -291,7 +307,8 @@ namespace {
       if (auto prepared = svg_rasterizer::inflateIfCompressed(fileData); !prepared) {
         return std::unexpected(std::move(prepared.error()));
       }
-      auto rendered = svg_rasterizer::rasterize(fileData, targetSize, svg_rasterizer::Sizing::Image);
+      auto rendered =
+          svg_rasterizer::rasterize(fileData, targetSize, svg_rasterizer::Sizing::Image);
       if (rendered) {
         LoadedImageFile loaded{
             .rgba = std::move(rendered->pixels),
@@ -327,10 +344,16 @@ namespace {
     }
 
     if (targetSize > 0) {
-      const ImageExtent fitted = fitImageWithin(loaded.width, loaded.height, targetSize, targetSize);
+      const ImageExtent fitted =
+          fitImageWithin(loaded.width, loaded.height, targetSize, targetSize);
       if (fitted.width != loaded.width || fitted.height != loaded.height) {
         auto resized = resizeToRgba(
-            loaded.rgba.data(), loaded.width, loaded.height, ResizeSourceLayout::Rgba, fitted.width, fitted.height
+            loaded.rgba.data(),
+            loaded.width,
+            loaded.height,
+            ResizeSourceLayout::Rgba,
+            fitted.width,
+            fitted.height
         );
         if (!resized.empty()) {
           loaded.rgba = std::move(resized);
@@ -353,7 +376,12 @@ loadImageFile(const std::string& path, int targetSize, bool centerSquareCrop) {
 
   if (asciiStartsWithDataScheme(path)) {
     return decodeDataUri(path).and_then([&](DecodedDataUri dataUri) {
-      return loadImageBytes(std::move(dataUri.bytes), dataUri.declaredSvg, targetSize, centerSquareCrop);
+      return loadImageBytes(
+          std::move(dataUri.bytes),
+          dataUri.declaredSvg,
+          targetSize,
+          centerSquareCrop
+      );
     });
   }
 
@@ -367,5 +395,10 @@ loadImageFile(const std::string& path, int targetSize, bool centerSquareCrop) {
     return std::unexpected("failed to read image file");
   }
 
-  return loadImageBytes(std::move(fileData), DirectoryScanner::isSvgPath(path), targetSize, centerSquareCrop);
+  return loadImageBytes(
+      std::move(fileData),
+      DirectoryScanner::isSvgPath(path),
+      targetSize,
+      centerSquareCrop
+  );
 }

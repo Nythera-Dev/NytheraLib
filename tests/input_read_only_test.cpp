@@ -58,7 +58,9 @@ int main() {
   key(XKB_KEY_Delete);
   key('!', '!');
   // A printable Validate binding must never bypass read-only protection.
-  Input::setValidateKeyMatcher([](std::uint32_t symbol, std::uint32_t) { return symbol == XKB_KEY_space; });
+  Input::setValidateKeyMatcher([](std::uint32_t symbol, std::uint32_t) {
+    return symbol == XKB_KEY_space;
+  });
   key(XKB_KEY_space, ' ');
   TextInputEdit ime;
   ime.hasCommitText = true;

@@ -10,7 +10,8 @@
 namespace nythera::config::schema {
   namespace {
 
-    template <typename T> SectionSpec makeSection(std::string_view name, T Config::* member, const Schema<T>& schema) {
+    template <typename T>
+    SectionSpec makeSection(std::string_view name, T Config::* member, const Schema<T>& schema) {
       return SectionSpec{
           .name = name,
           .read =
@@ -20,15 +21,17 @@ namespace nythera::config::schema {
                 out.*member = std::move(candidate);
               },
           .write = [member, &schema](const Config& in) { return writeTable(in.*member, schema); },
-          .collectUnknown = [name, &schema](
-                                const toml::table& tbl, std::vector<std::string>& unknown
-                            ) { collectUnknownKeys(tbl, schema, name, unknown); },
+          .collectUnknown =
+              [name, &schema](const toml::table& tbl, std::vector<std::string>& unknown) {
+                collectUnknownKeys(tbl, schema, name, unknown);
+              },
           .checkAgainstDefaults =
               [name, &schema](const toml::table& tbl, Diagnostics& diag) {
                 T defaults{};
                 readInto(tbl, defaults, schema, name, diag);
               },
-          .sectionEqual = [member](const Config& a, const Config& b) { return a.*member == b.*member; },
+          .sectionEqual =
+              [member](const Config& a, const Config& b) { return a.*member == b.*member; },
           .allowUnknownPaths = {},
       };
     }
@@ -44,9 +47,8 @@ namespace nythera::config::schema {
         // [wallpaper] also carries app-managed state (the selected wallpapers), which
         // ConfigService reads separately — those keys are not settings.
         SectionSpec wallpaper = makeSection("wallpaper", &Config::wallpaper, wallpaperSchema());
-        wallpaper.allowUnknownPaths = {
-            "wallpaper.default", "wallpaper.last", "wallpaper.monitors", "wallpaper.favorite"
-        };
+        wallpaper.allowUnknownPaths =
+            {"wallpaper.default", "wallpaper.last", "wallpaper.monitors", "wallpaper.favorite"};
         t.push_back(std::move(wallpaper));
 
         t.push_back(makeSection("theme", &Config::theme, themeSchema()));
@@ -102,7 +104,8 @@ namespace nythera::config::schema {
   }
 
   bool isKnownRootKey(std::string_view name) {
-    return findSection(name) != nullptr || std::ranges::find(customRootKeys(), name) != customRootKeys().end();
+    return findSection(name) != nullptr
+        || std::ranges::find(customRootKeys(), name) != customRootKeys().end();
   }
 
 } // namespace nythera::config::schema

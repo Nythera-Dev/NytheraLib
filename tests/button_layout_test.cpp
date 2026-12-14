@@ -30,7 +30,13 @@ namespace {
     // Fixed-advance shaping, so a wrap budget maps to an exact character count and the
     // resulting line count is predictable.
     TextMetrics measureText(
-        std::string_view text, float fontSize, const TextFont&, float maxWidth, int maxLines, TextAlign, TextEllipsize,
+        std::string_view text,
+        float fontSize,
+        const TextFont&,
+        float maxWidth,
+        int maxLines,
+        TextAlign,
+        TextEllipsize,
         bool
     ) override {
       constexpr float kAdvance = 10.0F;
@@ -53,14 +59,25 @@ namespace {
       };
     }
 
-    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    TextMetrics measureFont(float fontSize, const TextFont&) override {
+      return TextMetrics{.bottom = fontSize};
+    }
 
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        std::vector<float>&,
+        const TextFont&
     ) override {}
 
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        float,
+        std::vector<TextCursorStop>&,
+        const TextFont&
     ) override {}
 
     TextMetrics measureGlyph(char32_t, float) override {
@@ -105,8 +122,9 @@ namespace {
     fileControls->addChild(fixedControl(96.0F));
     fileControls->addChild(fixedControl(32.0F));
     fileControls->addChild(fixedControl(32.0F));
-    auto* group =
-        static_cast<ActionReveal*>(toolbar.addChild(std::make_unique<ActionReveal>(std::move(fileControls), true)));
+    auto* group = static_cast<ActionReveal*>(
+        toolbar.addChild(std::make_unique<ActionReveal>(std::move(fileControls), true))
+    );
     toolbar.setChildGapExcluded(group, true);
     toolbar.setAnimationManager(&animations);
     const Node& viewport = *group->children().front();
@@ -114,7 +132,9 @@ namespace {
     const auto arrange = [&] { toolbar.arrange(renderer, {0.0F, 0.0F, toolbarWidth, 32.0F}); };
     const auto refreshRight = [&] { return refresh->x() + refresh->width(); };
     const auto noScaleOrFade = [&] {
-      return near(viewport.opacity(), 1.0F) && near(viewport.scaleX(), 1.0F) && near(viewport.scaleY(), 1.0F);
+      return near(viewport.opacity(), 1.0F)
+          && near(viewport.scaleX(), 1.0F)
+          && near(viewport.scaleY(), 1.0F);
     };
     const float expandedAddress = toolbarWidth - gap - refreshWidth;
     const auto animate = [&](bool reveal) {
@@ -134,9 +154,13 @@ namespace {
             && near(address->width(), expandedAddress - slotWidth)
             && std::abs(refreshRight() - (toolbarWidth - slotWidth)) <= 0.501F;
         if (reveal)
-          consistent = consistent && address->width() <= previousAddressWidth && refreshRight() <= previousRefreshRight;
+          consistent = consistent
+              && address->width() <= previousAddressWidth
+              && refreshRight() <= previousRefreshRight;
         else
-          consistent = consistent && address->width() >= previousAddressWidth && refreshRight() >= previousRefreshRight;
+          consistent = consistent
+              && address->width() >= previousAddressWidth
+              && refreshRight() >= previousRefreshRight;
         previousAddressWidth = address->width();
         previousRefreshRight = refreshRight();
         if (group->progress() > 0.05F && group->progress() < 0.95F) {
@@ -155,8 +179,9 @@ namespace {
 
     arrange();
     const bool retracts = animate(false);
-    const bool collapsesFully =
-        !group->visible() && near(address->width(), expandedAddress) && near(refreshRight(), toolbarWidth);
+    const bool collapsesFully = !group->visible()
+        && near(address->width(), expandedAddress)
+        && near(refreshRight(), toolbarWidth);
     const bool reveals = animate(true);
     const bool restoresLayout = group->hitTestVisible()
         && !viewport.clipChildren()
@@ -166,8 +191,13 @@ namespace {
     if (retracts && collapsesFully && reveals && restoresLayout)
       return true;
     std::println(
-        stderr, "button_layout_test: toolbar slide failed (retract {}, collapsed {}, reveal {}, restored {})", retracts,
-        collapsesFully, reveals, restoresLayout
+        stderr,
+        "button_layout_test: toolbar slide failed (retract {}, collapsed {}, reveal {}, restored "
+        "{})",
+        retracts,
+        collapsesFully,
+        reveals,
+        restoresLayout
     );
     return false;
   }
@@ -242,15 +272,22 @@ int main() {
 
   if (!near(glyphCenterX, buttonCenterX) || !near(glyphCenterY, buttonCenterY)) {
     std::println(
-        stderr, "button_layout_test: centered glyph mismatch: glyph center=({}, {}), button center=({}, {})",
-        glyphCenterX, glyphCenterY, buttonCenterX, buttonCenterY
+        stderr,
+        "button_layout_test: centered glyph mismatch: glyph center=({}, {}), button center=({}, "
+        "{})",
+        glyphCenterX,
+        glyphCenterY,
+        buttonCenterX,
+        buttonCenterY
     );
     return 1;
   }
 
   if (!near(glyph->x(), 5.5F) || !near(glyph->y(), 5.5F)) {
     std::println(
-        stderr, "button_layout_test: expected a 21px glyph in a 32px button at (5.5, 5.5), got ({}, {})", glyph->x(),
+        stderr,
+        "button_layout_test: expected a 21px glyph in a 32px button at (5.5, 5.5), got ({}, {})",
+        glyph->x(),
         glyph->y()
     );
     return 1;
@@ -270,7 +307,9 @@ int main() {
   }
   if (!near(stretchedLabel->maxWidth(), 78.0F)) {
     std::println(
-        stderr, "button_layout_test: expected a 78px label budget in a 90px button, got {}", stretchedLabel->maxWidth()
+        stderr,
+        "button_layout_test: expected a 78px label budget in a 90px button, got {}",
+        stretchedLabel->maxWidth()
     );
     return 1;
   }
@@ -280,7 +319,8 @@ int main() {
   }
   if (stretchedLabel->height() > Style::fontSizeBody * 1.5F) {
     std::println(
-        stderr, "button_layout_test: stretched label wrapped instead of ellipsizing (height {})",
+        stderr,
+        "button_layout_test: stretched label wrapped instead of ellipsizing (height {})",
         stretchedLabel->height()
     );
     return 1;
@@ -308,7 +348,8 @@ int main() {
   stacked.arrange(renderer, LayoutRect{.x = 0.0F, .y = 0.0F, .width = 90.0F, .height = 60.0F});
   if (stacked.label() == nullptr || !near(stacked.label()->maxWidth(), 78.0F)) {
     std::println(
-        stderr, "button_layout_test: stacked glyph stole label width, budget {}",
+        stderr,
+        "button_layout_test: stacked glyph stole label width, budget {}",
         stacked.label() == nullptr ? -1.0F : stacked.label()->maxWidth()
     );
     return 1;
@@ -327,7 +368,9 @@ int main() {
   const float besideExpected = std::ceil(78.0F - (beside.glyph()->width() + beside.gap()));
   if (!near(beside.label()->maxWidth(), besideExpected)) {
     std::println(
-        stderr, "button_layout_test: expected a {}px budget beside a glyph, got {}", besideExpected,
+        stderr,
+        "button_layout_test: expected a {}px budget beside a glyph, got {}",
+        besideExpected,
         beside.label()->maxWidth()
     );
     return 1;
@@ -359,8 +402,9 @@ int main() {
   row->inputArea()->dispatchPress(20.0F, 16.0F, BTN_LEFT, true);
   row->inputArea()->dispatchCancel();
   for (const auto& child : row->children()) {
-    if (auto* rect = dynamic_cast<RectNode*>(child.get());
-        rect && (!near(rect->width(), row->width()) || rect->style().fill != resolveColorSpec(palette.normal.bg)))
+    if (auto* rect = dynamic_cast<RectNode*>(child.get()); rect
+        && (!near(rect->width(), row->width())
+            || rect->style().fill != resolveColorSpec(palette.normal.bg)))
       return 1;
   }
 
@@ -372,7 +416,9 @@ int main() {
   multiButton.setText("Tab");
   multiButton.setOnClick([&] { ++leftClicks; });
   multiButton.setOnMiddleClick([&] { ++middleClicks; });
-  multiButton.setOnRightClickWithPointer([&](float, float, std::uint32_t, std::uint32_t) { ++rightClicks; });
+  multiButton.setOnRightClickWithPointer([&](float, float, std::uint32_t, std::uint32_t) {
+    ++rightClicks;
+  });
   multiButton.setSize(80.0F, 32.0F);
   multiButton.layout(renderer);
   auto* multiArea = multiButton.inputArea();
@@ -380,7 +426,10 @@ int main() {
       || !multiArea->acceptsButton(BTN_LEFT)
       || !multiArea->acceptsButton(BTN_MIDDLE)
       || !multiArea->acceptsButton(BTN_RIGHT)) {
-    std::println(stderr, "button_layout_test: multi-button did not accept left/middle/right buttons");
+    std::println(
+        stderr,
+        "button_layout_test: multi-button did not accept left/middle/right buttons"
+    );
     return 1;
   }
   multiArea->dispatchEnter(10.0F, 10.0F);
@@ -392,7 +441,11 @@ int main() {
   multiArea->dispatchPress(10.0F, 10.0F, BTN_RIGHT, false);
   if (leftClicks != 1 || middleClicks != 1 || rightClicks != 1) {
     std::println(
-        stderr, "button_layout_test: expected 1/1/1 clicks, got {}/{}/{}", leftClicks, middleClicks, rightClicks
+        stderr,
+        "button_layout_test: expected 1/1/1 clicks, got {}/{}/{}",
+        leftClicks,
+        middleClicks,
+        rightClicks
     );
     return 1;
   }
@@ -408,7 +461,8 @@ int main() {
     return 1;
   ordinary.setEnabled(false);
   if (ordinary.hasBackgroundFill()
-      || ordinary.label()->color() != colorForRole(ColorRole::OnSurface, Style::disabledForegroundAlpha))
+      || ordinary.label()->color()
+          != colorForRole(ColorRole::OnSurface, Style::disabledForegroundAlpha))
     return 1;
   Button primary;
   primary.setText("Accept");
@@ -436,7 +490,10 @@ int main() {
   constexpr float actionInset = Style::spaceMd - (Style::actionGlyphSize + Style::spaceXs) / 2.0F;
   if (!near(secondaryAction->width(), secondaryAction->label()->width() + 2.0F * actionInset)
       || !near(primaryAction->x() - secondaryAction->x() - secondaryAction->width(), Style::spaceSm)
-      || !near(backing.x() + backing.width(), pair.x() + primaryAction->x() + primaryAction->width()))
+      || !near(
+          backing.x() + backing.width(),
+          pair.x() + primaryAction->x() + primaryAction->width()
+      ))
     return 1;
   primaryAction->setVisible(false);
   actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm});
@@ -453,16 +510,23 @@ int main() {
       || !near(secondaryAction->width(), secondaryAction->label()->width() + 2.0F * actionInset))
     return 1;
 
-  const auto arrangeActions = [&] { actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm}); };
+  const auto arrangeActions = [&] {
+    actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm});
+  };
   const float expandedWidth = backing.width();
   JoinedActionRow::setLeadingActionRevealed(*secondaryAction, false);
   arrangeActions();
   const auto& slot = *secondaryAction->parent()->parent();
   const float collapsedWidth = backing.width();
   const float primaryRight = backing.x() + backing.width();
-  if (slot.visible() || !slot.excludeSubtreeFromTabOrder() || !near(collapsedWidth, primaryAction->width())) {
+  if (slot.visible()
+      || !slot.excludeSubtreeFromTabOrder()
+      || !near(collapsedWidth, primaryAction->width())) {
     std::println(
-        stderr, "Hidden action leaves a footprint: capsule {}, primary {}", collapsedWidth, primaryAction->width()
+        stderr,
+        "Hidden action leaves a footprint: capsule {}, primary {}",
+        collapsedWidth,
+        primaryAction->width()
     );
     return 1;
   }
@@ -485,8 +549,13 @@ int main() {
       || secondaryAction->hasBackgroundFill()
       || primaryAction->variant() != ButtonVariant::PrimaryCapsule) {
     std::println(
-        stderr, "Incorrect partial reveal: capsule {}, expected between {} and {}, right edge {} vs {}", partialWidth,
-        collapsedWidth, expandedWidth, backing.x() + partialWidth, primaryRight
+        stderr,
+        "Incorrect partial reveal: capsule {}, expected between {} and {}, right edge {} vs {}",
+        partialWidth,
+        collapsedWidth,
+        expandedWidth,
+        backing.x() + partialWidth,
+        primaryRight
     );
     return 1;
   }
@@ -494,13 +563,23 @@ int main() {
   JoinedActionRow::setLeadingActionRevealed(*secondaryAction, false);
   arrangeActions();
   if (!near(backing.width(), partialWidth)) {
-    std::println(stderr, "Reversing the animation jumped from {} to {}", partialWidth, backing.width());
+    std::println(
+        stderr,
+        "Reversing the animation jumped from {} to {}",
+        partialWidth,
+        backing.width()
+    );
     return 1;
   }
   motion.setEnabled(false);
   arrangeActions();
   if (slot.visible() || !near(backing.width(), collapsedWidth)) {
-    std::println(stderr, "Reduced motion didn't finish retraction: {} vs {}", backing.width(), collapsedWidth);
+    std::println(
+        stderr,
+        "Reduced motion didn't finish retraction: {} vs {}",
+        backing.width(),
+        collapsedWidth
+    );
     return 1;
   }
   JoinedActionRow::setLeadingActionRevealed(*secondaryAction, true);
@@ -510,7 +589,10 @@ int main() {
       || slot.excludeSubtreeFromTabOrder()
       || !near(backing.width(), expandedWidth)) {
     std::println(
-        stderr, "Reduced motion didn't reveal the action at its original size: {} vs {}", backing.width(), expandedWidth
+        stderr,
+        "Reduced motion didn't reveal the action at its original size: {} vs {}",
+        backing.width(),
+        expandedWidth
     );
     return 1;
   }
@@ -518,7 +600,8 @@ int main() {
   motion.setSpeed(1.0F);
   motion.setEnabled(true);
 
-  for (const auto role : {JoinedActionRow::Action::Primary, JoinedActionRow::Action::DestructiveEndCap}) {
+  for (const auto role :
+       {JoinedActionRow::Action::Primary, JoinedActionRow::Action::DestructiveEndCap}) {
     JoinedActionRow closeActions;
     const auto append = [&](std::string_view text, JoinedActionRow::Action action) {
       auto button = std::make_unique<Button>();
@@ -532,7 +615,8 @@ int main() {
     const auto& surface = *closeActions.children().front();
     const auto& finalPair = *closeWindow->parent();
     const auto* fill = dynamic_cast<RectNode*>(closeWindow->children().front().get());
-    const auto fillRole = role == JoinedActionRow::Action::Primary ? ColorRole::Primary : ColorRole::Error;
+    const auto fillRole =
+        role == JoinedActionRow::Action::Primary ? ColorRole::Primary : ColorRole::Error;
     if (closeTab->parent() != &finalPair
         || !fill
         || fill->style().fill != colorForRole(fillRole)
@@ -540,10 +624,16 @@ int main() {
         || !near(cancel->x() - surface.x(), Style::spaceMd)
         || !near(finalPair.x() - cancel->x() - cancel->width(), Style::spaceMd)
         || !near(closeWindow->x() - closeTab->x() - closeTab->width(), Style::spaceSm)
-        || !near(finalPair.x() + closeWindow->x() + closeWindow->width(), surface.x() + surface.width())
+        || !near(
+            finalPair.x() + closeWindow->x() + closeWindow->width(),
+            surface.x() + surface.width()
+        )
         || std::ranges::count_if(
-               closeActions.children(), [&surface](const auto& child) {
-                 return child.get() != &surface && child->visible() && !child->participatesInLayout();
+               closeActions.children(),
+               [&surface](const auto& child) {
+                 return child.get() != &surface
+                     && child->visible()
+                     && !child->participatesInLayout();
                }
            ) != 1) {
       std::println(stderr, "Three-action footer doesn't match the joined capsule geometry");

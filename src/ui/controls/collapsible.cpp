@@ -78,7 +78,9 @@ void Collapsible::setBody(std::unique_ptr<Node> body) {
   markLayoutDirty();
 }
 
-void Collapsible::setOnToggle(std::function<void(bool)> callback) { m_onToggle = std::move(callback); }
+void Collapsible::setOnToggle(std::function<void(bool)> callback) {
+  m_onToggle = std::move(callback);
+}
 
 void Collapsible::setExpanded(bool expanded) {
   if (m_expanded == expanded) {
@@ -93,8 +95,13 @@ void Collapsible::setExpanded(bool expanded) {
     float from = m_expandProgress;
     float to = m_expanded ? 1.0F : 0.0F;
     m_animId = animationManager()->animate(
-        from, to, Style::animNormal, Easing::EaseOutCubic, [this](float t) { applyExpandedProgress(t); },
-        [this] { m_animId = 0; }, this
+        from,
+        to,
+        Style::animNormal,
+        Easing::EaseOutCubic,
+        [this](float t) { applyExpandedProgress(t); },
+        [this] { m_animId = 0; },
+        this
     );
     markPaintDirty();
   } else {

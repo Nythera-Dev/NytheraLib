@@ -21,14 +21,24 @@ namespace {
     cairo_close_path(cr);
   }
 
-  void source(cairo_t* cr, Color color) { cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a); }
+  void source(cairo_t* cr, Color color) {
+    cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
+  }
 
   Color faint(Color color, float alpha) {
     color.a *= alpha;
     return color;
   }
 
-  void paintHousing(cairo_t* cr, double left, double right, double cy, bool horizontal, float progress, bool focus) {
+  void paintHousing(
+      cairo_t* cr,
+      double left,
+      double right,
+      double cy,
+      bool horizontal,
+      float progress,
+      bool focus
+  ) {
     const auto accent = colorForRole(ColorRole::Primary);
     const auto fill = colorForRole(ColorRole::SurfaceContainerLow);
     housingPath(cr, left, right, cy);
@@ -82,7 +92,8 @@ namespace {
     const auto top = colorForRole(ColorRole::SurfaceContainerHighest);
     const auto bottom = colorForRole(ColorRole::SurfaceContainer);
     const auto gradient = std::unique_ptr<cairo_pattern_t, decltype(&cairo_pattern_destroy)>(
-        cairo_pattern_create_linear(cx, cy - radius, cx, cy + radius), cairo_pattern_destroy
+        cairo_pattern_create_linear(cx, cy - radius, cx, cy + radius),
+        cairo_pattern_destroy
     );
     cairo_pattern_add_color_stop_rgba(gradient.get(), 0, top.r, top.g, top.b, top.a);
     cairo_pattern_add_color_stop_rgba(gradient.get(), 1, bottom.r, bottom.g, bottom.b, bottom.a);
@@ -92,8 +103,9 @@ namespace {
     cairo_fill_preserve(cr);
 
     const auto rim = colorForRole(ColorRole::OutlineVariant);
-    const auto activeRim = horizontal ? lerpColor(rim, colorForRole(ColorRole::OnSurfaceVariant), .3F)
-                                      : faint(colorForRole(ColorRole::Primary), .55F);
+    const auto activeRim = horizontal
+        ? lerpColor(rim, colorForRole(ColorRole::OnSurfaceVariant), .3F)
+        : faint(colorForRole(ColorRole::Primary), .55F);
     source(cr, lerpColor(rim, activeRim, progress));
     cairo_set_line_width(cr, 1.1);
     cairo_stroke(cr);
@@ -132,7 +144,8 @@ void StandardToggleVisual::doInvalidateGpuResources(Renderer& /*renderer*/) {
   m_dirty = true;
 }
 
-LayoutSize StandardToggleVisual::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
+LayoutSize
+StandardToggleVisual::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
   return constraints.constrain(m_preferredSize);
 }
 
@@ -148,15 +161,19 @@ TextureId StandardToggleVisual::textureForDraw(TextureManager& textures, float r
     m_dirty = true;
   }
 
-  const int pixelWidth = static_cast<int>(std::clamp(std::ceil(width() * renderScale), 1.0F, 1024.0F));
-  const int pixelHeight = static_cast<int>(std::clamp(std::ceil(height() * renderScale), 1.0F, 1024.0F));
+  const int pixelWidth =
+      static_cast<int>(std::clamp(std::ceil(width() * renderScale), 1.0F, 1024.0F));
+  const int pixelHeight =
+      static_cast<int>(std::clamp(std::ceil(height() * renderScale), 1.0F, 1024.0F));
   const bool sameSize = pixelWidth == m_texture.width && pixelHeight == m_texture.height;
   if (m_dirty || !sameSize) {
     if (!rasterize(pixelWidth, pixelHeight)) {
       return {};
     }
     constexpr auto format = TextureDataFormat::Rgba;
-    if (!(sameSize && textures.updateSubImage(m_texture, m_pixels.data(), 0, 0, pixelWidth, pixelHeight, format))
+    if (!(sameSize
+          && textures
+                 .updateSubImage(m_texture, m_pixels.data(), 0, 0, pixelWidth, pixelHeight, format))
         && !textures.replace(m_texture, m_pixels.data(), pixelWidth, pixelHeight, format)) {
       return {};
     }
@@ -167,20 +184,36 @@ TextureId StandardToggleVisual::textureForDraw(TextureManager& textures, float r
 
 bool StandardToggleVisual::rasterize(int pixelWidth, int pixelHeight) const {
   const auto surface = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>(
-      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixelWidth, pixelHeight), cairo_surface_destroy
+      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, pixelWidth, pixelHeight),
+      cairo_surface_destroy
   );
-  const auto context = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
+  const auto context = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(
+      cairo_create(surface.get()),
+      cairo_destroy
+  );
   auto* cr = context.get();
 
   const double viewWidth = m_horizontal ? 66 : 36;
   const double viewHeight = m_horizontal ? 34 : 36;
   const double scale = std::min(width() / viewWidth, height() / viewHeight);
-  cairo_scale(cr, pixelWidth / static_cast<double>(width()), pixelHeight / static_cast<double>(height()));
+  cairo_scale(
+      cr,
+      pixelWidth / static_cast<double>(width()),
+      pixelHeight / static_cast<double>(height())
+  );
   cairo_translate(cr, (width() - viewWidth * scale) * .5, (height() - viewHeight * scale) * .5);
   cairo_scale(cr, scale, scale);
 
   const double cy = viewHeight * .5;
-  paintHousing(cr, m_horizontal ? 17 : 18, m_horizontal ? 49 : 18, cy, m_horizontal, m_progress, m_showFocus);
+  paintHousing(
+      cr,
+      m_horizontal ? 17 : 18,
+      m_horizontal ? 49 : 18,
+      cy,
+      m_horizontal,
+      m_progress,
+      m_showFocus
+  );
   const double cx = m_horizontal ? 17 + 30 * m_progress : 18;
   paintThumb(cr, cx, cy, m_horizontal, m_progress);
 

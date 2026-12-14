@@ -64,8 +64,12 @@ namespace {
   };
 
   DetectedOutputScale detectOutputScale(const WaylandOutput& output) {
-    const wayland::DetectedScale detected =
-        wayland::detectScaleFromDimensions(output.width, output.height, output.logicalWidth, output.logicalHeight);
+    const wayland::DetectedScale detected = wayland::detectScaleFromDimensions(
+        output.width,
+        output.height,
+        output.logicalWidth,
+        output.logicalHeight
+    );
     return {.scale = detected.scale, .rotated = detected.rotated, .available = detected.available};
   }
 
@@ -77,8 +81,16 @@ namespace {
   }
 
   void outputGeometry(
-      void* data, wl_output* wlOut, int32_t /*x*/, int32_t /*y*/, int32_t /*physW*/, int32_t /*physH*/,
-      int32_t /*subpixel*/, const char* /*make*/, const char* /*model*/, int32_t transform
+      void* data,
+      wl_output* wlOut,
+      int32_t /*x*/,
+      int32_t /*y*/,
+      int32_t /*physW*/,
+      int32_t /*physH*/,
+      int32_t /*subpixel*/,
+      const char* /*make*/,
+      const char* /*model*/,
+      int32_t transform
   ) {
     auto* out = static_cast<WaylandConnection*>(data)->findOutputByWl(wlOut);
     if (out != nullptr) {
@@ -86,7 +98,14 @@ namespace {
     }
   }
 
-  void outputMode(void* data, wl_output* wlOut, uint32_t flags, int32_t w, int32_t h, int32_t /*refresh*/) {
+  void outputMode(
+      void* data,
+      wl_output* wlOut,
+      uint32_t flags,
+      int32_t w,
+      int32_t h,
+      int32_t /*refresh*/
+  ) {
     if ((flags & WL_OUTPUT_MODE_CURRENT) == 0) {
       return;
     }
@@ -198,7 +217,9 @@ namespace {
 
   constexpr Logger kLog("wayland");
 
-  void xdgWmBasePing(void* /*data*/, xdg_wm_base* wmBase, std::uint32_t serial) { xdg_wm_base_pong(wmBase, serial); }
+  void xdgWmBasePing(void* /*data*/, xdg_wm_base* wmBase, std::uint32_t serial) {
+    xdg_wm_base_pong(wmBase, serial);
+  }
 
   const xdg_wm_base_listener kXdgWmBaseListener = {
       .ping = xdgWmBasePing,
@@ -209,7 +230,8 @@ namespace {
 namespace wayland {
 
   DispatchResult dispatchUntil(
-      std::span<const DispatchTarget> targets, std::chrono::steady_clock::time_point deadline,
+      std::span<const DispatchTarget> targets,
+      std::chrono::steady_clock::time_point deadline,
       const std::function<bool()>& completed
   ) {
     std::vector<DispatchTarget> activeTargets;
@@ -240,17 +262,20 @@ namespace wayland {
         }
       }
     };
-    auto connectionFailure = [&activeTargets](std::size_t index, std::string_view operation, int operationErrno) {
-      WaylandConnection* connection = activeTargets[index].connection;
-      return DispatchResult{
-          .status = DispatchStatus::ConnectionFailed,
-          .failedConnection = connection,
-          .error = std::format(
-              "{} on {} Wayland connection: {}", operation, activeTargets[index].role,
-              connection->describeDisplayError(operationErrno)
-          ),
-      };
-    };
+    auto connectionFailure =
+        [&activeTargets](std::size_t index, std::string_view operation, int operationErrno) {
+          WaylandConnection* connection = activeTargets[index].connection;
+          return DispatchResult{
+              .status = DispatchStatus::ConnectionFailed,
+              .failedConnection = connection,
+              .error = std::format(
+                  "{} on {} Wayland connection: {}",
+                  operation,
+                  activeTargets[index].role,
+                  connection->describeDisplayError(operationErrno)
+              ),
+          };
+        };
 
     while (!completed()) {
       for (std::size_t i = 0; i < activeTargets.size(); ++i) {
@@ -291,7 +316,9 @@ namespace wayland {
         }
         pollFds[i] = pollfd{
             .fd = wl_display_get_fd(activeTargets[i].connection->display()),
-            .events = static_cast<short>(POLLIN | (flushResult < 0 && flushErrno == EAGAIN ? POLLOUT : 0)),
+            .events = static_cast<short>(
+                POLLIN | (flushResult < 0 && flushErrno == EAGAIN ? POLLOUT : 0)
+            ),
             .revents = 0,
         };
       }
@@ -303,9 +330,12 @@ namespace wayland {
           ready = 0;
           break;
         }
-        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
         ready = ::poll(
-            pollFds.data(), static_cast<nfds_t>(pollFds.size()), std::max(1, static_cast<int>(remaining.count()))
+            pollFds.data(),
+            static_cast<nfds_t>(pollFds.size()),
+            std::max(1, static_cast<int>(remaining.count()))
         );
         if (ready >= 0 || errno != EINTR) {
           break;
@@ -335,20 +365,26 @@ namespace wayland {
           continue;
         }
         if ((pollFds[i].revents & POLLIN) != 0) {
-          if (wl_display_read_events(activeTargets[i].connection->display()) < 0 && !readFailure.has_value()) {
+          if (wl_display_read_events(activeTargets[i].connection->display()) < 0
+              && !readFailure.has_value()) {
             readFailure = std::pair{i, errno};
           }
         } else {
           wl_display_cancel_read(activeTargets[i].connection->display());
         }
         prepared[i] = false;
-        if ((pollFds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 && !transportFailure.has_value()) {
+        if ((pollFds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0
+            && !transportFailure.has_value()) {
           transportFailure = i;
         }
       }
 
       if (readFailure.has_value()) {
-        return connectionFailure(readFailure->first, "Wayland event read failed", readFailure->second);
+        return connectionFailure(
+            readFailure->first,
+            "Wayland event read failed",
+            readFailure->second
+        );
       }
 
       for (std::size_t i = 0; i < activeTargets.size(); ++i) {
@@ -361,7 +397,9 @@ namespace wayland {
         const std::size_t i = *transportFailure;
         const int displayError = wl_display_get_error(activeTargets[i].connection->display());
         return connectionFailure(
-            i, "Wayland connection failed during event wait", displayError != 0 ? displayError : EPIPE
+            i,
+            "Wayland connection failed during event wait",
+            displayError != 0 ? displayError : EPIPE
         );
       }
     }
@@ -390,7 +428,9 @@ namespace {
   };
 
   [[nodiscard]] wl_display* connectSiblingDisplay(
-      const WaylandConnection& primary, std::chrono::steady_clock::time_point deadline, std::string& error
+      const WaylandConnection& primary,
+      std::chrono::steady_clock::time_point deadline,
+      std::string& error
   ) {
     if (primary.display() == nullptr) {
       error = "primary Wayland connection is unavailable";
@@ -399,7 +439,12 @@ namespace {
 
     sockaddr_un peer{};
     socklen_t peerLength = sizeof(peer);
-    if (getpeername(wl_display_get_fd(primary.display()), reinterpret_cast<sockaddr*>(&peer), &peerLength) < 0) {
+    if (getpeername(
+            wl_display_get_fd(primary.display()),
+            reinterpret_cast<sockaddr*>(&peer),
+            &peerLength
+        )
+        < 0) {
       error = std::format("failed to identify the primary Wayland endpoint: {}", errnoText(errno));
       return nullptr;
     }
@@ -427,7 +472,10 @@ namespace {
         break;
       }
       if (connectErrno != EAGAIN) {
-        error = std::format("failed to connect the Wayland capture socket: {}", errnoText(connectErrno));
+        error = std::format(
+            "failed to connect the Wayland capture socket: {}",
+            errnoText(connectErrno)
+        );
         close(fd);
         return nullptr;
       }
@@ -445,7 +493,8 @@ namespace {
         retryResult = ::poll(nullptr, 0, retryDelay);
       } while (retryResult < 0 && errno == EINTR);
       if (retryResult < 0) {
-        error = std::format("failed while retrying the Wayland capture socket: {}", errnoText(errno));
+        error =
+            std::format("failed while retrying the Wayland capture socket: {}", errnoText(errno));
         close(fd);
         return nullptr;
       }
@@ -464,7 +513,8 @@ namespace {
           close(fd);
           return nullptr;
         }
-        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
         const int ready = ::poll(&pollFd, 1, std::max(1, static_cast<int>(remaining.count())));
         if (ready > 0) {
           break;
@@ -475,7 +525,10 @@ namespace {
           return nullptr;
         }
         if (errno != EINTR) {
-          error = std::format("failed while connecting the Wayland capture socket: {}", errnoText(errno));
+          error = std::format(
+              "failed while connecting the Wayland capture socket: {}",
+              errnoText(errno)
+          );
           close(fd);
           return nullptr;
         }
@@ -489,7 +542,8 @@ namespace {
         return nullptr;
       }
       if (socketError != 0) {
-        error = std::format("failed to connect the Wayland capture socket: {}", errnoText(socketError));
+        error =
+            std::format("failed to connect the Wayland capture socket: {}", errnoText(socketError));
         close(fd);
         return nullptr;
       }
@@ -497,14 +551,18 @@ namespace {
 
     wl_display* display = wl_display_connect_to_fd(fd);
     if (display == nullptr) {
-      error = std::format("failed to initialize the Wayland capture connection: {}", errnoText(errno));
+      error =
+          std::format("failed to initialize the Wayland capture connection: {}", errnoText(errno));
     }
     return display;
   }
 
   [[nodiscard]] bool waitForInitialSync(
-      WaylandConnection& connection, WaylandConnection* eventConnection, std::chrono::steady_clock::time_point deadline,
-      std::string_view phase, std::string& error
+      WaylandConnection& connection,
+      WaylandConnection* eventConnection,
+      std::chrono::steady_clock::time_point deadline,
+      std::string_view phase,
+      std::string& error
   ) {
     if (std::chrono::steady_clock::now() >= deadline) {
       error = std::format("{} timed out", phase);
@@ -535,7 +593,8 @@ namespace {
             .role = "capture",
         },
     };
-    const wayland::DispatchResult result = wayland::dispatchUntil(targets, deadline, [&state] { return state.done; });
+    const wayland::DispatchResult result =
+        wayland::dispatchUntil(targets, deadline, [&state] { return state.done; });
     if (state.callback != nullptr) {
       wl_callback_destroy(state.callback);
       state.callback = nullptr;
@@ -619,7 +678,9 @@ bool WaylandConnection::connect() {
     const int roundtripErrno = errno;
     const std::string detail = describeDisplayError(roundtripErrno);
     cleanup();
-    throw std::runtime_error(std::format("failed during Wayland output discovery roundtrip: {}", detail));
+    throw std::runtime_error(
+        std::format("failed during Wayland output discovery roundtrip: {}", detail)
+    );
   }
 
   logStartupSummary();
@@ -627,7 +688,9 @@ bool WaylandConnection::connect() {
 }
 
 bool WaylandConnection::connectUntil(
-    std::chrono::steady_clock::time_point deadline, WaylandConnection* eventConnection, std::string& error
+    std::chrono::steady_clock::time_point deadline,
+    WaylandConnection* eventConnection,
+    std::string& error
 ) {
   error.clear();
   if (m_display != nullptr) {
@@ -661,7 +724,8 @@ void WaylandConnection::setOutputChangeCallback(ChangeCallback callback) {
 }
 
 void WaylandConnection::setOutputLifecycleCallbacks(
-    std::function<void(wl_output*)> added, std::function<void(wl_output*)> removed
+    std::function<void(wl_output*)> added,
+    std::function<void(wl_output*)> removed
 ) {
   m_outputAddedCallback = std::move(added);
   m_outputRemovedCallback = std::move(removed);
@@ -744,19 +808,39 @@ void WaylandConnection::notifyOutputReady(wl_output* output) {
 }
 
 wl_output* WaylandConnection::lastPointerOutput() const noexcept { return m_lastPointerOutput; }
-wl_surface* WaylandConnection::lastPointerSurface() const noexcept { return m_seatHandler.lastPointerSurface(); }
-wl_surface* WaylandConnection::lastKeyboardSurface() const noexcept { return m_seatHandler.lastKeyboardSurface(); }
-std::uint32_t WaylandConnection::keyboardModifiers() const noexcept { return m_seatHandler.keyboardModifiers(); }
-bool WaylandConnection::hasPointerPosition() const noexcept { return m_seatHandler.hasPointerPosition(); }
+wl_surface* WaylandConnection::lastPointerSurface() const noexcept {
+  return m_seatHandler.lastPointerSurface();
+}
+wl_surface* WaylandConnection::lastKeyboardSurface() const noexcept {
+  return m_seatHandler.lastKeyboardSurface();
+}
+std::uint32_t WaylandConnection::keyboardModifiers() const noexcept {
+  return m_seatHandler.keyboardModifiers();
+}
+bool WaylandConnection::hasPointerPosition() const noexcept {
+  return m_seatHandler.hasPointerPosition();
+}
 double WaylandConnection::lastPointerX() const noexcept { return m_seatHandler.lastPointerX(); }
 double WaylandConnection::lastPointerY() const noexcept { return m_seatHandler.lastPointerY(); }
-WaylandSeat::InputSource WaylandConnection::lastInputSource() const noexcept { return m_seatHandler.lastInputSource(); }
-std::string WaylandConnection::currentKeyboardLayoutName() const { return m_seatHandler.currentLayoutName(); }
-std::vector<std::string> WaylandConnection::keyboardLayoutNames() const { return m_seatHandler.layoutNames(); }
-WaylandSeat::LockKeysState WaylandConnection::keyboardLockKeysState() const { return m_seatHandler.lockKeysState(); }
-std::uint32_t WaylandConnection::lastInputSerial() const noexcept { return m_seatHandler.lastSerial(); }
+WaylandSeat::InputSource WaylandConnection::lastInputSource() const noexcept {
+  return m_seatHandler.lastInputSource();
+}
+std::string WaylandConnection::currentKeyboardLayoutName() const {
+  return m_seatHandler.currentLayoutName();
+}
+std::vector<std::string> WaylandConnection::keyboardLayoutNames() const {
+  return m_seatHandler.layoutNames();
+}
+WaylandSeat::LockKeysState WaylandConnection::keyboardLockKeysState() const {
+  return m_seatHandler.lockKeysState();
+}
+std::uint32_t WaylandConnection::lastInputSerial() const noexcept {
+  return m_seatHandler.lastSerial();
+}
 
-double WaylandConnection::userIdleSeconds() const noexcept { return m_seatHandler.userIdleSeconds(); }
+double WaylandConnection::userIdleSeconds() const noexcept {
+  return m_seatHandler.userIdleSeconds();
+}
 
 bool WaylandConnection::hasFreshPointerOutput(std::chrono::milliseconds maxAge) const noexcept {
   if (m_lastPointerOutput == nullptr || m_lastPointerOutputAt.time_since_epoch().count() == 0) {
@@ -777,7 +861,9 @@ void WaylandConnection::setKeyboardEventCallback(WaylandSeat::KeyboardEventCallb
   m_seatHandler.setKeyboardEventCallback(std::move(callback));
 }
 
-void WaylandConnection::setKeyboardModifiersCallback(WaylandSeat::KeyboardModifiersCallback callback) {
+void WaylandConnection::setKeyboardModifiersCallback(
+    WaylandSeat::KeyboardModifiersCallback callback
+) {
   m_seatHandler.setKeyboardModifiersCallback(std::move(callback));
 }
 
@@ -785,7 +871,9 @@ void WaylandConnection::setLockKeysChangeCallback(WaylandSeat::LockKeysChangeCal
   m_seatHandler.setLockKeysChangeCallback(std::move(callback));
 }
 
-void WaylandConnection::setKeyboardLayoutChangeCallback(WaylandSeat::KeyboardLayoutChangeCallback callback) {
+void WaylandConnection::setKeyboardLayoutChangeCallback(
+    WaylandSeat::KeyboardLayoutChangeCallback callback
+) {
   m_seatHandler.setKeyboardLayoutChangeCallback(std::move(callback));
 }
 
@@ -814,12 +902,18 @@ bool WaylandConnection::isConnected() const noexcept { return m_display != nullp
 
 bool WaylandConnection::hasSubcompositor() const noexcept { return m_subcompositor != nullptr; }
 
-bool WaylandConnection::hasXdgOutputManager() const noexcept { return m_xdgOutputManager != nullptr; }
+bool WaylandConnection::hasXdgOutputManager() const noexcept {
+  return m_xdgOutputManager != nullptr;
+}
 bool WaylandConnection::hasXdgShell() const noexcept { return m_xdgWmBase != nullptr; }
 
-bool WaylandConnection::hasXdgDecorationManager() const noexcept { return m_xdgDecorationManager != nullptr; }
+bool WaylandConnection::hasXdgDecorationManager() const noexcept {
+  return m_xdgDecorationManager != nullptr;
+}
 
-zxdg_decoration_manager_v1* WaylandConnection::xdgDecorationManager() const noexcept { return m_xdgDecorationManager; }
+zxdg_decoration_manager_v1* WaylandConnection::xdgDecorationManager() const noexcept {
+  return m_xdgDecorationManager;
+}
 
 bool WaylandConnection::hasXdgActivation() const noexcept { return m_xdgActivation != nullptr; }
 bool WaylandConnection::hasFractionalScale() const noexcept {
@@ -895,7 +989,11 @@ wl_display* WaylandConnection::display() const noexcept { return m_display; }
 std::string WaylandConnection::describeDisplayError(int operationErrno) const {
   if (m_display == nullptr) {
     if (operationErrno != 0) {
-      return std::format("display=null, operation_errno={} ({})", operationErrno, errnoText(operationErrno));
+      return std::format(
+          "display=null, operation_errno={} ({})",
+          operationErrno,
+          errnoText(operationErrno)
+      );
     }
     return "display=null";
   }
@@ -906,7 +1004,10 @@ std::string WaylandConnection::describeDisplayError(int operationErrno) const {
     detail += std::format(", operation_errno={} ({})", operationErrno, errnoText(operationErrno));
   }
 
-  if (displayError == EMFILE || displayError == ENFILE || operationErrno == EMFILE || operationErrno == ENFILE) {
+  if (displayError == EMFILE
+      || displayError == ENFILE
+      || operationErrno == EMFILE
+      || operationErrno == ENFILE) {
     detail += std::format(", {}", ProcessFds::describeOpenFileDescriptors());
   }
 
@@ -914,8 +1015,14 @@ std::string WaylandConnection::describeDisplayError(int operationErrno) const {
     const wl_interface* interface = nullptr;
     std::uint32_t objectId = 0;
     const std::uint32_t code = wl_display_get_protocol_error(m_display, &interface, &objectId);
-    const char* interfaceName = interface != nullptr && interface->name != nullptr ? interface->name : "unknown";
-    detail += std::format(", protocol_error.interface={}, object_id={}, code={}", interfaceName, objectId, code);
+    const char* interfaceName =
+        interface != nullptr && interface->name != nullptr ? interface->name : "unknown";
+    detail += std::format(
+        ", protocol_error.interface={}, object_id={}, code={}",
+        interfaceName,
+        objectId,
+        code
+    );
   }
 
   return detail;
@@ -1022,7 +1129,11 @@ WaylandOutput* WaylandConnection::findOutputByXdg(zxdg_output_v1* xdgOutput) {
 }
 
 void WaylandConnection::handleGlobal(
-    void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version
+    void* data,
+    wl_registry* registry,
+    std::uint32_t name,
+    const char* interface,
+    std::uint32_t version
 ) {
   auto* self = static_cast<WaylandConnection*>(data);
   self->m_advertisedGlobals.push_back({.name = name, .interface = interface, .version = version});
@@ -1038,22 +1149,31 @@ void WaylandConnection::replayGlobals(WaylandExtension& extension) {
   if (m_registry == nullptr) {
     return;
   }
-  // A snapshot: onGlobal may dispatch, and globals announced meanwhile reach the extension directly.
+  // A snapshot: onGlobal may dispatch, and globals announced meanwhile reach the extension
+  // directly.
   const std::vector<AdvertisedGlobal> globals = m_advertisedGlobals;
   for (const AdvertisedGlobal& global : globals) {
     extension.onGlobal(m_registry, global.name, global.interface, global.version);
   }
 }
 
-void WaylandConnection::handleGlobalRemove(void* data, wl_registry* /*registry*/, std::uint32_t name) {
+void WaylandConnection::handleGlobalRemove(
+    void* data,
+    wl_registry* /*registry*/,
+    std::uint32_t name
+) {
   auto* self = static_cast<WaylandConnection*>(data);
-  std::erase_if(self->m_advertisedGlobals, [name](const AdvertisedGlobal& global) { return global.name == name; });
+  std::erase_if(self->m_advertisedGlobals, [name](const AdvertisedGlobal& global) {
+    return global.name == name;
+  });
   const std::size_t extensionCount = self->m_extensions.size();
   for (std::size_t i = 0; i < extensionCount; ++i) {
     self->m_extensions[i].second->onGlobalRemove(name);
   }
 
-  auto it = std::ranges::find_if(self->m_outputs, [name](const WaylandOutput& output) { return output.name == name; });
+  auto it = std::ranges::find_if(self->m_outputs, [name](const WaylandOutput& output) {
+    return output.name == name;
+  });
   if (it == self->m_outputs.end()) {
     return;
   }
@@ -1083,7 +1203,10 @@ void WaylandConnection::handleGlobalRemove(void* data, wl_registry* /*registry*/
 }
 
 void WaylandConnection::bindGlobal(
-    wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version
+    wl_registry* registry,
+    std::uint32_t name,
+    const char* interface,
+    std::uint32_t version
 ) {
   const std::string interfaceName = interface;
 
@@ -1095,7 +1218,9 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == wl_compositor_interface.name) {
     const auto bindVersion = std::min(version, kCompositorVersion);
-    m_compositor = static_cast<wl_compositor*>(wl_registry_bind(registry, name, &wl_compositor_interface, bindVersion));
+    m_compositor = static_cast<wl_compositor*>(
+        wl_registry_bind(registry, name, &wl_compositor_interface, bindVersion)
+    );
     return;
   }
 
@@ -1109,7 +1234,8 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == wl_seat_interface.name) {
     const auto bindVersion = std::min(version, kSeatVersion);
-    m_seat = static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, bindVersion));
+    m_seat =
+        static_cast<wl_seat*>(wl_registry_bind(registry, name, &wl_seat_interface, bindVersion));
     m_seatHandler.bind(m_seat);
     bindNativeDataTransfer();
     bindTextInputService();
@@ -1124,8 +1250,9 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == wl_subcompositor_interface.name) {
     const auto bindVersion = std::min(version, kSubcompositorVersion);
-    m_subcompositor =
-        static_cast<wl_subcompositor*>(wl_registry_bind(registry, name, &wl_subcompositor_interface, bindVersion));
+    m_subcompositor = static_cast<wl_subcompositor*>(
+        wl_registry_bind(registry, name, &wl_subcompositor_interface, bindVersion)
+    );
     return;
   }
 
@@ -1147,7 +1274,9 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == xdg_wm_base_interface.name) {
     const auto bindVersion = std::min(version, kXdgWmBaseVersion);
-    m_xdgWmBase = static_cast<xdg_wm_base*>(wl_registry_bind(registry, name, &xdg_wm_base_interface, bindVersion));
+    m_xdgWmBase = static_cast<xdg_wm_base*>(
+        wl_registry_bind(registry, name, &xdg_wm_base_interface, bindVersion)
+    );
     xdg_wm_base_add_listener(m_xdgWmBase, &kXdgWmBaseListener, this);
     return;
   }
@@ -1163,8 +1292,9 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == xdg_activation_v1_interface.name) {
     const auto bindVersion = std::min(version, kXdgActivationVersion);
-    m_xdgActivation =
-        static_cast<xdg_activation_v1*>(wl_registry_bind(registry, name, &xdg_activation_v1_interface, bindVersion));
+    m_xdgActivation = static_cast<xdg_activation_v1*>(
+        wl_registry_bind(registry, name, &xdg_activation_v1_interface, bindVersion)
+    );
     return;
   }
 
@@ -1178,7 +1308,9 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == wp_viewporter_interface.name) {
     const auto bindVersion = std::min(version, kViewporterVersion);
-    m_viewporter = static_cast<wp_viewporter*>(wl_registry_bind(registry, name, &wp_viewporter_interface, bindVersion));
+    m_viewporter = static_cast<wp_viewporter*>(
+        wl_registry_bind(registry, name, &wp_viewporter_interface, bindVersion)
+    );
     return;
   }
 
@@ -1193,7 +1325,9 @@ void WaylandConnection::bindGlobal(
 
   if (interfaceName == wl_output_interface.name) {
     const auto bindVersion = std::min(version, kOutputVersion);
-    auto* output = static_cast<wl_output*>(wl_registry_bind(registry, name, &wl_output_interface, bindVersion));
+    auto* output = static_cast<wl_output*>(
+        wl_registry_bind(registry, name, &wl_output_interface, bindVersion)
+    );
     m_outputs.push_back(
         WaylandOutput{
             .name = name,
@@ -1344,27 +1478,47 @@ void WaylandConnection::cleanup() {
 
 void WaylandConnection::logStartupSummary() const {
   kLog.info(
-      "connected compositor={} shm={} xdg-shell={} xdg-decoration={} xdg-output={} fractional-scale={} outputs={}",
-      m_compositor != nullptr ? "yes" : "no", m_shm != nullptr ? "yes" : "no", hasXdgShell() ? "yes" : "no",
-      hasXdgDecorationManager() ? "yes" : "no", hasXdgOutputManager() ? "yes" : "no",
-      hasFractionalScale() ? "yes" : "no", m_outputs.size()
+      "connected compositor={} shm={} xdg-shell={} xdg-decoration={} xdg-output={} "
+      "fractional-scale={} outputs={}",
+      m_compositor != nullptr ? "yes" : "no",
+      m_shm != nullptr ? "yes" : "no",
+      hasXdgShell() ? "yes" : "no",
+      hasXdgDecorationManager() ? "yes" : "no",
+      hasXdgOutputManager() ? "yes" : "no",
+      hasFractionalScale() ? "yes" : "no",
+      m_outputs.size()
   );
 
   for (const auto& output : m_outputs) {
     const DetectedOutputScale detectedScale = detectOutputScale(output);
     if (detectedScale.available) {
       kLog.info(
-          "output {} global={} wl_scale={} detected_fractional_scale={:.3F} logical={}x{} mode={}x{} orientation={} "
+          "output {} global={} wl_scale={} detected_fractional_scale={:.3F} logical={}x{} "
+          "mode={}x{} orientation={} "
           "desc=\"{}\"",
-          outputLabel(output), output.name, output.scale, detectedScale.scale, output.logicalWidth,
-          output.logicalHeight, output.width, output.height, detectedScale.rotated ? "rotated" : "normal",
+          outputLabel(output),
+          output.name,
+          output.scale,
+          detectedScale.scale,
+          output.logicalWidth,
+          output.logicalHeight,
+          output.width,
+          output.height,
+          detectedScale.rotated ? "rotated" : "normal",
           output.description
       );
     } else {
       kLog.info(
-          "output {} global={} wl_scale={} detected_fractional_scale=unavailable logical={}x{} mode={}x{} desc=\"{}\"",
-          outputLabel(output), output.name, output.scale, output.logicalWidth, output.logicalHeight, output.width,
-          output.height, output.description
+          "output {} global={} wl_scale={} detected_fractional_scale=unavailable logical={}x{} "
+          "mode={}x{} desc=\"{}\"",
+          outputLabel(output),
+          output.name,
+          output.scale,
+          output.logicalWidth,
+          output.logicalHeight,
+          output.width,
+          output.height,
+          output.description
       );
     }
   }

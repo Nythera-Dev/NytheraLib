@@ -131,7 +131,9 @@ public:
     return std::nullopt;
   }
 
-  [[nodiscard]] const Entry& entryAt(std::size_t visibleIndex) const { return m_master[m_visible[visibleIndex]]; }
+  [[nodiscard]] const Entry& entryAt(std::size_t visibleIndex) const {
+    return m_master[m_visible[visibleIndex]];
+  }
 
 private:
   float m_chromeScale = 1.0F;
@@ -213,7 +215,8 @@ GlyphPicker::GlyphPicker(float chromeScale) : m_chromeScale(std::max(0.1F, chrom
               .glyphSize = Style::fontSizeBody * m_chromeScale,
               .width = 180.0F * m_chromeScale,
               .onSelectionChanged = [this](std::size_t, std::string_view) {
-                const std::string filter = m_searchInput != nullptr ? m_searchInput->value() : std::string{};
+                const std::string filter =
+                    m_searchInput != nullptr ? m_searchInput->value() : std::string{};
                 applyFilter(filter);
               },
           })
@@ -293,7 +296,9 @@ GlyphPicker::~GlyphPicker() {
 
 void GlyphPicker::setTitle(std::string_view title) {
   if (m_title != nullptr) {
-    m_title->setText(title.empty() ? i18n::tr("ui.dialogs.glyph-picker.title") : std::string(title));
+    m_title->setText(
+        title.empty() ? i18n::tr("ui.dialogs.glyph-picker.title") : std::string(title)
+    );
   }
 }
 
@@ -337,7 +342,10 @@ std::optional<GlyphPickerResult> GlyphPicker::currentResult() const {
 }
 
 void GlyphPicker::doLayout(Renderer& renderer) {
-  if (!m_pendingInitialApplied && m_pendingInitialGlyph.has_value() && m_grid != nullptr && m_adapter != nullptr) {
+  if (!m_pendingInitialApplied
+      && m_pendingInitialGlyph.has_value()
+      && m_grid != nullptr
+      && m_adapter != nullptr) {
     if (const auto idx = m_adapter->indexOfName(*m_pendingInitialGlyph); idx.has_value()) {
       m_grid->setSelectedIndex(idx);
       m_grid->scrollToIndex(*idx);
@@ -352,7 +360,9 @@ LayoutSize GlyphPicker::doMeasure(Renderer& renderer, const LayoutConstraints& c
   return measureByLayout(renderer, constraints);
 }
 
-void GlyphPicker::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void GlyphPicker::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void GlyphPicker::applyFilter(const std::string& filter) {
   if (m_adapter == nullptr || m_grid == nullptr) {

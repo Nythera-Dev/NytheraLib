@@ -42,7 +42,11 @@ namespace day_night_schedule {
       int sunsetMinutes = 0;
     };
 
-    SolarTimes computeSolarTimes(double latitude, double longitude, std::chrono::system_clock::time_point now) {
+    SolarTimes computeSolarTimes(
+        double latitude,
+        double longitude,
+        std::chrono::system_clock::time_point now
+    ) {
       const std::time_t t = std::chrono::system_clock::to_time_t(now);
       std::tm local{};
       ::localtime_r(&t, &local);
@@ -67,7 +71,8 @@ namespace day_night_schedule {
 
       constexpr double kSunriseZenith = 90.833 * kPi / 180.0;
       const double latRad = latitude * kPi / 180.0;
-      const double hourAngleArg = std::cos(kSunriseZenith) / (std::cos(latRad) * std::cos(declination))
+      const double hourAngleArg =
+          std::cos(kSunriseZenith) / (std::cos(latRad) * std::cos(declination))
           - std::tan(latRad) * std::tan(declination);
 
       if (hourAngleArg > 1.0) {
@@ -117,7 +122,9 @@ namespace day_night_schedule {
   }
 
   GeoCoordinates resolveCoordinates(
-      const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude
+      const LocationConfig& config,
+      std::optional<double> resolvedLatitude,
+      std::optional<double> resolvedLongitude
   ) {
     if (hasResolvedCoordinates(resolvedLatitude, resolvedLongitude)) {
       return GeoCoordinates{.latitude = resolvedLatitude, .longitude = resolvedLongitude};
@@ -129,13 +136,18 @@ namespace day_night_schedule {
   }
 
   bool hasUsableCustomTimes(const LocationConfig& config) {
-    return normalizedClock(config.sunset).has_value() && normalizedClock(config.sunrise).has_value();
+    return normalizedClock(config.sunset).has_value()
+        && normalizedClock(config.sunrise).has_value();
   }
 
-  bool isManualMode(const LocationConfig& config) { return config.customSchedule && hasUsableCustomTimes(config); }
+  bool isManualMode(const LocationConfig& config) {
+    return config.customSchedule && hasUsableCustomTimes(config);
+  }
 
   Evaluation evaluate(
-      const LocationConfig& config, std::optional<double> resolvedLatitude, std::optional<double> resolvedLongitude,
+      const LocationConfig& config,
+      std::optional<double> resolvedLatitude,
+      std::optional<double> resolvedLongitude,
       std::chrono::system_clock::time_point now
   ) {
     const auto [nowMin, nowSec] = currentLocalTime(now);
@@ -176,8 +188,8 @@ namespace day_night_schedule {
 
     const int sunset = times.sunsetMinutes;
     const int sunrise = times.sunriseMinutes;
-    const bool night =
-        sunset > sunrise ? (nowMin >= sunset || nowMin < sunrise) : (nowMin >= sunset && nowMin < sunrise);
+    const bool night = sunset > sunrise ? (nowMin >= sunset || nowMin < sunrise)
+                                        : (nowMin >= sunset && nowMin < sunrise);
     const int targetMin = night ? sunrise : sunset;
     int diffMin = targetMin - nowMin;
     if (diffMin <= 0) {

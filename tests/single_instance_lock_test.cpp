@@ -77,7 +77,10 @@ int main(int argc, char** argv) {
     const char* runtime = std::getenv("XDG_RUNTIME_DIR");
     const char* display = std::getenv("WAYLAND_DISPLAY");
     TEST_CHECK(fixture != nullptr && runtime != nullptr && display != nullptr);
-    TEST_CHECK(std::filesystem::path(fixture) / "runtime" == runtime && std::string_view(display) == "lock-test");
+    TEST_CHECK(
+        std::filesystem::path(fixture) / "runtime" == runtime
+        && std::string_view(display) == "lock-test"
+    );
 
     const std::string_view mode(argv[1]);
     if (mode == "blocked") {

@@ -19,7 +19,8 @@ namespace nythera::cli {
   inline constexpr Command kPluginsLintCmd{
       "lint",
       "Cross-check declared settings against plugin code",
-      "Cross-check each plugin's declared settings against getConfig() calls in entries and static modules.\n"
+      "Cross-check each plugin's declared settings against getConfig() calls in entries and static "
+      "modules.\n"
       "Reports settings read but not declared in plugin.toml (a runtime loud miss),\n"
       "obsolete entry-specific getConfig aliases, settings declared but never read,\n"
       "and entries pointing at a missing file.\n"

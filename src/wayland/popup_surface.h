@@ -17,7 +17,8 @@ struct PopupSurfaceConfig {
   std::int32_t anchorY = 0;
   std::int32_t anchorWidth = 1;
   std::int32_t anchorHeight = 1;
-  // Parent geometry the popup is constrained against (xdg_positioner.set_parent_size); 0 leaves it unset.
+  // Parent geometry the popup is constrained against (xdg_positioner.set_parent_size); 0 leaves it
+  // unset.
   std::int32_t parentWidth = 0;
   std::int32_t parentHeight = 0;
   std::uint32_t width = 1;
@@ -39,15 +40,25 @@ public:
 
   using Surface::initialize;
   bool initialize() override { return false; }
-  bool initialize(const PopupParentAttach& attachToParent, wl_output* output, PopupSurfaceConfig config);
-  bool initialize(zwlr_layer_surface_v1* parentLayerSurface, wl_output* output, PopupSurfaceConfig config);
-  bool initializeAsChild(xdg_surface* parentXdgSurface, wl_output* output, PopupSurfaceConfig config);
+  bool
+  initialize(const PopupParentAttach& attachToParent, wl_output* output, PopupSurfaceConfig config);
+  bool initialize(
+      zwlr_layer_surface_v1* parentLayerSurface,
+      wl_output* output,
+      PopupSurfaceConfig config
+  );
+  bool
+  initializeAsChild(xdg_surface* parentXdgSurface, wl_output* output, PopupSurfaceConfig config);
   // When commit is false, the geometry change (size, viewport destination, reposition) is left
   // pending on the wl_surface so the caller can publish it atomically with the next rendered
   // buffer. Committing here with the previous buffer still attached makes the compositor scale
   // that stale buffer to the new geometry (visible as a stretched popup on NVIDIA).
   bool resize(std::uint32_t width, std::uint32_t height, bool commit = true);
-  bool repositionAnchor(const PopupSurfaceConfig& anchorConfig, bool commit = true, bool waitForConfigure = false);
+  bool repositionAnchor(
+      const PopupSurfaceConfig& anchorConfig,
+      bool commit = true,
+      bool waitForConfigure = false
+  );
   // Optionally wait for the compositor's reposition configure before the caller maps content.
   bool repositionOffsetX(std::int32_t offsetX, bool commit = true, bool waitForConfigure = false);
 
@@ -60,7 +71,12 @@ public:
 
   static void handleXdgSurfaceConfigure(void* data, xdg_surface* surface, std::uint32_t serial);
   static void handlePopupConfigure(
-      void* data, xdg_popup* popup, std::int32_t x, std::int32_t y, std::int32_t width, std::int32_t height
+      void* data,
+      xdg_popup* popup,
+      std::int32_t x,
+      std::int32_t y,
+      std::int32_t width,
+      std::int32_t height
   );
   static void handlePopupDone(void* data, xdg_popup* popup);
   static void handlePopupRepositioned(void* data, xdg_popup* popup, std::uint32_t token);

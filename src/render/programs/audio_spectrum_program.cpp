@@ -67,7 +67,8 @@ void main() {
     out.push_back(alpha);
   }
 
-  void pushQuad(std::vector<GLfloat>& out, float x0, float y0, float x1, float y1, const Color& color) {
+  void
+  pushQuad(std::vector<GLfloat>& out, float x0, float y0, float x1, float y1, const Color& color) {
     if (x1 <= x0 || y1 <= y0 || color.a <= 0.0F) {
       return;
     }
@@ -79,7 +80,9 @@ void main() {
     pushVertex(out, x1, y1, color);
   }
 
-  float snapToPixel(float value, float pixelScale) { return std::floor(value * pixelScale + 0.5F) / pixelScale; }
+  float snapToPixel(float value, float pixelScale) {
+    return std::floor(value * pixelScale + 0.5F) / pixelScale;
+  }
 
 } // namespace
 
@@ -121,8 +124,15 @@ void AudioSpectrumProgram::destroy() {
 void AudioSpectrumProgram::abandon() noexcept { m_program.abandon(); }
 
 void AudioSpectrumProgram::draw(
-    float surfaceWidth, float surfaceHeight, float pixelScaleX, float pixelScaleY, float width, float height,
-    const AudioSpectrumStyle& style, std::span<const float> values, const Mat3& transform
+    float surfaceWidth,
+    float surfaceHeight,
+    float pixelScaleX,
+    float pixelScaleY,
+    float width,
+    float height,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values,
+    const Mat3& transform
 ) const {
   if (!m_program.isValid() || width <= 0.0F || height <= 0.0F || values.empty()) {
     return;
@@ -142,20 +152,28 @@ void AudioSpectrumProgram::draw(
   const float mainAxisLen = horizontal ? width : height;
   const float crossAxisLen = horizontal ? height : width;
   const int gapCount = std::max(0, barCount - 1);
-  const float weightedSlots = static_cast<float>(barCount) + static_cast<float>(gapCount) * kGapToBarRatio;
+  const float weightedSlots =
+      static_cast<float>(barCount) + static_cast<float>(gapCount) * kGapToBarRatio;
   const float devicePixel = 1.0F / mainPixelScale;
   const bool compactBars = mainAxisLen * mainPixelScale < static_cast<float>(barCount + gapCount);
   const float barThickness = compactBars
       ? mainAxisLen / static_cast<float>(barCount)
       : std::max(
-            devicePixel, std::floor(mainAxisLen / std::max(1.0F, weightedSlots) * mainPixelScale) / mainPixelScale
+            devicePixel,
+            std::floor(mainAxisLen / std::max(1.0F, weightedSlots) * mainPixelScale)
+                / mainPixelScale
         );
   const float gapThickness = compactBars || gapCount == 0
       ? 0.0F
-      : std::max(devicePixel, std::floor(barThickness * kGapToBarRatio * mainPixelScale) / mainPixelScale);
+      : std::max(
+            devicePixel,
+            std::floor(barThickness * kGapToBarRatio * mainPixelScale) / mainPixelScale
+        );
   const float stride = barThickness + gapThickness;
-  const float used = barThickness * static_cast<float>(barCount) + gapThickness * static_cast<float>(gapCount);
-  const float startOffset = std::floor(std::max(0.0F, (mainAxisLen - used) * 0.5F) * mainPixelScale) / mainPixelScale;
+  const float used =
+      barThickness * static_cast<float>(barCount) + gapThickness * static_cast<float>(gapCount);
+  const float startOffset =
+      std::floor(std::max(0.0F, (mainAxisLen - used) * 0.5F) * mainPixelScale) / mainPixelScale;
 
   m_vertices.clear();
   m_vertices.reserve(static_cast<std::size_t>(barCount) * 6U * 6U);
@@ -165,7 +183,8 @@ void AudioSpectrumProgram::draw(
 
     std::vector<float> bandValues(static_cast<std::size_t>(barCount));
     for (int i = 0; i < barCount; ++i) {
-      const int baseIndex = style.mirrored ? (i < valueCount ? valueCount - 1 - i : i - valueCount) : i;
+      const int baseIndex =
+          style.mirrored ? (i < valueCount ? valueCount - 1 - i : i - valueCount) : i;
       const int valueIndex = style.reversed ? valueCount - 1 - baseIndex : baseIndex;
       bandValues[static_cast<std::size_t>(i)] = valueIndex >= 0 && valueIndex < valueCount
           ? std::clamp(values[static_cast<std::size_t>(valueIndex)], 0.0F, 1.0F)
@@ -185,8 +204,8 @@ void AudioSpectrumProgram::draw(
       for (int j = s0; j < s1; ++j) {
         sum += bandValues[static_cast<std::size_t>(j)];
       }
-      wavePoints[static_cast<std::size_t>(i)] =
-          kWaveBaseline + (1.0F - kWaveBaseline) * std::pow(sum / static_cast<float>(s1 - s0), 0.4F);
+      wavePoints[static_cast<std::size_t>(i)] = kWaveBaseline
+          + (1.0F - kWaveBaseline) * std::pow(sum / static_cast<float>(s1 - s0), 0.4F);
     }
     bandValues = std::move(wavePoints);
 
@@ -196,7 +215,8 @@ void AudioSpectrumProgram::draw(
       const auto get = [&bandValues, pointCount](int idx) -> float {
         return bandValues[static_cast<std::size_t>(std::clamp(idx, 0, pointCount - 1))];
       };
-      smoothed[static_cast<std::size_t>(i)] = 0.25F * get(i - 1) + 0.5F * get(i) + 0.25F * get(i + 1);
+      smoothed[static_cast<std::size_t>(i)] =
+          0.25F * get(i - 1) + 0.5F * get(i) + 0.25F * get(i + 1);
     }
     bandValues = std::move(smoothed);
 
@@ -207,7 +227,9 @@ void AudioSpectrumProgram::draw(
       const int i = static_cast<int>(fi);
       const float frac = clamped - fi;
       const auto get = [&bandValues](int idx) -> float {
-        return bandValues[static_cast<std::size_t>(std::clamp(idx, 0, static_cast<int>(bandValues.size()) - 1))];
+        return bandValues[static_cast<std::size_t>(
+            std::clamp(idx, 0, static_cast<int>(bandValues.size()) - 1)
+        )];
       };
       if (frac == 0.0F) {
         return get(i);
@@ -245,22 +267,31 @@ void AudioSpectrumProgram::draw(
     };
 
     auto waveCross = [&](float position, float offset, float scale) -> float {
-      const float raw = std::max(1.0F / crossPixelScale, sampleValue(position + offset) * scale * crossAxisLen);
+      const float raw =
+          std::max(1.0F / crossPixelScale, sampleValue(position + offset) * scale * crossAxisLen);
       return raw * edgeFade(position);
     };
 
     const auto emitWaveLayer = [&](float offset, float scale, bool solidColor2) {
       for (int s = 0; s < totalSlices; ++s) {
-        const float pos0 = static_cast<float>(s) * static_cast<float>(pointCount) / static_cast<float>(totalSlices);
-        const float pos1 = static_cast<float>(s + 1) * static_cast<float>(pointCount) / static_cast<float>(totalSlices);
+        const float pos0 = static_cast<float>(s)
+            * static_cast<float>(pointCount)
+            / static_cast<float>(totalSlices);
+        const float pos1 = static_cast<float>(s + 1)
+            * static_cast<float>(pointCount)
+            / static_cast<float>(totalSlices);
         const float x0 = static_cast<float>(s) * sliceWidth;
         const float x1 = static_cast<float>(s + 1) * sliceWidth;
         const float topY0 = crossAxisLen - waveCross(pos0, offset, scale);
         const float topY1 = crossAxisLen - waveCross(pos1, offset, scale);
         const float bottomY = crossAxisLen;
 
-        const float t0 = pointCount <= 1 ? 0.0F : std::clamp(pos0 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
-        const float t1 = pointCount <= 1 ? 0.0F : std::clamp(pos1 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
+        const float t0 = pointCount <= 1
+            ? 0.0F
+            : std::clamp(pos0 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
+        const float t1 = pointCount <= 1
+            ? 0.0F
+            : std::clamp(pos1 / static_cast<float>(pointCount - 1), 0.0F, 1.0F);
         Color color0 = solidColor2 ? style.color2 : colorAt(style.color1, style.color2, t0);
         Color color1 = solidColor2 ? style.color2 : colorAt(style.color1, style.color2, t1);
         Color fade0 = color0;
@@ -306,19 +337,22 @@ void AudioSpectrumProgram::draw(
     emitWaveLayer(static_cast<float>(pointCount) * kWaveSecondaryOffset, kWaveSecondaryScale, true);
   } else {
     for (int i = 0; i < barCount; ++i) {
-      const int baseIndex = style.mirrored ? (i < valueCount ? valueCount - 1 - i : i - valueCount) : i;
+      const int baseIndex =
+          style.mirrored ? (i < valueCount ? valueCount - 1 - i : i - valueCount) : i;
       const int valueIndex = style.reversed ? valueCount - 1 - baseIndex : baseIndex;
       const float rawValue = valueIndex >= 0 && valueIndex < valueCount
           ? std::clamp(values[static_cast<std::size_t>(valueIndex)], 0.0F, 1.0F)
           : 0.0F;
-      float crossPixels = std::max(1.0F, std::floor(rawValue * crossAxisLen * crossPixelScale + 0.5F));
+      float crossPixels =
+          std::max(1.0F, std::floor(rawValue * crossAxisLen * crossPixelScale + 0.5F));
       if (style.centered && crossPixels > 1.0F) {
         crossPixels = std::max(2.0F, std::round(crossPixels * 0.5F) * 2.0F);
       }
       const float crossSize = crossPixels / crossPixelScale;
 
-      float mainStart = compactBars ? startOffset + static_cast<float>(i) * stride
-                                    : snapToPixel(startOffset + static_cast<float>(i) * stride, mainPixelScale);
+      float mainStart = compactBars
+          ? startOffset + static_cast<float>(i) * stride
+          : snapToPixel(startOffset + static_cast<float>(i) * stride, mainPixelScale);
       float mainEnd = mainStart + barThickness;
       if (mainStart < 0.0F) {
         mainEnd -= mainStart;
@@ -328,8 +362,10 @@ void AudioSpectrumProgram::draw(
         mainStart = std::max(0.0F, mainStart - (mainEnd - mainAxisLen));
         mainEnd = mainAxisLen;
       }
-      float crossStart =
-          snapToPixel(style.centered ? (crossAxisLen - crossSize) * 0.5F : crossAxisLen - crossSize, crossPixelScale);
+      float crossStart = snapToPixel(
+          style.centered ? (crossAxisLen - crossSize) * 0.5F : crossAxisLen - crossSize,
+          crossPixelScale
+      );
       float crossEnd = crossStart + crossSize;
       if (crossStart < 0.0F) {
         crossEnd -= crossStart;
@@ -339,7 +375,8 @@ void AudioSpectrumProgram::draw(
         crossStart = std::max(0.0F, crossStart - (crossEnd - crossAxisLen));
         crossEnd = crossAxisLen;
       }
-      const float t = barCount <= 1 ? 0.0F : static_cast<float>(i) / static_cast<float>(barCount - 1);
+      const float t =
+          barCount <= 1 ? 0.0F : static_cast<float>(i) / static_cast<float>(barCount - 1);
       const Color color = colorAt(style.color1, style.color2, t);
 
       if (horizontal) {
@@ -357,7 +394,8 @@ void AudioSpectrumProgram::draw(
   glUseProgram(m_program.id());
   glUniform2f(m_surfaceSizeLocation, surfaceWidth, surfaceHeight);
   glUniform2f(m_pixelScaleLocation, safePixelScaleX, safePixelScaleY);
-  const bool canSnapToDevice = !compactBars && std::abs(transform.m[1]) < 0.0001F && std::abs(transform.m[3]) < 0.0001F;
+  const bool canSnapToDevice =
+      !compactBars && std::abs(transform.m[1]) < 0.0001F && std::abs(transform.m[3]) < 0.0001F;
   glUniform1f(m_snapToDeviceLocation, canSnapToDevice ? 1.0F : 0.0F);
   glUniformMatrix3fv(m_transformLocation, 1, GL_FALSE, transform.m.data());
 

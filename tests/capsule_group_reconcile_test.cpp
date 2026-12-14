@@ -15,7 +15,8 @@ namespace {
     return true;
   }
 
-  BarCapsuleGroupStyle group(std::string id, std::vector<std::string> members, float padding = 6.0F) {
+  BarCapsuleGroupStyle
+  group(std::string id, std::vector<std::string> members, float padding = 6.0F) {
     BarCapsuleGroupStyle style;
     style.id = std::move(id);
     style.members = std::move(members);
@@ -47,7 +48,10 @@ int main() {
   {
     const std::vector<BarCapsuleGroupStyle> current{base[1], base[2]};
     const std::set<std::string> referenced{"monit", "right"};
-    ok = expect(reconcileCapsuleGroups(current, base, referenced) == current, "unreferenced file group stays dropped")
+    ok = expect(
+             reconcileCapsuleGroups(current, base, referenced) == current,
+             "unreferenced file group stays dropped"
+         )
         && ok;
   }
 
@@ -64,18 +68,27 @@ int main() {
 
   // A style edit on another group survives the repair.
   {
-    const std::vector<BarCapsuleGroupStyle> current{group("monit", {"cpu", "weather", "brightness"}, 12.0F), base[2]};
+    const std::vector<BarCapsuleGroupStyle> current{
+        group("monit", {"cpu", "weather", "brightness"}, 12.0F),
+        base[2]
+    };
     const std::set<std::string> referenced{"left", "monit", "right"};
     const auto reconciled = reconcileCapsuleGroups(current, base, referenced);
-    ok =
-        expect(ids(reconciled) == std::vector<std::string>{"left", "monit", "right"}, "repaired array keeps file order")
+    ok = expect(
+             ids(reconciled) == std::vector<std::string>{"left", "monit", "right"},
+             "repaired array keeps file order"
+         )
         && ok;
     ok = expect(reconciled[1].padding == 12.0F, "overridden group keeps its edited style") && ok;
   }
 
   // GUI-created groups have no file entry: they are appended while referenced, dropped once not.
   {
-    const std::vector<BarCapsuleGroupStyle> current{base[1], base[2], group("g1", {"clock", "notifications"})};
+    const std::vector<BarCapsuleGroupStyle> current{
+        base[1],
+        base[2],
+        group("g1", {"clock", "notifications"})
+    };
     ok = expect(
              ids(reconcileCapsuleGroups(current, base, {"left", "monit", "right", "g1"}))
                  == std::vector<std::string>{"left", "monit", "right", "g1"},
@@ -97,7 +110,9 @@ int main() {
     const auto reconciled = reconcileCapsuleGroups(current, dupBase, {"dup"});
     ok = expect(reconciled.size() == 2, "both duplicate-id file groups are present") && ok;
     ok = expect(
-             reconciled.size() == 2 && reconciled[0].padding == 20.0F && reconciled[1].members == dupBase[1].members,
+             reconciled.size() == 2
+                 && reconciled[0].padding == 20.0F
+                 && reconciled[1].members == dupBase[1].members,
              "the override entry consumes one duplicate, the file supplies the other"
          )
         && ok;
@@ -125,7 +140,8 @@ int main() {
          )
         && ok;
     ok = expect(
-             capsuleGroupRefsForMonitorScope(bar, owns) == std::set<std::string>{"left", "own", "right"},
+             capsuleGroupRefsForMonitorScope(bar, owns)
+                 == std::set<std::string>{"left", "own", "right"},
              "monitor scope collects its own lanes, falling back to the bar's lane where unset"
          )
         && ok;

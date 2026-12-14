@@ -12,7 +12,13 @@ namespace {
 
   void expectNumerator(const char* what, std::int32_t actual, std::int32_t expected) {
     if (actual != expected) {
-      std::println(stderr, "wayland_output_scale_test: FAIL: {} = {}, expected {}", what, actual, expected);
+      std::println(
+          stderr,
+          "wayland_output_scale_test: FAIL: {} = {}, expected {}",
+          what,
+          actual,
+          expected
+      );
       ++g_failures;
     }
   }
@@ -45,7 +51,11 @@ int main() {
   const DetectedScale normal = detectScaleFromDimensions(3840, 2160, 2560, 1440);
   expectTrue("normal available", normal.available && !normal.rotated);
   expectNumerator("normal ratio -> 1.5", scaleNumeratorFromFactor(normal.scale), 180);
-  expectNumerator("resolve uses detected", resolveConfiguredScaleNumerator(0.0, normal.scale, 1), 180);
+  expectNumerator(
+      "resolve uses detected",
+      resolveConfiguredScaleNumerator(0.0, normal.scale, 1),
+      180
+  );
 
   // Rotated output: physical axes swapped relative to logical; the rotated
   // interpretation is the isotropic one.
@@ -64,7 +74,11 @@ int main() {
   expectNumerator("integer fallback 2x", resolveConfiguredScaleNumerator(0.0, 0.0, 2), 240);
   expectNumerator("integer fallback default 1x", resolveConfiguredScaleNumerator(0.0, 0.0, 0), 120);
   // Rejected detected ratio falls through to integer scale.
-  expectNumerator("rejected detected -> integer", resolveConfiguredScaleNumerator(0.0, aniso.scale, 2), 240);
+  expectNumerator(
+      "rejected detected -> integer",
+      resolveConfiguredScaleNumerator(0.0, aniso.scale, 2),
+      240
+  );
 
   // Update/hotplug: recomputation publishes exactly the new numerator, never an
   // accumulation of the previous value.

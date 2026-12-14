@@ -14,16 +14,25 @@ namespace nythera::test {
 
   struct CheckFailure {};
 
-  [[noreturn]] inline void
-  failCheck(const char* expression, std::source_location location = std::source_location::current()) {
+  [[noreturn]] inline void failCheck(
+      const char* expression,
+      std::source_location location = std::source_location::current()
+  ) {
     std::println(
-        stderr, "{}:{}: check failed: {}", location.file_name(), static_cast<unsigned>(location.line()), expression
+        stderr,
+        "{}:{}: check failed: {}",
+        location.file_name(),
+        static_cast<unsigned>(location.line()),
+        expression
     );
     throw CheckFailure{};
   }
 
-  inline void
-  check(bool condition, const char* expression, std::source_location location = std::source_location::current()) {
+  inline void check(
+      bool condition,
+      const char* expression,
+      std::source_location location = std::source_location::current()
+  ) {
     if (!condition)
       failCheck(expression, location);
   }

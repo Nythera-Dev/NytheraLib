@@ -53,9 +53,19 @@ inline constexpr HazeSurfaceDescriptor kHazeSurfaces[] = {
 class SurfaceHaze {
 public:
   static SurfaceHaze& instance();
-  void configure(bool enabled, bool animated, std::map<std::string, bool> surfaces = {}, bool defaultAllow = true);
+  void configure(
+      bool enabled,
+      bool animated,
+      std::map<std::string, bool> surfaces = {},
+      bool defaultAllow = true
+  );
   void registerProfile(std::string_view id);
-  void attach(const void* owner, std::string id, std::function<void(float)> tick, std::function<void()> changed);
+  void attach(
+      const void* owner,
+      std::string id,
+      std::function<void(float)> tick,
+      std::function<void()> changed
+  );
   void detach(const void* owner);
   void setReady(const void* owner, bool ready);
   [[nodiscard]] SurfaceHazeStyle style(std::string_view id, float time, float seed) const;

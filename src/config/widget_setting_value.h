@@ -16,8 +16,13 @@
 #include <vector>
 
 using WidgetSettingStringMap = std::unordered_map<std::string, std::string>;
-using WidgetSettingValue =
-    std::variant<bool, std::int64_t, double, std::string, std::vector<std::string>, WidgetSettingStringMap>;
+using WidgetSettingValue = std::variant<
+    bool,
+    std::int64_t,
+    double,
+    std::string,
+    std::vector<std::string>,
+    WidgetSettingStringMap>;
 
 namespace nythera::config {
 
@@ -25,7 +30,8 @@ namespace nythera::config {
 
   // Converts a raw widget setting to a typed value.
   template <typename T>
-  [[nodiscard]] std::optional<T> widgetSettingValueAs(const WidgetSettingValue& value, std::string_view context = {}) {
+  [[nodiscard]] std::optional<T>
+  widgetSettingValueAs(const WidgetSettingValue& value, std::string_view context = {}) {
     if constexpr (std::is_same_v<T, bool>) {
       if (const auto* concrete = std::get_if<bool>(&value)) {
         return *concrete;
@@ -49,8 +55,10 @@ namespace nythera::config {
     } else if constexpr (std::is_floating_point_v<T>) {
       if (const auto* concrete = std::get_if<double>(&value)) {
         if (!std::isfinite(*concrete)
-            || static_cast<long double>(*concrete) < static_cast<long double>(std::numeric_limits<T>::lowest())
-            || static_cast<long double>(*concrete) > static_cast<long double>(std::numeric_limits<T>::max())) {
+            || static_cast<long double>(*concrete)
+                < static_cast<long double>(std::numeric_limits<T>::lowest())
+            || static_cast<long double>(*concrete)
+                > static_cast<long double>(std::numeric_limits<T>::max())) {
           return std::nullopt;
         }
         return static_cast<T>(*concrete);
@@ -95,7 +103,9 @@ namespace nythera::config {
     } else if constexpr (std::is_floating_point_v<T>) {
       const auto converted = static_cast<double>(value);
       if (!std::isfinite(converted)) {
-        throw std::overflow_error("widget setting number is not finite or is outside the supported range");
+        throw std::overflow_error(
+            "widget setting number is not finite or is outside the supported range"
+        );
       }
       return converted;
     } else if constexpr (

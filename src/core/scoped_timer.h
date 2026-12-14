@@ -39,7 +39,8 @@ namespace nythera::profiling {
   // enabled, and is a near-free no-op otherwise.
   class ScopedTimer {
   public:
-    ScopedTimer(Logger log, std::string label) : m_log(log), m_label(std::move(label)), m_active(enabled()) {}
+    ScopedTimer(Logger log, std::string label)
+        : m_log(log), m_label(std::move(label)), m_active(enabled()) {}
     ~ScopedTimer() {
       if (m_active) {
         m_log.info("{}: {:.1F} ms", m_label, m_watch.elapsedMs());

@@ -22,8 +22,12 @@ namespace util::detail {
     }
 
     logWarn(
-        "clampOrdered: inverted range at {}:{} (lo={}, hi={}); returning lo. Fix the bounds math at this site.",
-        loc.file_name(), loc.line(), lo, hi
+        "clampOrdered: inverted range at {}:{} (lo={}, hi={}); returning lo. Fix the bounds math "
+        "at this site.",
+        loc.file_name(),
+        loc.line(),
+        lo,
+        hi
     );
   }
 

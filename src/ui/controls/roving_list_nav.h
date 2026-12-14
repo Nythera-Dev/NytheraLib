@@ -53,7 +53,8 @@ private:
 
   [[nodiscard]] bool isNavigable(const Item& item) const;
   [[nodiscard]] std::optional<std::size_t> firstNavigableIndex() const;
-  [[nodiscard]] std::optional<std::size_t> findNavigableIndex(std::size_t from, int direction) const;
+  [[nodiscard]] std::optional<std::size_t>
+  findNavigableIndex(std::size_t from, int direction) const;
   void syncKeyboardIndexToSelection();
   void setKeyboardIndex(std::size_t index, bool scrollIntoView);
   void applyKeyboardHints();

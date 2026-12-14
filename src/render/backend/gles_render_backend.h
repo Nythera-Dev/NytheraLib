@@ -42,7 +42,8 @@ public:
   void invalidateGpuResources() override;
   void abandonAfterGraphicsReset() noexcept override;
 
-  [[nodiscard]] std::unique_ptr<RenderSurfaceTarget> createSurfaceTarget(wl_surface* surface) override;
+  [[nodiscard]] std::unique_ptr<RenderSurfaceTarget>
+  createSurfaceTarget(wl_surface* surface) override;
   [[nodiscard]] std::unique_ptr<RenderFramebuffer>
   createFramebuffer(std::uint32_t width, std::uint32_t height) override;
   void bindFramebuffer(const RenderFramebuffer& framebuffer) override;
@@ -54,41 +55,85 @@ public:
   void setScissor(RenderScissor scissor) override;
   void disableScissor() override;
   void drawRect(
-      float surfaceWidth, float surfaceHeight, float width, float height, const RoundedRectStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const RoundedRectStyle& style,
       const Mat3& transform
   ) override;
   void drawImage(const RenderImageDraw& draw) override;
   void drawGlyph(const RenderGlyphDraw& draw) override;
   void drawSpinner(
-      float surfaceWidth, float surfaceHeight, float width, float height, const SpinnerStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const SpinnerStyle& style,
       const Mat3& transform
   ) override;
   void drawCountdownRing(
-      float surfaceWidth, float surfaceHeight, float width, float height, const CountdownRingStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const CountdownRingStyle& style,
       const Mat3& transform
   ) override;
   void drawScreenCorner(
-      float surfaceWidth, float surfaceHeight, float width, float height, const ScreenCornerStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const ScreenCornerStyle& style,
       const Mat3& transform
   ) override;
   void drawScreenFrame(
-      float sw, float sh, float width, float height, const ScreenFrameStyle& style, const Mat3& transform
+      float sw,
+      float sh,
+      float width,
+      float height,
+      const ScreenFrameStyle& style,
+      const Mat3& transform
   ) override;
   void drawAudioSpectrum(
-      float surfaceWidth, float surfaceHeight, float pixelScaleX, float pixelScaleY, float width, float height,
-      const AudioSpectrumStyle& style, std::span<const float> values, const Mat3& transform
+      float surfaceWidth,
+      float surfaceHeight,
+      float pixelScaleX,
+      float pixelScaleY,
+      float width,
+      float height,
+      const AudioSpectrumStyle& style,
+      std::span<const float> values,
+      const Mat3& transform
   ) override;
   void drawFancyAudioVisualizer(
-      TextureId audioTexture, int textureWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-      const FancyAudioVisualizerStyle& style, const Mat3& transform
+      TextureId audioTexture,
+      int textureWidth,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const FancyAudioVisualizerStyle& style,
+      const Mat3& transform
   ) override;
   void drawEffect(
-      float surfaceWidth, float surfaceHeight, float width, float height, const EffectStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const EffectStyle& style,
       const Mat3& transform
   ) override;
   void drawGraph(
-      TextureId dataTexture, int textureWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-      const GraphStyle& style, const Mat3& transform
+      TextureId dataTexture,
+      int textureWidth,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const GraphStyle& style,
+      const Mat3& transform
   ) override;
   void drawWallpaper(const WallpaperDrawParams& params) override;
   void drawWallpaperMask(const WallpaperMaskDrawParams& params) override;
@@ -96,7 +141,11 @@ public:
   void drawFullscreenTexture(TextureId texture, bool flipY) override;
   void drawFullscreenTint(Color color) override;
   void drawFramebufferBlur(
-      TextureId sourceTexture, std::uint32_t width, std::uint32_t height, float directionX, float directionY,
+      TextureId sourceTexture,
+      std::uint32_t width,
+      std::uint32_t height,
+      float directionX,
+      float directionY,
       float radius
   ) override;
 

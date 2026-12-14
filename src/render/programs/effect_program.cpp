@@ -560,7 +560,12 @@ void EffectProgram::initProgram(EffectType type, const char* fragSource) {
 }
 
 void EffectProgram::draw(
-    float surfaceWidth, float surfaceHeight, float width, float height, const EffectStyle& style, const Mat3& transform
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const EffectStyle& style,
+    const Mat3& transform
 ) const {
   if (style.type == EffectType::None || width <= 0.0F || height <= 0.0F) {
     return;
@@ -577,7 +582,18 @@ void EffectProgram::draw(
   const auto& pd = m_programs[*idx];
 
   static constexpr float kQuad[] = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(pd.program.id());

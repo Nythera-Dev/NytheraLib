@@ -29,15 +29,34 @@ public:
   [[nodiscard]] std::size_t boundIndex() const noexcept { return m_boundIndex; }
   [[nodiscard]] const std::string& thumbnailPath() const noexcept { return m_thumbnailPath; }
 
-  void setCallbacks(IndexCallback onClick, IndexCallback onMotion, IndexCallback onEnter, IndexCallback onLeave);
+  void setCallbacks(
+      IndexCallback onClick,
+      IndexCallback onMotion,
+      IndexCallback onEnter,
+      IndexCallback onLeave
+  );
   void bind(
-      Renderer& renderer, const FileEntry& entry, std::size_t index, float width, float height, bool selected,
-      bool hovered, bool disabled, bool cut = false, std::optional<std::string> protectedThumbnail = {},
+      Renderer& renderer,
+      const FileEntry& entry,
+      std::size_t index,
+      float width,
+      float height,
+      bool selected,
+      bool hovered,
+      bool disabled,
+      bool cut = false,
+      std::optional<std::string> protectedThumbnail = {},
       bool focused = false
   );
   void refreshThumbnail(Renderer& renderer);
   void clear(Renderer& renderer);
-  void setVisualState(bool selected, bool hovered, bool disabled, bool cut = false, bool focused = false);
+  void setVisualState(
+      bool selected,
+      bool hovered,
+      bool disabled,
+      bool cut = false,
+      bool focused = false
+  );
   [[nodiscard]] bool isCut() const noexcept { return m_cut; }
   void setSelectionRoles(ColorRole background, ColorRole foreground);
   void setSelectionColors(ColorSpec background, ColorSpec foreground);
@@ -46,11 +65,16 @@ public:
   void showThumbnail(Renderer& renderer, TextureHandle handle);
   void setAllowThumbnailsAndMetadata(bool allow) noexcept { m_allowThumbnailsAndMetadata = allow; }
   void setManageThumbnail(bool manage) { m_manageThumbnail = manage; }
-  [[nodiscard]] bool allowThumbnailsAndMetadata() const noexcept { return m_allowThumbnailsAndMetadata; }
+  [[nodiscard]] bool allowThumbnailsAndMetadata() const noexcept {
+    return m_allowThumbnailsAndMetadata;
+  }
   [[nodiscard]] FileIcon* fileIcon() const noexcept { return m_glyph; }
   [[nodiscard]] InputArea* beginInlineEdit(
-      const std::string& path, const std::string& name, std::function<void(const std::string&)> submit,
-      std::function<void()> cancel, bool isDir = false
+      const std::string& path,
+      const std::string& name,
+      std::function<void(const std::string&)> submit,
+      std::function<void()> cancel,
+      bool isDir = false
   );
   void endInlineEdit(const std::string& path);
 

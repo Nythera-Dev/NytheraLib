@@ -25,16 +25,30 @@ namespace {
   void wheelFrame(InputArea& area, float lines, std::uint32_t gestureSerial = 0) {
     const auto value120 = static_cast<std::int32_t>(lines * 120.0F);
     static_cast<void>(area.dispatchAxis(
-        1.0F, 1.0F, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, lines * 15.0F, 0, value120, lines,
+        1.0F,
+        1.0F,
+        WL_POINTER_AXIS_VERTICAL_SCROLL,
+        WL_POINTER_AXIS_SOURCE_WHEEL,
+        lines * 15.0F,
+        0,
+        value120,
+        lines,
         gestureSerial
     ));
   }
 
   // One vertical axis frame from a touchpad: continuous units, no detent count.
   void fingerFrame(InputArea& area, double value) {
-    static_cast<void>(
-        area.dispatchAxis(1.0F, 1.0F, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_FINGER, value, 0, 0, 0.0F)
-    );
+    static_cast<void>(area.dispatchAxis(
+        1.0F,
+        1.0F,
+        WL_POINTER_AXIS_VERTICAL_SCROLL,
+        WL_POINTER_AXIS_SOURCE_FINGER,
+        value,
+        0,
+        0,
+        0.0F
+    ));
   }
 
 } // namespace
@@ -127,8 +141,16 @@ int main() {
     overflow->setSize(10.0F, 10.0F);
     root.addChild(std::move(overflow));
 
-    ok = expect(Node::hitTest(&root, 27.0F, 5.0F) == overflowPtr, "default hit test preserves child overflow") && ok;
-    ok = expect(Node::hitTestStrict(&root, 27.0F, 5.0F) == nullptr, "strict hit test clips at ancestor bounds") && ok;
+    ok = expect(
+             Node::hitTest(&root, 27.0F, 5.0F) == overflowPtr,
+             "default hit test preserves child overflow"
+         )
+        && ok;
+    ok = expect(
+             Node::hitTestStrict(&root, 27.0F, 5.0F) == nullptr,
+             "strict hit test clips at ancestor bounds"
+         )
+        && ok;
   }
 
   {
@@ -144,24 +166,48 @@ int main() {
 
     // Wayland reports up as a negative delta.
     area.setAcceptedScrollDirections(
-        InputArea::allScrollDirections() & ~InputArea::scrollDirectionMask(InputArea::ScrollDirection::Up)
+        InputArea::allScrollDirections()
+        & ~InputArea::scrollDirectionMask(InputArea::ScrollDirection::Up)
     );
 
     const bool upConsumed = area.dispatchAxis(
-        1.0F, 1.0F, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, -10.0, 0, 0, -1.0F
+        1.0F,
+        1.0F,
+        WL_POINTER_AXIS_VERTICAL_SCROLL,
+        WL_POINTER_AXIS_SOURCE_WHEEL,
+        -10.0,
+        0,
+        0,
+        -1.0F
     );
     ok = expect(!upConsumed, "an unaccepted scroll direction is reported unconsumed") && ok;
-    ok = expect(verticalEvents == 0, "an unaccepted scroll direction never reaches the handler") && ok;
+    ok = expect(verticalEvents == 0, "an unaccepted scroll direction never reaches the handler")
+        && ok;
 
-    const bool downConsumed =
-        area.dispatchAxis(1.0F, 1.0F, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, 10.0, 0, 0, 1.0F);
+    const bool downConsumed = area.dispatchAxis(
+        1.0F,
+        1.0F,
+        WL_POINTER_AXIS_VERTICAL_SCROLL,
+        WL_POINTER_AXIS_SOURCE_WHEEL,
+        10.0,
+        0,
+        0,
+        1.0F
+    );
     ok = expect(downConsumed, "an accepted scroll direction is still consumed") && ok;
     ok = expect(verticalEvents == 1, "an accepted scroll direction reaches the handler") && ok;
 
     // Rejection happens before the accumulator, so the given-up direction banks nothing here.
     ok = expect(
              area.dispatchAxis(
-                 1.0F, 1.0F, WL_POINTER_AXIS_HORIZONTAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, -10.0, 0, 0, -1.0F
+                 1.0F,
+                 1.0F,
+                 WL_POINTER_AXIS_HORIZONTAL_SCROLL,
+                 WL_POINTER_AXIS_SOURCE_WHEEL,
+                 -10.0,
+                 0,
+                 0,
+                 -1.0F
              ),
              "an untouched axis keeps its directions"
          )
@@ -301,7 +347,8 @@ int main() {
     area.requestTooltipRefresh();
     ok = expect(refreshes == 1, "tooltip refresh notifies while hovered") && ok;
     ok = expect(
-             std::get<std::string>(area.tooltipContent()) == "new", "event refresh reads the provider's latest content"
+             std::get<std::string>(area.tooltipContent()) == "new",
+             "event refresh reads the provider's latest content"
          )
         && ok;
 

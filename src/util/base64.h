@@ -9,7 +9,8 @@
 
 namespace Base64 {
 
-  inline constexpr std::string_view kChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  inline constexpr std::string_view kChars =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
   [[nodiscard]] inline std::string encode(const std::uint8_t* data, std::size_t size) {
     std::string out;
@@ -18,7 +19,8 @@ namespace Base64 {
       const std::size_t n = std::min<std::size_t>(3, size - i);
       std::uint32_t chunk = 0;
       for (std::size_t j = 0; j < n; ++j) {
-        chunk |= static_cast<std::uint32_t>(data[i + j]) << static_cast<unsigned>(16 - static_cast<int>(j * 8));
+        chunk |= static_cast<std::uint32_t>(data[i + j])
+            << static_cast<unsigned>(16 - static_cast<int>(j * 8));
       }
       out.push_back(kChars[(chunk >> 18) & 63]);
       out.push_back(kChars[(chunk >> 12) & 63]);

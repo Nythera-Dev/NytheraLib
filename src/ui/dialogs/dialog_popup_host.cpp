@@ -70,7 +70,11 @@ void DialogPopupHost::closeChildPopups() {
   }
 }
 
-void DialogPopupHost::initializeBase(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext) {
+void DialogPopupHost::initializeBase(
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext
+) {
   m_wayland = &wayland;
   m_config = &config;
   m_renderContext = &renderContext;
@@ -78,7 +82,10 @@ void DialogPopupHost::initializeBase(WaylandConnection& wayland, ConfigService& 
 }
 
 void DialogPopupHost::initializeBase(
-    WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, LayerPopupHostRegistry& popupHosts
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext,
+    LayerPopupHostRegistry& popupHosts
 ) {
   m_wayland = &wayland;
   m_config = &config;
@@ -115,7 +122,9 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   surface->setRenderContext(m_renderContext);
   surface->renderTarget().setTextScale(m_textScale);
   surface->setAnimationManager(&m_animations);
-  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
+  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) {
+    requestLayout();
+  });
   surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
     prepareFrame(needsUpdate, needsLayout);
   });
@@ -124,13 +133,18 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   surface->setDismissedCallback([this] { DeferredCall::callLater([this] { cancel(); }); });
 
   m_chrome = popup_chrome::computeGeometry(
-      static_cast<float>(width), static_cast<float>(height), popupShadowConfig(m_config), Style::popupShadowsEnabled()
+      static_cast<float>(width),
+      static_cast<float>(height),
+      popupShadowConfig(m_config),
+      Style::popupShadowsEnabled()
   );
   PopupSurfaceConfig popupConfig = defaultPopupConfig(*parentContext, width, height);
   popup_chrome::applyToConfig(
-      popupConfig, m_chrome,
+      popupConfig,
+      m_chrome,
       popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Center
+          .horizontal = popup_chrome::HorizontalAttachment::Center,
+          .vertical = popup_chrome::VerticalAttachment::Center
       }
   );
 
@@ -140,11 +154,13 @@ bool DialogPopupHost::openPopup(std::uint32_t width, std::uint32_t height) {
   m_openInProgress = true;
   bool initialized = false;
   if (parentContext->xdgSurface != nullptr) {
-    initialized = m_surface->initializeAsChild(parentContext->xdgSurface, parentContext->output, popupConfig);
+    initialized =
+        m_surface->initializeAsChild(parentContext->xdgSurface, parentContext->output, popupConfig);
   } else if (parentContext->attach) {
     initialized = m_surface->initialize(parentContext->attach, parentContext->output, popupConfig);
   } else {
-    initialized = m_surface->initialize(parentContext->layerSurface, parentContext->output, popupConfig);
+    initialized =
+        m_surface->initialize(parentContext->layerSurface, parentContext->output, popupConfig);
   }
   m_openInProgress = false;
   if (!initialized) {
@@ -178,7 +194,9 @@ bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopup
   surface->setRenderContext(m_renderContext);
   surface->renderTarget().setTextScale(m_textScale);
   surface->setAnimationManager(&m_animations);
-  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
+  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) {
+    requestLayout();
+  });
   surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
     prepareFrame(needsUpdate, needsLayout);
   });
@@ -187,13 +205,17 @@ bool DialogPopupHost::openPopupAsChild(PopupSurfaceConfig config, const XdgPopup
   surface->setDismissedCallback([this] { DeferredCall::callLater([this] { cancel(); }); });
 
   m_chrome = popup_chrome::computeGeometry(
-      static_cast<float>(config.width), static_cast<float>(config.height), popupShadowConfig(m_config),
+      static_cast<float>(config.width),
+      static_cast<float>(config.height),
+      popupShadowConfig(m_config),
       Style::popupShadowsEnabled()
   );
   popup_chrome::applyToConfig(
-      config, m_chrome,
+      config,
+      m_chrome,
       popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Center
+          .horizontal = popup_chrome::HorizontalAttachment::Center,
+          .vertical = popup_chrome::VerticalAttachment::Center
       }
   );
 
@@ -258,7 +280,9 @@ float DialogPopupHost::uiScale() const {
 }
 
 PopupSurfaceConfig DialogPopupHost::defaultPopupConfig(
-    const LayerPopupParentContext& parent, std::uint32_t width, std::uint32_t height
+    const LayerPopupParentContext& parent,
+    std::uint32_t width,
+    std::uint32_t height
 ) const {
   const auto [offsetX, offsetY] = parent.centeringOffset(*m_wayland);
   return PopupSurfaceConfig{
@@ -290,7 +314,9 @@ bool DialogPopupHost::onPointerEvent(const PointerEvent& event) {
   const bool mapped = mapPointerEvent(event, localX, localY);
   if (!mapped) {
     if ((event.type == PointerEvent::Type::Leave && event.surface == m_parentSurface)
-        || (event.type == PointerEvent::Type::Motion && event.surface == m_parentSurface && m_pointerInside)) {
+        || (event.type == PointerEvent::Type::Motion
+            && event.surface == m_parentSurface
+            && m_pointerInside)) {
       m_pointerInside = false;
       if (!captured) {
         m_inputDispatcher.pointerLeave();
@@ -326,7 +352,15 @@ bool DialogPopupHost::onPointerEvent(const PointerEvent& event) {
     } else {
       m_inputDispatcher.pointerMotion(localX, localY, event.serial);
     }
-    m_inputDispatcher.pointerButton(localX, localY, event.button, event.pressed, event.serial, event.time, event.touch);
+    m_inputDispatcher.pointerButton(
+        localX,
+        localY,
+        event.button,
+        event.pressed,
+        event.serial,
+        event.time,
+        event.touch
+    );
     break;
   case PointerEvent::Type::Axis:
     if (!captured && !m_pointerInside) {
@@ -336,7 +370,13 @@ bool DialogPopupHost::onPointerEvent(const PointerEvent& event) {
       m_inputDispatcher.pointerMotion(localX, localY, event.serial);
     }
     m_inputDispatcher.pointerAxis(
-        localX, localY, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120,
+        localX,
+        localY,
+        event.axis,
+        event.axisSource,
+        event.axisValue,
+        event.axisDiscrete,
+        event.axisValue120,
         event.axisLines
     );
     break;
@@ -364,7 +404,14 @@ void DialogPopupHost::onKeyboardEvent(const KeyboardEvent& event) {
     return;
   }
 
-  m_inputDispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit, event.repeat);
+  m_inputDispatcher.keyEvent(
+      event.sym,
+      event.utf32,
+      event.modifiers,
+      event.pressed,
+      event.preedit,
+      event.repeat
+  );
   markDirtyTail();
 }
 
@@ -394,11 +441,17 @@ xdg_surface* DialogPopupHost::xdgSurface() const noexcept {
   return m_surface != nullptr ? m_surface->xdgSurface() : nullptr;
 }
 
-std::uint32_t DialogPopupHost::width() const noexcept { return m_surface != nullptr ? m_surface->width() : 0; }
+std::uint32_t DialogPopupHost::width() const noexcept {
+  return m_surface != nullptr ? m_surface->width() : 0;
+}
 
-std::uint32_t DialogPopupHost::height() const noexcept { return m_surface != nullptr ? m_surface->height() : 0; }
+std::uint32_t DialogPopupHost::height() const noexcept {
+  return m_surface != nullptr ? m_surface->height() : 0;
+}
 
-Renderer& DialogPopupHost::renderer() const noexcept { return m_surface->renderTarget().renderer(); }
+Renderer& DialogPopupHost::renderer() const noexcept {
+  return m_surface->renderTarget().renderer();
+}
 
 void DialogPopupHost::cancel() {
   if (m_surface == nullptr) {
@@ -447,8 +500,12 @@ void DialogPopupHost::buildScene(std::uint32_t width, std::uint32_t height) {
   m_sceneRoot = ui::node({});
   m_sceneRoot->setAnimationManager(&m_animations);
   if (Style::popupShadowsEnabled()) {
-    m_panelShadow =
-        popup_chrome::addShadow(*m_sceneRoot, m_chrome, popupShadowConfig(m_config), Style::scaledRadiusXl());
+    m_panelShadow = popup_chrome::addShadow(
+        *m_sceneRoot,
+        m_chrome,
+        popupShadowConfig(m_config),
+        Style::scaledRadiusXl()
+    );
   }
 
   auto bg = ui::box({
@@ -461,10 +518,13 @@ void DialogPopupHost::buildScene(std::uint32_t width, std::uint32_t height) {
   m_sceneRoot->addChild(std::move(content));
 
   m_inputDispatcher.setSceneRoot(m_sceneRoot.get());
-  // Popup grabs keyboard focus before the compositor delivers a text_input enter; allow IME activation on
-  // keyboard focus alone. Other surfaces keep the strict protocol-enter gate.
+  // Popup grabs keyboard focus before the compositor delivers a text_input enter; allow IME
+  // activation on keyboard focus alone. Other surfaces keep the strict protocol-enter gate.
   m_inputDispatcher.setTextInputContext(
-      m_surface->wlSurface(), m_wayland->textInputService(), /*keyboardFocusActivation=*/true, m_parentSurface
+      m_surface->wlSurface(),
+      m_wayland->textInputService(),
+      /*keyboardFocusActivation=*/true,
+      m_parentSurface
   );
   m_inputDispatcher.setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
     m_wayland->setCursorShape(serial, shape);
@@ -472,7 +532,8 @@ void DialogPopupHost::buildScene(std::uint32_t width, std::uint32_t height) {
   m_surface->setSceneRoot(m_sceneRoot.get());
 
   populateContent(
-      m_contentNode, static_cast<std::uint32_t>(std::round(m_chrome.contentWidth)),
+      m_contentNode,
+      static_cast<std::uint32_t>(std::round(m_chrome.contentWidth)),
       static_cast<std::uint32_t>(std::round(m_chrome.contentHeight))
   );
 
@@ -522,7 +583,10 @@ void DialogPopupHost::syncSceneGeometryFromSurface() {
   if (m_panelShadow != nullptr && Style::popupShadowsEnabled()) {
     const auto shadow = popupShadowConfig(m_config);
     const auto offset = shadowDirectionOffset(shadow.direction);
-    m_panelShadow->setPosition(panelX + static_cast<float>(offset.x), panelY + static_cast<float>(offset.y));
+    m_panelShadow->setPosition(
+        panelX + static_cast<float>(offset.x),
+        panelY + static_cast<float>(offset.y)
+    );
     m_panelShadow->setFrameSize(panelW, panelH);
   }
   if (m_bgNode != nullptr) {
@@ -556,7 +620,11 @@ void DialogPopupHost::layoutScene(float width, float height) {
   syncSceneGeometryFromSurface();
 }
 
-bool DialogPopupHost::mapPointerEvent(const PointerEvent& event, float& localX, float& localY) const noexcept {
+bool DialogPopupHost::mapPointerEvent(
+    const PointerEvent& event,
+    float& localX,
+    float& localY
+) const noexcept {
   if (m_surface == nullptr) {
     return false;
   }

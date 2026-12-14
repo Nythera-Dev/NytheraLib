@@ -21,7 +21,8 @@ namespace internal_apps {
   };
 
   [[nodiscard]] const InternalAppDefinition* appDefinitionForAppId(std::string_view appId);
-  [[nodiscard]] const InternalAppDefinition* appDefinitionForWindowTitle(std::string_view windowTitle);
+  [[nodiscard]] const InternalAppDefinition*
+  appDefinitionForWindowTitle(std::string_view windowTitle);
   [[nodiscard]] const InternalAppDefinition* definitionForDesktopEntry(const DesktopEntry& entry);
   [[nodiscard]] std::optional<AppMetadata> metadataForAppId(std::string_view appId);
   [[nodiscard]] std::optional<AppMetadata> metadataForDesktopEntry(const DesktopEntry& entry);

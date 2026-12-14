@@ -11,14 +11,26 @@ namespace {
 
   // Canonical raster image extensions: lowercase, dot-prefixed.
   constexpr std::array<std::string_view, 10> kImageExtensions = {
-      ".jpg", ".jpeg", ".png", ".webp", ".jxl", ".bmp", ".gif", ".heic", ".heif", ".avif",
+      ".jpg",
+      ".jpeg",
+      ".png",
+      ".webp",
+      ".jxl",
+      ".bmp",
+      ".gif",
+      ".heic",
+      ".heif",
+      ".avif",
   };
 
 } // namespace
 
 std::vector<FileEntry> DirectoryScanner::scan(
-    const std::filesystem::path& dir, const std::vector<std::string>& extensions, bool showHiddenFiles,
-    FileDialogSortField sortField, FileDialogSortOrder sortOrder
+    const std::filesystem::path& dir,
+    const std::vector<std::string>& extensions,
+    bool showHiddenFiles,
+    FileDialogSortField sortField,
+    FileDialogSortOrder sortOrder
 ) const {
   std::vector<FileEntry> entries;
 
@@ -40,8 +52,11 @@ std::vector<FileEntry> DirectoryScanner::scan(
     }
   }
 
-  for (const auto& item :
-       std::filesystem::directory_iterator(dir, std::filesystem::directory_options::skip_permission_denied, ec)) {
+  for (const auto& item : std::filesystem::directory_iterator(
+           dir,
+           std::filesystem::directory_options::skip_permission_denied,
+           ec
+       )) {
     if (ec) {
       break;
     }
@@ -171,7 +186,10 @@ std::vector<std::string> DirectoryScanner::imageExtensionFilter(bool includeSvg)
   return out;
 }
 
-bool DirectoryScanner::matchesExtension(const std::filesystem::path& path, const std::vector<std::string>& extensions) {
+bool DirectoryScanner::matchesExtension(
+    const std::filesystem::path& path,
+    const std::vector<std::string>& extensions
+) {
   if (extensions.empty()) {
     return true;
   }
@@ -180,7 +198,9 @@ bool DirectoryScanner::matchesExtension(const std::filesystem::path& path, const
   return std::ranges::contains(extensions, ext);
 }
 
-bool DirectoryScanner::isHiddenName(std::string_view name) { return !name.empty() && name.front() == '.'; }
+bool DirectoryScanner::isHiddenName(std::string_view name) {
+  return !name.empty() && name.front() == '.';
+}
 
 std::string DirectoryScanner::normalizeExtension(std::string_view extension) {
   if (extension.empty()) {

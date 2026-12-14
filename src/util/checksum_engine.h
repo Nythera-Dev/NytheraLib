@@ -43,11 +43,18 @@ namespace nythera::util::checksum {
 
   // Reads a stable regular file without following its final path component.
   [[nodiscard]] bool readRegular(
-      const std::filesystem::path& path, GCancellable* cancellable, GError** error, const Progress& progress,
+      const std::filesystem::path& path,
+      GCancellable* cancellable,
+      GError** error,
+      const Progress& progress,
       const Consume& consume
   );
   [[nodiscard]] bool calculate(
-      const std::filesystem::path& path, Algorithm algorithm, GCancellable* cancellable, Result& result, GError** error,
+      const std::filesystem::path& path,
+      Algorithm algorithm,
+      GCancellable* cancellable,
+      Result& result,
+      GError** error,
       const Progress& progress = {}
   );
 

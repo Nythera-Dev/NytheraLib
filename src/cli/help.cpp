@@ -32,7 +32,11 @@ namespace nythera::cli {
       return result;
     }
 
-    void appendSection(std::string& output, std::string_view heading, const std::vector<HelpEntry>& entries) {
+    void appendSection(
+        std::string& output,
+        std::string_view heading,
+        const std::vector<HelpEntry>& entries
+    ) {
       if (entries.empty())
         return;
 
@@ -143,8 +147,9 @@ namespace nythera::cli {
       entries.reserve(children.size());
       for (const Command* child : children) {
         std::string left{child->name};
-        const std::string args =
-            command.name == "nythera" && !child->subcommands.empty() ? "<command>" : renderArgsSpec(*child);
+        const std::string args = command.name == "nythera" && !child->subcommands.empty()
+            ? "<command>"
+            : renderArgsSpec(*child);
         if (!args.empty()) {
           left.push_back(' ');
           left.append(args);

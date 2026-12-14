@@ -45,8 +45,12 @@ namespace ui {
 
   // Creates a styled settings card with a bold heading and a vertical body column,
   // returning a non-owning pointer to the body container.
-  [[nodiscard]] Flex*
-  makeSettingsCard(Flex& parent, std::string_view title, float scale = 1.0F, float fillOpacity = 0.4F);
+  [[nodiscard]] Flex* makeSettingsCard(
+      Flex& parent,
+      std::string_view title,
+      float scale = 1.0F,
+      float fillOpacity = 0.4F
+  );
 
   // Appends a two-column settings row (title + optional subtitle on the left,
   // control + optional reset button on the right) to a settings card body.
@@ -58,12 +62,19 @@ namespace ui {
 
   // Creates a primary sidebar navigation button matching Nythera settings styling.
   [[nodiscard]] std::unique_ptr<Button> makeSettingsSidebarNavButton(
-      std::string_view glyph, std::string text, float scale, bool selected, std::function<void()> onClick
+      std::string_view glyph,
+      std::string text,
+      float scale,
+      bool selected,
+      std::function<void()> onClick
   );
 
   // Creates a clean empty-state card for unpopulated settings categories.
   [[nodiscard]] std::unique_ptr<Flex> makeSettingsEmptyCategoryState(
-      std::string title, std::string description, std::string glyph = "settings", float scale = 1.0F
+      std::string title,
+      std::string description,
+      std::string glyph = "settings",
+      float scale = 1.0F
   );
 
 } // namespace ui

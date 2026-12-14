@@ -41,7 +41,8 @@ namespace text {
           return out;
         }
         out.hasFontName = g_settings_schema_has_key(schema, "font-name") != FALSE;
-        out.hasTextScalingFactor = g_settings_schema_has_key(schema, "text-scaling-factor") != FALSE;
+        out.hasTextScalingFactor =
+            g_settings_schema_has_key(schema, "text-scaling-factor") != FALSE;
         g_settings_schema_unref(schema);
         if (out.hasFontName || out.hasTextScalingFactor) {
           out.settings.reset(g_settings_new(kInterfaceSchema));
@@ -74,7 +75,8 @@ namespace text {
       if (s.settings == nullptr || !s.hasTextScalingFactor) {
         return 1.0F;
       }
-      const auto factor = static_cast<float>(g_settings_get_double(s.settings.get(), "text-scaling-factor"));
+      const auto factor =
+          static_cast<float>(g_settings_get_double(s.settings.get(), "text-scaling-factor"));
       if (!std::isfinite(factor)) {
         return 1.0F;
       }
@@ -85,10 +87,13 @@ namespace text {
       GKeyFile* keyFile = g_key_file_new();
       std::optional<std::string> out;
       if (g_key_file_load_from_file(keyFile, path.c_str(), G_KEY_FILE_NONE, nullptr) != FALSE) {
-        if (gchar* raw = g_key_file_get_string(keyFile, "Settings", "gtk-font-name", nullptr); raw != nullptr) {
+        if (gchar* raw = g_key_file_get_string(keyFile, "Settings", "gtk-font-name", nullptr);
+            raw != nullptr) {
           std::string value = StringUtils::trim(raw);
           g_free(raw);
-          if (value.size() >= 2 && (value.front() == '"' || value.front() == '\'') && value.back() == value.front()) {
+          if (value.size() >= 2
+              && (value.front() == '"' || value.front() == '\'')
+              && value.back() == value.front()) {
             value = value.substr(1, value.size() - 2);
           }
           if (!value.empty()) {
@@ -109,9 +114,11 @@ namespace text {
       if (const char* family = pango_font_description_get_family(desc); family != nullptr) {
         out.family = StringUtils::trim(family);
       }
-      const float size = static_cast<float>(pango_font_description_get_size(desc)) / static_cast<float>(PANGO_SCALE);
+      const float size = static_cast<float>(pango_font_description_get_size(desc))
+          / static_cast<float>(PANGO_SCALE);
       if (std::isfinite(size) && size > 0.0F) {
-        out.sizePx = pango_font_description_get_size_is_absolute(desc) != FALSE ? size : size * kPointsToPx;
+        out.sizePx =
+            pango_font_description_get_size_is_absolute(desc) != FALSE ? size : size * kPointsToPx;
       }
       pango_font_description_free(desc);
       return out;
@@ -145,7 +152,8 @@ namespace text {
       if (std::filesystem::is_directory(file.parent_path(), ec)) {
         files.push_back(file);
       }
-      // Dotfile managers symlink settings.ini; editors then write the target, not the link's directory.
+      // Dotfile managers symlink settings.ini; editors then write the target, not the link's
+      // directory.
       if (std::filesystem::is_symlink(file, ec)) {
         if (auto target = std::filesystem::canonical(file, ec); !ec) {
           files.push_back(std::move(target));

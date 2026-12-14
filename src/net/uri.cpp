@@ -59,7 +59,9 @@ namespace uri {
     return encoded;
   }
 
-  bool isRemoteUrl(std::string_view url) { return url.starts_with("https://") || url.starts_with("http://"); }
+  bool isRemoteUrl(std::string_view url) {
+    return url.starts_with("https://") || url.starts_with("http://");
+  }
 
   std::string normalizeFileUrl(std::string_view url) {
     if (url.empty() || isRemoteUrl(url))

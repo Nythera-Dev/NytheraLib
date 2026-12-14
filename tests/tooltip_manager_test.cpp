@@ -24,10 +24,14 @@ public:
   static void queueRetarget(TooltipManager& manager) { manager.scheduleRetargetPopup(); }
   static void showing(TooltipManager& manager) { manager.m_state = TooltipManager::State::Showing; }
   static void queueReshow(TooltipManager& manager) { manager.scheduleReshow(); }
-  static void fading(TooltipManager& manager) { manager.m_state = TooltipManager::State::FadingOut; }
+  static void fading(TooltipManager& manager) {
+    manager.m_state = TooltipManager::State::FadingOut;
+  }
   static void queueDestroy(TooltipManager& manager) { manager.scheduleDestroyPopup(); }
   static bool queuedReshow(TooltipManager& manager) { return manager.m_reshowQueued; }
-  static auto anchor(TooltipManager& manager, InputArea& area) { return manager.anchorConfig(&area); }
+  static auto anchor(TooltipManager& manager, InputArea& area) {
+    return manager.anchorConfig(&area);
+  }
   static bool fresh(TooltipManager& manager) { return manager.m_freshHover; }
 };
 
@@ -93,7 +97,8 @@ int main() {
   TEST_CHECK(TooltipManagerTestAccess::idle(manager));
 
   for (auto queue :
-       {TooltipManagerTestAccess::queueRetarget, TooltipManagerTestAccess::queueReshow,
+       {TooltipManagerTestAccess::queueRetarget,
+        TooltipManagerTestAccess::queueReshow,
         TooltipManagerTestAccess::queueDestroy}) {
     hover(&first);
     TooltipManagerTestAccess::fading(manager);

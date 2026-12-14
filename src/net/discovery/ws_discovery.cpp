@@ -90,14 +90,26 @@ namespace net::discovery {
           continue;
         Interface entry{.name = it->ifa_name, .index = index, .family = family};
         if (family == AF_INET) {
-          std::memcpy(entry.address.data(), &reinterpret_cast<sockaddr_in*>(it->ifa_addr)->sin_addr, 4);
-          std::memcpy(entry.mask.data(), &reinterpret_cast<sockaddr_in*>(it->ifa_netmask)->sin_addr, 4);
+          std::memcpy(
+              entry.address.data(),
+              &reinterpret_cast<sockaddr_in*>(it->ifa_addr)->sin_addr,
+              4
+          );
+          std::memcpy(
+              entry.mask.data(),
+              &reinterpret_cast<sockaddr_in*>(it->ifa_netmask)->sin_addr,
+              4
+          );
         } else {
           const auto* address = reinterpret_cast<sockaddr_in6*>(it->ifa_addr);
           if (!IN6_IS_ADDR_LINKLOCAL(&address->sin6_addr))
             continue;
           std::memcpy(entry.address.data(), &address->sin6_addr, 16);
-          std::memcpy(entry.mask.data(), &reinterpret_cast<sockaddr_in6*>(it->ifa_netmask)->sin6_addr, 16);
+          std::memcpy(
+              entry.mask.data(),
+              &reinterpret_cast<sockaddr_in6*>(it->ifa_netmask)->sin6_addr,
+              16
+          );
         }
         added.emplace(index, family);
         result.push_back(std::move(entry));
@@ -107,20 +119,35 @@ namespace net::discovery {
 
     std::optional<Socket> openSocket(const Interface& interface) {
       const auto family = interface.family == AF_INET ? G_SOCKET_FAMILY_IPV4 : G_SOCKET_FAMILY_IPV6;
-      GObjPtr<GSocket> sock(g_socket_new(family, G_SOCKET_TYPE_DATAGRAM, G_SOCKET_PROTOCOL_UDP, nullptr));
+      GObjPtr<GSocket> sock(
+          g_socket_new(family, G_SOCKET_TYPE_DATAGRAM, G_SOCKET_PROTOCOL_UDP, nullptr)
+      );
       if (!sock)
         return std::nullopt;
       g_socket_set_blocking(sock.get(), FALSE);
       g_socket_set_multicast_ttl(sock.get(), 1);
-      const GObjPtr<GInetAddress> local(g_inet_address_new_from_bytes(interface.address.data(), family));
+      const GObjPtr<GInetAddress> local(
+          g_inet_address_new_from_bytes(interface.address.data(), family)
+      );
       GObjPtr<GSocketAddress> bindAddr;
       if (family == G_SOCKET_FAMILY_IPV6) {
         bindAddr.reset(G_SOCKET_ADDRESS(g_object_new(
-            G_TYPE_INET_SOCKET_ADDRESS, "address", local.get(), "port", 0, "scope-id", interface.index, nullptr
+            G_TYPE_INET_SOCKET_ADDRESS,
+            "address",
+            local.get(),
+            "port",
+            0,
+            "scope-id",
+            interface.index,
+            nullptr
         )));
         if (!g_socket_set_option(sock.get(), IPPROTO_IPV6, IPV6_V6ONLY, 1, nullptr)
             || !g_socket_set_option(
-                sock.get(), IPPROTO_IPV6, IPV6_MULTICAST_IF, static_cast<int>(interface.index), nullptr
+                sock.get(),
+                IPPROTO_IPV6,
+                IPV6_MULTICAST_IF,
+                static_cast<int>(interface.index),
+                nullptr
             )) {
           return std::nullopt;
         }
@@ -128,16 +155,23 @@ namespace net::discovery {
         bindAddr.reset(g_inet_socket_address_new(local.get(), 0));
         ip_mreqn route{};
         route.imr_ifindex = static_cast<int>(interface.index);
-        if (setsockopt(g_socket_get_fd(sock.get()), IPPROTO_IP, IP_MULTICAST_IF, &route, sizeof(route)) != 0)
+        if (setsockopt(
+                g_socket_get_fd(sock.get()),
+                IPPROTO_IP,
+                IP_MULTICAST_IF,
+                &route,
+                sizeof(route)
+            )
+            != 0)
           return std::nullopt;
         (void)g_socket_set_option(sock.get(), IPPROTO_IP, IP_MULTICAST_LOOP, 0, nullptr);
       }
       if (!g_socket_bind(sock.get(), bindAddr.get(), TRUE, nullptr))
         return std::nullopt;
 
-      const GObjPtr<GInetAddress> mcastAddr(
-          g_inet_address_new_from_string(family == G_SOCKET_FAMILY_IPV4 ? "239.255.255.250" : "ff02::c")
-      );
+      const GObjPtr<GInetAddress> mcastAddr(g_inet_address_new_from_string(
+          family == G_SOCKET_FAMILY_IPV4 ? "239.255.255.250" : "ff02::c"
+      ));
       GObjPtr<GSocketAddress> group(g_inet_socket_address_new(mcastAddr.get(), 3702));
       return Socket{.socket = std::move(sock), .interface = interface, .group = std::move(group)};
     }
@@ -164,8 +198,11 @@ namespace net::discovery {
       return fallback;
     }
 
-    DiscoveryObservation
-    buildObservation(const wsd::Peer& peer, const std::string& adapterName, const std::string& friendlyName) {
+    DiscoveryObservation buildObservation(
+        const wsd::Peer& peer,
+        const std::string& adapterName,
+        const std::string& friendlyName
+    ) {
       DiscoveryObservation obs;
       obs.source = DiscoverySource::WsDiscovery;
       bool isV6 = false;
@@ -206,7 +243,14 @@ namespace net::discovery {
         sentIds.insert(id);
         const std::string payload = wsd::probe(id, modern);
         for (const auto& sock : sockets) {
-          (void)g_socket_send_to(sock.socket.get(), sock.group.get(), payload.data(), payload.size(), nullptr, nullptr);
+          (void)g_socket_send_to(
+              sock.socket.get(),
+              sock.group.get(),
+              payload.data(),
+              payload.size(),
+              nullptr,
+              nullptr
+          );
         }
       }
     }
@@ -214,7 +258,8 @@ namespace net::discovery {
   } // namespace
 
   WsDiscoveryResult runWsDiscovery(
-      const std::atomic<bool>& cancel, const std::function<void(DiscoveryObservation)>& onObservation,
+      const std::atomic<bool>& cancel,
+      const std::function<void(DiscoveryObservation)>& onObservation,
       WsDiscoveryOptions options
   ) {
     WsDiscoveryResult result;
@@ -253,9 +298,12 @@ namespace net::discovery {
       std::vector<pollfd> pfds;
       pfds.reserve(sockets.size());
       for (const auto& s : sockets)
-        pfds.push_back(pollfd{.fd = g_socket_get_fd(s.socket.get()), .events = POLLIN, .revents = 0});
+        pfds.push_back(
+            pollfd{.fd = g_socket_get_fd(s.socket.get()), .events = POLLIN, .revents = 0}
+        );
 
-      const auto remainingMs = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
+      const auto remainingMs =
+          std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now).count();
       const int waitMs = static_cast<int>(std::clamp<long long>(remainingMs, 1, 50));
       const int ready = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), waitMs);
       if (ready <= 0)
@@ -267,7 +315,12 @@ namespace net::discovery {
         for (int packetCount = 0; packetCount < 32; ++packetCount) {
           GSocketAddress* rawSender = nullptr;
           const gssize received = g_socket_receive_from(
-              sockets[i].socket.get(), &rawSender, buffer.data(), buffer.size(), nullptr, nullptr
+              sockets[i].socket.get(),
+              &rawSender,
+              buffer.data(),
+              buffer.size(),
+              nullptr,
+              nullptr
           );
           const GObjPtr<GSocketAddress> sender(rawSender);
           if (received <= 0 || !sender)
@@ -279,7 +332,9 @@ namespace net::discovery {
 
           const std::string_view xml(buffer.data(), static_cast<std::size_t>(received));
           for (const auto& message : wsd::parse(xml)) {
-            if (message.kind == wsd::Kind::Bye || !message.computer || seenEndpoints.size() >= kMaxServers)
+            if (message.kind == wsd::Kind::Bye
+                || !message.computer
+                || seenEndpoints.size() >= kMaxServers)
               continue;
             if ((message.kind == wsd::Kind::Match || message.kind == wsd::Kind::Resolve)
                 && !message.relatesTo.empty()
@@ -287,7 +342,8 @@ namespace net::discovery {
               continue;
             }
 
-            const std::string adapterName = adapterNameForScope(peer->scope, sockets[i].interface.name);
+            const std::string adapterName =
+                adapterNameForScope(peer->scope, sockets[i].interface.name);
             const std::string peerKey = peer->address + "|" + adapterName;
             seenEndpoints.try_emplace(message.endpoint, *peer);
 
@@ -323,7 +379,9 @@ namespace net::discovery {
       }
     }
 
-    if (options.fetchMetadata && !pendingMetadata.empty() && !cancel.load(std::memory_order_relaxed)) {
+    if (options.fetchMetadata
+        && !pendingMetadata.empty()
+        && !cancel.load(std::memory_order_relaxed)) {
       std::size_t nextIdx = 0;
       while (nextIdx < pendingMetadata.size() && !cancel.load(std::memory_order_relaxed)) {
         const std::size_t batchEnd = std::min(pendingMetadata.size(), nextIdx + kMaxMetadataJobs);
@@ -332,7 +390,10 @@ namespace net::discovery {
         for (std::size_t idx = nextIdx; idx < batchEnd; ++idx) {
           futures.push_back(std::async(std::launch::async, [&pendingMetadata, idx, &cancel] {
             const auto& req = pendingMetadata[idx];
-            return std::pair{idx, wsd::fetchMetadataName(req.target, req.endpoint, req.modern, cancel)};
+            return std::pair{
+                idx,
+                wsd::fetchMetadataName(req.target, req.endpoint, req.modern, cancel)
+            };
           }));
         }
         for (auto& fut : futures) {

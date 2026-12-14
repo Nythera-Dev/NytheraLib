@@ -24,11 +24,13 @@ struct HttpRequest {
   std::vector<std::string> headers; // e.g. "Authorization: Bearer …", "Depth: 1"
   std::string body;                 // sent as the request body when non-empty
   bool followRedirects = false;
-  bool allowRedirectAuth = false; // continue auth across redirect hosts; use only for trusted provider redirects
-  bool allowInsecureTls = false;  // disable origin certificate and hostname verification; use only for trusted hosts
-  bool freshConnection = false;   // bypass curl's connection cache; needed when the route may have changed
-                                  // (e.g. probing the external IP after a VPN toggle), otherwise a reused
-                                  // keep-alive connection answers via the old path
+  bool allowRedirectAuth =
+      false; // continue auth across redirect hosts; use only for trusted provider redirects
+  bool allowInsecureTls =
+      false; // disable origin certificate and hostname verification; use only for trusted hosts
+  bool freshConnection = false; // bypass curl's connection cache; needed when the route may have
+                                // changed (e.g. probing the external IP after a VPN toggle),
+                                // otherwise a reused keep-alive connection answers via the old path
   std::string basicUsername;
   std::string basicPassword;
   std::shared_ptr<const HttpTlsClientCert> tlsClientCert; // non-null enables client-certificate TLS
@@ -78,10 +80,15 @@ public:
   // Try each url in order, stopping at the first that downloads successfully to destPath.
   // cb(true) once one succeeds; cb(false) if all fail. Same deferred-callback semantics as
   // the single-url overload.
-  void download(std::vector<std::string> urls, const std::filesystem::path& destPath, CompletionCallback cb);
+  void download(
+      std::vector<std::string> urls,
+      const std::filesystem::path& destPath,
+      CompletionCallback cb
+  );
 
   // Fire-and-forget async POST. Same callback semantics as download().
-  void post(std::string_view url, std::string body, std::string_view contentType, CompletionCallback cb);
+  void
+  post(std::string_view url, std::string body, std::string_view contentType, CompletionCallback cb);
 
   // General async request with custom method/headers/body. The response body and HTTP status are
   // delivered in memory to cb. cb is always invoked on the main loop thread on a later iteration,

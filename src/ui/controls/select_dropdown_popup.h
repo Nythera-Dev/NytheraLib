@@ -26,7 +26,8 @@ public:
 
   void setTextScale(std::optional<float> scale);
   void setParent(PopupParentAttach attach, wl_surface* parentWlSurface, wl_output* output);
-  void setParent(zwlr_layer_surface_v1* layerSurface, wl_surface* parentWlSurface, wl_output* output);
+  void
+  setParent(zwlr_layer_surface_v1* layerSurface, wl_surface* parentWlSurface, wl_output* output);
   void setParent(xdg_surface* xdgSurface, wl_surface* parentWlSurface, wl_output* output);
   void setShadowConfig(const ShellConfig::ShadowConfig& shadow);
   void setHighlightOnOpen(bool enabled) noexcept { m_popup.setHighlightOnOpen(enabled); }

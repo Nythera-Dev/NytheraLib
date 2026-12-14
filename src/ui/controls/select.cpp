@@ -258,8 +258,8 @@ void Select::doLayout(Renderer& renderer) {
   m_triggerLabel->measure(renderer);
   m_triggerGlyph->measure(renderer);
 
-  const bool hasSelectedPreview =
-      m_selectedIndex < m_optionSwatchPreviews.size() && !m_optionSwatchPreviews[m_selectedIndex].empty();
+  const bool hasSelectedPreview = m_selectedIndex < m_optionSwatchPreviews.size()
+      && !m_optionSwatchPreviews[m_selectedIndex].empty();
   if (m_triggerPreview != nullptr) {
     m_triggerPreview->setMetricsFromFontSize(m_fontSize);
     if (hasSelectedPreview) {
@@ -271,16 +271,21 @@ void Select::doLayout(Renderer& renderer) {
 
   const float previewWidth =
       hasSelectedPreview && m_triggerPreview != nullptr ? m_triggerPreview->preferredWidth() : 0.0F;
-  const float previewHeight =
-      hasSelectedPreview && m_triggerPreview != nullptr ? m_triggerPreview->preferredHeight() : 0.0F;
+  const float previewHeight = hasSelectedPreview && m_triggerPreview != nullptr
+      ? m_triggerPreview->preferredHeight()
+      : 0.0F;
   const bool hasIndicators = !hasSelectedPreview && !m_indicatorColors.empty();
   const float indicatorSize = hasIndicators ? std::round(m_fontSize) : 0.0F;
   const float indicatorBorder = hasIndicators ? 1.5F : 0.0F;
-  const float leadingInset =
-      hasSelectedPreview ? (previewWidth + Style::spaceSm) : (hasIndicators ? indicatorSize + Style::spaceSm : 0.0F);
+  const float leadingInset = hasSelectedPreview
+      ? (previewWidth + Style::spaceSm)
+      : (hasIndicators ? indicatorSize + Style::spaceSm : 0.0F);
 
-  float contentWidth =
-      m_triggerLabel->width() + m_horizontalPadding * 2.0F + m_glyphSize + Style::spaceXs + leadingInset;
+  float contentWidth = m_triggerLabel->width()
+      + m_horizontalPadding * 2.0F
+      + m_glyphSize
+      + Style::spaceXs
+      + leadingInset;
   float dropdownWidth = m_fixedWidth > 0.0F ? m_fixedWidth : std::max(minWidth(), contentWidth);
 
   setSize(dropdownWidth, m_controlHeight);
@@ -289,11 +294,14 @@ void Select::doLayout(Renderer& renderer) {
   m_triggerBackground->setFrameSize(dropdownWidth, m_controlHeight);
 
   const float triggerLabelLeft = m_horizontalPadding + leadingInset;
-  const float triggerLabelMax =
-      std::max(0.0F, dropdownWidth - (triggerLabelLeft + m_horizontalPadding + m_glyphSize + Style::spaceXs));
+  const float triggerLabelMax = std::max(
+      0.0F,
+      dropdownWidth - (triggerLabelLeft + m_horizontalPadding + m_glyphSize + Style::spaceXs)
+  );
   m_triggerLabel->setMaxWidth(triggerLabelMax);
   m_triggerLabel->measure(renderer);
-  const float textOffset = Style::embeddedControls() ? std::max(0.0F, triggerLabelMax - m_triggerLabel->width()) : 0.0F;
+  const float textOffset =
+      Style::embeddedControls() ? std::max(0.0F, triggerLabelMax - m_triggerLabel->width()) : 0.0F;
 
   if (m_triggerIndicator != nullptr) {
     const bool showTriggerIndicator = hasIndicators && m_selectedIndex < m_indicatorColors.size();
@@ -305,7 +313,10 @@ void Select::doLayout(Renderer& renderer) {
       m_triggerIndicator->setRadius(indicatorSize * 0.5F);
       const float start = m_horizontalPadding + textOffset;
       const float indicatorX = Style::rtl() ? dropdownWidth - start - indicatorSize : start;
-      m_triggerIndicator->setPosition(indicatorX, std::round((m_controlHeight - indicatorSize) * 0.5F));
+      m_triggerIndicator->setPosition(
+          indicatorX,
+          std::round((m_controlHeight - indicatorSize) * 0.5F)
+      );
     }
   }
 
@@ -318,10 +329,12 @@ void Select::doLayout(Renderer& renderer) {
   float triggerLabelY = std::round((m_controlHeight - m_triggerLabel->height()) * 0.5F);
   float triggerGlyphY = std::round((m_controlHeight - m_triggerGlyph->height()) * 0.5F);
   const float labelStart = triggerLabelLeft + textOffset;
-  const float triggerLabelX = Style::rtl() ? dropdownWidth - labelStart - m_triggerLabel->width() : labelStart;
+  const float triggerLabelX =
+      Style::rtl() ? dropdownWidth - labelStart - m_triggerLabel->width() : labelStart;
   m_triggerLabel->setPosition(triggerLabelX, triggerLabelY);
-  const float triggerGlyphX =
-      Style::rtl() ? m_horizontalPadding : dropdownWidth - m_horizontalPadding - m_triggerGlyph->width();
+  const float triggerGlyphX = Style::rtl()
+      ? m_horizontalPadding
+      : dropdownWidth - m_horizontalPadding - m_triggerGlyph->width();
   m_triggerGlyph->setPosition(triggerGlyphX, triggerGlyphY);
   m_triggerArea->setPosition(0.0F, 0.0F);
   m_triggerArea->setFrameSize(dropdownWidth, m_controlHeight);
@@ -333,14 +346,23 @@ LayoutSize Select::doMeasure(Renderer& renderer, const LayoutConstraints& constr
   return measureByLayout(renderer, constraints);
 }
 
-void Select::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void Select::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
-void Select::handleKey(std::uint32_t sym, std::uint32_t /*utf32*/, std::uint32_t modifiers, bool pressed, bool repeat) {
+void Select::handleKey(
+    std::uint32_t sym,
+    std::uint32_t /*utf32*/,
+    std::uint32_t modifiers,
+    bool pressed,
+    bool repeat
+) {
   if (!m_enabled || !pressed || repeat) {
     return;
   }
 
-  const std::uint32_t mods = modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
+  const std::uint32_t mods =
+      modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
   if ((KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)
        || (sym == XKB_KEY_space && mods == 0U)
        || (sym == XKB_KEY_Down && mods == KeyMod::Alt))
@@ -360,8 +382,9 @@ void Select::applyVisualState() {
 
   Color triggerBg = resolved(ColorRole::SurfaceContainer, m_surfaceOpacity);
   Color triggerBorder = resolved(ColorRole::OutlineVariant);
-  ColorSpec triggerText = selectedText().empty() ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
-                                                 : colorSpecFromRole(ColorRole::OnSurface);
+  ColorSpec triggerText = selectedText().empty()
+      ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
+      : colorSpecFromRole(ColorRole::OnSurface);
 
   if (Style::embeddedControls()) {
     const auto disabled = colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha);
@@ -419,14 +442,17 @@ void Select::animateCaret(bool open) {
       animationManager()->cancel(m_caretAnimId);
     }
     m_caretAnimId = animationManager()->animate(
-        m_caretProgress, to, Style::embeddedControls() ? 150.0F : static_cast<float>(Style::animNormal),
+        m_caretProgress,
+        to,
+        Style::embeddedControls() ? 150.0F : static_cast<float>(Style::animNormal),
         Easing::EaseOutCubic,
         [this](float t) {
           m_caretProgress = t;
           applyVisualState();
           markPaintDirty();
         },
-        [this] { m_caretAnimId = 0; }, this
+        [this] { m_caretAnimId = 0; },
+        this
     );
     markPaintDirty();
   } else {
@@ -487,7 +513,8 @@ void Select::openPopupDropdown(std::optional<std::uint32_t> inputSerial) {
   // At least the trigger width, growing to fit the widest option label up to a cap.
   // fontSize is pre-scaled by callers, so deriving the cap from it tracks UI scale.
   const float menuWidth = std::max(minWidth(), triggerWidth);
-  const float maxMenuWidth = std::max(menuWidth, Style::menuAutoMaxWidth * (m_fontSize / Style::fontSizeBody));
+  const float maxMenuWidth =
+      std::max(menuWidth, Style::menuAutoMaxWidth * (m_fontSize / Style::fontSizeBody));
 
   SelectPopupContext::DropdownRequest request{
       .anchorX = static_cast<std::int32_t>(std::round(absLeft)),

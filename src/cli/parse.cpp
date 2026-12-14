@@ -20,8 +20,11 @@ namespace nythera::cli {
       return choices.empty() || std::ranges::find(choices, value) != choices.end();
     }
 
-    [[nodiscard]] std::string
-    choiceError(std::string_view value, std::string_view valueName, std::span<const std::string_view> choices) {
+    [[nodiscard]] std::string choiceError(
+        std::string_view value,
+        std::string_view valueName,
+        std::span<const std::string_view> choices
+    ) {
       std::string message = "error: invalid value '";
       message.append(value);
       message.append("' for ");
@@ -39,20 +42,24 @@ namespace nythera::cli {
   } // namespace
 
   bool ParsedArgs::has(std::string_view name) const {
-    return std::ranges::any_of(flagValues, [name](const auto& entry) { return canonicalName(*entry.first) == name; });
+    return std::ranges::any_of(flagValues, [name](const auto& entry) {
+      return canonicalName(*entry.first) == name;
+    });
   }
 
   std::string_view ParsedArgs::value(std::string_view name) const {
-    const auto it = std::ranges::find_if(flagValues.rbegin(), flagValues.rend(), [name](const auto& entry) {
-      return canonicalName(*entry.first) == name;
-    });
+    const auto it =
+        std::ranges::find_if(flagValues.rbegin(), flagValues.rend(), [name](const auto& entry) {
+          return canonicalName(*entry.first) == name;
+        });
     return it == flagValues.rend() ? std::string_view{} : it->second;
   }
 
   std::string_view ParsedArgs::valueOr(std::string_view name, std::string_view defaultValue) const {
-    const auto it = std::ranges::find_if(flagValues.rbegin(), flagValues.rend(), [name](const auto& entry) {
-      return canonicalName(*entry.first) == name;
-    });
+    const auto it =
+        std::ranges::find_if(flagValues.rbegin(), flagValues.rend(), [name](const auto& entry) {
+          return canonicalName(*entry.first) == name;
+        });
     return it == flagValues.rend() ? defaultValue : it->second;
   }
 
@@ -65,7 +72,8 @@ namespace nythera::cli {
     return result;
   }
 
-  std::expected<ParsedArgs, std::string> parseArgs(const Command& command, std::span<char* const> args) {
+  std::expected<ParsedArgs, std::string>
+  parseArgs(const Command& command, std::span<char* const> args) {
     ParsedArgs result;
     std::vector<bool> assigned(command.positionals.size(), false);
     std::size_t positionalIndex = 0;
@@ -112,13 +120,16 @@ namespace nythera::cli {
         }
 
         if (!flag->repeatable) {
-          std::erase_if(result.flagValues, [flag](const auto& entry) { return entry.first == flag; });
+          std::erase_if(result.flagValues, [flag](const auto& entry) {
+            return entry.first == flag;
+          });
         }
         result.flagValues.emplace_back(flag, flagValue);
         continue;
       }
 
-      if (positionalIndex < command.positionals.size() && command.positionals[positionalIndex].joinRemaining) {
+      if (positionalIndex < command.positionals.size()
+          && command.positionals[positionalIndex].joinRemaining) {
         assigned[positionalIndex] = true;
         for (std::size_t remaining = i; remaining < args.size(); ++remaining) {
           if (!result.joinedRemaining.empty())
@@ -133,7 +144,9 @@ namespace nythera::cli {
 
       const Positional& positional = command.positionals[positionalIndex];
       if (!isChoice(positional.choices, token))
-        return std::unexpected(choiceError(token, "<" + std::string(positional.name) + ">", positional.choices));
+        return std::unexpected(
+            choiceError(token, "<" + std::string(positional.name) + ">", positional.choices)
+        );
 
       assigned[positionalIndex] = true;
       result.positionals.push_back(token);
@@ -143,7 +156,9 @@ namespace nythera::cli {
 
     for (std::size_t i = 0; i < command.positionals.size(); ++i) {
       if (command.positionals[i].required && !assigned[i]) {
-        return std::unexpected("error: missing required argument <" + std::string(command.positionals[i].name) + ">");
+        return std::unexpected(
+            "error: missing required argument <" + std::string(command.positionals[i].name) + ">"
+        );
       }
     }
     for (const Flag& flag : command.flags) {
@@ -154,7 +169,8 @@ namespace nythera::cli {
     return result;
   }
 
-  std::optional<ParsedArgs> parseOrReport(const Command& command, std::string_view path, std::span<char* const> args) {
+  std::optional<ParsedArgs>
+  parseOrReport(const Command& command, std::string_view path, std::span<char* const> args) {
     auto parsed = parseArgs(command, args);
     if (!parsed) {
       std::println(stderr, "{}", parsed.error());

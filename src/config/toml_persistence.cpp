@@ -127,7 +127,8 @@ namespace nythera::config {
           // Implicit tables and arrays of tables do not emit their own comments.
           const auto next = std::next(old);
           const bool nextEmitsComments = next != table.end()
-              && (!next->second.is_table() || next->second.as_table_fmt().fmt != editor::table_format::implicit)
+              && (!next->second.is_table()
+                  || next->second.as_table_fmt().fmt != editor::table_format::implicit)
               && !next->second.is_array_of_tables();
           if (nextEmitsComments) {
             auto& destination = next->second.comments();
@@ -143,7 +144,8 @@ namespace nythera::config {
         return true;
       }
 
-      auto wrapped = editor::parse_str<editor::ordered_type_config>("value = " + *edit.value, kTomlVersion);
+      auto wrapped =
+          editor::parse_str<editor::ordered_type_config>("value = " + *edit.value, kTomlVersion);
       if (wrapped.as_table().size() != 1 || !wrapped.contains("value")) {
         throw std::runtime_error("expected one TOML value");
       }
@@ -164,7 +166,8 @@ namespace nythera::config {
 
     std::string stage(const fs::path& path, const Target& target) {
       std::istringstream input(target.before.content);
-      auto document = editor::parse<editor::ordered_type_config>(input, path.string(), kTomlVersion);
+      auto document =
+          editor::parse<editor::ordered_type_config>(input, path.string(), kTomlVersion);
       bool changed = false;
       for (const auto& edit : target.edits) {
         changed = applyEdit(document, edit) || changed;
@@ -227,7 +230,8 @@ namespace nythera::config {
         const auto& target = targets.at(path);
         auto content = stage(path, target);
         if (content != target.before.content) {
-          if (target.before.permissions && ::faccessat(AT_FDCWD, path.c_str(), W_OK, AT_EACCESS) != 0) {
+          if (target.before.permissions
+              && ::faccessat(AT_FDCWD, path.c_str(), W_OK, AT_EACCESS) != 0) {
             throw std::runtime_error("write target is not writable");
           }
           staged.push_back({path, std::move(content), target.aliases});
@@ -236,7 +240,10 @@ namespace nythera::config {
       if (validate && !staged.empty()) {
         current.clear();
         if (auto error = validate(staged)) {
-          return {.error = error->empty() ? "validation rejected the staged documents" : std::move(*error)};
+          return {
+              .error =
+                  error->empty() ? "validation rejected the staged documents" : std::move(*error)
+          };
         }
       }
     } catch (const std::exception& error) {

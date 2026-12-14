@@ -47,7 +47,8 @@ namespace {
       TEST_CHECK(parsed.ok());
       return *parsed.schema;
     }();
-    return [](const nythera::config::SourcedMergeResult& loaded) { return schema.validate(loaded); };
+    return
+        [](const nythera::config::SourcedMergeResult& loaded) { return schema.validate(loaded); };
   }
 
   void dispatchOnce(PollSource& source) {
@@ -102,7 +103,10 @@ namespace {
 
     // Writing an included external file and root config emits manual reload and watches includes.
     writeFile(extraFile, "[files]\nshow_hidden = true\n");
-    TEST_CHECK(writeTextFileAtomic(configDir / "config.toml", "[include]\nfiles = ['$HOME/../work/extra.toml']\n"));
+    TEST_CHECK(writeTextFileAtomic(
+        configDir / "config.toml",
+        "[include]\nfiles = ['$HOME/../work/extra.toml']\n"
+    ));
     dispatchOnce(registry);
     TEST_CHECK(problems == 0 && manualReloads == 1);
 
@@ -140,7 +144,8 @@ namespace {
     // Cross-process self-write marker suppresses Files-authored atomic writes.
     const fs::path rootConfig = configDir / "config.toml";
     const fs::path filesTheme = configDir / "theme.toml";
-    const std::string rootContent = "[include]\nfiles = ['$HOME/../work/extra.toml']\n\n[files]\ngrid_view = true\n";
+    const std::string rootContent =
+        "[include]\nfiles = ['$HOME/../work/extra.toml']\n\n[files]\ngrid_view = true\n";
     const std::string themeContent = "[theme]\ntransparency_mode = \"soft\"\n";
     const nythera::config::RecordedConfigWrite batch[]{
         {rootConfig, rootContent},
@@ -201,7 +206,8 @@ namespace {
     const nythera::config::RecordedConfigWrite batch[]{{rootConfig, recorded}};
     const auto markerPath = nythera::config::applicationConfigWriteMarkerPath("files");
 
-    // A writer killed after recording but before writing leaves a marker that must not hide other edits.
+    // A writer killed after recording but before writing leaves a marker that must not hide other
+    // edits.
     TEST_CHECK(nythera::config::recordApplicationConfigWrites("files", batch));
     TEST_CHECK(fs::exists(markerPath));
     TEST_CHECK(writeTextFileAtomic(rootConfig, "[files]\ngrid_view = false\nshow_hidden = true\n"));

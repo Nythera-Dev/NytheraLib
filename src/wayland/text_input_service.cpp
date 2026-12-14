@@ -20,7 +20,11 @@ namespace {
   }
 
   void textInputPreeditString(
-      void* data, zwp_text_input_v3* /*textInput*/, const char* text, std::int32_t cursorBegin, std::int32_t cursorEnd
+      void* data,
+      zwp_text_input_v3* /*textInput*/,
+      const char* text,
+      std::int32_t cursorBegin,
+      std::int32_t cursorEnd
   ) {
     static_cast<TextInputService*>(data)->handlePreeditString(text, cursorBegin, cursorEnd);
   }
@@ -30,7 +34,10 @@ namespace {
   }
 
   void textInputDeleteSurroundingText(
-      void* data, zwp_text_input_v3* /*textInput*/, std::uint32_t beforeLength, std::uint32_t afterLength
+      void* data,
+      zwp_text_input_v3* /*textInput*/,
+      std::uint32_t beforeLength,
+      std::uint32_t afterLength
   ) {
     static_cast<TextInputService*>(data)->handleDeleteSurroundingText(beforeLength, afterLength);
   }
@@ -40,15 +47,22 @@ namespace {
   }
 
   void textInputAction(
-      void* data, zwp_text_input_v3* /*textInput*/, std::uint32_t action, std::uint32_t /*serial*/
+      void* data,
+      zwp_text_input_v3* /*textInput*/,
+      std::uint32_t action,
+      std::uint32_t /*serial*/
   ) {
     static_cast<TextInputService*>(data)->handleAction(action);
   }
 
-  void textInputLanguage(void* /*data*/, zwp_text_input_v3* /*textInput*/, const char* /*language*/) {}
+  void
+  textInputLanguage(void* /*data*/, zwp_text_input_v3* /*textInput*/, const char* /*language*/) {}
 
   void textInputPreeditHint(
-      void* /*data*/, zwp_text_input_v3* /*textInput*/, std::uint32_t /*start*/, std::uint32_t /*end*/,
+      void* /*data*/,
+      zwp_text_input_v3* /*textInput*/,
+      std::uint32_t /*start*/,
+      std::uint32_t /*end*/,
       std::uint32_t /*hint*/
   ) {}
 
@@ -93,7 +107,11 @@ namespace {
   }
 
   [[nodiscard]] std::int32_t clampProtocolInt(std::int32_t value) {
-    return std::clamp(value, std::numeric_limits<std::int32_t>::min(), std::numeric_limits<std::int32_t>::max());
+    return std::clamp(
+        value,
+        std::numeric_limits<std::int32_t>::min(),
+        std::numeric_limits<std::int32_t>::max()
+    );
   }
 
 } // namespace
@@ -151,7 +169,9 @@ void TextInputService::cleanup() {
 bool TextInputService::isAvailable() const noexcept { return m_textInput != nullptr; }
 
 void TextInputService::setFocusedClient(
-    wl_surface* surface, TextInputClient* client, bool acceptKeyboardFocusActivation,
+    wl_surface* surface,
+    TextInputClient* client,
+    bool acceptKeyboardFocusActivation,
     wl_surface* keyboardFocusParentSurface
 ) {
   if (surface == nullptr || client == nullptr) {
@@ -198,7 +218,10 @@ void TextInputService::clearFocusedClient(TextInputClient* client) {
   m_pendingEdit = {};
 }
 
-void TextInputService::notifyClientStateChanged(TextInputClient* client, TextInputChangeCause cause) {
+void TextInputService::notifyClientStateChanged(
+    TextInputClient* client,
+    TextInputChangeCause cause
+) {
   if (client == nullptr || client != m_activeClient) {
     return;
   }
@@ -230,7 +253,8 @@ bool TextInputService::activeSurfaceAcceptsTextInput() const noexcept {
   if (m_keyboardFocusSurface == m_activeSurface) {
     return true;
   }
-  return m_keyboardFocusParentSurface != nullptr && m_keyboardFocusSurface == m_keyboardFocusParentSurface;
+  return m_keyboardFocusParentSurface != nullptr
+      && m_keyboardFocusSurface == m_keyboardFocusParentSurface;
 }
 
 void TextInputService::handleEnter(wl_surface* surface) {
@@ -254,7 +278,11 @@ void TextInputService::handleLeave(wl_surface* surface) {
   }
 }
 
-void TextInputService::handlePreeditString(const char* text, std::int32_t cursorBegin, std::int32_t cursorEnd) {
+void TextInputService::handlePreeditString(
+    const char* text,
+    std::int32_t cursorBegin,
+    std::int32_t cursorEnd
+) {
   m_pendingEdit.hasPreedit = true;
   m_pendingEdit.preeditText = text != nullptr ? text : "";
   m_pendingEdit.preeditCursorBegin = cursorBegin;
@@ -266,7 +294,10 @@ void TextInputService::handleCommitString(const char* text) {
   m_pendingEdit.commitText = text != nullptr ? text : "";
 }
 
-void TextInputService::handleDeleteSurroundingText(std::uint32_t beforeLength, std::uint32_t afterLength) {
+void TextInputService::handleDeleteSurroundingText(
+    std::uint32_t beforeLength,
+    std::uint32_t afterLength
+) {
   m_pendingEdit.hasDelete = true;
   m_pendingEdit.deleteBeforeLength = beforeLength;
   m_pendingEdit.deleteAfterLength = afterLength;
@@ -320,7 +351,10 @@ void TextInputService::disableActive() {
 }
 
 void TextInputService::commitActiveState(TextInputChangeCause cause) {
-  if (m_textInput == nullptr || m_activeClient == nullptr || m_activeSurface == nullptr || !m_enabled) {
+  if (m_textInput == nullptr
+      || m_activeClient == nullptr
+      || m_activeSurface == nullptr
+      || !m_enabled) {
     return;
   }
   if (!activeSurfaceAcceptsTextInput()) {
@@ -350,7 +384,10 @@ void TextInputService::commitActiveState(TextInputChangeCause cause) {
 
   if (sendSurrounding) {
     zwp_text_input_v3_set_surrounding_text(
-        m_textInput, signature.surroundingText.c_str(), signature.cursor, signature.anchor
+        m_textInput,
+        signature.surroundingText.c_str(),
+        signature.cursor,
+        signature.anchor
     );
   }
   zwp_text_input_v3_set_content_type(m_textInput, signature.contentHint, signature.contentPurpose);
@@ -360,7 +397,11 @@ void TextInputService::commitActiveState(TextInputChangeCause cause) {
                                                  : ZWP_TEXT_INPUT_V3_CHANGE_CAUSE_OTHER
   );
   zwp_text_input_v3_set_cursor_rectangle(
-      m_textInput, signature.rectX, signature.rectY, signature.rectWidth, signature.rectHeight
+      m_textInput,
+      signature.rectX,
+      signature.rectY,
+      signature.rectWidth,
+      signature.rectHeight
   );
   m_lastCommittedState = std::move(signature);
   commitProtocolState();

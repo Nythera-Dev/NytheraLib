@@ -70,14 +70,30 @@ void BlurProgram::destroy() { m_program.destroy(); }
 void BlurProgram::abandon() noexcept { m_program.abandon(); }
 
 void BlurProgram::draw(
-    TextureId srcTex, std::uint32_t width, std::uint32_t height, float dirX, float dirY, float radius
+    TextureId srcTex,
+    std::uint32_t width,
+    std::uint32_t height,
+    float dirX,
+    float dirY,
+    float radius
 ) const {
   if (!m_program.isValid() || srcTex == 0) {
     return;
   }
 
   static constexpr float kQuad[] = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());

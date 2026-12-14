@@ -14,7 +14,9 @@ namespace {
 
 } // namespace
 
-void GlyphPickerDialog::setPresenter(GlyphPickerDialogPresenter* presenter) noexcept { s_presenter = presenter; }
+void GlyphPickerDialog::setPresenter(GlyphPickerDialogPresenter* presenter) noexcept {
+  s_presenter = presenter;
+}
 
 bool GlyphPickerDialog::open(GlyphPickerDialogOptions options, CompletionCallback callback) {
   if (s_hasPendingCallback && s_callback) {

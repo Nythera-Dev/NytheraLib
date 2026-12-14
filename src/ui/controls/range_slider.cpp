@@ -94,7 +94,8 @@ RangeSlider::RangeSlider() {
     if (!m_enabled || data.axis != WL_POINTER_AXIS_VERTICAL_SCROLL) {
       return false;
     }
-    const float frameDelta = data.axisLines != 0.0F ? data.axisLines : static_cast<float>(data.axisValue);
+    const float frameDelta =
+        data.axisLines != 0.0F ? data.axisLines : static_cast<float>(data.axisValue);
     if (frameDelta == 0.0F) {
       return false;
     }
@@ -110,11 +111,13 @@ RangeSlider::RangeSlider() {
     const bool adjustLow = std::abs(data.localX - lowX) < std::abs(data.localX - highX)
         || (std::abs(data.localX - lowX) == std::abs(data.localX - highX) && data.localX < lowX);
     if (adjustLow) {
-      if ((increase && m_low >= m_high - kValueEpsilon) || (!increase && m_low <= m_min + kValueEpsilon)) {
+      if ((increase && m_low >= m_high - kValueEpsilon)
+          || (!increase && m_low <= m_min + kValueEpsilon)) {
         return false;
       }
     } else {
-      if ((increase && m_high >= m_max - kValueEpsilon) || (!increase && m_high <= m_low + kValueEpsilon)) {
+      if ((increase && m_high >= m_max - kValueEpsilon)
+          || (!increase && m_high <= m_low + kValueEpsilon)) {
         return false;
       }
     }
@@ -291,13 +294,21 @@ void RangeSlider::setControlHeight(float height) {
   markLayoutDirty();
 }
 
-void RangeSlider::setOnLowChanged(std::function<void(double)> callback) { m_onLowChanged = std::move(callback); }
+void RangeSlider::setOnLowChanged(std::function<void(double)> callback) {
+  m_onLowChanged = std::move(callback);
+}
 
-void RangeSlider::setOnHighChanged(std::function<void(double)> callback) { m_onHighChanged = std::move(callback); }
+void RangeSlider::setOnHighChanged(std::function<void(double)> callback) {
+  m_onHighChanged = std::move(callback);
+}
 
-void RangeSlider::setOnDragEnd(std::function<void()> callback) { m_onDragEnd = std::move(callback); }
+void RangeSlider::setOnDragEnd(std::function<void()> callback) {
+  m_onDragEnd = std::move(callback);
+}
 
-bool RangeSlider::dragging() const noexcept { return m_inputArea != nullptr && m_inputArea->pressed(); }
+bool RangeSlider::dragging() const noexcept {
+  return m_inputArea != nullptr && m_inputArea->pressed();
+}
 
 void RangeSlider::doLayout(Renderer& /*renderer*/) {
   updateGeometry();
@@ -308,7 +319,9 @@ LayoutSize RangeSlider::doMeasure(Renderer& renderer, const LayoutConstraints& c
   return measureByLayout(renderer, constraints);
 }
 
-void RangeSlider::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void RangeSlider::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void RangeSlider::updateGeometry() {
   const float widthPx = width() > 0.0F ? width() : Style::sliderDefaultWidth;
@@ -332,9 +345,15 @@ void RangeSlider::updateGeometry() {
   m_fill->setFrameSize(std::abs(highX - lowX), m_trackHeight);
 
   const float maxThumbX = trackX + trackW - m_thumbSizePx;
-  m_lowThumb->setPosition(util::clampOrdered(lowX - m_thumbSizePx * 0.5F, trackX, maxThumbX), thumbY);
+  m_lowThumb->setPosition(
+      util::clampOrdered(lowX - m_thumbSizePx * 0.5F, trackX, maxThumbX),
+      thumbY
+  );
   m_lowThumb->setFrameSize(m_thumbSizePx, m_thumbSizePx);
-  m_highThumb->setPosition(util::clampOrdered(highX - m_thumbSizePx * 0.5F, trackX, maxThumbX), thumbY);
+  m_highThumb->setPosition(
+      util::clampOrdered(highX - m_thumbSizePx * 0.5F, trackX, maxThumbX),
+      thumbY
+  );
   m_highThumb->setFrameSize(m_thumbSizePx, m_thumbSizePx);
 
   m_inputArea->setPosition(0.0F, 0.0F);

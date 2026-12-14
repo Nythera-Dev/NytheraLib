@@ -26,11 +26,14 @@ namespace nythera::theme {
   namespace {
 
     constexpr Logger kLog("community_palettes");
-    // Requests name the newest palette format this build reads; the API converts newer palettes down for older builds.
+    // Requests name the newest palette format this build reads; the API converts newer palettes
+    // down for older builds.
     constexpr std::string_view kCatalogUrl = "https://api.noctalia.dev/palettes";
     constexpr std::string_view kPaletteUrlBase = "https://api.noctalia.dev/palette";
 
-    std::filesystem::path catalogCachePath() { return communityPaletteCacheDir() / ".catalog" / "palettes.json"; }
+    std::filesystem::path catalogCachePath() {
+      return communityPaletteCacheDir() / ".catalog" / "palettes.json";
+    }
 
     std::string stringField(const nlohmann::json& obj, std::string_view key) {
       auto it = obj.find(std::string(key));
@@ -50,7 +53,8 @@ namespace nythera::theme {
       return stringField(item, "name");
     }
 
-    AvailablePalette::PreviewMode palettePreviewFromJson(const nlohmann::json& item, std::string_view mode) {
+    AvailablePalette::PreviewMode
+    palettePreviewFromJson(const nlohmann::json& item, std::string_view mode) {
       if (!item.is_object()) {
         return {};
       }
@@ -104,7 +108,8 @@ namespace nythera::theme {
           AvailablePalette palette;
           palette.name = paletteNameFromJson(item);
           palette.md5 = item.is_object() ? stringField(item, "md5") : std::string{};
-          palette.base = item.is_object() ? StringUtils::trim(stringField(item, "base")) : std::string{};
+          palette.base =
+              item.is_object() ? StringUtils::trim(stringField(item, "base")) : std::string{};
           palette.preview.dark = palettePreviewFromJson(item, "dark");
           palette.preview.light = palettePreviewFromJson(item, "light");
           if (!palette.name.empty()) {
@@ -122,9 +127,12 @@ namespace nythera::theme {
 
   } // namespace
 
-  CommunityPaletteService::CommunityPaletteService(HttpClient& httpClient) : m_httpClient(httpClient) {}
+  CommunityPaletteService::CommunityPaletteService(HttpClient& httpClient)
+      : m_httpClient(httpClient) {}
 
-  void CommunityPaletteService::setReadyCallback(ReadyCallback callback) { m_readyCallback = std::move(callback); }
+  void CommunityPaletteService::setReadyCallback(ReadyCallback callback) {
+    m_readyCallback = std::move(callback);
+  }
 
   void CommunityPaletteService::sync() {
     const std::uint64_t generation = ++m_generation;
@@ -133,12 +141,16 @@ namespace nythera::theme {
     std::filesystem::create_directories(path.parent_path(), ec);
 
     m_httpClient.download(
-        std::format("{}?version={}", kCatalogUrl, kPaletteFormatVersion), path, [this, generation, path](bool success) {
+        std::format("{}?version={}", kCatalogUrl, kPaletteFormatVersion),
+        path,
+        [this, generation, path](bool success) {
           if (generation != m_generation) {
             return;
           }
           if (!success) {
-            kLog.warn("failed to refresh community palette catalog; using cached metadata when available");
+            kLog.warn(
+                "failed to refresh community palette catalog; using cached metadata when available"
+            );
             return;
           }
           if (parseCatalogFile(path).empty()) {
@@ -151,7 +163,9 @@ namespace nythera::theme {
     );
   }
 
-  std::vector<AvailablePalette> availableCommunityPalettes() { return parseCatalogFile(catalogCachePath()); }
+  std::vector<AvailablePalette> availableCommunityPalettes() {
+    return parseCatalogFile(catalogCachePath());
+  }
 
   std::string communityPaletteCatalogMd5(std::string_view name) {
     const auto catalog = parseCatalogFile(catalogCachePath());
@@ -177,7 +191,12 @@ namespace nythera::theme {
   }
 
   std::string communityPaletteDownloadUrl(std::string_view name) {
-    return std::format("{}/{}?version={}", kPaletteUrlBase, StringUtils::urlEncode(name), kPaletteFormatVersion);
+    return std::format(
+        "{}/{}?version={}",
+        kPaletteUrlBase,
+        StringUtils::urlEncode(name),
+        kPaletteFormatVersion
+    );
   }
 
 } // namespace nythera::theme

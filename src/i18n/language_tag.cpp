@@ -45,7 +45,9 @@ namespace i18n::detail {
       return out;
     }
 
-    [[nodiscard]] bool isScriptSubtag(std::string_view subtag) { return subtag.size() == 4 && isAlpha(subtag); }
+    [[nodiscard]] bool isScriptSubtag(std::string_view subtag) {
+      return subtag.size() == 4 && isAlpha(subtag);
+    }
 
     [[nodiscard]] bool isRegionSubtag(std::string_view subtag) {
       return (subtag.size() == 2 && isAlpha(subtag)) || (subtag.size() == 3 && isDigit(subtag));
@@ -116,7 +118,8 @@ namespace i18n::detail {
       return parsed;
     }
 
-    [[nodiscard]] std::string_view inferredChineseScript(std::string_view language, std::string_view region) {
+    [[nodiscard]] std::string_view
+    inferredChineseScript(std::string_view language, std::string_view region) {
       if (language != "zh") {
         return {};
       }
@@ -206,7 +209,16 @@ namespace i18n::detail {
     const std::size_t separator = tag.find('-');
     const std::string language = lower(tag.substr(0, separator));
     constexpr std::array<std::string_view, 11> rtlLanguages = {
-        "ar", "ckb", "dv", "fa", "he", "ps", "sd", "ug", "ur", "yi",
+        "ar",
+        "ckb",
+        "dv",
+        "fa",
+        "he",
+        "ps",
+        "sd",
+        "ug",
+        "ur",
+        "yi",
     };
     return std::ranges::contains(rtlLanguages, language);
   }

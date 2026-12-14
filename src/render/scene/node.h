@@ -122,7 +122,9 @@ public:
   }
   [[nodiscard]] std::int32_t zIndex() const noexcept { return m_zIndex; }
   [[nodiscard]] Node* parent() const noexcept { return m_parent; }
-  [[nodiscard]] const std::vector<std::unique_ptr<Node>>& children() const noexcept { return m_children; }
+  [[nodiscard]] const std::vector<std::unique_ptr<Node>>& children() const noexcept {
+    return m_children;
+  }
 
   void setPosition(float x, float y);
   virtual void setSize(float width, float height);
@@ -144,10 +146,13 @@ public:
   void setHitTestOutset(const HitTestOutset& outset);
   void setZIndex(std::int32_t zIndex);
   void setExcludeSubtreeFromTabOrder(bool exclude) noexcept;
-  [[nodiscard]] bool excludeSubtreeFromTabOrder() const noexcept { return m_excludeSubtreeFromTabOrder; }
+  [[nodiscard]] bool excludeSubtreeFromTabOrder() const noexcept {
+    return m_excludeSubtreeFromTabOrder;
+  }
 
   virtual Node* addChild(std::unique_ptr<Node> child);
-  // Insert at a specific vector position to control Flex layout order (not rendering order — use zIndex for that).
+  // Insert at a specific vector position to control Flex layout order (not rendering order — use
+  // zIndex for that).
   virtual Node* insertChildAt(std::size_t index, std::unique_ptr<Node> child);
   virtual std::unique_ptr<Node> removeChild(Node* child);
 
@@ -165,7 +170,9 @@ public:
   // Hosts that measured a retained tree with a transient fixed-scale renderer
   // call this with the surface's stable renderer before the transient dies.
   void rebindRenderer(Renderer& renderer);
-  [[nodiscard]] std::uint64_t gpuResourceGeneration() const noexcept { return m_gpuResourceGeneration; }
+  [[nodiscard]] std::uint64_t gpuResourceGeneration() const noexcept {
+    return m_gpuResourceGeneration;
+  }
   [[nodiscard]] bool containsScenePoint(float sceneX, float sceneY) const;
 
   void setUserData(void* data) noexcept { m_userData = data; }
@@ -177,11 +184,24 @@ public:
   // the overflow-aware default path.
   static Node* hitTestStrict(Node* root, float x, float y);
   static void absolutePosition(const Node* node, float& outX, float& outY);
-  static void mapToScene(const Node* node, float localX, float localY, float& outSceneX, float& outSceneY);
-  static bool mapFromScene(const Node* node, float sceneX, float sceneY, float& outLocalX, float& outLocalY);
-  static void transformedBounds(const Node* node, float& outLeft, float& outTop, float& outRight, float& outBottom);
+  static void
+  mapToScene(const Node* node, float localX, float localY, float& outSceneX, float& outSceneY);
+  static bool
+  mapFromScene(const Node* node, float sceneX, float sceneY, float& outLocalX, float& outLocalY);
   static void transformedBounds(
-      const Node* node, const Mat3& world, float& outLeft, float& outTop, float& outRight, float& outBottom
+      const Node* node,
+      float& outLeft,
+      float& outTop,
+      float& outRight,
+      float& outBottom
+  );
+  static void transformedBounds(
+      const Node* node,
+      const Mat3& world,
+      float& outLeft,
+      float& outTop,
+      float& outRight,
+      float& outBottom
   );
 
   void markPaintDirty();
@@ -195,12 +215,20 @@ protected:
   virtual void doInvalidateGpuResources(Renderer& renderer);
   // Refreshes any Renderer pointer this node retains; no layout side effects.
   virtual void doRebindRenderer(Renderer& renderer) { (void)renderer; }
-  [[nodiscard]] virtual bool containsLocalPoint(float localX, float localY, bool includeHitOutset) const;
+  [[nodiscard]] virtual bool
+  containsLocalPoint(float localX, float localY, bool includeHitOutset) const;
 
 private:
-  static bool
-  pointInsideNode(const Node* node, float sceneX, float sceneY, float& localX, float& localY, bool includeHitOutset);
-  static Node* hitTestImpl(Node* node, float px, float py, bool allowOverflow, const Mat3& parentTransform);
+  static bool pointInsideNode(
+      const Node* node,
+      float sceneX,
+      float sceneY,
+      float& localX,
+      float& localY,
+      bool includeHitOutset
+  );
+  static Node*
+  hitTestImpl(Node* node, float px, float py, bool allowOverflow, const Mat3& parentTransform);
   NodeType m_type;
   float m_x = 0.0F;
   float m_y = 0.0F;
@@ -246,7 +274,8 @@ private:
 // moving the live input/layout subtree.
 class RenderProxyNode final : public Node {
 public:
-  explicit RenderProxyNode(const Node* source = nullptr) : Node(NodeType::RenderProxy), m_source(source) {
+  explicit RenderProxyNode(const Node* source = nullptr)
+      : Node(NodeType::RenderProxy), m_source(source) {
     setParticipatesInLayout(false);
     setHitTestVisible(false);
   }

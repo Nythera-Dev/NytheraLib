@@ -78,8 +78,12 @@ VirtualGridView::VirtualGridView() {
   inputArea->setFocusable(true);
   inputArea->setRetainsFocusOnPointerRelease(true);
   inputArea->setAcceptedButtons(InputArea::buttonMask({BTN_LEFT, BTN_RIGHT, BTN_MIDDLE}));
-  inputArea->setOnEnter([this](const InputArea::PointerData& data) { onPointerEnter(data.localX, data.localY); });
-  inputArea->setOnMotion([this](const InputArea::PointerData& data) { onPointerMotion(data.localX, data.localY); });
+  inputArea->setOnEnter([this](const InputArea::PointerData& data) {
+    onPointerEnter(data.localX, data.localY);
+  });
+  inputArea->setOnMotion([this](const InputArea::PointerData& data) {
+    onPointerMotion(data.localX, data.localY);
+  });
   inputArea->setOnLeave([this] { onPointerLeave(); });
   inputArea->setOnPress([this](const InputArea::PointerData& data) {
     if (data.button == BTN_LEFT) {
@@ -184,14 +188,19 @@ void VirtualGridView::resetTransientStateForDataSwap() {
   notifyDataChanged();
 }
 
-void VirtualGridView::visitVisibleTiles(const std::function<void(Node&, std::size_t)>& visit) const {
+void VirtualGridView::visitVisibleTiles(
+    const std::function<void(Node&, std::size_t)>& visit
+) const {
   const float top = m_scroll->scrollOffset();
   const float bottom = top + m_scroll->contentViewportHeight();
   if (bottom <= top)
     return;
   for (std::size_t slot = 0; slot < m_pool.size(); ++slot) {
     auto* tile = m_pool[slot];
-    if (m_slotBoundIndex[slot] && tile->visible() && tile->y() < bottom && tile->y() + tile->height() > top)
+    if (m_slotBoundIndex[slot]
+        && tile->visible()
+        && tile->y() < bottom
+        && tile->y() + tile->height() > top)
       visit(*tile, *m_slotBoundIndex[slot]);
   }
 }
@@ -327,15 +336,21 @@ void VirtualGridView::scrollToIndex(std::size_t index) {
 }
 
 InputArea* VirtualGridView::beginInlineEdit(
-    std::size_t index, const std::string& path, const std::string& name, std::function<void(const std::string&)> submit,
+    std::size_t index,
+    const std::string& path,
+    const std::string& name,
+    std::function<void(const std::string&)> submit,
     std::function<void()> cancel
 ) {
   if (m_adapter == nullptr)
     return nullptr;
   for (std::size_t slot = 0; slot < m_pool.size(); ++slot) {
-    if (slot < m_slotBoundIndex.size() && m_slotBoundIndex[slot] == index && m_pool[slot] != nullptr) {
+    if (slot < m_slotBoundIndex.size()
+        && m_slotBoundIndex[slot] == index
+        && m_pool[slot] != nullptr) {
       auto* tile = m_pool[slot];
-      auto* editor = m_adapter->beginInlineEdit(*tile, path, name, std::move(submit), std::move(cancel));
+      auto* editor =
+          m_adapter->beginInlineEdit(*tile, path, name, std::move(submit), std::move(cancel));
       if (editor != nullptr) {
         if (m_inlineEditTile != nullptr)
           m_inlineEditTile->setZIndex(m_inlineEditPreviousZIndex);
@@ -390,7 +405,8 @@ void VirtualGridView::setSelectedIndex(std::optional<std::size_t> index, bool sc
       && (*previousIndex + 1 == *index || *index + 1 == *previousIndex)) {
     const float stride = m_cellHeightResolved + m_rowGap;
     const float visibleTop = m_scroll != nullptr ? m_scroll->scrollOffset() : 0.0F;
-    const float visibleBottom = visibleTop + (m_scroll != nullptr ? m_scroll->contentViewportHeight() : 0.0F);
+    const float visibleBottom =
+        visibleTop + (m_scroll != nullptr ? m_scroll->contentViewportHeight() : 0.0F);
     const float previousTop = static_cast<float>(*previousIndex) * stride;
     const float nextTop = static_cast<float>(*index) * stride;
     animateIndicator = previousTop >= visibleTop
@@ -427,13 +443,17 @@ void VirtualGridView::setSelectedIndex(std::optional<std::size_t> index, bool sc
       m_selectionIndicator->setVisible(true);
       m_selectionIndicatorSnapPending = false;
       m_selectionAnimationId = animationManager()->animate(
-          fromY, targetY, 140.0F, Easing::EaseOutCubic,
+          fromY,
+          targetY,
+          140.0F,
+          Easing::EaseOutCubic,
           [this](float y) {
             if (m_selectionIndicator != nullptr) {
               m_selectionIndicator->setPosition(0.0F, y);
             }
           },
-          [this] { m_selectionAnimationId = 0; }, m_selectionIndicator
+          [this] { m_selectionAnimationId = 0; },
+          m_selectionIndicator
       );
     } else {
       if (animationManager() != nullptr && m_selectionAnimationId != 0) {
@@ -449,7 +469,9 @@ void VirtualGridView::setSelectedIndex(std::optional<std::size_t> index, bool sc
   }
 }
 
-void VirtualGridView::setOnSelectionChanged(std::function<void(std::optional<std::size_t>)> callback) {
+void VirtualGridView::setOnSelectionChanged(
+    std::function<void(std::optional<std::size_t>)> callback
+) {
   m_onSelectionChanged = std::move(callback);
 }
 
@@ -462,12 +484,16 @@ std::size_t VirtualGridView::pageItemStride() const noexcept {
   if (rowStride <= 0.0F) {
     return m_layoutColumns;
   }
-  const auto visibleRows = std::max<std::size_t>(1, static_cast<std::size_t>(std::floor(viewportH / rowStride)));
+  const auto visibleRows =
+      std::max<std::size_t>(1, static_cast<std::size_t>(std::floor(viewportH / rowStride)));
   return std::max<std::size_t>(1, visibleRows * m_layoutColumns);
 }
 
 void VirtualGridView::doLayout(Renderer& renderer) {
-  if (m_adapter == nullptr || m_scroll == nullptr || m_canvas == nullptr || m_inputArea == nullptr) {
+  if (m_adapter == nullptr
+      || m_scroll == nullptr
+      || m_canvas == nullptr
+      || m_inputArea == nullptr) {
     Flex::doLayout(renderer);
     return;
   }
@@ -507,17 +533,19 @@ void VirtualGridView::doLayout(Renderer& renderer) {
         ? std::max<std::size_t>(1, m_columns)
         : std::max<std::size_t>(
               1,
-              static_cast<std::size_t>(
-                  std::floor((availableW + m_columnGap) / std::max(1.0F, m_minCellWidth + m_columnGap))
-              )
+              static_cast<std::size_t>(std::floor(
+                  (availableW + m_columnGap) / std::max(1.0F, m_minCellWidth + m_columnGap)
+              ))
           );
     const auto columnsF = static_cast<float>(metrics.columns);
-    metrics.cellW = std::max(0.0F, (availableW - (columnsF - 1.0F) * m_columnGap) / std::max(1.0F, columnsF));
+    metrics.cellW =
+        std::max(0.0F, (availableW - (columnsF - 1.0F) * m_columnGap) / std::max(1.0F, columnsF));
     metrics.cellH = m_squareCells ? metrics.cellW : m_cellHeight;
     metrics.rowCount = (m_itemCount + metrics.columns - 1) / metrics.columns;
     metrics.virtualHeight = metrics.rowCount == 0
         ? 0.0F
-        : (static_cast<float>(metrics.rowCount) * metrics.cellH + static_cast<float>(metrics.rowCount - 1) * m_rowGap);
+        : (static_cast<float>(metrics.rowCount) * metrics.cellH
+           + static_cast<float>(metrics.rowCount - 1) * m_rowGap);
     return metrics;
   };
 
@@ -549,7 +577,8 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   m_indicatorCellHeight = cellH;
   m_indicatorColumns = columns;
 
-  if (m_rubberBandPending && (columns != m_layoutColumns || cellW != m_cellWidth || cellH != m_cellHeightResolved)) {
+  if (m_rubberBandPending
+      && (columns != m_layoutColumns || cellW != m_cellWidth || cellH != m_cellHeightResolved)) {
     endRubberBand(true);
   }
   m_layoutColumns = columns;
@@ -584,7 +613,9 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
 
   if (m_selectionIndicator != nullptr && m_selectionIndicatorSnapPending) {
-    if (m_selectionIndicatorEnabled && m_selectedIndex.has_value() && *m_selectedIndex < m_itemCount) {
+    if (m_selectionIndicatorEnabled
+        && m_selectedIndex.has_value()
+        && *m_selectedIndex < m_itemCount) {
       const auto row = *m_selectedIndex / std::max<std::size_t>(1, columns);
       m_selectionIndicator->setPosition(0.0F, static_cast<float>(row) * (cellH + m_rowGap));
       m_selectionIndicator->setSize(cellW, cellH);
@@ -601,13 +632,17 @@ void VirtualGridView::doLayout(Renderer& renderer) {
   std::size_t firstRow = 0;
   std::size_t lastRow = 0;
   if (rowStride > 0.0F && rowCount > 0) {
-    const long firstRaw = static_cast<long>(std::floor(scrollY / rowStride)) - static_cast<long>(m_overscanRows);
-    const long lastRaw =
-        static_cast<long>(std::ceil((scrollY + viewportH) / rowStride)) + static_cast<long>(m_overscanRows);
+    const long firstRaw =
+        static_cast<long>(std::floor(scrollY / rowStride)) - static_cast<long>(m_overscanRows);
+    const long lastRaw = static_cast<long>(std::ceil((scrollY + viewportH) / rowStride))
+        + static_cast<long>(m_overscanRows);
     firstRow = static_cast<std::size_t>(std::max<long>(0, firstRaw));
-    lastRow = static_cast<std::size_t>(std::max<long>(0, std::min<long>(lastRaw, static_cast<long>(rowCount) - 1)));
+    lastRow = static_cast<std::size_t>(
+        std::max<long>(0, std::min<long>(lastRaw, static_cast<long>(rowCount) - 1))
+    );
   }
-  const std::size_t visibleRowCount = (rowCount == 0 || lastRow < firstRow) ? 0 : (lastRow - firstRow + 1);
+  const std::size_t visibleRowCount =
+      (rowCount == 0 || lastRow < firstRow) ? 0 : (lastRow - firstRow + 1);
   const std::size_t desiredPoolSize = visibleRowCount * columns;
 
   // Step 3: grow the pool if needed. Pool is row-major (poolRows * columns)
@@ -654,13 +689,16 @@ void VirtualGridView::doLayout(Renderer& renderer) {
         return {};
       }
       const std::size_t index = *m_slotBoundIndex[slot];
-      std::string tooltip = m_slotBoundOverlayHovered[slot] ? m_adapter->overlayTooltip(index) : std::string{};
+      std::string tooltip =
+          m_slotBoundOverlayHovered[slot] ? m_adapter->overlayTooltip(index) : std::string{};
       if (tooltip.empty()) {
         tooltip = m_adapter->itemTooltip(index);
       }
       return tooltip.empty() ? TooltipContent{} : TooltipContent{std::move(tooltip)};
     });
-    m_poolTooltipAreas.push_back(static_cast<InputArea*>(m_inputArea->addChild(std::move(tooltipArea))));
+    m_poolTooltipAreas.push_back(
+        static_cast<InputArea*>(m_inputArea->addChild(std::move(tooltipArea)))
+    );
   }
 
   // Step 4: bind / position pool slots, addressing by `row % poolRows`.
@@ -697,10 +735,12 @@ void VirtualGridView::doLayout(Renderer& renderer) {
         tooltipArea->setPosition(x, y);
         tooltipArea->setFrameSize(cellW, cellH);
         tooltipArea->setVisible(true);
-        const bool selected = m_adapter->selectedState(logicalIndex)
-                                  .value_or(m_selectedIndex.has_value() && *m_selectedIndex == logicalIndex);
+        const bool selected =
+            m_adapter->selectedState(logicalIndex)
+                .value_or(m_selectedIndex.has_value() && *m_selectedIndex == logicalIndex);
         const bool hovered = m_hoveredIndex.has_value() && *m_hoveredIndex == logicalIndex;
-        const bool overlayHovered = m_hoveredOverlayIndex.has_value() && *m_hoveredOverlayIndex == logicalIndex;
+        const bool overlayHovered =
+            m_hoveredOverlayIndex.has_value() && *m_hoveredOverlayIndex == logicalIndex;
         updateTooltipAnchor(slot, logicalIndex, overlayHovered);
         const bool rebound = m_slotBoundIndex[slot] != logicalIndex;
         const bool dirty = !m_slotBoundIndex[slot].has_value()
@@ -750,7 +790,8 @@ void VirtualGridView::doLayout(Renderer& renderer) {
     m_rubberBand->layout(renderer);
 }
 
-LayoutSize VirtualGridView::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
+LayoutSize
+VirtualGridView::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
   // Pure size report: never run doLayout from measure. The parent's measure pass
   // happens with intermediate constraints (often width=0 for a fillWidth+flexGrow
   // child); binding tiles at those phantom widths would then mark layout dirty and
@@ -767,7 +808,9 @@ LayoutSize VirtualGridView::doMeasure(Renderer& /*renderer*/, const LayoutConstr
   return LayoutSize{.width = w, .height = h};
 }
 
-void VirtualGridView::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void VirtualGridView::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void VirtualGridView::onScrollChanged(float /*offset*/) {
   if (m_rubberBandPending)
@@ -790,7 +833,9 @@ void VirtualGridView::onScrollChanged(float /*offset*/) {
   markLayoutDirty();
 }
 
-void VirtualGridView::onPointerEnter(float localX, float localY) { onPointerMotion(localX, localY); }
+void VirtualGridView::onPointerEnter(float localX, float localY) {
+  onPointerMotion(localX, localY);
+}
 
 void VirtualGridView::onPointerMotion(float localX, float localY) {
   const auto idx = indexAt(localX, localY);
@@ -802,7 +847,8 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     // swap), so without this every click would reach the adapter as a
     // zero-distance drag and never as a click.
     if (!m_dragThresholdPassed) {
-      if (std::hypot(localX - m_pressLocalX, localY - m_pressLocalY) < Style::dragStartThreshold * m_scale) {
+      if (std::hypot(localX - m_pressLocalX, localY - m_pressLocalY)
+          < Style::dragStartThreshold * m_scale) {
         return;
       }
       m_dragThresholdPassed = true;
@@ -818,7 +864,8 @@ void VirtualGridView::onPointerMotion(float localX, float localY) {
     float cellLocalX = 0.0F;
     float cellLocalY = 0.0F;
     cellLocalAt(localX, localY, *idx, cellLocalX, cellLocalY);
-    if (m_adapter->overlayHitTest(*idx, cellLocalX, cellLocalY, m_cellWidth, m_cellHeightResolved)) {
+    if (m_adapter
+            ->overlayHitTest(*idx, cellLocalX, cellLocalY, m_cellWidth, m_cellHeightResolved)) {
       overlayIdx = idx;
     }
   }
@@ -854,7 +901,9 @@ void VirtualGridView::onPointerLeave() {
 }
 
 void VirtualGridView::onPoolTooltipMotion(std::size_t slot, float localX, float localY) {
-  if (slot >= m_slotBoundIndex.size() || !m_slotBoundIndex[slot].has_value() || m_layoutColumns == 0) {
+  if (slot >= m_slotBoundIndex.size()
+      || !m_slotBoundIndex[slot].has_value()
+      || m_layoutColumns == 0) {
     return;
   }
   const std::size_t index = *m_slotBoundIndex[slot];
@@ -867,7 +916,8 @@ void VirtualGridView::onPoolTooltipMotion(std::size_t slot, float localX, float 
 }
 
 void VirtualGridView::onPoolTooltipLeave(std::size_t slot) {
-  if (slot >= m_slotBoundIndex.size() || (m_hoveredIndex.has_value() && m_slotBoundIndex[slot] == m_hoveredIndex)) {
+  if (slot >= m_slotBoundIndex.size()
+      || (m_hoveredIndex.has_value() && m_slotBoundIndex[slot] == m_hoveredIndex)) {
     onPointerLeave();
   }
 }
@@ -936,7 +986,11 @@ void VirtualGridView::onSecondaryPointerPress(float localX, float localY) {
   }
 }
 
-bool VirtualGridView::absoluteAnchorForIndex(std::size_t index, float& outX, float& outY) const noexcept {
+bool VirtualGridView::absoluteAnchorForIndex(
+    std::size_t index,
+    float& outX,
+    float& outY
+) const noexcept {
   if (m_inputArea == nullptr
       || m_layoutColumns == 0
       || m_cellWidth <= 0.0F
@@ -947,7 +1001,9 @@ bool VirtualGridView::absoluteAnchorForIndex(std::size_t index, float& outX, flo
 
   // Prefer a live pool tile when the item is currently materialized.
   for (std::size_t slot = 0; slot < m_pool.size(); ++slot) {
-    if (!m_slotBoundIndex[slot].has_value() || *m_slotBoundIndex[slot] != index || m_pool[slot] == nullptr) {
+    if (!m_slotBoundIndex[slot].has_value()
+        || *m_slotBoundIndex[slot] != index
+        || m_pool[slot] == nullptr) {
       continue;
     }
     Node::absolutePosition(m_pool[slot], outX, outY);
@@ -978,7 +1034,10 @@ std::optional<std::size_t> VirtualGridView::indexAtSurface(float x, float y) con
 }
 
 std::optional<std::size_t> VirtualGridView::indexAt(float localX, float localY) const noexcept {
-  if (m_layoutColumns == 0 || m_cellWidth <= 0.0F || m_cellHeightResolved <= 0.0F || m_itemCount == 0) {
+  if (m_layoutColumns == 0
+      || m_cellWidth <= 0.0F
+      || m_cellHeightResolved <= 0.0F
+      || m_itemCount == 0) {
     return std::nullopt;
   }
   const float colStride = m_cellWidth + m_columnGap;
@@ -1007,7 +1066,11 @@ std::optional<std::size_t> VirtualGridView::indexAt(float localX, float localY) 
 }
 
 void VirtualGridView::cellLocalAt(
-    float localX, float localY, std::size_t index, float& cellLocalX, float& cellLocalY
+    float localX,
+    float localY,
+    std::size_t index,
+    float& cellLocalX,
+    float& cellLocalY
 ) const noexcept {
   const float colStride = m_cellWidth + m_columnGap;
   const float rowStride = m_cellHeightResolved + m_rowGap;
@@ -1037,9 +1100,14 @@ void VirtualGridView::setOverlayHoveredForIndex(std::size_t index, bool hovered)
   }
 }
 
-void VirtualGridView::updateTooltipAnchor(std::size_t slot, std::size_t index, bool overlayHovered) {
+void VirtualGridView::updateTooltipAnchor(
+    std::size_t slot,
+    std::size_t index,
+    bool overlayHovered
+) {
   InputArea* area = m_poolTooltipAreas[slot];
-  const auto insets = m_adapter->itemTooltipAnchorInsets(index, area->width(), area->height(), overlayHovered);
+  const auto insets =
+      m_adapter->itemTooltipAnchorInsets(index, area->width(), area->height(), overlayHovered);
   if (insets.has_value()) {
     area->setTooltipAnchorInsets(*insets);
   } else {
@@ -1075,13 +1143,17 @@ bool VirtualGridView::beginRubberBand(float surfaceX, float surfaceY) {
     // A real-time driver keeps edge scrolling alive with a stationary pointer,
     // including when the user has disabled decorative animations.
     m_rubberScrollAnimation = animationManager()->animateTimer(
-        0.0F, 3600000.0F, 3600000.0F, Easing::Linear,
+        0.0F,
+        3600000.0F,
+        3600000.0F,
+        Easing::Linear,
         [this, previous = 0.0F](float elapsed) mutable {
           const float seconds = std::clamp((elapsed - previous) / 1000.0F, 0.0F, 0.05F);
           previous = elapsed;
           advanceRubberBandScroll(seconds);
         },
-        {}, this
+        {},
+        this
     );
   }
   return true;
@@ -1107,8 +1179,11 @@ void VirtualGridView::updateRubberBandGeometry() {
   float x = 0.0F, y = 0.0F;
   Node::absolutePosition(m_inputArea, x, y);
   const float endX = std::clamp(m_rubberSurfaceX - x, 0.0F, m_virtualWidth);
-  const float endY =
-      std::clamp(m_rubberSurfaceY - y, 0.0F, std::max(m_virtualHeight, m_scroll->contentViewportHeight()));
+  const float endY = std::clamp(
+      m_rubberSurfaceY - y,
+      0.0F,
+      std::max(m_virtualHeight, m_scroll->contentViewportHeight())
+  );
   const float left = std::min(m_rubberAnchorX, endX), right = std::max(m_rubberAnchorX, endX);
   const float top = std::min(m_rubberAnchorY, endY), bottom = std::max(m_rubberAnchorY, endY);
   m_rubberBand->setPosition(left, top);

@@ -14,9 +14,13 @@ namespace KeySymbol {
 
   [[nodiscard]] inline bool isSpace(std::uint32_t sym) noexcept { return sym == XKB_KEY_space; }
 
-  [[nodiscard]] inline bool isEnterOrSpace(std::uint32_t sym) noexcept { return isEnter(sym) || isSpace(sym); }
+  [[nodiscard]] inline bool isEnterOrSpace(std::uint32_t sym) noexcept {
+    return isEnter(sym) || isSpace(sym);
+  }
 
-  [[nodiscard]] inline bool isBackspace(std::uint32_t sym) noexcept { return sym == XKB_KEY_BackSpace; }
+  [[nodiscard]] inline bool isBackspace(std::uint32_t sym) noexcept {
+    return sym == XKB_KEY_BackSpace;
+  }
 
   [[nodiscard]] inline bool isDelete(std::uint32_t sym) noexcept { return sym == XKB_KEY_Delete; }
 

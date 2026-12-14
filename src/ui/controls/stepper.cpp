@@ -76,7 +76,9 @@ Stepper::Stepper() {
     btn->setContentAlign(ButtonContentAlign::Center);
     btn->setFlexGrow(0.0F);
     btn->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-    btn->setOnPress([this, directionSign = increment ? 1 : -1](float /*localX*/, float /*localY*/, bool pressed) {
+    btn->setOnPress([this,
+                     directionSign =
+                         increment ? 1 : -1](float /*localX*/, float /*localY*/, bool pressed) {
       if (pressed) {
         beginStepRepeat(directionSign);
       } else {
@@ -123,7 +125,9 @@ Stepper::Stepper() {
     field->setFlexGrow(1.0F);
     field->setOnSubmit([this](const std::string& /*text*/) { commitValueField(); });
     field->setOnFocusLoss([this] { commitValueField(); });
-    field->setOnKeyEvent([this](std::uint32_t sym, std::uint32_t mod) { return swallowNonNumericKey(sym, mod); });
+    field->setOnKeyEvent([this](std::uint32_t sym, std::uint32_t mod) {
+      return swallowNonNumericKey(sym, mod);
+    });
     m_valueInput = field.get();
     track->addChild(std::move(field));
     addChild(std::move(track));
@@ -209,9 +213,13 @@ void Stepper::setEnabled(bool enabled) {
   markPaintDirty();
 }
 
-void Stepper::setOnValueChanged(std::function<void(int)> callback) { m_onValueChanged = std::move(callback); }
+void Stepper::setOnValueChanged(std::function<void(int)> callback) {
+  m_onValueChanged = std::move(callback);
+}
 
-void Stepper::setOnValueCommitted(std::function<void(int)> callback) { m_onValueCommitted = std::move(callback); }
+void Stepper::setOnValueCommitted(std::function<void(int)> callback) {
+  m_onValueCommitted = std::move(callback);
+}
 
 void Stepper::setValueSuffix(std::string suffix) {
   if (m_valueSuffix == suffix) {
@@ -335,7 +343,8 @@ void Stepper::stepBy(int directionSign) {
   }
   const long delta = static_cast<long>(m_step) * static_cast<long>(directionSign);
   const long nextLong = static_cast<long>(m_value) + delta;
-  const int next = static_cast<int>(std::clamp(nextLong, static_cast<long>(m_min), static_cast<long>(m_max)));
+  const int next =
+      static_cast<int>(std::clamp(nextLong, static_cast<long>(m_min), static_cast<long>(m_max)));
   setValue(next);
 }
 

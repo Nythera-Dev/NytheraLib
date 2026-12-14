@@ -37,8 +37,9 @@ namespace {
   constexpr float kWeekNumberOpacity = 0.7F;
 
   int daysInMonth(int year, int month) {
-    const auto last =
-        std::chrono::year{year} / std::chrono::month{static_cast<unsigned>(month + 1)} / std::chrono::last;
+    const auto last = std::chrono::year{year}
+        / std::chrono::month{static_cast<unsigned>(month + 1)}
+        / std::chrono::last;
     return static_cast<int>(static_cast<unsigned>(last.day()));
   }
 
@@ -58,7 +59,8 @@ namespace {
 
   constexpr float kPassedEventAlpha = 0.55F;
 
-  std::chrono::system_clock::time_point nextLocalMidnight(std::chrono::system_clock::time_point time) {
+  std::chrono::system_clock::time_point
+  nextLocalMidnight(std::chrono::system_clock::time_point time) {
     const std::time_t raw = std::chrono::system_clock::to_time_t(time);
     std::tm local{};
     if (localtime_r(&raw, &local) == nullptr) {
@@ -88,7 +90,9 @@ namespace {
     const std::time_t raw = std::chrono::system_clock::to_time_t(time);
     std::tm value{};
     localtime_r(&raw, &value);
-    return calendar_view::dateKey({.year = value.tm_year + 1900, .month = value.tm_mon, .day = value.tm_mday});
+    return calendar_view::dateKey(
+        {.year = value.tm_year + 1900, .month = value.tm_mon, .day = value.tm_mday}
+    );
   }
 
   std::pair<int, int> eventDayRange(const CalendarEvent& event) {
@@ -129,14 +133,17 @@ namespace calendar_view {
     State state;
     state.current = {.year = local.tm_year + 1900, .month = local.tm_mon, .day = local.tm_mday};
 
-    const auto currentMonth =
-        std::chrono::year{state.current.year} / std::chrono::month{static_cast<unsigned>(state.current.month + 1)};
-    const auto displayDate =
-        std::chrono::year_month_day((currentMonth + std::chrono::months{monthOffset}) / std::chrono::day{1});
+    const auto currentMonth = std::chrono::year{state.current.year}
+        / std::chrono::month{static_cast<unsigned>(state.current.month + 1)};
+    const auto displayDate = std::chrono::year_month_day(
+        (currentMonth + std::chrono::months{monthOffset}) / std::chrono::day{1}
+    );
     state.displayYear = static_cast<int>(static_cast<std::int32_t>(displayDate.year()));
     state.displayMonth = static_cast<int>(static_cast<unsigned>(displayDate.month())) - 1;
-    state.displayWeekday = static_cast<int>(std::chrono::weekday(std::chrono::sys_days{displayDate}).c_encoding());
-    state.isCurrentMonth = state.displayYear == state.current.year && state.displayMonth == state.current.month;
+    state.displayWeekday =
+        static_cast<int>(std::chrono::weekday(std::chrono::sys_days{displayDate}).c_encoding());
+    state.isCurrentMonth =
+        state.displayYear == state.current.year && state.displayMonth == state.current.month;
     return state;
   }
 
@@ -147,7 +154,10 @@ namespace calendar_view {
   }
 
   bool eventHiddenAsPast(
-      const CalendarEvent& event, std::chrono::system_clock::time_point now, bool hidePast, int thresholdMinutes
+      const CalendarEvent& event,
+      std::chrono::system_clock::time_point now,
+      bool hidePast,
+      int thresholdMinutes
   ) {
     if (!hidePast) {
       return false;
@@ -156,7 +166,10 @@ namespace calendar_view {
   }
 
   int countHiddenPastEvents(
-      const CalendarSnapshot& snapshot, Date selected, std::chrono::system_clock::time_point now, bool hidePast,
+      const CalendarSnapshot& snapshot,
+      Date selected,
+      std::chrono::system_clock::time_point now,
+      bool hidePast,
       int thresholdMinutes
   ) {
     const int selectedKey = dateKey(selected);
@@ -166,7 +179,9 @@ namespace calendar_view {
     int count = 0;
     for (const CalendarEvent& event : snapshot.events) {
       const auto [start, end] = eventDayRange(event);
-      if (selectedKey >= start && selectedKey <= end && eventHiddenAsPast(event, now, hidePast, thresholdMinutes)) {
+      if (selectedKey >= start
+          && selectedKey <= end
+          && eventHiddenAsPast(event, now, hidePast, thresholdMinutes)) {
         ++count;
       }
     }
@@ -191,9 +206,11 @@ namespace calendar_view {
     }
 
     const MonthLayout& layout = options.layout;
-    const float weekOverhead = options.showWeekNumbers
-        ? layout.weekColumnWidth + layout.weekLaneInset + layout.weekDividerWidth + layout.weekDaysGap
-        : 0.0F;
+    const float weekOverhead = options.showWeekNumbers ? layout.weekColumnWidth
+            + layout.weekLaneInset
+            + layout.weekDividerWidth
+            + layout.weekDaysGap
+                                                       : 0.0F;
     const float dayGridWidth = std::max(0.0F, layout.width - weekOverhead);
 
     const int firstDayOfWeek = localeFirstDayOfWeek();
@@ -223,8 +240,9 @@ namespace calendar_view {
               .fontSize = Style::fontSizeCaption * options.scale,
               .fontWeight = FontWeight::Medium,
               .fontFamily = options.fontFamily,
-              .color =
-                  colorSpecFromRole(weekday == 0 || weekday == 6 ? ColorRole::Secondary : ColorRole::OnSurfaceVariant),
+              .color = colorSpecFromRole(
+                  weekday == 0 || weekday == 6 ? ColorRole::Secondary : ColorRole::OnSurfaceVariant
+              ),
               .maxLines = 1,
           })
       );
@@ -313,7 +331,8 @@ namespace calendar_view {
 
       if (!inMonth) {
         Button::ButtonPalette muted = Button::defaultPalette(ButtonVariant::Ghost);
-        muted.normal.label = colorSpecFromRole(ColorRole::OnSurfaceVariant, kAdjacentMonthDayOpacity);
+        muted.normal.label =
+            colorSpecFromRole(ColorRole::OnSurfaceVariant, kAdjacentMonthDayOpacity);
         button->setCustomPalette(muted);
       } else if (options.selected == date) {
         button->setVariant(ButtonVariant::Primary);
@@ -365,7 +384,8 @@ namespace calendar_view {
       dayGrid->addChild(std::move(tile));
     }
 
-    const float gridHeight = layout.weekdayHeight + layout.gap + 6.0F * layout.dayCellHeight + 5.0F * layout.gap;
+    const float gridHeight =
+        layout.weekdayHeight + layout.gap + 6.0F * layout.dayCellHeight + 5.0F * layout.gap;
     auto days = ui::column({.gap = layout.gap});
     days->setSize(dayGridWidth, gridHeight);
     days->addChild(std::move(weekdayRow));
@@ -377,7 +397,9 @@ namespace calendar_view {
 
       const int thursdayColumn = (4 - firstDayOfWeek + 7) % 7;
       const auto firstThursday =
-          std::chrono::sys_days(std::chrono::year{year} / std::chrono::month{static_cast<unsigned>(month + 1)} / 1)
+          std::chrono::sys_days(
+              std::chrono::year{year} / std::chrono::month{static_cast<unsigned>(month + 1)} / 1
+          )
           - std::chrono::days{firstWeekdayOffset}
           + std::chrono::days{thursdayColumn};
       for (int row = 0; row < 6; ++row) {
@@ -433,12 +455,15 @@ namespace calendar_view {
 
   namespace {
 
-    // Row at the top of the list: "Show N past events" / "Hide N past events"; clicking flips state->showHiddenPast.
-    // Left-aligned with no resting fill so it reads like the event rows below it.
-    std::unique_ptr<Flex> buildHiddenPastToggle(const EventListBuildOptions& options, int count, bool expanded) {
+    // Row at the top of the list: "Show N past events" / "Hide N past events"; clicking flips
+    // state->showHiddenPast. Left-aligned with no resting fill so it reads like the event rows
+    // below it.
+    std::unique_ptr<Flex>
+    buildHiddenPastToggle(const EventListBuildOptions& options, int count, bool expanded) {
       const float scale = options.scale;
       const std::string text = i18n::trp(
-          expanded ? "control-center.calendar.hide-past-events" : "control-center.calendar.show-past-events",
+          expanded ? "control-center.calendar.hide-past-events"
+                   : "control-center.calendar.show-past-events",
           static_cast<long>(count)
       );
       Flex* chip = nullptr;
@@ -472,22 +497,25 @@ namespace calendar_view {
       area->setParticipatesInLayout(false);
       area->setZIndex(1);
       area->setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_POINTER);
-      const auto setHovered = [chip, label, glyph, requestRedraw = options.requestRedraw](bool hovered) {
-        if (hovered) {
-          chip->setFill(colorSpecFromRole(ColorRole::Hover));
-        } else {
-          chip->clearFill();
-        }
-        const ColorSpec color = colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurfaceVariant);
-        label->setColor(color);
-        glyph->setColor(color);
-        if (requestRedraw) {
-          requestRedraw();
-        }
-      };
+      const auto setHovered =
+          [chip, label, glyph, requestRedraw = options.requestRedraw](bool hovered) {
+            if (hovered) {
+              chip->setFill(colorSpecFromRole(ColorRole::Hover));
+            } else {
+              chip->clearFill();
+            }
+            const ColorSpec color =
+                colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurfaceVariant);
+            label->setColor(color);
+            glyph->setColor(color);
+            if (requestRedraw) {
+              requestRedraw();
+            }
+          };
       area->setOnEnter([setHovered](const InputArea::PointerData&) { setHovered(true); });
       area->setOnLeave([setHovered] { setHovered(false); });
-      area->setOnClick([state = options.state, toggle = options.onToggleHiddenPast](const InputArea::PointerData&) {
+      area->setOnClick([state = options.state,
+                        toggle = options.onToggleHiddenPast](const InputArea::PointerData&) {
         state->showHiddenPast = !state->showHiddenPast;
         if (toggle) {
           toggle();
@@ -523,13 +551,17 @@ namespace calendar_view {
     selected.tm_isdst = -1;
     const std::time_t selectedRaw = std::mktime(&selected);
     if (options.title != nullptr) {
-      options.title->setText(formatLocalUnixTime(static_cast<std::int64_t>(selectedRaw), options.dateFormat));
+      options.title->setText(
+          formatLocalUnixTime(static_cast<std::int64_t>(selectedRaw), options.dateFormat)
+      );
     }
 
     const float dotWidth = Style::spaceXs * options.scale;
     const float rowGap = Style::spaceSm * options.scale;
-    const float textMaxWidth =
-        std::max(40.0F, options.scroll.contentViewportWidth(options.reserveScrollbarGutter) - dotWidth - rowGap);
+    const float textMaxWidth = std::max(
+        40.0F,
+        options.scroll.contentViewportWidth(options.reserveScrollbarGutter) - dotWidth - rowGap
+    );
     const float linkGlyphSize = Style::fontSizeCaption * options.scale;
     const float linkGlyphGap = Style::spaceXs * options.scale;
     const int selectedKey = dateKey(options.selected);
@@ -539,7 +571,11 @@ namespace calendar_view {
     const bool expanded = options.state != nullptr && options.state->showHiddenPast;
     if (options.snapshot != nullptr && options.state != nullptr) {
       const int hiddenCount = countHiddenPastEvents(
-          *options.snapshot, options.selected, now, options.hidePastEvents, options.pastEventsThresholdMinutes
+          *options.snapshot,
+          options.selected,
+          now,
+          options.hidePastEvents,
+          options.pastEventsThresholdMinutes
       );
       if (hiddenCount > 0) {
         content->addChild(buildHiddenPastToggle(options, hiddenCount, expanded));
@@ -553,7 +589,12 @@ namespace calendar_view {
         }
         if (selectedIsToday
             && !expanded
-            && eventHiddenAsPast(event, now, options.hidePastEvents, options.pastEventsThresholdMinutes)) {
+            && eventHiddenAsPast(
+                event,
+                now,
+                options.hidePastEvents,
+                options.pastEventsThresholdMinutes
+            )) {
           continue;
         }
         hasEvents = true;
@@ -593,7 +634,8 @@ namespace calendar_view {
         std::unique_ptr<Node> timeLine = std::move(time);
         if (hasLink) {
           timeLine = ui::row(
-              {.align = FlexAlign::Center, .gap = linkGlyphGap}, std::move(timeLine),
+              {.align = FlexAlign::Center, .gap = linkGlyphGap},
+              std::move(timeLine),
               ui::glyph({
                   .out = &linkGlyph,
                   .glyph = "external-link",
@@ -605,10 +647,13 @@ namespace calendar_view {
         }
 
         auto details = ui::column(
-            {.align = FlexAlign::Start, .gap = Style::spaceXs * 0.5F * options.scale, .flexGrow = 1.0F},
+            {.align = FlexAlign::Start,
+             .gap = Style::spaceXs * 0.5F * options.scale,
+             .flexGrow = 1.0F},
             ui::label({
                 .out = &titleLabel,
-                .text = event.title.empty() ? i18n::tr("control-center.calendar.events") : event.title,
+                .text =
+                    event.title.empty() ? i18n::tr("control-center.calendar.events") : event.title,
                 .fontSize = Style::fontSizeBody * options.scale,
                 .fontFamily = options.fontFamily,
                 .color = colorSpecFromRole(ColorRole::OnSurface, eventAlpha),
@@ -651,7 +696,12 @@ namespace calendar_view {
 
           Flex* row = eventRow;
           row->setRadius(Style::radiusSm * options.scale);
-          const auto setHovered = [row, titleLabel, timeLabel, locationLabel, linkGlyph, eventAlpha,
+          const auto setHovered = [row,
+                                   titleLabel,
+                                   timeLabel,
+                                   locationLabel,
+                                   linkGlyph,
+                                   eventAlpha,
                                    requestRedraw = options.requestRedraw](bool hovered) {
             if (hovered) {
               row->setFill(colorSpecFromRole(ColorRole::Hover));
@@ -660,8 +710,10 @@ namespace calendar_view {
             }
             const ColorSpec titleColor =
                 colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurface, eventAlpha);
-            const ColorSpec detailColor =
-                colorSpecFromRole(hovered ? ColorRole::OnHover : ColorRole::OnSurfaceVariant, eventAlpha);
+            const ColorSpec detailColor = colorSpecFromRole(
+                hovered ? ColorRole::OnHover : ColorRole::OnSurfaceVariant,
+                eventAlpha
+            );
             titleLabel->setColor(titleColor);
             timeLabel->setColor(detailColor);
             if (locationLabel != nullptr) {
@@ -674,7 +726,9 @@ namespace calendar_view {
           };
           area->setOnEnter([setHovered](const InputArea::PointerData&) { setHovered(true); });
           area->setOnLeave([setHovered] { setHovered(false); });
-          area->setOnClick([url = link](const InputArea::PointerData&) { (void)net::openInBrowser(url); });
+          area->setOnClick([url = link](const InputArea::PointerData&) {
+            (void)net::openInBrowser(url);
+          });
 
           options.state->linkOverlays.push_back({.row = row, .area = area.get()});
           eventRow->addChild(std::move(area));

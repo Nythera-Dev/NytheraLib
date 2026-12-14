@@ -42,7 +42,10 @@ public:
   CairoGlyphRenderer& operator=(const CairoGlyphRenderer&) = delete;
 
   void initialize(
-      const std::string& fontPath, RenderBackend* backend, TextureManager* textures, bool requireIconFont = true
+      const std::string& fontPath,
+      RenderBackend* backend,
+      TextureManager* textures,
+      bool requireIconFont = true
   );
   void initializeDisplayFont(const std::string& fontPath);
   void cleanup();
@@ -54,16 +57,31 @@ public:
   void abandonGlyphTextures() noexcept;
 
   [[nodiscard]] TextMetrics measureGlyph(float contentScale, char32_t codepoint, float fontSize);
-  [[nodiscard]] TextMetrics measureDisplayText(float contentScale, std::string_view text, float fontSize);
+  [[nodiscard]] TextMetrics
+  measureDisplayText(float contentScale, std::string_view text, float fontSize);
   [[nodiscard]] TextMetrics measureDisplayFont(float contentScale, float fontSize);
 
   void drawGlyph(
-      float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, char32_t codepoint,
-      float fontSize, const Color& color, const Mat3& transform
+      float contentScale,
+      float surfaceWidth,
+      float surfaceHeight,
+      float x,
+      float baselineY,
+      char32_t codepoint,
+      float fontSize,
+      const Color& color,
+      const Mat3& transform
   );
   void drawDisplayText(
-      float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-      float fontSize, const Color& color, const Mat3& transform
+      float contentScale,
+      float surfaceWidth,
+      float surfaceHeight,
+      float x,
+      float baselineY,
+      std::string_view text,
+      float fontSize,
+      const Color& color,
+      const Mat3& transform
   );
 
 private:
@@ -97,7 +115,11 @@ private:
   using CacheMap = std::unordered_map<CacheKey, CacheEntry, CacheKeyHash>;
 
   CacheEntry* lookupOrRasterize(
-      float contentScale, char32_t codepoint, float fontSize, bool displayFont = false, unsigned int glyphIndex = 0
+      float contentScale,
+      char32_t codepoint,
+      float fontSize,
+      bool displayFont = false,
+      unsigned int glyphIndex = 0
   );
   void touch(CacheMap::iterator it);
   void evict(CacheMap::iterator it);

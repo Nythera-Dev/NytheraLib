@@ -13,22 +13,59 @@ AnimationManager::AnimationManager() { MotionService::instance().registerManager
 AnimationManager::~AnimationManager() { MotionService::instance().unregisterManager(this); }
 
 AnimationManager::Id AnimationManager::animate(
-    float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-    std::function<void()> onComplete, const void* owner
+    float from,
+    float to,
+    float durationMs,
+    Easing easing,
+    std::function<void(float)> setter,
+    std::function<void()> onComplete,
+    const void* owner
 ) {
-  return animateInternal(from, to, durationMs, easing, std::move(setter), std::move(onComplete), owner, true, true);
+  return animateInternal(
+      from,
+      to,
+      durationMs,
+      easing,
+      std::move(setter),
+      std::move(onComplete),
+      owner,
+      true,
+      true
+  );
 }
 
 AnimationManager::Id AnimationManager::animateTimer(
-    float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-    std::function<void()> onComplete, const void* owner
+    float from,
+    float to,
+    float durationMs,
+    Easing easing,
+    std::function<void(float)> setter,
+    std::function<void()> onComplete,
+    const void* owner
 ) {
-  return animateInternal(from, to, durationMs, easing, std::move(setter), std::move(onComplete), owner, false, false);
+  return animateInternal(
+      from,
+      to,
+      durationMs,
+      easing,
+      std::move(setter),
+      std::move(onComplete),
+      owner,
+      false,
+      false
+  );
 }
 
 AnimationManager::Id AnimationManager::animateInternal(
-    float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-    std::function<void()> onComplete, const void* owner, bool scaleDuration, bool respectMotionEnabled
+    float from,
+    float to,
+    float durationMs,
+    Easing easing,
+    std::function<void(float)> setter,
+    std::function<void()> onComplete,
+    const void* owner,
+    bool scaleDuration,
+    bool respectMotionEnabled
 ) {
   const auto& motion = MotionService::instance();
   const bool reduceMotion = respectMotionEnabled && !motion.enabled();
@@ -67,11 +104,12 @@ AnimationManager::Id AnimationManager::animateInternal(
               .startValue = reduceMotion ? to : from,
               .endValue = to,
               .durationMs = effectiveDurationMs,
-              .startedAt = reduceMotion ? now
+              .startedAt = reduceMotion
+                  ? now
                       - std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-                                              std::chrono::duration<float, std::milli>(kReducedMotionDurationMs)
+                          std::chrono::duration<float, std::milli>(kReducedMotionDurationMs)
                       )
-                                        : now,
+                  : now,
               .easing = easing,
               .setter = std::move(setter),
               .onComplete = std::move(onComplete),
@@ -130,7 +168,8 @@ void AnimationManager::tick(float /*deltaMs*/) {
 
     // Progress from wall time so a fixed duration stays correct when the compositor
     // delivers sparse `wl_surface.frame` callbacks (common right after cold boot).
-    const float wallElapsedMs = std::chrono::duration<float, std::milli>(now - anim.startedAt).count();
+    const float wallElapsedMs =
+        std::chrono::duration<float, std::milli>(now - anim.startedAt).count();
     anim.elapsedMs = wallElapsedMs;
     float t = anim.durationMs > 0.0F ? wallElapsedMs / anim.durationMs : 1.0F;
 

@@ -77,13 +77,24 @@ namespace nythera::config::schema {
 
   // Reports a value of the wrong type at `path`. The field keeps its default (or drops the entry),
   // which used to happen silently.
-  inline void warnWrongType(Diagnostics& diag, std::string path, const toml::node& node, std::string_view expected) {
-    diag.warn(std::move(path), "expected " + std::string(expected) + ", found " + std::string(tomlTypeName(node)));
+  inline void warnWrongType(
+      Diagnostics& diag,
+      std::string path,
+      const toml::node& node,
+      std::string_view expected
+  ) {
+    diag.warn(
+        std::move(path),
+        "expected " + std::string(expected) + ", found " + std::string(tomlTypeName(node))
+    );
   }
 
   // Same, for a key of `tbl` that is present but was not read.
   inline void warnWrongType(
-      const toml::table& tbl, std::string_view key, std::string_view parentPath, Diagnostics& diag,
+      const toml::table& tbl,
+      std::string_view key,
+      std::string_view parentPath,
+      Diagnostics& diag,
       std::string_view expected
   ) {
     if (const toml::node* node = tbl.get(key); node != nullptr) {
@@ -92,8 +103,12 @@ namespace nythera::config::schema {
   }
 
   // A non-finite float is the right type but unusable; report it apart from wrong types.
-  inline void
-  warnUnusableNumber(const toml::table& tbl, std::string_view key, std::string_view parentPath, Diagnostics& diag) {
+  inline void warnUnusableNumber(
+      const toml::table& tbl,
+      std::string_view key,
+      std::string_view parentPath,
+      Diagnostics& diag
+  ) {
     const toml::node* node = tbl.get(key);
     if (node == nullptr) {
       return;
@@ -106,14 +121,20 @@ namespace nythera::config::schema {
   }
 
   // String list entries: non-strings are dropped with a warning at `path[index]`.
-  inline std::vector<std::string> readStringArray(const toml::array& arr, std::string_view path, Diagnostics& diag) {
+  inline std::vector<std::string>
+  readStringArray(const toml::array& arr, std::string_view path, Diagnostics& diag) {
     std::vector<std::string> values;
     std::size_t index = 0;
     for (const auto& item : arr) {
       if (auto s = item.value<std::string>()) {
         values.push_back(*s);
       } else {
-        warnWrongType(diag, std::string(path) + '[' + std::to_string(index) + ']', item, "a string");
+        warnWrongType(
+            diag,
+            std::string(path) + '[' + std::to_string(index) + ']',
+            item,
+            "a string"
+        );
       }
       ++index;
     }
@@ -139,11 +160,17 @@ namespace nythera::config::schema {
   // are no-ops when the key is absent (read) — leaving the struct default.
   template <typename Struct> struct Field {
     std::string_view key;
-    std::function<void(const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag)> read;
+    std::function<
+        void(const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag)>
+        read;
     std::function<void(toml::table& tbl, const Struct& in)> write;
     // Set only for composite fields (sub-tables/named-maps/arrays): recurse into
     // this key and append dotted paths of unrecognized child keys. Null for leaves.
-    std::function<void(const toml::table& tbl, std::string_view parentPath, std::vector<std::string>& unknown)>
+    std::function<void(
+        const toml::table& tbl,
+        std::string_view parentPath,
+        std::vector<std::string>& unknown
+    )>
         findUnknown = nullptr;
   };
 
@@ -156,37 +183,52 @@ namespace nythera::config::schema {
   template <typename Struct> Field<Struct> field(bool Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = tbl[key].value<bool>()) {
             out.*member = *v;
           } else {
             warnWrongType(tbl, key, parentPath, diag, "a boolean");
           }
         },
-        [member, key](toml::table& tbl, const Struct& in) { tbl.insert_or_assign(key, in.*member); },
+        [member, key](toml::table& tbl, const Struct& in) {
+          tbl.insert_or_assign(key, in.*member);
+        },
     };
   }
 
-  template <typename Struct> Field<Struct> field(std::string Struct::* member, std::string_view key) {
+  template <typename Struct>
+  Field<Struct> field(std::string Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = tbl[key].value<std::string>()) {
             out.*member = *v;
           } else {
             warnWrongType(tbl, key, parentPath, diag, "a string");
           }
         },
-        [member, key](toml::table& tbl, const Struct& in) { tbl.insert_or_assign(key, in.*member); },
+        [member, key](toml::table& tbl, const Struct& in) {
+          tbl.insert_or_assign(key, in.*member);
+        },
     };
   }
 
   template <typename Struct>
-  Field<Struct>
-  field(std::int32_t Struct::* member, std::string_view key, std::optional<Range<std::int64_t>> range = std::nullopt) {
+  Field<Struct> field(
+      std::int32_t Struct::* member,
+      std::string_view key,
+      std::optional<Range<std::int64_t>> range = std::nullopt
+  ) {
     return Field<Struct>{
         key,
-        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, range](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = tbl[key].value<std::int64_t>()) {
             std::int64_t value = *v;
             if (range) {
@@ -204,10 +246,19 @@ namespace nythera::config::schema {
   }
 
   template <typename Struct>
-  Field<Struct> field(float Struct::* member, std::string_view key, std::optional<Range<float>> range = std::nullopt) {
+  Field<Struct> field(
+      float Struct::* member,
+      std::string_view key,
+      std::optional<Range<float>> range = std::nullopt
+  ) {
     return Field<Struct>{
         key,
-        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, range](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = finiteDouble(tbl[key])) {
             auto value = static_cast<float>(*v);
             if (range) {
@@ -225,11 +276,19 @@ namespace nythera::config::schema {
   }
 
   template <typename Struct>
-  Field<Struct>
-  field(double Struct::* member, std::string_view key, std::optional<Range<double>> range = std::nullopt) {
+  Field<Struct> field(
+      double Struct::* member,
+      std::string_view key,
+      std::optional<Range<double>> range = std::nullopt
+  ) {
     return Field<Struct>{
         key,
-        [member, key, range](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, range](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = finiteDouble(tbl[key])) {
             double value = *v;
             if (range) {
@@ -240,16 +299,20 @@ namespace nythera::config::schema {
             warnUnusableNumber(tbl, key, parentPath, diag);
           }
         },
-        [member, key](toml::table& tbl, const Struct& in) { tbl.insert_or_assign(key, in.*member); },
+        [member, key](toml::table& tbl, const Struct& in) {
+          tbl.insert_or_assign(key, in.*member);
+        },
     };
   }
 
   // Optional scalar written only when set (mirrors `if (x.has_value()) emit`).
   // Read accepts an int or finite double, matching finiteDouble.
-  template <typename Struct> Field<Struct> field(std::optional<double> Struct::* member, std::string_view key) {
+  template <typename Struct>
+  Field<Struct> field(std::optional<double> Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = finiteDouble(tbl[key])) {
             out.*member = v;
           } else {
@@ -264,10 +327,12 @@ namespace nythera::config::schema {
     };
   }
 
-  template <typename Struct> Field<Struct> field(std::optional<std::int32_t> Struct::* member, std::string_view key) {
+  template <typename Struct>
+  Field<Struct> field(std::optional<std::int32_t> Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = tbl[key].value<std::int64_t>()) {
             out.*member = static_cast<std::int32_t>(*v);
           } else {
@@ -282,10 +347,12 @@ namespace nythera::config::schema {
     };
   }
 
-  template <typename Struct> Field<Struct> field(std::optional<std::string> Struct::* member, std::string_view key) {
+  template <typename Struct>
+  Field<Struct> field(std::optional<std::string> Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = tbl[key].value<std::string>()) {
             out.*member = *v;
           } else {
@@ -300,10 +367,12 @@ namespace nythera::config::schema {
     };
   }
 
-  template <typename Struct> Field<Struct> field(std::vector<std::string> Struct::* member, std::string_view key) {
+  template <typename Struct>
+  Field<Struct> field(std::vector<std::string> Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (const auto* arr = tbl[key].as_array()) {
             out.*member = readStringArray(*arr, joinPath(parentPath, key), diag);
           } else {
@@ -323,10 +392,12 @@ namespace nythera::config::schema {
   // A sub-table of free-form string keys to string values (e.g. `[bar.<name>.actions]`). Keys are
   // not part of the schema, so no unknown-key detection applies; the consumer validates them.
   template <typename Struct>
-  Field<Struct> field(std::unordered_map<std::string, std::string> Struct::* member, std::string_view key) {
+  Field<Struct>
+  field(std::unordered_map<std::string, std::string> Struct::* member, std::string_view key) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           const auto* sub = tbl[key].as_table();
           if (sub == nullptr) {
             warnWrongType(tbl, key, parentPath, diag, "a table of strings");
@@ -351,11 +422,14 @@ namespace nythera::config::schema {
   // The same sub-table as a monitor override: absent means "inherit", present replaces the bar's
   // whole table rather than merging key by key.
   template <typename Struct>
-  Field<Struct>
-  field(std::optional<std::unordered_map<std::string, std::string>> Struct::* member, std::string_view key) {
+  Field<Struct> field(
+      std::optional<std::unordered_map<std::string, std::string>> Struct::* member,
+      std::string_view key
+  ) {
     return Field<Struct>{
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           const auto* sub = tbl[key].as_table();
           if (sub == nullptr) {
             warnWrongType(tbl, key, parentPath, diag, "a table of strings");
@@ -378,7 +452,10 @@ namespace nythera::config::schema {
 
   // Length: pixels as an integer, or a percentage as an "N%" string clamped to `percentRange`.
   inline std::optional<LengthSpec> readLength(
-      const toml::table& tbl, std::string_view key, std::string_view parentPath, Diagnostics& diag,
+      const toml::table& tbl,
+      std::string_view key,
+      std::string_view parentPath,
+      Diagnostics& diag,
       const Range<std::int64_t>& percentRange
   ) {
     const toml::node* node = tbl.get(key);
@@ -394,7 +471,10 @@ namespace nythera::config::schema {
             static_cast<std::int32_t>(applyRange<std::int64_t>(percent->value, percentRange))
         );
       }
-      diag.warn(joinPath(parentPath, key), R"(expected a percentage like "10%", found ")" + *text + "\"");
+      diag.warn(
+          joinPath(parentPath, key),
+          R"(expected a percentage like "10%", found ")" + *text + "\""
+      );
       return std::nullopt;
     }
     warnWrongType(diag, joinPath(parentPath, key), *node, "an integer or a percentage string");
@@ -410,11 +490,16 @@ namespace nythera::config::schema {
   }
 
   template <typename Struct>
-  Field<Struct> field(LengthSpec Struct::* member, std::string_view key, Range<std::int64_t> percentRange) {
+  Field<Struct>
+  field(LengthSpec Struct::* member, std::string_view key, Range<std::int64_t> percentRange) {
     return Field<Struct>{
         key,
-        [member, key,
-         percentRange](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, percentRange](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = readLength(tbl, key, parentPath, diag, percentRange)) {
             out.*member = *v;
           }
@@ -424,12 +509,19 @@ namespace nythera::config::schema {
   }
 
   template <typename Struct>
-  Field<Struct>
-  field(std::optional<LengthSpec> Struct::* member, std::string_view key, Range<std::int64_t> percentRange) {
+  Field<Struct> field(
+      std::optional<LengthSpec> Struct::* member,
+      std::string_view key,
+      Range<std::int64_t> percentRange
+  ) {
     return Field<Struct>{
         key,
-        [member, key,
-         percentRange](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, percentRange](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = readLength(tbl, key, parentPath, diag, percentRange)) {
             out.*member = v;
           }
@@ -447,19 +539,24 @@ namespace nythera::config::schema {
   template <typename Struct>
   Field<Struct> custom(
       std::string_view key,
-      std::function<void(const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag)> read,
+      std::function<
+          void(const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag)>
+          read,
       std::function<void(toml::table& tbl, const Struct& in)> write
   ) {
     return Field<Struct>{key, std::move(read), std::move(write)};
   }
 
   // String holding a filesystem path: ~ and $VARS expand on read, emitted raw.
-  template <typename Struct> Field<Struct> pathStringField(std::string Struct::* member, std::string_view key) {
+  template <typename Struct>
+  Field<Struct> pathStringField(std::string Struct::* member, std::string_view key) {
     return custom<Struct>(
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = tbl[key].value<std::string>()) {
-            out.*member = v->empty() ? *v : FileUtils::expandUserPath(FileUtils::expandEnvVars(*v)).string();
+            out.*member =
+                v->empty() ? *v : FileUtils::expandUserPath(FileUtils::expandEnvVars(*v)).string();
           } else {
             warnWrongType(tbl, key, parentPath, diag, "a string");
           }
@@ -469,12 +566,15 @@ namespace nythera::config::schema {
   }
 
   template <typename Struct>
-  Field<Struct> optionalPathStringField(std::optional<std::string> Struct::* member, std::string_view key) {
+  Field<Struct>
+  optionalPathStringField(std::optional<std::string> Struct::* member, std::string_view key) {
     return custom<Struct>(
         key,
-        [member, key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member,
+         key](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           if (auto v = tbl[key].value<std::string>()) {
-            out.*member = v->empty() ? *v : FileUtils::expandUserPath(FileUtils::expandEnvVars(*v)).string();
+            out.*member =
+                v->empty() ? *v : FileUtils::expandUserPath(FileUtils::expandEnvVars(*v)).string();
           } else {
             warnWrongType(tbl, key, parentPath, diag, "a string");
           }
@@ -491,10 +591,13 @@ namespace nythera::config::schema {
   // invariants a per-field codec can't express, e.g. day > night). Writes
   // nothing. Place it last in a Schema so it sees the fully-read struct.
   template <typename Struct>
-  Field<Struct> finalize(std::function<void(Struct& out, std::string_view parentPath, Diagnostics& diag)> fn) {
+  Field<Struct>
+  finalize(std::function<void(Struct& out, std::string_view parentPath, Diagnostics& diag)> fn) {
     return Field<Struct>{
         "",
-        [fn = std::move(fn)](const toml::table&, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [fn = std::move(
+             fn
+         )](const toml::table&, Struct& out, std::string_view parentPath, Diagnostics& diag) {
           fn(out, parentPath, diag);
         },
         [](toml::table&, const Struct&) {},
@@ -504,7 +607,8 @@ namespace nythera::config::schema {
   // Pointer+count views over an EnumOption<E>[] table, so codecs can capture a
   // stable pointer (the tables are static constexpr) instead of an array ref.
   template <typename Enum>
-  std::optional<Enum> enumLookup(const EnumOption<Enum>* opts, std::size_t n, std::string_view key) {
+  std::optional<Enum>
+  enumLookup(const EnumOption<Enum>* opts, std::size_t n, std::string_view key) {
     for (std::size_t i = 0; i < n; ++i) {
       if (opts[i].key == key) {
         return opts[i].value;
@@ -513,7 +617,8 @@ namespace nythera::config::schema {
     return std::nullopt;
   }
 
-  template <typename Enum> std::string_view enumKeyOf(const EnumOption<Enum>* opts, std::size_t n, Enum value) {
+  template <typename Enum>
+  std::string_view enumKeyOf(const EnumOption<Enum>* opts, std::size_t n, Enum value) {
     for (std::size_t i = 0; i < n; ++i) {
       if (opts[i].value == value) {
         return opts[i].key;
@@ -536,12 +641,20 @@ namespace nythera::config::schema {
   // Optional enum: read like enumField, but written only when the optional is
   // set (mirrors `if (x.has_value()) emit`).
   template <typename Struct, typename Enum, std::size_t N>
-  Field<Struct>
-  optionalEnumField(std::optional<Enum> Struct::* member, std::string_view key, const EnumOption<Enum> (&options)[N]) {
+  Field<Struct> optionalEnumField(
+      std::optional<Enum> Struct::* member,
+      std::string_view key,
+      const EnumOption<Enum> (&options)[N]
+  ) {
     const EnumOption<Enum>* opts = options;
     return Field<Struct>{
         key,
-        [member, key, opts](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, opts](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = tbl[key].value<std::string>()) {
             const std::string trimmed = StringUtils::trim(*v);
             if (auto parsed = enumLookup(opts, N, trimmed)) {
@@ -564,11 +677,17 @@ namespace nythera::config::schema {
   // Enum field backed by an existing EnumOption<E>[] table. Trims input, and
   // warns (does not fail) on unknown keys — matching the legacy behavior.
   template <typename Struct, typename Enum, std::size_t N>
-  Field<Struct> enumField(Enum Struct::* member, std::string_view key, const EnumOption<Enum> (&options)[N]) {
+  Field<Struct>
+  enumField(Enum Struct::* member, std::string_view key, const EnumOption<Enum> (&options)[N]) {
     const EnumOption<Enum>* opts = options;
     return Field<Struct>{
         key,
-        [member, key, opts](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, opts](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (auto v = tbl[key].value<std::string>()) {
             const std::string trimmed = StringUtils::trim(*v);
             if (auto parsed = enumLookup(opts, N, trimmed)) {

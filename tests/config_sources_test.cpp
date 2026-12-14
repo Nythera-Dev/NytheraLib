@@ -75,7 +75,9 @@ actions = "ignored"
 
     // Stage 1 callers can target the winner or every definition without changing
     // the loader or requiring external includes to live under the config root.
-    const std::vector<TomlFileEdits> setWinner{{loaded.sources.winner(size)->origin.file, {{size, "31"}}}};
+    const std::vector<TomlFileEdits> setWinner{
+        {loaded.sources.winner(size)->origin.file, {{size, "31"}}}
+    };
     TEST_CHECK(persistTomlEdits(setWinner).ok());
     TEST_CHECK(toml::parse_file(host.string())["bar"]["DP.1"]["size"].value<int>() == 31);
 
@@ -107,7 +109,10 @@ actions = "ignored"
     write(early, "[settings]\nretained = 1\n");
     write(hidden, "[settings]\nretained = 2\nshadowed = 3\n");
     write(barrier, "settings = 4\n");
-    write(host, "[include]\nfiles = ['../hidden.toml', '../barrier.toml']\n[settings]\nvisible = 5\n");
+    write(
+        host,
+        "[include]\nfiles = ['../hidden.toml', '../barrier.toml']\n[settings]\nvisible = 5\n"
+    );
 
     const ConfigKeyPath retained{"settings", "retained"};
     const ConfigKeyPath shadowed{"settings", "shadowed"};
@@ -118,7 +123,10 @@ actions = "ignored"
     TEST_CHECK(loaded.sources.definitions(shadowed).size() == 1);
     TEST_CHECK(loaded.sources.winner(shadowed) == nullptr);
 
-    write(host, "[include]\nautoload = false\nfiles = ['../hidden.toml']\n[settings]\nvisible = 5\n");
+    write(
+        host,
+        "[include]\nautoload = false\nfiles = ['../hidden.toml']\n[settings]\nvisible = 5\n"
+    );
     const auto optedOut = mergeConfigWithSources(config.string());
     TEST_CHECK(optedOut.config.loadedFiles.size() == 2);
     TEST_CHECK(optedOut.config.merged["settings"]["retained"].value<int>() == 2);
@@ -155,7 +163,10 @@ actions = "ignored"
     checkMerge();
     TEST_CHECK(!readLog().contains("config include"));
 
-    write(config, "[include]\nautoload = false\nfiles = ['theme.toml']\n[theme]\ntransparency_mode = 'soft'\n");
+    write(
+        config,
+        "[include]\nautoload = false\nfiles = ['theme.toml']\n[theme]\ntransparency_mode = 'soft'\n"
+    );
     checkMerge();
     TEST_CHECK(!readLog().contains("config include"));
 

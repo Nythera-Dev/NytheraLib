@@ -40,7 +40,8 @@ int main() {
     nythera::test::ScopedTempDir temp("nythera-resource-paths");
     const auto& root = temp.path();
 
-    // 1. Files asset resolution: env override, dev bundle, exe-relative installed/relocated, fallback, and
+    // 1. Files asset resolution: env override, dev bundle, exe-relative installed/relocated,
+    // fallback, and
     //    rejection of obsolete monorepo paths & sibling bundles.
     {
       const auto layout = root / "files-relocated";
@@ -80,7 +81,8 @@ int main() {
           == absDatadirFallback
       );
 
-      // Executable-relative ../share/nythera/files-assets takes precedence over compile-time fallback.
+      // Executable-relative ../share/nythera/files-assets takes precedence over compile-time
+      // fallback.
       createFilesBundle(installedRelocated);
       TEST_CHECK(
           paths::resolveFilesAssetsRoot({
@@ -113,7 +115,8 @@ int main() {
           == devBundle
       );
 
-      // Invalid NYTHERA_ASSETS_DIR falls back cleanly to exe-relative discovery; valid override wins.
+      // Invalid NYTHERA_ASSETS_DIR falls back cleanly to exe-relative discovery; valid override
+      // wins.
       TEST_CHECK(
           paths::resolveFilesAssetsRoot({
               .envOverride = (layout / "missing").string(),
@@ -136,7 +139,8 @@ int main() {
       );
     }
 
-    // 2. Shell asset resolution stays isolated from Files/Lib bundles and works without fonts/ in Shell assets.
+    // 2. Shell asset resolution stays isolated from Files/Lib bundles and works without fonts/ in
+    // Shell assets.
     {
       const auto layout = root / "shell-relocated";
       const auto exe = layout / "staged" / "bin" / "nythera";
@@ -155,7 +159,8 @@ int main() {
       );
     }
 
-    // 3. Shared NytheraLib asset resolution: env override, lib-relative installed (including multiarch), dev, fallback.
+    // 3. Shared NytheraLib asset resolution: env override, lib-relative installed (including
+    // multiarch), dev, fallback.
     {
       const auto layout = root / "lib-relocated";
       const auto libSo = layout / "opt" / "nythera-lib" / "lib" / "libnythera_lib.so.0";
@@ -167,7 +172,8 @@ int main() {
       createShellBundle(layout / "opt" / "nythera-lib" / "share" / "nythera-lib" / "assets");
       createFilesBundle(libCompileFallback);
 
-      const auto cleanCompileFallback = layout / "clean-compile-lib" / "share" / "nythera-lib" / "assets";
+      const auto cleanCompileFallback =
+          layout / "clean-compile-lib" / "share" / "nythera-lib" / "assets";
       createSharedBundle(cleanCompileFallback);
       TEST_CHECK(
           paths::resolveSharedAssetsRoot({
@@ -191,7 +197,8 @@ int main() {
 
       // Multiarch lib/<arch>/libnythera_lib.so -> ../../share/nythera-lib/assets.
       const auto multiarchPrefix = layout / "multiarch";
-      const auto multiarchLib = multiarchPrefix / "lib" / "x86_64-linux-gnu" / "libnythera_lib.so.0";
+      const auto multiarchLib =
+          multiarchPrefix / "lib" / "x86_64-linux-gnu" / "libnythera_lib.so.0";
       const auto multiarchAssets = multiarchPrefix / "share" / "nythera-lib" / "assets";
       createSharedBundle(multiarchAssets);
       TEST_CHECK(
@@ -240,7 +247,8 @@ int main() {
       );
     }
 
-    // 4. Runtime shared visual identity and palette assets resolve as regular files in NytheraLib's bundle.
+    // 4. Runtime shared visual identity and palette assets resolve as regular files in NytheraLib's
+    // bundle.
     for (const char* relativeAsset : {
              "nythera-logo.svg",
              "nythera-logo.png",

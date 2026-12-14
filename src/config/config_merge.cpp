@@ -21,8 +21,10 @@ namespace nythera::config {
 
     // Sorted *.toml directly in `dir` (non-recursive). Mirrors the root-scan in
     // ConfigService so directory includes load in a stable, predictable order.
-    std::vector<std::filesystem::path>
-    sortedTomlInDir(const std::filesystem::path& dir, std::vector<std::filesystem::path>* watchPaths) {
+    std::vector<std::filesystem::path> sortedTomlInDir(
+        const std::filesystem::path& dir,
+        std::vector<std::filesystem::path>* watchPaths
+    ) {
       std::vector<std::filesystem::path> files;
       std::error_code ec;
       if (!std::filesystem::is_directory(dir, ec) || ec) {
@@ -63,8 +65,9 @@ namespace nythera::config {
         }
         const auto key = canonicalKey(path);
         for (const auto& file : staged) {
-          if (file.path == key
-              || std::ranges::any_of(file.aliases, [&](const auto& alias) { return canonicalKey(alias) == key; })) {
+          if (file.path == key || std::ranges::any_of(file.aliases, [&](const auto& alias) {
+                return canonicalKey(alias) == key;
+              })) {
             return &file;
           }
         }
@@ -107,7 +110,11 @@ namespace nythera::config {
         return documents;
       }
 
-      void validateInclude(const std::filesystem::path& path, const toml::table& table, MergeResult& out) const {
+      void validateInclude(
+          const std::filesystem::path& path,
+          const toml::table& table,
+          MergeResult& out
+      ) const {
         if (!watchPaths || !out.firstError.empty()) {
           return;
         }
@@ -121,7 +128,8 @@ namespace nythera::config {
           if ((!autoload || autoload->is_boolean())
               && (!files
                   || (files->is_array()
-                      && (files->as_array()->empty() || files->as_array()->is_homogeneous(toml::node_type::string))))) {
+                      && (files->as_array()->empty()
+                          || files->as_array()->is_homogeneous(toml::node_type::string))))) {
             return;
           }
         }
@@ -157,7 +165,10 @@ namespace nythera::config {
           if (auto s = node.value<std::string>()) {
             const auto& src = node.source();
             directive.files.push_back(
-                IncludeEntry{std::move(*s), schema::SourceOrigin{path.string(), src.begin.line, src.begin.column}}
+                IncludeEntry{
+                    std::move(*s),
+                    schema::SourceOrigin{path.string(), src.begin.line, src.begin.column}
+                }
             );
           }
         }
@@ -171,16 +182,26 @@ namespace nythera::config {
     // Forward declaration: parse `path`, then expand it (mutual recursion with the
     // include loop below).
     toml::table loadAndExpand(
-        const std::filesystem::path& path, IncludeVisits& visited, MergeResult& out, ConfigSourceMap* sources,
+        const std::filesystem::path& path,
+        IncludeVisits& visited,
+        MergeResult& out,
+        ConfigSourceMap* sources,
         const LoadInputs& inputs
     );
 
     void mergeIncluded(
-        const std::filesystem::path& path, IncludeVisits& visited, MergeResult& out, toml::table& base,
-        ConfigSourceMap* sources, const LoadInputs& inputs
+        const std::filesystem::path& path,
+        IncludeVisits& visited,
+        MergeResult& out,
+        toml::table& base,
+        ConfigSourceMap* sources,
+        const LoadInputs& inputs
     ) {
       ConfigSourceMap included;
-      ConfigService::deepMerge(base, loadAndExpand(path, visited, out, sources ? &included : nullptr, inputs));
+      ConfigService::deepMerge(
+          base,
+          loadAndExpand(path, visited, out, sources ? &included : nullptr, inputs)
+      );
       if (sources) {
         sources->overlay(included);
       }
@@ -190,8 +211,12 @@ namespace nythera::config {
     // file's own body (minus [include]) so the host file wins. Returns the merged
     // subtree contributed by this file.
     toml::table expandFile(
-        const std::filesystem::path& path, const toml::table& parsed, IncludeVisits& visited, MergeResult& out,
-        ConfigSourceMap* sources, const LoadInputs& inputs
+        const std::filesystem::path& path,
+        const toml::table& parsed,
+        IncludeVisits& visited,
+        MergeResult& out,
+        ConfigSourceMap* sources,
+        const LoadInputs& inputs
     ) {
       const auto key = inputs.canonicalFile(path);
       const auto [visit, firstVisit] = visited.try_emplace(key, Visit::Expanding);
@@ -220,7 +245,9 @@ namespace nythera::config {
           for (const auto& child : inputs.scan(target)) {
             mergeIncluded(child, visited, out, base, sources, inputs);
           }
-        } else if ((std::filesystem::is_regular_file(target, ec) && !ec) || inputs.replacement(target)) {
+        } else if (
+            (std::filesystem::is_regular_file(target, ec) && !ec) || inputs.replacement(target)
+        ) {
           mergeIncluded(target, visited, out, base, sources, inputs);
         } else {
           if (out.firstError.empty()) {
@@ -246,7 +273,10 @@ namespace nythera::config {
     }
 
     toml::table loadAndExpand(
-        const std::filesystem::path& path, IncludeVisits& visited, MergeResult& out, ConfigSourceMap* sources,
+        const std::filesystem::path& path,
+        IncludeVisits& visited,
+        MergeResult& out,
+        ConfigSourceMap* sources,
         const LoadInputs& inputs
     ) {
       inputs.watch(path);
@@ -285,7 +315,10 @@ namespace nythera::config {
     }
 
     void mergeRootDir(
-        const std::filesystem::path& dir, IncludeVisits& visited, MergeResult& out, ConfigSourceMap* sources,
+        const std::filesystem::path& dir,
+        IncludeVisits& visited,
+        MergeResult& out,
+        ConfigSourceMap* sources,
         const LoadInputs& inputs
     ) {
       // Phase A — parse every root file, noting any [include].autoload = false.
@@ -323,7 +356,15 @@ namespace nythera::config {
         }
         ConfigSourceMap rootSources;
         ConfigService::deepMerge(
-            out.merged, expandFile(root.path, root.table, visited, out, sources ? &rootSources : nullptr, inputs)
+            out.merged,
+            expandFile(
+                root.path,
+                root.table,
+                visited,
+                out,
+                sources ? &rootSources : nullptr,
+                inputs
+            )
         );
         if (sources) {
           sources->overlay(rootSources);
@@ -332,11 +373,16 @@ namespace nythera::config {
     }
 
     void mergeConfig(
-        std::string_view configDir, std::span<const std::filesystem::path> baseFiles, MergeResult& out,
-        ConfigSourceMap* sources, const LoadInputs& inputs, std::string_view systemSubdir
+        std::string_view configDir,
+        std::span<const std::filesystem::path> baseFiles,
+        MergeResult& out,
+        ConfigSourceMap* sources,
+        const LoadInputs& inputs,
+        std::string_view systemSubdir
     ) {
       IncludeVisits visited;
-      const auto userDir = configDir.empty() ? std::filesystem::path{} : canonicalKey(std::filesystem::path(configDir));
+      const auto userDir = configDir.empty() ? std::filesystem::path{}
+                                             : canonicalKey(std::filesystem::path(configDir));
       for (const auto& dir : systemConfigDirs(systemSubdir) | std::views::reverse) {
         std::error_code ec;
         if (dir == userDir || !std::filesystem::is_directory(dir, ec) || ec) {
@@ -352,10 +398,12 @@ namespace nythera::config {
         }
         inputs.watch(baseFile);
         std::error_code ec;
-        if ((std::filesystem::is_regular_file(baseFile, ec) && !ec) || inputs.replacement(baseFile) != nullptr) {
+        if ((std::filesystem::is_regular_file(baseFile, ec) && !ec)
+            || inputs.replacement(baseFile) != nullptr) {
           ConfigSourceMap baseSources;
           ConfigService::deepMerge(
-              out.merged, loadAndExpand(baseFile, visited, out, sources ? &baseSources : nullptr, inputs)
+              out.merged,
+              loadAndExpand(baseFile, visited, out, sources ? &baseSources : nullptr, inputs)
           );
           if (sources) {
             sources->overlay(baseSources);
@@ -370,14 +418,21 @@ namespace nythera::config {
 
   } // namespace
 
-  MergeResult mergeConfigWithIncludes(std::string_view configDir) { return mergeConfigWithIncludes(configDir, {}); }
+  MergeResult mergeConfigWithIncludes(std::string_view configDir) {
+    return mergeConfigWithIncludes(configDir, {});
+  }
 
-  MergeResult mergeConfigWithIncludes(std::string_view configDir, std::span<const std::filesystem::path> baseFiles) {
+  MergeResult mergeConfigWithIncludes(
+      std::string_view configDir,
+      std::span<const std::filesystem::path> baseFiles
+  ) {
     return mergeConfigWithIncludes(configDir, baseFiles, {});
   }
 
   MergeResult mergeConfigWithIncludes(
-      std::string_view configDir, std::span<const std::filesystem::path> baseFiles, std::string_view systemSubdir
+      std::string_view configDir,
+      std::span<const std::filesystem::path> baseFiles,
+      std::string_view systemSubdir
   ) {
     MergeResult result;
     mergeConfig(configDir, baseFiles, result, nullptr, {}, systemSubdir);
@@ -388,23 +443,34 @@ namespace nythera::config {
     return mergeConfigWithSources(configDir, {}, {});
   }
 
-  SourcedMergeResult mergeConfigWithSources(std::string_view configDir, std::span<const StagedTomlFile> staged) {
+  SourcedMergeResult
+  mergeConfigWithSources(std::string_view configDir, std::span<const StagedTomlFile> staged) {
     return mergeConfigWithSources(configDir, staged, {});
   }
 
   SourcedMergeResult mergeConfigWithSources(
-      std::string_view configDir, std::span<const StagedTomlFile> staged,
+      std::string_view configDir,
+      std::span<const StagedTomlFile> staged,
       std::span<const std::filesystem::path> baseFiles
   ) {
     return mergeConfigWithSources(configDir, staged, baseFiles, {});
   }
 
   SourcedMergeResult mergeConfigWithSources(
-      std::string_view configDir, std::span<const StagedTomlFile> staged,
-      std::span<const std::filesystem::path> baseFiles, std::string_view systemSubdir
+      std::string_view configDir,
+      std::span<const StagedTomlFile> staged,
+      std::span<const std::filesystem::path> baseFiles,
+      std::string_view systemSubdir
   ) {
     SourcedMergeResult result;
-    mergeConfig(configDir, baseFiles, result.config, &result.sources, {staged, &result.watchPaths}, systemSubdir);
+    mergeConfig(
+        configDir,
+        baseFiles,
+        result.config,
+        &result.sources,
+        {staged, &result.watchPaths},
+        systemSubdir
+    );
     return result;
   }
 

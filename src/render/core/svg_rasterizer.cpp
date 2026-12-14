@@ -20,7 +20,9 @@ namespace svg_rasterizer {
       return data.size() >= 2 && data[0] == 0x1FU && data[1] == 0x8BU;
     }
 
-    [[nodiscard]] bool asciiWhitespace(char ch) noexcept { return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n'; }
+    [[nodiscard]] bool asciiWhitespace(char ch) noexcept {
+      return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
+    }
 
     [[nodiscard]] char asciiLower(char ch) noexcept {
       return (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
@@ -31,7 +33,8 @@ namespace svg_rasterizer {
       if (data == nullptr || size == 0) {
         return std::unexpected("empty compressed SVGZ input");
       }
-      GInputStream* memStream = g_memory_input_stream_new_from_data(data, static_cast<gssize>(size), nullptr);
+      GInputStream* memStream =
+          g_memory_input_stream_new_from_data(data, static_cast<gssize>(size), nullptr);
       GZlibDecompressor* decompressor = g_zlib_decompressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP);
       GInputStream* convStream = g_converter_input_stream_new(memStream, G_CONVERTER(decompressor));
       g_object_unref(decompressor);
@@ -63,10 +66,17 @@ namespace svg_rasterizer {
       return out;
     }
 
-    void argb32ToRgba(const unsigned char* src, int srcStride, std::uint8_t* dst, int width, int height) {
+    void argb32ToRgba(
+        const unsigned char* src,
+        int srcStride,
+        std::uint8_t* dst,
+        int width,
+        int height
+    ) {
       for (int y = 0; y < height; ++y) {
         const auto* row = reinterpret_cast<const std::uint32_t*>(src + (y * srcStride));
-        std::uint8_t* outRow = dst + (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4U);
+        std::uint8_t* outRow =
+            dst + (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4U);
         for (int x = 0; x < width; ++x) {
           const std::uint32_t pixel = row[x];
           const auto a = static_cast<std::uint8_t>((pixel >> 24U) & 0xFFU);
@@ -89,7 +99,8 @@ namespace svg_rasterizer {
   } // namespace
 
   [[nodiscard]] bool looksLikeSvg(const std::vector<std::uint8_t>& data) noexcept {
-    std::size_t pos = (data.size() >= 3 && data[0] == 0xEFU && data[1] == 0xBBU && data[2] == 0xBFU) ? 3U : 0U;
+    std::size_t pos =
+        (data.size() >= 3 && data[0] == 0xEFU && data[1] == 0xBBU && data[2] == 0xBFU) ? 3U : 0U;
     while (pos < data.size() && asciiWhitespace(static_cast<char>(data[pos]))) {
       ++pos;
     }
@@ -139,19 +150,31 @@ namespace svg_rasterizer {
       return std::unexpected("empty SVG input");
     }
     if (bytes.size() > kMaxSourceBytes || isGzipHeader(bytes)) {
-      return std::unexpected("SVG rasterization requires uncompressed input within the source size limit");
+      return std::unexpected(
+          "SVG rasterization requires uncompressed input within the source size limit"
+      );
     }
 
     // Load from memory with base_file == nullptr and RSVG_HANDLE_FLAGS_NONE:
     // blocks external file:// and relative URIs, prevents network loads, and keeps
     // libxml2 / librsvg element, nesting, and recursion safety limits active.
-    GInputStream* memStream =
-        g_memory_input_stream_new_from_data(bytes.data(), static_cast<gssize>(bytes.size()), nullptr);
+    GInputStream* memStream = g_memory_input_stream_new_from_data(
+        bytes.data(),
+        static_cast<gssize>(bytes.size()),
+        nullptr
+    );
     GError* gerror = nullptr;
-    RsvgHandle* handle = rsvg_handle_new_from_stream_sync(memStream, nullptr, RSVG_HANDLE_FLAGS_NONE, nullptr, &gerror);
+    RsvgHandle* handle = rsvg_handle_new_from_stream_sync(
+        memStream,
+        nullptr,
+        RSVG_HANDLE_FLAGS_NONE,
+        nullptr,
+        &gerror
+    );
     g_object_unref(memStream);
     if (handle == nullptr) {
-      std::string error = std::string("failed to parse SVG: ") + (gerror != nullptr ? gerror->message : "unknown");
+      std::string error =
+          std::string("failed to parse SVG: ") + (gerror != nullptr ? gerror->message : "unknown");
       if (gerror != nullptr) {
         g_error_free(gerror);
       }
@@ -160,7 +183,8 @@ namespace svg_rasterizer {
 
     gdouble intrinsicW = 0.0;
     gdouble intrinsicH = 0.0;
-    const gboolean hasIntrinsic = rsvg_handle_get_intrinsic_size_in_pixels(handle, &intrinsicW, &intrinsicH);
+    const gboolean hasIntrinsic =
+        rsvg_handle_get_intrinsic_size_in_pixels(handle, &intrinsicW, &intrinsicH);
     if (hasIntrinsic == FALSE
         || !std::isfinite(intrinsicW)
         || !std::isfinite(intrinsicH)
@@ -172,7 +196,15 @@ namespace svg_rasterizer {
       RsvgLength outH{};
       gboolean outHasViewbox = FALSE;
       RsvgRectangle outViewbox{};
-      rsvg_handle_get_intrinsic_dimensions(handle, &outHasW, &outW, &outHasH, &outH, &outHasViewbox, &outViewbox);
+      rsvg_handle_get_intrinsic_dimensions(
+          handle,
+          &outHasW,
+          &outW,
+          &outHasH,
+          &outH,
+          &outHasViewbox,
+          &outViewbox
+      );
       if (outHasViewbox == TRUE) {
         if (!std::isfinite(outViewbox.width)
             || !std::isfinite(outViewbox.height)
@@ -190,7 +222,10 @@ namespace svg_rasterizer {
           && outW.unit != RSVG_UNIT_PERCENT
           && outH.unit != RSVG_UNIT_PERCENT
       ) {
-        if (!std::isfinite(outW.length) || !std::isfinite(outH.length) || outW.length <= 0.0 || outH.length <= 0.0) {
+        if (!std::isfinite(outW.length)
+            || !std::isfinite(outH.length)
+            || outW.length <= 0.0
+            || outH.length <= 0.0) {
           g_object_unref(handle);
           return std::unexpected("invalid SVG intrinsic dimensions");
         }
@@ -248,8 +283,8 @@ namespace svg_rasterizer {
     };
     GError* renderError = nullptr;
     if (rsvg_handle_render_document(handle, cr, &viewport, &renderError) == FALSE) {
-      std::string error =
-          std::string("failed to render SVG: ") + (renderError != nullptr ? renderError->message : "unknown");
+      std::string error = std::string("failed to render SVG: ")
+          + (renderError != nullptr ? renderError->message : "unknown");
       if (renderError != nullptr) {
         g_error_free(renderError);
       }
@@ -262,12 +297,17 @@ namespace svg_rasterizer {
     cairo_surface_flush(surface);
 
     DecodedRasterImage decoded{
-        .pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U),
+        .pixels = std::vector<std::uint8_t>(
+            static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U
+        ),
         .width = width,
         .height = height,
     };
     argb32ToRgba(
-        cairo_image_surface_get_data(surface), cairo_image_surface_get_stride(surface), decoded.pixels.data(), width,
+        cairo_image_surface_get_data(surface),
+        cairo_image_surface_get_stride(surface),
+        decoded.pixels.data(),
+        width,
         height
     );
 

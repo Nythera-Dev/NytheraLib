@@ -12,8 +12,8 @@ namespace StringUtils {
     };
     using OwnedGStr = std::unique_ptr<gchar, GFreeDeleter>;
 
-    // Combining Diacritical Marks: the accents of Latin, Greek and Cyrillic letters once decomposed.
-    // Marks of other scripts (e.g. Japanese dakuten) distinguish letters and are kept.
+    // Combining Diacritical Marks: the accents of Latin, Greek and Cyrillic letters once
+    // decomposed. Marks of other scripts (e.g. Japanese dakuten) distinguish letters and are kept.
     bool isCombiningAccent(gunichar c) { return c >= 0x0300 && c <= 0x036F; }
 
   } // namespace
@@ -40,9 +40,11 @@ namespace StringUtils {
       p = next;
     }
     // Recompose what remains (e.g. Hangul syllables) so the key stays in canonical form.
-    const OwnedGStr composed(
-        g_utf8_normalize(stripped.data(), static_cast<gssize>(stripped.size()), G_NORMALIZE_DEFAULT_COMPOSE)
-    );
+    const OwnedGStr composed(g_utf8_normalize(
+        stripped.data(),
+        static_cast<gssize>(stripped.size()),
+        G_NORMALIZE_DEFAULT_COMPOSE
+    ));
     return composed.get();
   }
 

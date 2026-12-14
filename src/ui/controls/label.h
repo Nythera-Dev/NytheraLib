@@ -52,7 +52,8 @@ public:
   void setMaxLines(int maxLines);
   void setFontWeight(FontWeight fontWeight);
   void setTextAlign(TextAlign align);
-  // Which end of an overflowing single line gets the ellipsis (Start keeps the tail, e.g. file paths).
+  // Which end of an overflowing single line gets the ellipsis (Start keeps the tail, e.g. file
+  // paths).
   void setEllipsize(TextEllipsize ellipsize);
   void setUseMarkup(bool markup);
   // Text uses the resolved font line box; InkCentered centers the current glyph ink.
@@ -92,7 +93,11 @@ private:
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
   void doArrange(Renderer& renderer, const LayoutRect& rect) override;
   void applyPalette();
-  LayoutSize measureWithConstraints(Renderer& renderer, const LayoutConstraints& constraints, bool fromArrange = false);
+  LayoutSize measureWithConstraints(
+      Renderer& renderer,
+      const LayoutConstraints& constraints,
+      bool fromArrange = false
+  );
   void syncTextNodeConstraints();
   void restartScrollIfNeeded();
   void stopMarqueeAnimation();

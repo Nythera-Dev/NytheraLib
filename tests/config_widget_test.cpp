@@ -15,7 +15,11 @@ namespace {
     return true;
   }
 
-  bool expectStringSetting(const WidgetConfig& widget, const std::string& key, const std::string& expected) {
+  bool expectStringSetting(
+      const WidgetConfig& widget,
+      const std::string& key,
+      const std::string& expected
+  ) {
     const auto it = widget.settings.find(key);
     if (it == widget.settings.end()) {
       std::println(stderr, "config_widget_test: FAIL: missing setting '{}'", key);
@@ -44,7 +48,10 @@ namespace {
   }
 
   bool expectStringMapEntry(
-      const WidgetConfig& widget, const std::string& tableKey, const std::string& key, const std::string& expected
+      const WidgetConfig& widget,
+      const std::string& tableKey,
+      const std::string& key,
+      const std::string& expected
   ) {
     const auto tableIt = widget.tables.find(tableKey);
     if (tableIt == widget.tables.end()) {
@@ -53,7 +60,13 @@ namespace {
     }
     const auto valueIt = tableIt->second.find(key);
     if (valueIt == tableIt->second.end() || valueIt->second != expected) {
-      std::println(stderr, "config_widget_test: FAIL: table '{}.{}': expected '{}'", tableKey, key, expected);
+      std::println(
+          stderr,
+          "config_widget_test: FAIL: table '{}.{}': expected '{}'",
+          tableKey,
+          key,
+          expected
+      );
       return false;
     }
     return true;
@@ -97,17 +110,20 @@ int main() {
       "\"English (US)\" = \"EN\"\n"
   );
   const auto* layoutRoot = layoutParsed["widget"].as_table();
-  const auto* layoutTable = layoutRoot != nullptr ? (*layoutRoot)["keyboard_layout"].as_table() : nullptr;
+  const auto* layoutTable =
+      layoutRoot != nullptr ? (*layoutRoot)["keyboard_layout"].as_table() : nullptr;
   if (!expect(layoutTable != nullptr, "parsed widget.keyboard_layout table")) {
     return 1;
   }
 
-  const WidgetConfig layout = nythera::config::readBarWidgetConfig("keyboard_layout", *layoutTable, base);
+  const WidgetConfig layout =
+      nythera::config::readBarWidgetConfig("keyboard_layout", *layoutTable, base);
   ok = expect(layout.type == "keyboard_layout", "keyboard_layout keeps builtin type") && ok;
   ok = expectBoolSetting(layout, "hide_when_single_layout", false) && ok;
   ok = expectStringMapEntry(layout, "custom_labels", "English (US)", "EN") && ok;
 
-  const auto mapValueParsed = toml::parse("[output_glyphs]\n\"eDP-1\" = \"laptop\"\n\"DP-1\" = \"monitor\"\n");
+  const auto mapValueParsed =
+      toml::parse("[output_glyphs]\n\"eDP-1\" = \"laptop\"\n\"DP-1\" = \"monitor\"\n");
   const auto* mapValueNode = mapValueParsed.get("output_glyphs");
   if (!expect(mapValueNode != nullptr, "parsed string-map widget setting")) {
     return 1;
@@ -141,7 +157,8 @@ int main() {
   launcher.settings["capsule"] = true;
   launcher.settings["capsule_radius"] = std::string("auto");
   const WidgetBarCapsuleSpec automaticCapsule = resolveWidgetBarCapsuleSpec(bar, &launcher);
-  ok = expect(automaticCapsule.enabled, "launcher capsule is enabled with an automatic radius") && ok;
+  ok = expect(automaticCapsule.enabled, "launcher capsule is enabled with an automatic radius")
+      && ok;
   ok = expect(
            automaticCapsule.radius.has_value() && *automaticCapsule.radius == 12.0F,
            "automatic widget capsule radius keeps the bar radius"
@@ -158,15 +175,24 @@ int main() {
 
   bar.widgetCapsuleBorderWidth = 3.0F;
   const WidgetBarCapsuleSpec inheritedBorderWidth = resolveWidgetBarCapsuleSpec(bar, &launcher);
-  ok = expect(inheritedBorderWidth.borderWidth == 3.0F, "widget capsule inherits the bar border width") && ok;
+  ok = expect(
+           inheritedBorderWidth.borderWidth == 3.0F,
+           "widget capsule inherits the bar border width"
+       )
+      && ok;
 
   launcher.settings["capsule_border_width"] = 1.5;
   const WidgetBarCapsuleSpec explicitBorderWidth = resolveWidgetBarCapsuleSpec(bar, &launcher);
-  ok = expect(explicitBorderWidth.borderWidth == 1.5F, "widget capsule border width overrides the bar value") && ok;
+  ok = expect(
+           explicitBorderWidth.borderWidth == 1.5F,
+           "widget capsule border width overrides the bar value"
+       )
+      && ok;
 
   launcher.settings["capsule_border_width"] = 99.0;
   const WidgetBarCapsuleSpec clampedBorderWidth = resolveWidgetBarCapsuleSpec(bar, &launcher);
-  ok = expect(clampedBorderWidth.borderWidth == 8.0F, "widget capsule border width is clamped to 8") && ok;
+  ok = expect(clampedBorderWidth.borderWidth == 8.0F, "widget capsule border width is clamped to 8")
+      && ok;
 
   BarCapsuleGroupStyle group;
   group.id = "g1";
@@ -174,7 +200,8 @@ int main() {
   group.border = colorSpecFromRole(ColorRole::OutlineVariant);
   group.borderWidth = 2.5F;
   const WidgetBarCapsuleSpec groupSpec = capsuleSpecFromGroup(bar, group);
-  ok = expect(groupSpec.borderWidth == 2.5F, "capsule group border width reaches the resolved spec") && ok;
+  ok = expect(groupSpec.borderWidth == 2.5F, "capsule group border width reaches the resolved spec")
+      && ok;
 
   return ok ? 0 : 1;
 }

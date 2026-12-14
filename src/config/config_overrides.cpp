@@ -113,8 +113,8 @@ namespace {
     });
   }
 
-  // Like DesktopWidgetState's defaulted operator==, but compares the settings map with int/double coercion
-  // (widgetSettingsEqual) instead of exact variant equality.
+  // Like DesktopWidgetState's defaulted operator==, but compares the settings map with int/double
+  // coercion (widgetSettingsEqual) instead of exact variant equality.
   bool desktopWidgetEqual(const DesktopWidgetState& a, const DesktopWidgetState& b) {
     return a.id == b.id
         && a.type == b.type
@@ -139,16 +139,17 @@ namespace {
         && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
   }
 
-  bool lockscreenWidgetsConfigEqual(const LockscreenWidgetsConfig& a, const LockscreenWidgetsConfig& b) {
+  bool
+  lockscreenWidgetsConfigEqual(const LockscreenWidgetsConfig& a, const LockscreenWidgetsConfig& b) {
     return a.enabled == b.enabled
         && a.schemaVersion == b.schemaVersion
         && a.grid == b.grid
         && vectorEqual(a.widgets, b.widgets, desktopWidgetEqual);
   }
 
-  // Compares two bars ignoring their monitor-override lists (those are resolved + compared separately by
-  // barConfigEqual). BarConfig's defaulted operator== covers every field, so new bar fields participate
-  // automatically; no list to keep in sync here.
+  // Compares two bars ignoring their monitor-override lists (those are resolved + compared
+  // separately by barConfigEqual). BarConfig's defaulted operator== covers every field, so new bar
+  // fields participate automatically; no list to keep in sync here.
   bool barBaseConfigEqual(const BarConfig& a, const BarConfig& b) {
     BarConfig aa = a;
     BarConfig bb = b;
@@ -157,7 +158,8 @@ namespace {
     return aa == bb;
   }
 
-  BarConfig applyMonitorOverrideForComparison(const BarConfig& base, const BarMonitorOverride& ovr) {
+  BarConfig
+  applyMonitorOverrideForComparison(const BarConfig& base, const BarMonitorOverride& ovr) {
     BarConfig resolved = base;
     resolved.monitorOverrides.clear();
     if (ovr.position) {
@@ -331,17 +333,20 @@ namespace {
       resolved.widgetCapsuleGroups = *ovr.widgetCapsuleGroups;
     }
     if (ovr.widgetCapsulePadding) {
-      resolved.widgetCapsulePadding = std::clamp(static_cast<float>(*ovr.widgetCapsulePadding), 0.0F, 48.0F);
+      resolved.widgetCapsulePadding =
+          std::clamp(static_cast<float>(*ovr.widgetCapsulePadding), 0.0F, 48.0F);
     }
     if (ovr.widgetCapsuleRadius.has_value()) {
       resolved.widgetCapsuleRadius = std::clamp(*ovr.widgetCapsuleRadius, 0.0, 80.0);
     }
     if (ovr.widgetCapsuleOpacity) {
-      resolved.widgetCapsuleOpacity = std::clamp(static_cast<float>(*ovr.widgetCapsuleOpacity), 0.0F, 1.0F);
+      resolved.widgetCapsuleOpacity =
+          std::clamp(static_cast<float>(*ovr.widgetCapsuleOpacity), 0.0F, 1.0F);
     }
     if (ovr.widgetCapsuleBorderWidth) {
       resolved.widgetCapsuleBorderWidth = nythera::config::schema::applyRange(
-          *ovr.widgetCapsuleBorderWidth, nythera::config::schema::kBarCapsuleBorderWidthRange
+          *ovr.widgetCapsuleBorderWidth,
+          nythera::config::schema::kBarCapsuleBorderWidthRange
       );
     }
     if (ovr.hoverHighlight) {
@@ -359,15 +364,23 @@ namespace {
     return resolved;
   }
 
-  bool barMonitorOverrideEqual(const BarConfig& base, const BarMonitorOverride& a, const BarMonitorOverride& b) {
+  bool barMonitorOverrideEqual(
+      const BarConfig& base,
+      const BarMonitorOverride& a,
+      const BarMonitorOverride& b
+  ) {
     return a.match == b.match
-        && barBaseConfigEqual(applyMonitorOverrideForComparison(base, a), applyMonitorOverrideForComparison(base, b));
+        && barBaseConfigEqual(
+               applyMonitorOverrideForComparison(base, a),
+               applyMonitorOverrideForComparison(base, b)
+        );
   }
 
   bool barConfigEqual(const BarConfig& a, const BarConfig& b) {
     return barBaseConfigEqual(a, b)
         && vectorEqual(
-               a.monitorOverrides, b.monitorOverrides,
+               a.monitorOverrides,
+               b.monitorOverrides,
                [&a](const BarMonitorOverride& lhs, const BarMonitorOverride& rhs) {
                  return barMonitorOverrideEqual(a, lhs, rhs);
                }
@@ -379,7 +392,8 @@ namespace {
   }
 
   bool widgetMapEqual(
-      const std::unordered_map<std::string, WidgetConfig>& a, const std::unordered_map<std::string, WidgetConfig>& b
+      const std::unordered_map<std::string, WidgetConfig>& a,
+      const std::unordered_map<std::string, WidgetConfig>& b
   ) {
     if (a.size() != b.size()) {
       return false;
@@ -400,7 +414,11 @@ namespace {
     return path.size() == 3 && path[0] == "plugin_settings";
   }
 
-  bool keybindSetEqual(const std::vector<KeyChord>& a, const std::vector<KeyChord>& b, KeybindAction action) {
+  bool keybindSetEqual(
+      const std::vector<KeyChord>& a,
+      const std::vector<KeyChord>& b,
+      KeybindAction action
+  ) {
     if (a == b) {
       return true;
     }
@@ -433,12 +451,15 @@ namespace {
         && keybindSetEqual(a.categoryPrevious, b.categoryPrevious, KeybindAction::CategoryPrevious);
   }
 
-  // Override-effectiveness equality. Every config section uses its compiler-generated operator== (exact
-  // member-wise compare) so that adding a field cannot silently break override persistence. The only
-  // exceptions are the sections whose comparison carries semantics operator== can't express:
+  // Override-effectiveness equality. Every config section uses its compiler-generated operator==
+  // (exact member-wise compare) so that adding a field cannot silently break override persistence.
+  // The only exceptions are the sections whose comparison carries semantics operator== can't
+  // express:
   //   - bars: monitor overrides are resolved + clamped before comparing (barConfigEqual)
-  //   - widgets / desktop widgets: settings compared with int/double coercion (widgetMapEqual / desktopWidgetEqual)
-  //   - keybinds: an empty configured set and its built-in default set have the same runtime behavior
+  //   - widgets / desktop widgets: settings compared with int/double coercion (widgetMapEqual /
+  //   desktopWidgetEqual)
+  //   - keybinds: an empty configured set and its built-in default set have the same runtime
+  //   behavior
   bool configEqual(const Config& a, const Config& b) {
     return vectorEqual(a.bars, b.bars, barConfigEqual)
         && widgetMapEqual(a.widgets, b.widgets)
@@ -470,7 +491,8 @@ namespace {
         && pluginsConfigEqual(a.plugins, b.plugins);
   }
 
-  const toml::node* findOverrideNode(const toml::table& root, const std::vector<std::string>& path) {
+  const toml::node*
+  findOverrideNode(const toml::table& root, const std::vector<std::string>& path) {
     const toml::table* table = &root;
     for (std::size_t i = 0; i < path.size(); ++i) {
       if (i + 1 == path.size()) {
@@ -486,7 +508,9 @@ namespace {
   }
 
   void pruneEmptyOverrideTables(
-      toml::table& root, const std::vector<std::string>& changedPath, std::size_t preserveDepth = 0
+      toml::table& root,
+      const std::vector<std::string>& changedPath,
+      std::size_t preserveDepth = 0
   ) {
     if (changedPath.size() < 2) {
       return;
@@ -514,7 +538,11 @@ namespace {
     }
   }
 
-  bool eraseOverridePath(toml::table& root, const std::vector<std::string>& path, std::size_t preserveDepth = 0) {
+  bool eraseOverridePath(
+      toml::table& root,
+      const std::vector<std::string>& path,
+      std::size_t preserveDepth = 0
+  ) {
     if (path.empty()) {
       return false;
     }
@@ -556,13 +584,15 @@ namespace {
     return lane == "start" || lane == "center" || lane == "end";
   }
 
-  std::vector<std::string> capsuleGroupPathForBarLanePath(const std::vector<std::string>& lanePath) {
+  std::vector<std::string>
+  capsuleGroupPathForBarLanePath(const std::vector<std::string>& lanePath) {
     std::vector<std::string> path(lanePath.begin(), lanePath.end() - 1);
     path.emplace_back("capsule_group");
     return path;
   }
 
-  const std::vector<std::string>* barLaneWidgets(const Config& cfg, const std::vector<std::string>& lanePath) {
+  const std::vector<std::string>*
+  barLaneWidgets(const Config& cfg, const std::vector<std::string>& lanePath) {
     const BarConfig* bar = findBarConfig(cfg, lanePath[1]);
     if (bar == nullptr) {
       return nullptr;
@@ -573,13 +603,15 @@ namespace {
       if (ovr == nullptr) {
         return nullptr;
       }
-      const std::optional<std::vector<std::string>>& laneOverride =
-          lane == "start" ? ovr->startWidgets : (lane == "center" ? ovr->centerWidgets : ovr->endWidgets);
+      const std::optional<std::vector<std::string>>& laneOverride = lane == "start"
+          ? ovr->startWidgets
+          : (lane == "center" ? ovr->centerWidgets : ovr->endWidgets);
       if (laneOverride.has_value()) {
         return &*laneOverride;
       }
     }
-    return lane == "start" ? &bar->startWidgets : (lane == "center" ? &bar->centerWidgets : &bar->endWidgets);
+    return lane == "start" ? &bar->startWidgets
+                           : (lane == "center" ? &bar->centerWidgets : &bar->endWidgets);
   }
 
   const std::vector<BarCapsuleGroupStyle>*
@@ -599,7 +631,8 @@ namespace {
 
   // Lane equality as the settings GUI presents it: the widget list plus the styles of the capsule
   // groups that list references. Groups the lane does not reference belong to another lane.
-  bool barLaneContentEqual(const Config& a, const Config& b, const std::vector<std::string>& lanePath) {
+  bool
+  barLaneContentEqual(const Config& a, const Config& b, const std::vector<std::string>& lanePath) {
     const std::vector<std::string>* laneA = barLaneWidgets(a, lanePath);
     const std::vector<std::string>* laneB = barLaneWidgets(b, lanePath);
     if (laneA == nullptr || laneB == nullptr) {
@@ -615,7 +648,8 @@ namespace {
         continue;
       }
       const std::string id = capsuleGroupTokenId(entry);
-      const auto findGroup = [&id](const std::vector<BarCapsuleGroupStyle>* groups) -> const BarCapsuleGroupStyle* {
+      const auto findGroup =
+          [&id](const std::vector<BarCapsuleGroupStyle>* groups) -> const BarCapsuleGroupStyle* {
         if (groups == nullptr) {
           return nullptr;
         }
@@ -644,7 +678,8 @@ ConfigChangeSet computeConfigChangeSet(const Config& prev, const Config& next) {
       .bars = !vectorEqual(prev.bars, next.bars, barConfigEqual),
       .widgets = !widgetMapEqual(prev.widgets, next.widgets),
       .desktopWidgets = !desktopWidgetsConfigEqual(prev.desktopWidgets, next.desktopWidgets),
-      .lockscreenWidgets = !lockscreenWidgetsConfigEqual(prev.lockscreenWidgets, next.lockscreenWidgets),
+      .lockscreenWidgets =
+          !lockscreenWidgetsConfigEqual(prev.lockscreenWidgets, next.lockscreenWidgets),
       .wallpaper = !(prev.wallpaper == next.wallpaper),
       .backdrop = !(prev.backdrop == next.backdrop),
       .lockscreen = !(prev.lockscreen == next.lockscreen),
@@ -718,7 +753,11 @@ namespace {
 
   std::string formatTomlKey(std::string_view key) {
     const bool bare = !key.empty() && std::ranges::all_of(key, [](unsigned char c) {
-      return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+      return (c >= 'A' && c <= 'Z')
+          || (c >= 'a' && c <= 'z')
+          || (c >= '0' && c <= '9')
+          || c == '_'
+          || c == '-';
     });
     return bare ? std::string(key) : formatTomlString(key);
   }
@@ -784,7 +823,8 @@ std::string ConfigService::formatTomlValue(const toml::node& node) {
   return oss.str();
 }
 
-std::filesystem::path ConfigService::defaultDestinationForPath(const nythera::config::ConfigKeyPath& path) const {
+std::filesystem::path
+ConfigService::defaultDestinationForPath(const nythera::config::ConfigKeyPath& path) const {
   if (!path.empty() && path.front() == "theme") {
     if (!m_sharedThemePath.empty()) {
       return std::filesystem::path(m_sharedThemePath);
@@ -797,7 +837,10 @@ std::filesystem::path ConfigService::defaultDestinationForPath(const nythera::co
   return std::filesystem::path(m_configDir) / "config.toml";
 }
 
-std::size_t ConfigService::preserveDepthForPath(const std::vector<std::string>& path, const toml::table& userTable) {
+std::size_t ConfigService::preserveDepthForPath(
+    const std::vector<std::string>& path,
+    const toml::table& userTable
+) {
   if (path.size() > 4 && path[0] == "bar" && path[2] == "monitor") {
     const auto* mon = findOverrideNode(userTable, {"bar", path[1], "monitor", path[3]});
     if (mon != nullptr && mon->is_table()) {
@@ -819,11 +862,17 @@ std::size_t ConfigService::preserveDepthForPath(const std::vector<std::string>& 
   return 0;
 }
 
-bool ConfigService::isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const {
+bool ConfigService::isOverrideOnlyMonitorOverride(
+    std::string_view barName,
+    std::string_view match
+) const {
   if (barName.empty() || match.empty()) {
     return false;
   }
-  const auto* node = findOverrideNode(m_mergedUserTable, {"bar", std::string(barName), "monitor", std::string(match)});
+  const auto* node = findOverrideNode(
+      m_mergedUserTable,
+      {"bar", std::string(barName), "monitor", std::string(match)}
+  );
   return node != nullptr && node->is_table();
 }
 
@@ -882,13 +931,16 @@ bool ConfigService::hasEffectiveBarLaneOverride(const std::vector<std::string>& 
   nythera::config::LegacyConfigIssues ignoredIssues;
   nythera::config::normalizeLegacyConfig(without, ignoredIssues);
   const auto baseline = parseMergedConfig(without);
-  const bool effective = !baseline.has_value() || !barLaneContentEqual(m_config, *baseline, lanePath);
+  const bool effective =
+      !baseline.has_value() || !barLaneContentEqual(m_config, *baseline, lanePath);
   m_effectiveOverrideCache[key] = effective;
   return effective;
 }
 
-std::optional<Config>
-ConfigService::parseMergedConfig(const toml::table& normalized, const toml::table* legacySidecar) const {
+std::optional<Config> ConfigService::parseMergedConfig(
+    const toml::table& normalized,
+    const toml::table* legacySidecar
+) const {
   (void)legacySidecar;
   if (normalized.empty()) {
     return makeDefaultConfig();
@@ -906,7 +958,9 @@ ConfigService::parseMergedConfig(const toml::table& normalized, const toml::tabl
 }
 
 nythera::config::schema::Diagnostics ConfigService::diagnosticsForTable(
-    const toml::table& merged, const nythera::config::ConfigOriginIndex& origins, const toml::table* legacySidecar
+    const toml::table& merged,
+    const nythera::config::ConfigOriginIndex& origins,
+    const toml::table* legacySidecar
 ) const {
   nythera::config::schema::Diagnostics diagnostics;
   toml::table normalized = merged;
@@ -918,16 +972,20 @@ nythera::config::schema::Diagnostics ConfigService::diagnosticsForTable(
   }
   origins.annotate(diagnostics);
 
-  auto semantic = m_validator ? m_validator(normalized, origins) : nythera::config::schema::Diagnostics{};
+  auto semantic =
+      m_validator ? m_validator(normalized, origins) : nythera::config::schema::Diagnostics{};
   diagnostics.entries.insert(
-      diagnostics.entries.end(), std::make_move_iterator(semantic.entries.begin()),
+      diagnostics.entries.end(),
+      std::make_move_iterator(semantic.entries.begin()),
       std::make_move_iterator(semantic.entries.end())
   );
   return diagnostics;
 }
 
 bool ConfigService::pathEffectiveInUserTable(
-    const std::vector<std::string>& path, const toml::table& userTable, const Config* parsedWith
+    const std::vector<std::string>& path,
+    const toml::table& userTable,
+    const Config* parsedWith
 ) const {
   if (path.empty() || findOverrideNode(userTable, path) == nullptr) {
     return false;
@@ -956,7 +1014,8 @@ bool ConfigService::pathEffectiveInUserTable(
     return true;
   }
 
-  if ((isWidgetSettingOverridePath(path) || isPluginSettingOverridePath(path)) && m_effectivenessChecker) {
+  if ((isWidgetSettingOverridePath(path) || isPluginSettingOverridePath(path))
+      && m_effectivenessChecker) {
     return m_effectivenessChecker(path, *parsedWith, *withoutPath);
   }
 
@@ -964,7 +1023,10 @@ bool ConfigService::pathEffectiveInUserTable(
 }
 
 bool ConfigService::persistDirectEdits(
-    std::span<const DirectEdit> edits, bool* changed, bool rejectWarnings, bool reloadOnSuccess
+    std::span<const DirectEdit> edits,
+    bool* changed,
+    bool rejectWarnings,
+    bool reloadOnSuccess
 ) {
   using nythera::config::ConfigDefinitionKind;
   using nythera::config::ConfigKeyPath;
@@ -990,10 +1052,15 @@ bool ConfigService::persistDirectEdits(
     baseFiles.emplace_back(m_sharedThemePath);
   }
 
-  auto current =
-      nythera::config::mergeConfigWithSources(m_configDir, {}, baseFiles, FileUtils::kShellSystemConfigSubdir);
+  auto current = nythera::config::mergeConfigWithSources(
+      m_configDir,
+      {},
+      baseFiles,
+      FileUtils::kShellSystemConfigSubdir
+  );
   if (!current.config.firstError.empty()) {
-    m_lastMutationError = current.config.firstErrorOrigin.prefixedShort(m_configDir, current.config.firstError);
+    m_lastMutationError =
+        current.config.firstErrorOrigin.prefixedShort(m_configDir, current.config.firstError);
     return false;
   }
 
@@ -1002,15 +1069,25 @@ bool ConfigService::persistDirectEdits(
   toml::table baselineSidecar;
   bool hasBaselineSidecar = false;
   ConfigProblem legacyError;
-  if (!overlayLegacySidecar(baselineMerged, baselineOrigins, baselineSidecar, hasBaselineSidecar, &legacyError)) {
+  if (!overlayLegacySidecar(
+          baselineMerged,
+          baselineOrigins,
+          baselineSidecar,
+          hasBaselineSidecar,
+          &legacyError
+      )) {
     m_lastMutationError = legacyError.flatten(m_configDir);
     return false;
   }
-  const auto baselineDiag =
-      diagnosticsForTable(baselineMerged, baselineOrigins, hasBaselineSidecar ? &baselineSidecar : nullptr);
+  const auto baselineDiag = diagnosticsForTable(
+      baselineMerged,
+      baselineOrigins,
+      hasBaselineSidecar ? &baselineSidecar : nullptr
+  );
 
   std::vector<TomlFileEdits> files;
-  const auto appendFileEdit = [&](const std::filesystem::path& file, const ConfigKeyPath& path,
+  const auto appendFileEdit = [&](const std::filesystem::path& file,
+                                  const ConfigKeyPath& path,
                                   const std::optional<std::string>& value) {
     const auto found = std::ranges::find(files, file, &TomlFileEdits::path);
     if (found == files.end()) {
@@ -1040,7 +1117,8 @@ bool ConfigService::persistDirectEdits(
       continue;
     }
 
-    const auto isUnderDir = [](const std::filesystem::path& file, const std::filesystem::path& dir) {
+    const auto isUnderDir = [](const std::filesystem::path& file,
+                               const std::filesystem::path& dir) {
       if (file.empty() || dir.empty()) {
         return false;
       }
@@ -1050,7 +1128,8 @@ bool ConfigService::persistDirectEdits(
         canonDir = dir.lexically_normal();
       }
       auto canonParent = std::filesystem::weakly_canonical(file.parent_path(), ec);
-      const auto normFile = ec ? file.lexically_normal() : (canonParent / file.filename()).lexically_normal();
+      const auto normFile =
+          ec ? file.lexically_normal() : (canonParent / file.filename()).lexically_normal();
       const auto rel = normFile.lexically_relative(canonDir);
       return !rel.empty() && !rel.is_absolute() && *rel.begin() != "..";
     };
@@ -1087,7 +1166,10 @@ bool ConfigService::persistDirectEdits(
       return !edit.value.has_value() && findOverrideNode(baselineMerged, edit.path) != nullptr;
     });
     if (blocked != edits.end()) {
-      m_lastMutationError = std::format("cannot remove '{}' from read-only legacy settings.toml", blocked->path.back());
+      m_lastMutationError = std::format(
+          "cannot remove '{}' from read-only legacy settings.toml",
+          blocked->path.back()
+      );
       return false;
     }
     return true;
@@ -1096,12 +1178,19 @@ bool ConfigService::persistDirectEdits(
   std::optional<SourcedMergeResult> candidate;
   std::map<std::filesystem::path, std::string> expectedWrites;
   const auto result = nythera::config::persistTomlEdits(
-      files, [&](std::span<const StagedTomlFile> staged) -> std::optional<std::string> {
+      files,
+      [&](std::span<const StagedTomlFile> staged) -> std::optional<std::string> {
         candidate = nythera::config::mergeConfigWithSources(
-            m_configDir, staged, baseFiles, FileUtils::kShellSystemConfigSubdir
+            m_configDir,
+            staged,
+            baseFiles,
+            FileUtils::kShellSystemConfigSubdir
         );
         if (!candidate->config.firstError.empty()) {
-          return candidate->config.firstErrorOrigin.prefixedShort(m_configDir, candidate->config.firstError);
+          return candidate->config.firstErrorOrigin.prefixedShort(
+              m_configDir,
+              candidate->config.firstError
+          );
         }
 
         toml::table candidateMerged = candidate->config.merged;
@@ -1110,13 +1199,20 @@ bool ConfigService::persistDirectEdits(
         bool hasCandidateSidecar = false;
         ConfigProblem candidateLegacyError;
         if (!overlayLegacySidecar(
-                candidateMerged, candidateOrigins, candidateSidecar, hasCandidateSidecar, &candidateLegacyError
+                candidateMerged,
+                candidateOrigins,
+                candidateSidecar,
+                hasCandidateSidecar,
+                &candidateLegacyError
             )) {
           return candidateLegacyError.flatten(m_configDir);
         }
 
-        const auto candidateDiag =
-            diagnosticsForTable(candidateMerged, candidateOrigins, hasCandidateSidecar ? &candidateSidecar : nullptr);
+        const auto candidateDiag = diagnosticsForTable(
+            candidateMerged,
+            candidateOrigins,
+            hasCandidateSidecar ? &candidateSidecar : nullptr
+        );
         const auto fatal = std::ranges::find_if(candidateDiag.entries, [](const auto& entry) {
           return entry.severity == Diagnostics::Severity::Error
               && entry.recoveryScope == Diagnostics::RecoveryScope::Document;
@@ -1125,8 +1221,9 @@ bool ConfigService::persistDirectEdits(
           return fatal->describeShort(m_configDir);
         }
 
-        const auto introduced = rejectWarnings ? candidateDiag.introducedDiagnosticsComparedTo(baselineDiag)
-                                               : candidateDiag.introducedErrorsComparedTo(baselineDiag);
+        const auto introduced = rejectWarnings
+            ? candidateDiag.introducedDiagnosticsComparedTo(baselineDiag)
+            : candidateDiag.introducedErrorsComparedTo(baselineDiag);
         if (!introduced.entries.empty()) {
           if (rejectWarnings) {
             std::string combined;
@@ -1145,9 +1242,15 @@ bool ConfigService::persistDirectEdits(
         normalizedCandidate.erase(nythera::config::kConfigVersionKey);
         nythera::config::LegacyConfigIssues candidateIssues;
         nythera::config::normalizeLegacyConfig(
-            normalizedCandidate, candidateIssues, hasCandidateSidecar ? &candidateSidecar : nullptr
+            normalizedCandidate,
+            candidateIssues,
+            hasCandidateSidecar ? &candidateSidecar : nullptr
         );
-        if (!parseMergedConfig(normalizedCandidate, hasCandidateSidecar ? &candidateSidecar : nullptr).has_value()) {
+        if (!parseMergedConfig(
+                 normalizedCandidate,
+                 hasCandidateSidecar ? &candidateSidecar : nullptr
+            )
+                 .has_value()) {
           return std::string("failed to parse candidate configuration");
         }
 
@@ -1158,16 +1261,23 @@ bool ConfigService::persistDirectEdits(
         for (const auto& [path, expectedExpr] : finalEdits) {
           if (!expectedExpr.has_value()) {
             const bool stillInEditableSources = !candidate->sources.definitions(path).empty();
-            const bool stillInSidecar = hasCandidateSidecar && findOverrideNode(candidateSidecar, path) != nullptr;
+            const bool stillInSidecar =
+                hasCandidateSidecar && findOverrideNode(candidateSidecar, path) != nullptr;
             if (stillInEditableSources || stillInSidecar) {
-              return std::format("clearing '{}' did not remove it from the merged configuration", path.back());
+              return std::format(
+                  "clearing '{}' did not remove it from the merged configuration",
+                  path.back()
+              );
             }
             continue;
           }
           const toml::node* actual = findOverrideNode(candidateMerged, path);
           const auto expectedParsed = toml::parse("value = " + *expectedExpr);
           if (toml::node_view(actual) != toml::node_view(expectedParsed.get("value"))) {
-            return std::format("the edit to '{}' would not take effect in the merged configuration", path.back());
+            return std::format(
+                "the edit to '{}' would not take effect in the merged configuration",
+                path.back()
+            );
           }
         }
 
@@ -1290,7 +1400,8 @@ void ConfigService::extractWallpaperFromTable(const toml::table& table) {
       stateDefault.has_value() && !stateDefault->empty()) {
     m_defaultWallpaperPath = FileUtils::expandUserPath(*stateDefault).string();
   }
-  if (auto stateLast = m_stateStore.stringValue("wallpaper", "last"); stateLast.has_value() && !stateLast->empty()) {
+  if (auto stateLast = m_stateStore.stringValue("wallpaper", "last");
+      stateLast.has_value() && !stateLast->empty()) {
     m_lastWallpaperPath = FileUtils::expandUserPath(*stateLast).string();
   }
   for (const auto& [connector, path] : m_stateStore.stringMap("wallpaper", "monitors")) {
@@ -1345,7 +1456,9 @@ const std::vector<WallpaperFavorite>& ConfigService::wallpaperFavorites() const 
 
 bool ConfigService::isWallpaperFavorite(std::string_view path) const {
   const std::string normalized = FileUtils::normalizeWallpaperPath(path);
-  return std::ranges::any_of(m_wallpaperFavorites, [&](const auto& favorite) { return favorite.path == normalized; });
+  return std::ranges::any_of(m_wallpaperFavorites, [&](const auto& favorite) {
+    return favorite.path == normalized;
+  });
 }
 
 const WallpaperFavorite* ConfigService::wallpaperFavorite(std::string_view path) const {

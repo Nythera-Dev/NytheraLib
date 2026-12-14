@@ -46,10 +46,12 @@ namespace {
     nythera::theme::ThemeService theme(config, http);
 
     Resolution result;
-    theme.setResolvedCallback([&result](const nythera::theme::GeneratedPalette& generated, std::string_view mode) {
-      result.appliedMode = std::string(mode);
-      result.generated = generated;
-    });
+    theme.setResolvedCallback(
+        [&result](const nythera::theme::GeneratedPalette& generated, std::string_view mode) {
+          result.appliedMode = std::string(mode);
+          result.generated = generated;
+        }
+    );
     theme.apply();
     for (auto& call : DeferredCall::takePending()) {
       call();
@@ -86,15 +88,21 @@ namespace {
     TEST_CHECK(inherited.config().theme.shellMode == ShellThemeMode::Light);
     TEST_CHECK(inherited.getPaletteWallpaperPath() == wallpaper.string());
     const auto inheritedLog = logContents();
-    TEST_CHECK(inheritedLog.contains("[shell-inheritance] Loaded Shell settings for appearance inheritance"));
+    TEST_CHECK(inheritedLog.contains(
+        "[shell-inheritance] Loaded Shell settings for appearance inheritance"
+    ));
     TEST_CHECK(!inheritedLog.contains("[state] loading"));
     TEST_CHECK(!inheritedLog.contains("bar order:") && !inheritedLog.contains("bar(s) defined"));
-    TEST_CHECK(!inheritedLog.contains("idle behaviors=") && !inheritedLog.contains("hooks kinds with commands="));
+    TEST_CHECK(
+        !inheritedLog.contains("idle behaviors=")
+        && !inheritedLog.contains("hooks kinds with commands=")
+    );
 
     initLogFile({.application = "nythera-shell", .basename = "nythera"});
     ConfigService shell;
     const auto shellLog = logContents();
-    for (const auto* summary : {"bar order: fixture", "idle behaviors=", "hooks kinds with commands="})
+    for (const auto* summary :
+         {"bar order: fixture", "idle behaviors=", "hooks kinds with commands="})
       TEST_CHECK(shellLog.contains(summary));
     TEST_CHECK(!shellLog.contains("[shell-inheritance]"));
 
@@ -119,7 +127,8 @@ int main() {
 
       // follow: one mode drives Nythera and apps together.
       {
-        const Resolution r = resolve(configPath, "[theme]\nmode = \"light\"\nshell_mode = \"follow\"\n");
+        const Resolution r =
+            resolve(configPath, "[theme]\nmode = \"light\"\nshell_mode = \"follow\"\n");
         TEST_CHECK(r.mode == "light");
         TEST_CHECK(r.shellMode == "light");
         TEST_CHECK(r.shellLight);
@@ -128,7 +137,8 @@ int main() {
 
       // Pinned dark shell, light apps: only the shell palette is held back.
       {
-        const Resolution r = resolve(configPath, "[theme]\nmode = \"light\"\nshell_mode = \"dark\"\n");
+        const Resolution r =
+            resolve(configPath, "[theme]\nmode = \"light\"\nshell_mode = \"dark\"\n");
         TEST_CHECK(r.mode == "light");
         TEST_CHECK(r.shellMode == "dark");
         TEST_CHECK(!r.shellLight);
@@ -137,7 +147,8 @@ int main() {
 
       // The inverse pinning, so a light shell cannot leak into what apps are told.
       {
-        const Resolution r = resolve(configPath, "[theme]\nmode = \"dark\"\nshell_mode = \"light\"\n");
+        const Resolution r =
+            resolve(configPath, "[theme]\nmode = \"dark\"\nshell_mode = \"light\"\n");
         TEST_CHECK(r.mode == "dark");
         TEST_CHECK(r.shellMode == "light");
         TEST_CHECK(r.shellLight);
@@ -170,15 +181,17 @@ int main() {
       TEST_CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == legacyToml);
     }
 
-    // Shared ~/.config/nythera/shared/theme.toml + ~/.config/nythera/shared/palettes/, Shell override precedence,
-    // and live inotify reload when theme.toml is created or updated externally.
+    // Shared ~/.config/nythera/shared/theme.toml + ~/.config/nythera/shared/palettes/, Shell
+    // override precedence, and live inotify reload when theme.toml is created or updated
+    // externally.
     {
       const nythera::test::ScopedTestEnv env({.prefix = "nythera-shared-theme"});
       const std::filesystem::path nytheraDir = env.config() / "nythera";
       const std::filesystem::path sharedThemePath = nytheraDir / "shared" / "theme.toml";
       const std::filesystem::path shellConfigPath = nytheraDir / "shell" / "config.toml";
 
-      const Resolution sharedOnly = resolve(sharedThemePath, "[theme]\nmode = \"light\"\nshell_mode = \"dark\"\n");
+      const Resolution sharedOnly =
+          resolve(sharedThemePath, "[theme]\nmode = \"light\"\nshell_mode = \"dark\"\n");
       TEST_CHECK(!std::filesystem::exists(nytheraDir / "shell"));
       TEST_CHECK(sharedOnly.mode == "light");
       TEST_CHECK(sharedOnly.shellMode == "dark");
@@ -187,13 +200,17 @@ int main() {
       const auto* ayu = nythera::theme::findBuiltinPalette("Ayu");
       const auto* nytheraDefault = nythera::theme::findBuiltinPalette("Nythera");
       TEST_CHECK(ayu != nullptr && nytheraDefault != nullptr);
-      const nythera::theme::GeneratedPalette ayuGenerated = nythera::theme::expandBuiltinPalette(*ayu);
+      const nythera::theme::GeneratedPalette ayuGenerated =
+          nythera::theme::expandBuiltinPalette(*ayu);
       TEST_CHECK(nythera::theme::saveCustomPaletteFromGenerated("shared-custom", ayuGenerated));
-      TEST_CHECK(std::filesystem::exists(nytheraDir / "shared" / "palettes" / "shared-custom.json"));
+      TEST_CHECK(
+          std::filesystem::exists(nytheraDir / "shared" / "palettes" / "shared-custom.json")
+      );
 
       const Resolution customRes = resolve(
           sharedThemePath,
-          "[theme]\nmode = \"dark\"\nsource = \"custom\"\ncustom_palette = \"shared-custom\"\nbuiltin = \"Nythera\"\n"
+          "[theme]\nmode = \"dark\"\nsource = \"custom\"\ncustom_palette = "
+          "\"shared-custom\"\nbuiltin = \"Nythera\"\n"
       );
       TEST_CHECK(customRes.generated.dark.at("primary") == ayuGenerated.dark.at("primary"));
       TEST_CHECK(
@@ -201,7 +218,8 @@ int main() {
           != nythera::theme::expandBuiltinPalette(*nytheraDefault).dark.at("primary")
       );
 
-      // Shell config under ~/.config/nythera/shell/ overrides shared theme.toml while keeping other keys.
+      // Shell config under ~/.config/nythera/shell/ overrides shared theme.toml while keeping other
+      // keys.
       std::filesystem::create_directories(shellConfigPath.parent_path());
       {
         std::ofstream out(sharedThemePath, std::ios::trunc);
@@ -224,9 +242,11 @@ int main() {
       HttpClient http;
       nythera::theme::ThemeService theme(watched, http);
       std::string latestMode;
-      theme.setResolvedCallback([&latestMode](const nythera::theme::GeneratedPalette&, std::string_view mode) {
-        latestMode = std::string(mode);
-      });
+      theme.setResolvedCallback(
+          [&latestMode](const nythera::theme::GeneratedPalette&, std::string_view mode) {
+            latestMode = std::string(mode);
+          }
+      );
       theme.apply();
       for (auto& call : DeferredCall::takePending()) {
         call();

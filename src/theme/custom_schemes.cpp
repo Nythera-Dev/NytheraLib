@@ -147,7 +147,8 @@ namespace nythera::theme {
     // stride). 10 iterations by default. Returns clusters sorted by size desc,
     // each with its averaged centroid, the closest input pixel (representative),
     // and the cluster count.
-    std::vector<Cluster> kmeansCluster(const std::vector<Color>& colors, int k, int iterations = 10) {
+    std::vector<Cluster>
+    kmeansCluster(const std::vector<Color>& colors, int k, int iterations = 10) {
       const int n = static_cast<int>(colors.size());
       if (n < k) {
         std::vector<Cluster> out;
@@ -179,7 +180,8 @@ namespace nythera::theme {
       std::vector<Lab> centroids(static_cast<size_t>(k));
       const int step = n / k;
       for (int i = 0; i < k; ++i) {
-        centroids[static_cast<size_t>(i)] = labs[static_cast<size_t>(sortedIdx[static_cast<size_t>(i * step)])];
+        centroids[static_cast<size_t>(i)] =
+            labs[static_cast<size_t>(sortedIdx[static_cast<size_t>(i * step)])];
       }
 
       std::vector<int> assignments(static_cast<size_t>(n), 0);
@@ -189,7 +191,8 @@ namespace nythera::theme {
           double minDist = std::numeric_limits<double>::infinity();
           int minCluster = 0;
           for (int ci = 0; ci < k; ++ci) {
-            const double d = labDistance(labs[static_cast<size_t>(idx)], centroids[static_cast<size_t>(ci)]);
+            const double d =
+                labDistance(labs[static_cast<size_t>(idx)], centroids[static_cast<size_t>(ci)]);
             if (d < minDist) {
               minDist = d;
               minCluster = ci;
@@ -212,7 +215,8 @@ namespace nythera::theme {
           if (cnt[static_cast<size_t>(ci)] > 0) {
             const auto nd = static_cast<double>(cnt[static_cast<size_t>(ci)]);
             centroids[static_cast<size_t>(ci)] = {
-                acc[static_cast<size_t>(ci)].L / nd, acc[static_cast<size_t>(ci)].a / nd,
+                acc[static_cast<size_t>(ci)].L / nd,
+                acc[static_cast<size_t>(ci)].a / nd,
                 acc[static_cast<size_t>(ci)].b / nd
             };
           }
@@ -222,12 +226,14 @@ namespace nythera::theme {
       // Final pass: count + find representative pixel (closest to centroid).
       std::vector<int> clusterCounts(static_cast<size_t>(k), 0);
       std::vector<std::pair<Color, double>> reps(
-          static_cast<size_t>(k), {Color(0, 0, 0), std::numeric_limits<double>::infinity()}
+          static_cast<size_t>(k),
+          {Color(0, 0, 0), std::numeric_limits<double>::infinity()}
       );
       for (int idx = 0; idx < n; ++idx) {
         const int ci = assignments[static_cast<size_t>(idx)];
         clusterCounts[static_cast<size_t>(ci)]++;
-        const double d = labDistance(labs[static_cast<size_t>(idx)], centroids[static_cast<size_t>(ci)]);
+        const double d =
+            labDistance(labs[static_cast<size_t>(idx)], centroids[static_cast<size_t>(ci)]);
         if (d < reps[static_cast<size_t>(ci)].second) {
           reps[static_cast<size_t>(ci)] = {colors[static_cast<size_t>(idx)], d};
         }
@@ -237,7 +243,8 @@ namespace nythera::theme {
       for (int ci = 0; ci < k; ++ci) {
         if (clusterCounts[static_cast<size_t>(ci)] > 0) {
           results.push_back(
-              {labToRgb(centroids[static_cast<size_t>(ci)]), reps[static_cast<size_t>(ci)].first,
+              {labToRgb(centroids[static_cast<size_t>(ci)]),
+               reps[static_cast<size_t>(ci)].first,
                clusterCounts[static_cast<size_t>(ci)]}
           );
         }
@@ -302,7 +309,8 @@ namespace nythera::theme {
         double huePenalty = 0.0;
         if (hct.hue > 80.0 && hct.hue < 110.0)
           huePenalty = 5.0;
-        const double score = (chromaScore - tonePenalty - huePenalty) * std::pow(static_cast<double>(count), 0.3);
+        const double score =
+            (chromaScore - tonePenalty - huePenalty) * std::pow(static_cast<double>(count), 0.3);
         out.push_back({color, score});
       }
       std::ranges::stable_sort(out, std::ranges::greater{}, &Scored::score);
@@ -343,7 +351,9 @@ namespace nythera::theme {
           tot += e.count;
         familyTotals.emplace_back(fam, tot);
       }
-      std::ranges::stable_sort(familyTotals, std::ranges::greater{}, [](const auto& entry) { return entry.second; });
+      std::ranges::stable_sort(familyTotals, std::ranges::greater{}, [](const auto& entry) {
+        return entry.second;
+      });
 
       std::vector<Scored> result;
       for (size_t rank = 0; rank < familyTotals.size(); ++rank) {
@@ -402,7 +412,9 @@ namespace nythera::theme {
           tot += e.count;
         familyTotals.emplace_back(fam, tot);
       }
-      std::ranges::stable_sort(familyTotals, std::ranges::greater{}, [](const auto& entry) { return entry.second; });
+      std::ranges::stable_sort(familyTotals, std::ranges::greater{}, [](const auto& entry) {
+        return entry.second;
+      });
 
       const int dominantFamily = familyTotals[0].first;
       const double dominantCenter = familyCenterHue(dominantFamily);
@@ -484,7 +496,8 @@ namespace nythera::theme {
     // Palette extraction: downsample → cluster → score → pick top k seeds.
     // ────────────────────────────────────────────────────────────────────────────
 
-    std::vector<Color> extractPalette(const std::vector<uint8_t>& rgb112, Scheme scheme, int k = 5) {
+    std::vector<Color>
+    extractPalette(const std::vector<uint8_t>& rgb112, Scheme scheme, int k = 5) {
       auto sampled = downsamplePixels(rgb112, 4);
 
       int clusterCount = 20;
@@ -500,7 +513,9 @@ namespace nythera::theme {
             kept.push_back(c);
         }
         filtered = (static_cast<int>(kept.size()) >= clusterCount * 2) ? kept : sampled;
-      } else if (scheme == Scheme::Faithful || scheme == Scheme::Soft || scheme == Scheme::Dysfunctional) {
+      } else if (
+          scheme == Scheme::Faithful || scheme == Scheme::Soft || scheme == Scheme::Dysfunctional
+      ) {
         clusterCount = 48;
       } else if (scheme == Scheme::Muted) {
         clusterCount = 24;
@@ -602,7 +617,8 @@ namespace nythera::theme {
         (void)tl;
         (void)ss;
         (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
+        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE
+            && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
           tertiary = palette[2];
         }
       }
@@ -644,7 +660,8 @@ namespace nythera::theme {
 
       const Color base_surface = fromHsl(surface_hue, std::min(ssurf, surface_sat_cap), 0.5);
       const Color surface = adjustSurface(base_surface, surface_sat_cap, 0.12);
-      const Color surface_variant = adjustSurface(base_surface, std::min(0.80, surface_sat_cap), 0.16);
+      const Color surface_variant =
+          adjustSurface(base_surface, std::min(0.80, surface_sat_cap), 0.16);
 
       const Color surface_container_lowest = adjustSurface(base_surface, 0.85, 0.06);
       const Color surface_container_low = adjustSurface(base_surface, 0.85, 0.10);
@@ -658,10 +675,12 @@ namespace nythera::theme {
       const Color base_on_surface = fromHsl(text_h, 0.05, 0.95);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
       const Color base_on_surface_variant = fromHsl(text_h, 0.05, 0.70);
-      const Color on_surface_variant = ensureContrast(base_on_surface_variant, surface_variant, 4.5);
+      const Color on_surface_variant =
+          ensureContrast(base_on_surface_variant, surface_variant, 4.5);
 
       const Color outline = ensureContrast(adjustSurface(palette[0], 0.10, 0.30), surface, 3.0);
-      const Color outline_variant = ensureContrast(adjustSurface(palette[0], 0.10, 0.40), surface, 3.0);
+      const Color outline_variant =
+          ensureContrast(adjustSurface(palette[0], 0.10, 0.40), surface, 3.0);
 
       const Color dark_fg = fromHsl(std::get<0>(palette[0].toHsl()), 0.20, 0.12);
       const Color on_primary = ensureContrast(dark_fg, primary_adjusted, 4.5);
@@ -669,16 +688,20 @@ namespace nythera::theme {
       const Color on_tertiary = ensureContrast(dark_fg, tertiary_adjusted, 4.5);
       const Color on_error = ensureContrast(dark_fg, error, 4.5);
 
-      const Color on_primary_container = ensureContrast(fromHsl(primary_h, primary_s, 0.90), primary_container, 4.5, 1);
+      const Color on_primary_container =
+          ensureContrast(fromHsl(primary_h, primary_s, 0.90), primary_container, 4.5, 1);
       auto [sec_h, sec_s, _sl] = secondary.toHsl();
       (void)_sl;
-      const Color on_secondary_container = ensureContrast(fromHsl(sec_h, sec_s, 0.90), secondary_container, 4.5, 1);
+      const Color on_secondary_container =
+          ensureContrast(fromHsl(sec_h, sec_s, 0.90), secondary_container, 4.5, 1);
       auto [ter_h, ter_s, _tl] = tertiary.toHsl();
       (void)_tl;
-      const Color on_tertiary_container = ensureContrast(fromHsl(ter_h, ter_s, 0.90), tertiary_container, 4.5, 1);
+      const Color on_tertiary_container =
+          ensureContrast(fromHsl(ter_h, ter_s, 0.90), tertiary_container, 4.5, 1);
       auto [err_h, err_s, _el] = error.toHsl();
       (void)_el;
-      const Color on_error_container = ensureContrast(fromHsl(err_h, err_s, 0.90), error_container, 4.5, 1);
+      const Color on_error_container =
+          ensureContrast(fromHsl(err_h, err_s, 0.90), error_container, 4.5, 1);
 
       const Color shadow = surface;
       const Color scrim = Color(0, 0, 0);
@@ -694,18 +717,27 @@ namespace nythera::theme {
       auto makeFixedDark = [](const Color& base) {
         auto [h, s, l] = base.toHsl();
         (void)l;
-        return std::pair<Color, Color>{fromHsl(h, std::max(s, 0.70), 0.85), fromHsl(h, std::max(s, 0.65), 0.75)};
+        return std::pair<Color, Color>{
+            fromHsl(h, std::max(s, 0.70), 0.85),
+            fromHsl(h, std::max(s, 0.65), 0.75)
+        };
       };
       auto [primary_fixed, primary_fixed_dim] = makeFixedDark(primary_adjusted);
       auto [secondary_fixed, secondary_fixed_dim] = makeFixedDark(secondary_adjusted);
       auto [tertiary_fixed, tertiary_fixed_dim] = makeFixedDark(tertiary_adjusted);
 
-      const Color on_primary_fixed = ensureContrast(fromHsl(primary_h, 0.15, 0.15), primary_fixed, 4.5);
-      const Color on_primary_fixed_variant = ensureContrast(fromHsl(primary_h, 0.15, 0.20), primary_fixed_dim, 4.5);
-      const Color on_secondary_fixed = ensureContrast(fromHsl(sec_h, 0.15, 0.15), secondary_fixed, 4.5);
-      const Color on_secondary_fixed_variant = ensureContrast(fromHsl(sec_h, 0.15, 0.20), secondary_fixed_dim, 4.5);
-      const Color on_tertiary_fixed = ensureContrast(fromHsl(ter_h, 0.15, 0.15), tertiary_fixed, 4.5);
-      const Color on_tertiary_fixed_variant = ensureContrast(fromHsl(ter_h, 0.15, 0.20), tertiary_fixed_dim, 4.5);
+      const Color on_primary_fixed =
+          ensureContrast(fromHsl(primary_h, 0.15, 0.15), primary_fixed, 4.5);
+      const Color on_primary_fixed_variant =
+          ensureContrast(fromHsl(primary_h, 0.15, 0.20), primary_fixed_dim, 4.5);
+      const Color on_secondary_fixed =
+          ensureContrast(fromHsl(sec_h, 0.15, 0.15), secondary_fixed, 4.5);
+      const Color on_secondary_fixed_variant =
+          ensureContrast(fromHsl(sec_h, 0.15, 0.20), secondary_fixed_dim, 4.5);
+      const Color on_tertiary_fixed =
+          ensureContrast(fromHsl(ter_h, 0.15, 0.15), tertiary_fixed, 4.5);
+      const Color on_tertiary_fixed_variant =
+          ensureContrast(fromHsl(ter_h, 0.15, 0.20), tertiary_fixed_dim, 4.5);
 
       const Color surface_dim = adjustSurface(base_surface, 0.85, 0.08);
       const Color surface_bright = adjustSurface(base_surface, 0.75, 0.24);
@@ -785,7 +817,8 @@ namespace nythera::theme {
         const auto [sh, ss, sl] = secondary.toHsl();
         (void)ss;
         (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
+        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE
+            && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
           tertiary = palette[2];
         }
       }
@@ -823,7 +856,8 @@ namespace nythera::theme {
       const Color base_on_surface = fromHsl(text_h, 0.05, 0.10);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
       const Color base_on_surface_variant = fromHsl(text_h, 0.05, 0.35);
-      const Color on_surface_variant = ensureContrast(base_on_surface_variant, surface_variant, 4.5);
+      const Color on_surface_variant =
+          ensureContrast(base_on_surface_variant, surface_variant, 4.5);
 
       const Color light_fg = fromHsl(text_h, 0.1, 0.98);
       const Color on_primary = ensureContrast(light_fg, primary_adjusted, 4.5);
@@ -835,34 +869,47 @@ namespace nythera::theme {
           ensureContrast(fromHsl(primary_h, primary_s, 0.15), primary_container, 4.5, -1);
       auto [sec_h, sec_s, _sl] = secondary.toHsl();
       (void)_sl;
-      const Color on_secondary_container = ensureContrast(fromHsl(sec_h, sec_s, 0.15), secondary_container, 4.5, -1);
+      const Color on_secondary_container =
+          ensureContrast(fromHsl(sec_h, sec_s, 0.15), secondary_container, 4.5, -1);
       auto [ter_h, ter_s, _tl] = tertiary.toHsl();
       (void)_tl;
-      const Color on_tertiary_container = ensureContrast(fromHsl(ter_h, ter_s, 0.15), tertiary_container, 4.5, -1);
+      const Color on_tertiary_container =
+          ensureContrast(fromHsl(ter_h, ter_s, 0.15), tertiary_container, 4.5, -1);
       auto [err_h, err_s, _el] = error.toHsl();
       (void)_el;
-      const Color on_error_container = ensureContrast(fromHsl(err_h, err_s, 0.15), error_container, 4.5, -1);
+      const Color on_error_container =
+          ensureContrast(fromHsl(err_h, err_s, 0.15), error_container, 4.5, -1);
 
       auto makeFixedLight = [](const Color& base) {
         auto [h, s, l] = base.toHsl();
         (void)l;
-        return std::pair<Color, Color>{fromHsl(h, std::max(s, 0.70), 0.40), fromHsl(h, std::max(s, 0.65), 0.30)};
+        return std::pair<Color, Color>{
+            fromHsl(h, std::max(s, 0.70), 0.40),
+            fromHsl(h, std::max(s, 0.65), 0.30)
+        };
       };
       auto [primary_fixed, primary_fixed_dim] = makeFixedLight(primary_adjusted);
       auto [secondary_fixed, secondary_fixed_dim] = makeFixedLight(secondary_adjusted);
       auto [tertiary_fixed, tertiary_fixed_dim] = makeFixedLight(tertiary_adjusted);
 
-      const Color on_primary_fixed = ensureContrast(fromHsl(primary_h, 0.15, 0.90), primary_fixed, 4.5);
-      const Color on_primary_fixed_variant = ensureContrast(fromHsl(primary_h, 0.15, 0.85), primary_fixed_dim, 4.5);
-      const Color on_secondary_fixed = ensureContrast(fromHsl(sec_h, 0.15, 0.90), secondary_fixed, 4.5);
-      const Color on_secondary_fixed_variant = ensureContrast(fromHsl(sec_h, 0.15, 0.85), secondary_fixed_dim, 4.5);
-      const Color on_tertiary_fixed = ensureContrast(fromHsl(ter_h, 0.15, 0.90), tertiary_fixed, 4.5);
-      const Color on_tertiary_fixed_variant = ensureContrast(fromHsl(ter_h, 0.15, 0.85), tertiary_fixed_dim, 4.5);
+      const Color on_primary_fixed =
+          ensureContrast(fromHsl(primary_h, 0.15, 0.90), primary_fixed, 4.5);
+      const Color on_primary_fixed_variant =
+          ensureContrast(fromHsl(primary_h, 0.15, 0.85), primary_fixed_dim, 4.5);
+      const Color on_secondary_fixed =
+          ensureContrast(fromHsl(sec_h, 0.15, 0.90), secondary_fixed, 4.5);
+      const Color on_secondary_fixed_variant =
+          ensureContrast(fromHsl(sec_h, 0.15, 0.85), secondary_fixed_dim, 4.5);
+      const Color on_tertiary_fixed =
+          ensureContrast(fromHsl(ter_h, 0.15, 0.90), tertiary_fixed, 4.5);
+      const Color on_tertiary_fixed_variant =
+          ensureContrast(fromHsl(ter_h, 0.15, 0.85), tertiary_fixed_dim, 4.5);
 
       const Color surface_dim = adjustSurface(palette[0], 0.85, 0.82);
       const Color surface_bright = adjustSurface(palette[0], 0.90, 0.95);
 
-      const Color outline = ensureContrast(fromHsl(text_h, std::max(surface_s * 0.4, 0.25), 0.65), surface, 3.0);
+      const Color outline =
+          ensureContrast(fromHsl(text_h, std::max(surface_s * 0.4, 0.25), 0.65), surface, 3.0);
       const Color outline_variant =
           ensureContrast(fromHsl(text_h, std::max(surface_s * 0.3, 0.20), 0.75), surface, 3.0);
       const Color shadow = fromHsl(text_h, std::max(surface_s * 0.3, 0.15), 0.80);
@@ -950,7 +997,8 @@ namespace nythera::theme {
         (void)tl;
         (void)ss;
         (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
+        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE
+            && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
           tertiary = palette[2];
         }
       }
@@ -986,7 +1034,8 @@ namespace nythera::theme {
       const Color base_on_surface = fromHsl(primary_h, 0.04, 0.95);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
       const Color base_on_surface_variant = fromHsl(primary_h, 0.05, 0.70);
-      const Color on_surface_variant = ensureContrast(base_on_surface_variant, surface_variant, 4.5);
+      const Color on_surface_variant =
+          ensureContrast(base_on_surface_variant, surface_variant, 4.5);
 
       const Color outline = ensureContrast(fromHsl(primary_h, 0.10, 0.30), surface, 3.0);
       const Color outline_variant = ensureContrast(fromHsl(primary_h, 0.12, 0.40), surface, 3.0);
@@ -997,7 +1046,8 @@ namespace nythera::theme {
       const Color on_tertiary = ensureContrast(dark_fg, tertiary_adjusted, 4.5);
       const Color on_error = ensureContrast(dark_fg, error, 4.5);
 
-      const Color on_primary_container = ensureContrast(fromHsl(primary_h, 0.20, 0.90), primary_container, 4.5, 1);
+      const Color on_primary_container =
+          ensureContrast(fromHsl(primary_h, 0.20, 0.90), primary_container, 4.5, 1);
       auto [sec_h, sec_s, _sl] = secondary.toHsl();
       (void)_sl;
       const Color on_secondary_container =
@@ -1024,18 +1074,27 @@ namespace nythera::theme {
       auto makeFixedDark = [&](const Color& base) {
         auto [h, s, l] = base.toHsl();
         (void)l;
-        return std::pair<Color, Color>{fromHsl(h, clamp(s, 0.30, 0.55), 0.85), fromHsl(h, clamp(s, 0.26, 0.48), 0.75)};
+        return std::pair<Color, Color>{
+            fromHsl(h, clamp(s, 0.30, 0.55), 0.85),
+            fromHsl(h, clamp(s, 0.26, 0.48), 0.75)
+        };
       };
       auto [primary_fixed, primary_fixed_dim] = makeFixedDark(primary_adjusted);
       auto [secondary_fixed, secondary_fixed_dim] = makeFixedDark(secondary_adjusted);
       auto [tertiary_fixed, tertiary_fixed_dim] = makeFixedDark(tertiary_adjusted);
 
-      const Color on_primary_fixed = ensureContrast(fromHsl(primary_h, 0.10, 0.15), primary_fixed, 4.5);
-      const Color on_primary_fixed_variant = ensureContrast(fromHsl(primary_h, 0.10, 0.20), primary_fixed_dim, 4.5);
-      const Color on_secondary_fixed = ensureContrast(fromHsl(sec_h, 0.10, 0.15), secondary_fixed, 4.5);
-      const Color on_secondary_fixed_variant = ensureContrast(fromHsl(sec_h, 0.10, 0.20), secondary_fixed_dim, 4.5);
-      const Color on_tertiary_fixed = ensureContrast(fromHsl(ter_h, 0.10, 0.15), tertiary_fixed, 4.5);
-      const Color on_tertiary_fixed_variant = ensureContrast(fromHsl(ter_h, 0.10, 0.20), tertiary_fixed_dim, 4.5);
+      const Color on_primary_fixed =
+          ensureContrast(fromHsl(primary_h, 0.10, 0.15), primary_fixed, 4.5);
+      const Color on_primary_fixed_variant =
+          ensureContrast(fromHsl(primary_h, 0.10, 0.20), primary_fixed_dim, 4.5);
+      const Color on_secondary_fixed =
+          ensureContrast(fromHsl(sec_h, 0.10, 0.15), secondary_fixed, 4.5);
+      const Color on_secondary_fixed_variant =
+          ensureContrast(fromHsl(sec_h, 0.10, 0.20), secondary_fixed_dim, 4.5);
+      const Color on_tertiary_fixed =
+          ensureContrast(fromHsl(ter_h, 0.10, 0.15), tertiary_fixed, 4.5);
+      const Color on_tertiary_fixed_variant =
+          ensureContrast(fromHsl(ter_h, 0.10, 0.20), tertiary_fixed_dim, 4.5);
 
       const Color surface_dim = adjustSurface(base_surface, 0.14, 0.08);
       const Color surface_bright = adjustSurface(base_surface, 0.20, 0.24);
@@ -1115,7 +1174,8 @@ namespace nythera::theme {
         const auto [sh, ss, sl] = secondary.toHsl();
         (void)ss;
         (void)sl;
-        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
+        if (hueDistance(primary_h, th) > MIN_HUE_DISTANCE
+            && hueDistance(sh, th) > MIN_HUE_DISTANCE) {
           tertiary = palette[2];
         }
       }
@@ -1151,7 +1211,8 @@ namespace nythera::theme {
       const Color base_on_surface = fromHsl(primary_h, 0.04, 0.10);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
       const Color base_on_surface_variant = fromHsl(primary_h, 0.05, 0.35);
-      const Color on_surface_variant = ensureContrast(base_on_surface_variant, surface_variant, 4.5);
+      const Color on_surface_variant =
+          ensureContrast(base_on_surface_variant, surface_variant, 4.5);
 
       const Color light_fg = fromHsl(primary_h, 0.08, 0.98);
       const Color on_primary = ensureContrast(light_fg, primary_adjusted, 4.5);
@@ -1159,7 +1220,8 @@ namespace nythera::theme {
       const Color on_tertiary = ensureContrast(light_fg, tertiary_adjusted, 4.5);
       const Color on_error = ensureContrast(light_fg, error, 4.5);
 
-      const Color on_primary_container = ensureContrast(fromHsl(primary_h, 0.20, 0.15), primary_container, 4.5, -1);
+      const Color on_primary_container =
+          ensureContrast(fromHsl(primary_h, 0.20, 0.15), primary_container, 4.5, -1);
       auto [sec_h, sec_s, _sl] = secondary.toHsl();
       (void)_sl;
       const Color on_secondary_container =
@@ -1176,18 +1238,27 @@ namespace nythera::theme {
       auto makeFixedLight = [&](const Color& base) {
         auto [h, s, l] = base.toHsl();
         (void)l;
-        return std::pair<Color, Color>{fromHsl(h, clamp(s, 0.30, 0.55), 0.40), fromHsl(h, clamp(s, 0.26, 0.48), 0.30)};
+        return std::pair<Color, Color>{
+            fromHsl(h, clamp(s, 0.30, 0.55), 0.40),
+            fromHsl(h, clamp(s, 0.26, 0.48), 0.30)
+        };
       };
       auto [primary_fixed, primary_fixed_dim] = makeFixedLight(primary_adjusted);
       auto [secondary_fixed, secondary_fixed_dim] = makeFixedLight(secondary_adjusted);
       auto [tertiary_fixed, tertiary_fixed_dim] = makeFixedLight(tertiary_adjusted);
 
-      const Color on_primary_fixed = ensureContrast(fromHsl(primary_h, 0.10, 0.90), primary_fixed, 4.5);
-      const Color on_primary_fixed_variant = ensureContrast(fromHsl(primary_h, 0.10, 0.85), primary_fixed_dim, 4.5);
-      const Color on_secondary_fixed = ensureContrast(fromHsl(sec_h, 0.10, 0.90), secondary_fixed, 4.5);
-      const Color on_secondary_fixed_variant = ensureContrast(fromHsl(sec_h, 0.10, 0.85), secondary_fixed_dim, 4.5);
-      const Color on_tertiary_fixed = ensureContrast(fromHsl(ter_h, 0.10, 0.90), tertiary_fixed, 4.5);
-      const Color on_tertiary_fixed_variant = ensureContrast(fromHsl(ter_h, 0.10, 0.85), tertiary_fixed_dim, 4.5);
+      const Color on_primary_fixed =
+          ensureContrast(fromHsl(primary_h, 0.10, 0.90), primary_fixed, 4.5);
+      const Color on_primary_fixed_variant =
+          ensureContrast(fromHsl(primary_h, 0.10, 0.85), primary_fixed_dim, 4.5);
+      const Color on_secondary_fixed =
+          ensureContrast(fromHsl(sec_h, 0.10, 0.90), secondary_fixed, 4.5);
+      const Color on_secondary_fixed_variant =
+          ensureContrast(fromHsl(sec_h, 0.10, 0.85), secondary_fixed_dim, 4.5);
+      const Color on_tertiary_fixed =
+          ensureContrast(fromHsl(ter_h, 0.10, 0.90), tertiary_fixed, 4.5);
+      const Color on_tertiary_fixed_variant =
+          ensureContrast(fromHsl(ter_h, 0.10, 0.85), tertiary_fixed_dim, 4.5);
 
       const Color surface_dim = adjustSurface(base_surface, 0.14, 0.82);
       const Color surface_bright = adjustSurface(base_surface, 0.20, 0.95);
@@ -1272,11 +1343,14 @@ namespace nythera::theme {
       constexpr double MUTED_SAT_SURFACE = 0.08;
 
       auto [ph, ps, pl] = primary.toHsl();
-      const Color primary_adjusted = fromHsl(ph, std::min(ps, MUTED_SAT_PRIMARY), std::max(pl, 0.65));
+      const Color primary_adjusted =
+          fromHsl(ph, std::min(ps, MUTED_SAT_PRIMARY), std::max(pl, 0.65));
       auto [sh2, ss2, sl2] = secondary.toHsl();
-      const Color secondary_adjusted = fromHsl(sh2, std::min(ss2, MUTED_SAT_SECONDARY), std::max(sl2, 0.60));
+      const Color secondary_adjusted =
+          fromHsl(sh2, std::min(ss2, MUTED_SAT_SECONDARY), std::max(sl2, 0.60));
       auto [th2, ts2, tl2] = tertiary.toHsl();
-      const Color tertiary_adjusted = fromHsl(th2, std::min(ts2, MUTED_SAT_TERTIARY), std::max(tl2, 0.60));
+      const Color tertiary_adjusted =
+          fromHsl(th2, std::min(ts2, MUTED_SAT_TERTIARY), std::max(tl2, 0.60));
 
       auto makeContainerDark = [&](const Color& base) {
         auto [h, s, l] = base.toHsl();
@@ -1299,7 +1373,8 @@ namespace nythera::theme {
       const Color base_on_surface = fromHsl(primary_h, 0.03, 0.95);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
       const Color base_on_surface_variant = fromHsl(primary_h, 0.03, 0.70);
-      const Color on_surface_variant = ensureContrast(base_on_surface_variant, surface_variant, 4.5);
+      const Color on_surface_variant =
+          ensureContrast(base_on_surface_variant, surface_variant, 4.5);
 
       const Color outline = ensureContrast(fromHsl(primary_h, 0.05, 0.30), surface, 3.0);
       const Color outline_variant = ensureContrast(fromHsl(primary_h, 0.05, 0.40), surface, 3.0);
@@ -1310,26 +1385,31 @@ namespace nythera::theme {
       const Color on_tertiary = ensureContrast(dark_fg, tertiary_adjusted, 4.5);
       const Color on_error = ensureContrast(dark_fg, error, 4.5);
 
-      const Color on_primary_container = ensureContrast(fromHsl(primary_h, 0.05, 0.90), primary_container, 4.5, 1);
+      const Color on_primary_container =
+          ensureContrast(fromHsl(primary_h, 0.05, 0.90), primary_container, 4.5, 1);
       auto [sec_h, _ss, _sl] = secondary.toHsl();
       (void)_ss;
       (void)_sl;
-      const Color on_secondary_container = ensureContrast(fromHsl(sec_h, 0.05, 0.90), secondary_container, 4.5, 1);
+      const Color on_secondary_container =
+          ensureContrast(fromHsl(sec_h, 0.05, 0.90), secondary_container, 4.5, 1);
       auto [ter_h, _ts, _tl] = tertiary.toHsl();
       (void)_ts;
       (void)_tl;
-      const Color on_tertiary_container = ensureContrast(fromHsl(ter_h, 0.05, 0.90), tertiary_container, 4.5, 1);
+      const Color on_tertiary_container =
+          ensureContrast(fromHsl(ter_h, 0.05, 0.90), tertiary_container, 4.5, 1);
       auto [err_h, _es, _el] = error.toHsl();
       (void)_es;
       (void)_el;
-      const Color on_error_container = ensureContrast(fromHsl(err_h, 0.05, 0.90), error_container, 4.5, 1);
+      const Color on_error_container =
+          ensureContrast(fromHsl(err_h, 0.05, 0.90), error_container, 4.5, 1);
 
       const Color shadow = surface;
       const Color scrim = Color(0, 0, 0);
 
       const Color inverse_surface = fromHsl(primary_h, 0.05, 0.90);
       const Color inverse_on_surface = fromHsl(primary_h, 0.03, 0.15);
-      const Color inverse_primary = fromHsl(primary_h, std::min(primary_s * 0.5, MUTED_SAT_PRIMARY), 0.40);
+      const Color inverse_primary =
+          fromHsl(primary_h, std::min(primary_s * 0.5, MUTED_SAT_PRIMARY), 0.40);
 
       const Color background = surface;
       const Color on_background = on_surface;
@@ -1338,19 +1418,26 @@ namespace nythera::theme {
         auto [h, s, l] = base.toHsl();
         (void)l;
         return std::pair<Color, Color>{
-            fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.85), fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.75)
+            fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.85),
+            fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.75)
         };
       };
       auto [primary_fixed, primary_fixed_dim] = makeFixedDark(primary_adjusted);
       auto [secondary_fixed, secondary_fixed_dim] = makeFixedDark(secondary_adjusted);
       auto [tertiary_fixed, tertiary_fixed_dim] = makeFixedDark(tertiary_adjusted);
 
-      const Color on_primary_fixed = ensureContrast(fromHsl(primary_h, 0.05, 0.15), primary_fixed, 4.5);
-      const Color on_primary_fixed_variant = ensureContrast(fromHsl(primary_h, 0.05, 0.20), primary_fixed_dim, 4.5);
-      const Color on_secondary_fixed = ensureContrast(fromHsl(sec_h, 0.05, 0.15), secondary_fixed, 4.5);
-      const Color on_secondary_fixed_variant = ensureContrast(fromHsl(sec_h, 0.05, 0.20), secondary_fixed_dim, 4.5);
-      const Color on_tertiary_fixed = ensureContrast(fromHsl(ter_h, 0.05, 0.15), tertiary_fixed, 4.5);
-      const Color on_tertiary_fixed_variant = ensureContrast(fromHsl(ter_h, 0.05, 0.20), tertiary_fixed_dim, 4.5);
+      const Color on_primary_fixed =
+          ensureContrast(fromHsl(primary_h, 0.05, 0.15), primary_fixed, 4.5);
+      const Color on_primary_fixed_variant =
+          ensureContrast(fromHsl(primary_h, 0.05, 0.20), primary_fixed_dim, 4.5);
+      const Color on_secondary_fixed =
+          ensureContrast(fromHsl(sec_h, 0.05, 0.15), secondary_fixed, 4.5);
+      const Color on_secondary_fixed_variant =
+          ensureContrast(fromHsl(sec_h, 0.05, 0.20), secondary_fixed_dim, 4.5);
+      const Color on_tertiary_fixed =
+          ensureContrast(fromHsl(ter_h, 0.05, 0.15), tertiary_fixed, 4.5);
+      const Color on_tertiary_fixed_variant =
+          ensureContrast(fromHsl(ter_h, 0.05, 0.20), tertiary_fixed_dim, 4.5);
 
       const Color surface_dim = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.08);
       const Color surface_bright = adjustSurface(base_surface, MUTED_SAT_SURFACE, 0.24);
@@ -1423,11 +1510,14 @@ namespace nythera::theme {
       constexpr double MUTED_SAT_SURFACE = 0.08;
 
       auto [ph, ps, pl] = primary.toHsl();
-      const Color primary_adjusted = fromHsl(ph, std::min(ps, MUTED_SAT_PRIMARY), std::min(pl, 0.45));
+      const Color primary_adjusted =
+          fromHsl(ph, std::min(ps, MUTED_SAT_PRIMARY), std::min(pl, 0.45));
       auto [sh2, ss2, sl2] = secondary.toHsl();
-      const Color secondary_adjusted = fromHsl(sh2, std::min(ss2, MUTED_SAT_SECONDARY), std::min(sl2, 0.40));
+      const Color secondary_adjusted =
+          fromHsl(sh2, std::min(ss2, MUTED_SAT_SECONDARY), std::min(sl2, 0.40));
       auto [th2, ts2, tl2] = tertiary.toHsl();
-      const Color tertiary_adjusted = fromHsl(th2, std::min(ts2, MUTED_SAT_TERTIARY), std::min(tl2, 0.35));
+      const Color tertiary_adjusted =
+          fromHsl(th2, std::min(ts2, MUTED_SAT_TERTIARY), std::min(tl2, 0.35));
 
       auto makeContainerLight = [](const Color& base) {
         auto [h, s, l] = base.toHsl();
@@ -1449,7 +1539,8 @@ namespace nythera::theme {
       const Color base_on_surface = fromHsl(primary_h, 0.03, 0.10);
       const Color on_surface = ensureContrast(base_on_surface, surface, 4.5);
       const Color base_on_surface_variant = fromHsl(primary_h, 0.03, 0.35);
-      const Color on_surface_variant = ensureContrast(base_on_surface_variant, surface_variant, 4.5);
+      const Color on_surface_variant =
+          ensureContrast(base_on_surface_variant, surface_variant, 4.5);
 
       const Color light_fg = fromHsl(primary_h, 0.05, 0.98);
       const Color on_primary = ensureContrast(light_fg, primary_adjusted, 4.5);
@@ -1457,38 +1548,49 @@ namespace nythera::theme {
       const Color on_tertiary = ensureContrast(light_fg, tertiary_adjusted, 4.5);
       const Color on_error = ensureContrast(light_fg, error, 4.5);
 
-      const Color on_primary_container = ensureContrast(fromHsl(primary_h, 0.05, 0.15), primary_container, 4.5, -1);
+      const Color on_primary_container =
+          ensureContrast(fromHsl(primary_h, 0.05, 0.15), primary_container, 4.5, -1);
       auto [sec_h, _ss, _sl] = secondary.toHsl();
       (void)_ss;
       (void)_sl;
-      const Color on_secondary_container = ensureContrast(fromHsl(sec_h, 0.05, 0.15), secondary_container, 4.5, -1);
+      const Color on_secondary_container =
+          ensureContrast(fromHsl(sec_h, 0.05, 0.15), secondary_container, 4.5, -1);
       auto [ter_h, _ts, _tl] = tertiary.toHsl();
       (void)_ts;
       (void)_tl;
-      const Color on_tertiary_container = ensureContrast(fromHsl(ter_h, 0.05, 0.15), tertiary_container, 4.5, -1);
+      const Color on_tertiary_container =
+          ensureContrast(fromHsl(ter_h, 0.05, 0.15), tertiary_container, 4.5, -1);
       auto [err_h, _es, _el] = error.toHsl();
       (void)_es;
       (void)_el;
-      const Color on_error_container = ensureContrast(fromHsl(err_h, 0.05, 0.15), error_container, 4.5, -1);
+      const Color on_error_container =
+          ensureContrast(fromHsl(err_h, 0.05, 0.15), error_container, 4.5, -1);
 
       auto makeFixedLight = [&](const Color& base) {
         auto [h, s, l] = base.toHsl();
         (void)l;
         (void)s;
         return std::pair<Color, Color>{
-            fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.40), fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.30)
+            fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.40),
+            fromHsl(h, std::min(s, MUTED_SAT_PRIMARY), 0.30)
         };
       };
       auto [primary_fixed, primary_fixed_dim] = makeFixedLight(primary_adjusted);
       auto [secondary_fixed, secondary_fixed_dim] = makeFixedLight(secondary_adjusted);
       auto [tertiary_fixed, tertiary_fixed_dim] = makeFixedLight(tertiary_adjusted);
 
-      const Color on_primary_fixed = ensureContrast(fromHsl(primary_h, 0.05, 0.90), primary_fixed, 4.5);
-      const Color on_primary_fixed_variant = ensureContrast(fromHsl(primary_h, 0.05, 0.85), primary_fixed_dim, 4.5);
-      const Color on_secondary_fixed = ensureContrast(fromHsl(sec_h, 0.05, 0.90), secondary_fixed, 4.5);
-      const Color on_secondary_fixed_variant = ensureContrast(fromHsl(sec_h, 0.05, 0.85), secondary_fixed_dim, 4.5);
-      const Color on_tertiary_fixed = ensureContrast(fromHsl(ter_h, 0.05, 0.90), tertiary_fixed, 4.5);
-      const Color on_tertiary_fixed_variant = ensureContrast(fromHsl(ter_h, 0.05, 0.85), tertiary_fixed_dim, 4.5);
+      const Color on_primary_fixed =
+          ensureContrast(fromHsl(primary_h, 0.05, 0.90), primary_fixed, 4.5);
+      const Color on_primary_fixed_variant =
+          ensureContrast(fromHsl(primary_h, 0.05, 0.85), primary_fixed_dim, 4.5);
+      const Color on_secondary_fixed =
+          ensureContrast(fromHsl(sec_h, 0.05, 0.90), secondary_fixed, 4.5);
+      const Color on_secondary_fixed_variant =
+          ensureContrast(fromHsl(sec_h, 0.05, 0.85), secondary_fixed_dim, 4.5);
+      const Color on_tertiary_fixed =
+          ensureContrast(fromHsl(ter_h, 0.05, 0.90), tertiary_fixed, 4.5);
+      const Color on_tertiary_fixed_variant =
+          ensureContrast(fromHsl(ter_h, 0.05, 0.85), tertiary_fixed_dim, 4.5);
 
       const Color surface_dim = adjustSurface(primary, MUTED_SAT_SURFACE, 0.82);
       const Color surface_bright = adjustSurface(primary, MUTED_SAT_SURFACE, 0.95);
@@ -1500,7 +1602,8 @@ namespace nythera::theme {
 
       const Color inverse_surface = fromHsl(primary_h, 0.05, 0.15);
       const Color inverse_on_surface = fromHsl(primary_h, 0.03, 0.90);
-      const Color inverse_primary = fromHsl(primary_h, std::min(primary_s * 0.5, MUTED_SAT_PRIMARY), 0.70);
+      const Color inverse_primary =
+          fromHsl(primary_h, std::min(primary_s * 0.5, MUTED_SAT_PRIMARY), 0.70);
 
       const Color background = surface;
       const Color on_background = on_surface;

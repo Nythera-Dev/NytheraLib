@@ -64,7 +64,10 @@ int main() {
     (void)dispatcher.pointerButton(10.0F, 12.0F, BTN_LEFT, true, 41, 100, false);
     (void)dispatcher.pointerButton(11.0F, 13.0F, BTN_LEFT, false, 42, 101, false);
     ok = expect(
-             clicked.sceneX == 10.0F && clicked.sceneY == 12.0F && clicked.serial == 41 && clicked.time == 100,
+             clicked.sceneX == 10.0F
+                 && clicked.sceneY == 12.0F
+                 && clicked.serial == 41
+                 && clicked.time == 100,
              "click callbacks preserve the initiating press coordinates, serial, and time"
          )
         && ok;
@@ -93,8 +96,11 @@ int main() {
     dispatcher.cancelPointerCapture();
 
     ok = expect(cancellations == 1, "explicit cancellation fires callback once") && ok;
-    ok = expect(captureVisibleDuringCallback, "capture remains visible during cancellation callback") && ok;
-    ok = expect(pressedClearedBeforeCallback, "pressed state clears before cancellation callback") && ok;
+    ok =
+        expect(captureVisibleDuringCallback, "capture remains visible during cancellation callback")
+        && ok;
+    ok = expect(pressedClearedBeforeCallback, "pressed state clears before cancellation callback")
+        && ok;
     ok = expect(!dispatcher.pointerCaptured(), "explicit cancellation clears capture") && ok;
     ok = expect(!area->pressed(), "explicit cancellation clears pressed state") && ok;
 
@@ -196,7 +202,11 @@ int main() {
     dispatcher.pointerMotion(10.0F, 10.0F, 2);
 
     ok = expect(cancellations == 1, "detached captured area is cancelled exactly once") && ok;
-    ok = expect(cancellationOrder == 1 && leaveOrder == 2, "detachment cancels capture before hover leave") && ok;
+    ok = expect(
+             cancellationOrder == 1 && leaveOrder == 2,
+             "detachment cancels capture before hover leave"
+         )
+        && ok;
     ok = expect(!dispatcher.pointerCaptured(), "detachment clears capture") && ok;
     ok = expect(!area->pressed(), "detachment clears pressed state") && ok;
   }
@@ -210,7 +220,9 @@ int main() {
     std::uint32_t cursor = 0;
     area->setOnCancel([&cancellations] { ++cancellations; });
     area->setCursorShape(19);
-    dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) { cursor = shape; });
+    dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) {
+      cursor = shape;
+    });
     dispatcher.setSceneRoot(root.get());
 
     ok = expect(press(dispatcher), "destruction setup press is consumed") && ok;
@@ -219,9 +231,15 @@ int main() {
     auto destroyed = root->removeChild(area);
     destroyed.reset();
 
-    ok = expect(cancellations == 0, "destruction observer does not invoke cancellation callback") && ok;
-    ok = expect(!dispatcher.pointerCaptured(), "destruction observer clears captured raw pointer") && ok;
-    ok = expect(cursor == 1, "destruction observer restores the default cursor without a dangling access") && ok;
+    ok = expect(cancellations == 0, "destruction observer does not invoke cancellation callback")
+        && ok;
+    ok = expect(!dispatcher.pointerCaptured(), "destruction observer clears captured raw pointer")
+        && ok;
+    ok = expect(
+             cursor == 1,
+             "destruction observer restores the default cursor without a dangling access"
+         )
+        && ok;
   }
 
   {
@@ -244,11 +262,14 @@ int main() {
     auto* captured = static_cast<InputArea*>(root->addChild(std::move(capturedArea)));
 
     std::uint32_t cursor = 0;
-    dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) { cursor = shape; });
+    dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) {
+      cursor = shape;
+    });
     dispatcher.setSceneRoot(root.get());
     dispatcher.pointerEnter(10.0F, 10.0F, 1);
 
-    ok = expect(dispatcher.hoveredArea() == hovered, "deepest area is hovered before capture") && ok;
+    ok =
+        expect(dispatcher.hoveredArea() == hovered, "deepest area is hovered before capture") && ok;
     ok = expect(cursor == hoveredCursor, "hovered area owns cursor before capture") && ok;
 
     ok = expect(
@@ -259,7 +280,8 @@ int main() {
     ok = expect(dispatcher.pointerCaptured(), "accepting ancestor captures pointer") && ok;
     dispatcher.pointerMotion(10.0F, 10.0F, 2);
 
-    ok = expect(dispatcher.hoveredArea() == hovered, "hover remains on deepest area during capture") && ok;
+    ok = expect(dispatcher.hoveredArea() == hovered, "hover remains on deepest area during capture")
+        && ok;
     ok = expect(captured->pressed(), "accepting ancestor is the captured area") && ok;
     ok = expect(cursor == capturedCursor, "captured area owns cursor while capture is held") && ok;
 
@@ -290,7 +312,9 @@ int main() {
       }
     });
     scene.row->setOnClick([&rowClicks](const InputArea::PointerData&) { ++rowClicks; });
-    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) { ++viewportPresses; });
+    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) {
+      ++viewportPresses;
+    });
     dispatcher.setSceneRoot(scene.root.get());
     dispatcher.pointerEnter(10.0F, 10.0F, 1);
 
@@ -329,14 +353,18 @@ int main() {
         ++viewportReleases;
       }
     });
-    scene.viewport->setOnMotion([&viewportMotions](const InputArea::PointerData&) { ++viewportMotions; });
+    scene.viewport->setOnMotion([&viewportMotions](const InputArea::PointerData&) {
+      ++viewportMotions;
+    });
     dispatcher.setSceneRoot(scene.root.get());
     dispatcher.pointerEnter(10.0F, 10.0F, 1);
 
     (void)dispatcher.pointerButton(10.0F, 10.0F, BTN_LEFT, true, 1, 10, true);
     dispatcher.pointerMotion(10.0F, 30.0F, 2);
-    ok = expect(viewportPresses == 1, "vertical touch drag presses the scroll viewport at claim") && ok;
-    ok = expect(viewportMotions == 1, "vertical touch drag forwards current motion to the viewport") && ok;
+    ok = expect(viewportPresses == 1, "vertical touch drag presses the scroll viewport at claim")
+        && ok;
+    ok = expect(viewportMotions == 1, "vertical touch drag forwards current motion to the viewport")
+        && ok;
     ok = expect(rowPresses == 0, "vertical touch drag never presses the child") && ok;
     ok = expect(dispatcher.pointerCaptured(), "vertical touch drag captures the viewport") && ok;
 
@@ -357,15 +385,19 @@ int main() {
       }
     });
     scene.row->setOnMotion([&rowMotions](const InputArea::PointerData&) { ++rowMotions; });
-    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) { ++viewportPresses; });
+    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) {
+      ++viewportPresses;
+    });
     dispatcher.setSceneRoot(scene.root.get());
     dispatcher.pointerEnter(10.0F, 10.0F, 1);
 
     (void)dispatcher.pointerButton(10.0F, 10.0F, BTN_LEFT, true, 1, 10, true);
     dispatcher.pointerMotion(30.0F, 12.0F, 2);
     ok = expect(rowPresses == 1, "horizontal touch drag delivers the deferred child press") && ok;
-    ok = expect(rowMotions == 1, "horizontal touch drag forwards current motion to the child") && ok;
-    ok = expect(viewportPresses == 0, "horizontal touch drag is not claimed by a vertical viewport") && ok;
+    ok =
+        expect(rowMotions == 1, "horizontal touch drag forwards current motion to the child") && ok;
+    ok = expect(viewportPresses == 0, "horizontal touch drag is not claimed by a vertical viewport")
+        && ok;
     (void)dispatcher.pointerButton(30.0F, 12.0F, BTN_LEFT, false, 3, 20, true);
   }
 
@@ -377,13 +409,19 @@ int main() {
     int viewportPresses = 0;
     scene.row->setOnPress([&rowPresses](const InputArea::PointerData&) { ++rowPresses; });
     scene.row->setOnClick([&rowClicks](const InputArea::PointerData&) { ++rowClicks; });
-    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) { ++viewportPresses; });
+    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) {
+      ++viewportPresses;
+    });
     dispatcher.setSceneRoot(scene.root.get());
     dispatcher.pointerEnter(10.0F, 10.0F, 1);
 
     (void)dispatcher.pointerButton(10.0F, 10.0F, BTN_LEFT, true, 1, 10, true);
     dispatcher.pointerLeave();
-    ok = expect(rowPresses == 0 && rowClicks == 0, "pointer leave drops a deferred touch press without a click") && ok;
+    ok = expect(
+             rowPresses == 0 && rowClicks == 0,
+             "pointer leave drops a deferred touch press without a click"
+         )
+        && ok;
     ok = expect(viewportPresses == 0, "pointer leave does not claim a deferred touch press") && ok;
     ok = expect(!dispatcher.pointerCaptured(), "pointer leave leaves no touch capture") && ok;
     ok = expect(
@@ -403,7 +441,9 @@ int main() {
         ++rowPresses;
       }
     });
-    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) { ++viewportPresses; });
+    scene.viewport->setOnPress([&viewportPresses](const InputArea::PointerData&) {
+      ++viewportPresses;
+    });
     dispatcher.setSceneRoot(scene.root.get());
     dispatcher.pointerEnter(10.0F, 10.0F, 1);
 
@@ -413,7 +453,8 @@ int main() {
          )
         && ok;
     ok = expect(rowPresses == 1, "mouse press reaches the child immediately") && ok;
-    ok = expect(viewportPresses == 0, "mouse press is not handed to the touch-scroll viewport") && ok;
+    ok = expect(viewportPresses == 0, "mouse press is not handed to the touch-scroll viewport")
+        && ok;
     (void)dispatcher.pointerButton(10.0F, 10.0F, BTN_LEFT, false, 2, 20, false);
   }
 

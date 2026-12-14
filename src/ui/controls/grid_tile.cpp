@@ -23,4 +23,6 @@ LayoutSize GridTile::doMeasure(Renderer& renderer, const LayoutConstraints& cons
   return measureByLayout(renderer, constraints);
 }
 
-void GridTile::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void GridTile::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}

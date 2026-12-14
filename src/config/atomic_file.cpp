@@ -44,7 +44,8 @@ namespace {
     return errno == EACCES || errno == EROFS;
   }
 
-  [[nodiscard]] bool writeExistingFile(const std::filesystem::path& path, std::string_view content) {
+  [[nodiscard]] bool
+  writeExistingFile(const std::filesystem::path& path, std::string_view content) {
     // Never create a file or truncate a symlink, device, or FIFO on this path.
     int fd = ::open(path.c_str(), O_WRONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) {
@@ -62,8 +63,10 @@ namespace {
     return ::close(fd) == 0;
   }
 
-  [[nodiscard]] std::filesystem::path
-  resolveRelativeSymlinkTarget(const std::filesystem::path& linkPath, std::filesystem::path target) {
+  [[nodiscard]] std::filesystem::path resolveRelativeSymlinkTarget(
+      const std::filesystem::path& linkPath,
+      std::filesystem::path target
+  ) {
     if (target.is_relative()) {
       target = linkPath.parent_path() / target;
     }
@@ -100,17 +103,24 @@ std::optional<AtomicWriteTarget> resolveAtomicWriteTarget(const std::filesystem:
     return std::nullopt;
   }
 
-  return AtomicWriteTarget{.path = resolveRelativeSymlinkTarget(path, std::move(linkTarget)), .throughSymlink = true};
+  return AtomicWriteTarget{
+      .path = resolveRelativeSymlinkTarget(path, std::move(linkTarget)),
+      .throughSymlink = true
+  };
 }
 
 bool writeTextFileAtomic(
-    const std::filesystem::path& path, std::string_view content, std::optional<std::filesystem::perms> mode
+    const std::filesystem::path& path,
+    std::string_view content,
+    std::optional<std::filesystem::perms> mode
 ) {
   return writeTextFileAtomic(path, content, mode, AtomicWriteFallback::None);
 }
 
 bool writeTextFileAtomic(
-    const std::filesystem::path& path, std::string_view content, std::optional<std::filesystem::perms> mode,
+    const std::filesystem::path& path,
+    std::string_view content,
+    std::optional<std::filesystem::perms> mode,
     AtomicWriteFallback fallback
 ) {
   const auto target = resolveAtomicWriteTarget(path);
@@ -143,7 +153,11 @@ bool writeTextFileAtomic(
     std::filesystem::remove(tmpPath, ignored);
     std::filesystem::remove(tempDir, ignored);
   };
-  int fd = ::open(tmpPath.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, mode.has_value() ? toMode(*mode) : 0666);
+  int fd = ::open(
+      tmpPath.c_str(),
+      O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
+      mode.has_value() ? toMode(*mode) : 0666
+  );
   if (fd < 0) {
     cleanup();
     return false;

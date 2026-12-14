@@ -15,7 +15,9 @@ namespace {
 
   float mainSize(LayoutSize size, bool horizontal) { return horizontal ? size.width : size.height; }
 
-  float crossSize(LayoutSize size, bool horizontal) { return horizontal ? size.height : size.width; }
+  float crossSize(LayoutSize size, bool horizontal) {
+    return horizontal ? size.height : size.width;
+  }
 
   float mainPaddingStart(const Flex& flex, bool horizontal) {
     return horizontal ? flex.paddingLeft() : flex.paddingTop();
@@ -60,7 +62,8 @@ namespace {
   }
 
   LayoutSize sizeFromAxes(bool horizontal, float main, float cross) {
-    return horizontal ? LayoutSize{.width = main, .height = cross} : LayoutSize{.width = cross, .height = main};
+    return horizontal ? LayoutSize{.width = main, .height = cross}
+                      : LayoutSize{.width = cross, .height = main};
   }
 
   LayoutRect rectFromAxes(bool horizontal, float mainPos, float crossPos, float main, float cross) {
@@ -192,7 +195,10 @@ void Flex::setMirrorInRtl(bool mirror) {
 }
 
 void Flex::setPadding(float top, float right, float bottom, float left) {
-  if (m_paddingTop == top && m_paddingRight == right && m_paddingBottom == bottom && m_paddingLeft == left) {
+  if (m_paddingTop == top
+      && m_paddingRight == right
+      && m_paddingBottom == bottom
+      && m_paddingLeft == left) {
     return;
   }
   m_paddingTop = top;
@@ -204,9 +210,13 @@ void Flex::setPadding(float top, float right, float bottom, float left) {
 
 void Flex::setPadding(float all) { setPadding(all, all, all, all); }
 
-void Flex::setPadding(float vertical, float horizontal) { setPadding(vertical, horizontal, vertical, horizontal); }
+void Flex::setPadding(float vertical, float horizontal) {
+  setPadding(vertical, horizontal, vertical, horizontal);
+}
 
-bool Flex::hasBackgroundFill() const { return m_background != nullptr && m_background->style().fill.a > 0; }
+bool Flex::hasBackgroundFill() const {
+  return m_background != nullptr && m_background->style().fill.a > 0;
+}
 
 void Flex::setSurfaceBackground(bool enabled) {
   ensureBackground();
@@ -258,7 +268,9 @@ void Flex::setRadii(const Radii& radii) {
   m_background->setStyle(style);
 }
 
-void Flex::setStyleRadius(float baseRadius, float localScale) { setStyleRadii(Radii{baseRadius}, localScale); }
+void Flex::setStyleRadius(float baseRadius, float localScale) {
+  setStyleRadii(Radii{baseRadius}, localScale);
+}
 
 void Flex::setStyleRadii(const Radii& baseRadii, float localScale) {
   m_styleRadii = baseRadii;
@@ -388,9 +400,13 @@ void Flex::setHeightPolicy(FlexSizePolicy policy) {
   markLayoutDirty();
 }
 
-void Flex::setFillWidth(bool fill) { setWidthPolicy(fill ? FlexSizePolicy::Fill : FlexSizePolicy::Content); }
+void Flex::setFillWidth(bool fill) {
+  setWidthPolicy(fill ? FlexSizePolicy::Fill : FlexSizePolicy::Content);
+}
 
-void Flex::setFillHeight(bool fill) { setHeightPolicy(fill ? FlexSizePolicy::Fill : FlexSizePolicy::Content); }
+void Flex::setFillHeight(bool fill) {
+  setHeightPolicy(fill ? FlexSizePolicy::Fill : FlexSizePolicy::Content);
+}
 
 void Flex::setRowLayout() {
   setDirection(FlexDirection::Horizontal);
@@ -453,7 +469,8 @@ void Flex::setSizeFromLayout(float width, float height) {
   m_sizingFromLayout = false;
 }
 
-LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool arrangeChildren) {
+LayoutSize
+Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool arrangeChildren) {
   const bool horizontal = m_direction == FlexDirection::Horizontal;
   const bool mirrored = m_mirrorInRtl && Style::rtl();
   const bool explicitWidth = width() > 0.0F && (arrangingByLayout() || m_explicitWidth);
@@ -518,9 +535,13 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
   const bool crossKnown = horizontal ? heightKnown : widthKnown;
   const float containerMain = horizontal ? targetWidth : targetHeight;
   const float containerCross = horizontal ? targetHeight : targetWidth;
-  const float innerCross = crossKnown
-      ? std::max(0.0F, containerCross - crossPaddingStart(*this, horizontal) - crossPaddingEnd(*this, horizontal))
-      : 0.0F;
+  const float innerCross = crossKnown ? std::max(
+                                            0.0F,
+                                            containerCross
+                                                - crossPaddingStart(*this, horizontal)
+                                                - crossPaddingEnd(*this, horizontal)
+                                        )
+                                      : 0.0F;
 
   FlexScratchGuard scratch;
   auto& items = scratch.items();
@@ -558,7 +579,9 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
     }
     item.measured = item.node->measure(renderer, childConstraints);
     item.main = mainSize(item.measured, horizontal);
-    item.cross = (m_align == FlexAlign::Stretch && crossKnown) ? innerCross : crossSize(item.measured, horizontal);
+    item.cross = (m_align == FlexAlign::Stretch && crossKnown)
+        ? innerCross
+        : crossSize(item.measured, horizontal);
   };
 
   for (auto& item : items) {
@@ -581,7 +604,8 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
   const float totalGap = m_gap * static_cast<float>(numGaps);
 
   if (!wrapping && mainKnown && totalGrow > 0.0F) {
-    float fixedMain = mainPaddingStart(*this, horizontal) + mainPaddingEnd(*this, horizontal) + totalGap;
+    float fixedMain =
+        mainPaddingStart(*this, horizontal) + mainPaddingEnd(*this, horizontal) + totalGap;
     for (const auto& item : items) {
       if (item.node->flexGrow() <= 0.0F) {
         fixedMain += item.main;
@@ -613,7 +637,8 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
     bool lineHasItem = false;
     bool prevExcluded = true;
     for (std::size_t i = 0; i < items.size(); ++i) {
-      const float gapBefore = (lineHasItem && !prevExcluded && !items[i].gapExcluded) ? m_gap : 0.0F;
+      const float gapBefore =
+          (lineHasItem && !prevExcluded && !items[i].gapExcluded) ? m_gap : 0.0F;
       if (lineHasItem && lineMainUsed + gapBefore + items[i].main > innerMain + 0.5F) {
         lineCrossExtent.push_back(lineCross);
         lineBreaks.push_back(i);
@@ -670,7 +695,8 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
 
         float effectiveGap = m_gap;
         if (m_justify == FlexJustify::SpaceBetween && (end - begin) > 1 && lineGaps > 0) {
-          effectiveGap = std::max(m_gap, (innerMain - lineItemsMain) / static_cast<float>(lineGaps));
+          effectiveGap =
+              std::max(m_gap, (innerMain - lineItemsMain) / static_cast<float>(lineGaps));
         }
         const float lineContentMain = lineItemsMain + effectiveGap * static_cast<float>(lineGaps);
 
@@ -706,10 +732,17 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
           }
 
           const float mainPos = horizontal && mirrored ? width() - cursor - items[i].main : cursor;
-          const float crossPosPhysical = !horizontal && mirrored ? width() - crossPos - childCross : crossPos;
+          const float crossPosPhysical =
+              !horizontal && mirrored ? width() - crossPos - childCross : crossPos;
           items[i].node->arrange(
               renderer,
-              rectFromAxes(horizontal, std::round(mainPos), std::round(crossPosPhysical), items[i].main, childCross)
+              rectFromAxes(
+                  horizontal,
+                  std::round(mainPos),
+                  std::round(crossPosPhysical),
+                  items[i].main,
+                  childCross
+              )
           );
           cursor += items[i].main;
         }
@@ -723,9 +756,12 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
       childrenMain += item.main;
       crossMax = std::max(crossMax, item.cross);
     }
-    const float contentMain =
-        mainPaddingStart(*this, horizontal) + childrenMain + totalGap + mainPaddingEnd(*this, horizontal);
-    const float contentCross = crossPaddingStart(*this, horizontal) + crossMax + crossPaddingEnd(*this, horizontal);
+    const float contentMain = mainPaddingStart(*this, horizontal)
+        + childrenMain
+        + totalGap
+        + mainPaddingEnd(*this, horizontal);
+    const float contentCross =
+        crossPaddingStart(*this, horizontal) + crossMax + crossPaddingEnd(*this, horizontal);
 
     LayoutSize desired = sizeFromAxes(horizontal, contentMain, contentCross);
     if (widthKnown) {
@@ -741,10 +777,14 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
     if (arrangeChildren) {
       const float finalMain = horizontal ? width() : height();
       const float finalCross = horizontal ? height() : width();
-      const float innerMain =
-          std::max(0.0F, finalMain - mainPaddingStart(*this, horizontal) - mainPaddingEnd(*this, horizontal));
-      const float finalInnerCross =
-          std::max(0.0F, finalCross - crossPaddingStart(*this, horizontal) - crossPaddingEnd(*this, horizontal));
+      const float innerMain = std::max(
+          0.0F,
+          finalMain - mainPaddingStart(*this, horizontal) - mainPaddingEnd(*this, horizontal)
+      );
+      const float finalInnerCross = std::max(
+          0.0F,
+          finalCross - crossPaddingStart(*this, horizontal) - crossPaddingEnd(*this, horizontal)
+      );
       float arrangedChildrenMain = 0.0F;
       for (const auto& item : items) {
         arrangedChildrenMain += item.main;
@@ -752,9 +792,11 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
 
       float effectiveGap = m_gap;
       if (m_justify == FlexJustify::SpaceBetween && items.size() > 1 && numGaps > 0) {
-        effectiveGap = std::max(m_gap, (innerMain - arrangedChildrenMain) / static_cast<float>(numGaps));
+        effectiveGap =
+            std::max(m_gap, (innerMain - arrangedChildrenMain) / static_cast<float>(numGaps));
       }
-      const float arrangedContentMain = arrangedChildrenMain + effectiveGap * static_cast<float>(numGaps);
+      const float arrangedContentMain =
+          arrangedChildrenMain + effectiveGap * static_cast<float>(numGaps);
 
       float cursor = mainPaddingStart(*this, horizontal);
       if (m_justify == FlexJustify::Center) {
@@ -788,9 +830,17 @@ LayoutSize Flex::runLayout(Renderer& renderer, const LayoutConstraints& constrai
         }
 
         const float mainPos = horizontal && mirrored ? width() - cursor - item.main : cursor;
-        const float crossPosPhysical = !horizontal && mirrored ? width() - crossPos - childCross : crossPos;
+        const float crossPosPhysical =
+            !horizontal && mirrored ? width() - crossPos - childCross : crossPos;
         item.node->arrange(
-            renderer, rectFromAxes(horizontal, std::round(mainPos), std::round(crossPosPhysical), item.main, childCross)
+            renderer,
+            rectFromAxes(
+                horizontal,
+                std::round(mainPos),
+                std::round(crossPosPhysical),
+                item.main,
+                childCross
+            )
         );
         cursor += item.main;
       }
@@ -826,7 +876,8 @@ void Flex::doArrange(Renderer& renderer, const LayoutRect& rect) {
 }
 
 LayoutSize Flex::measureByLayout(Renderer& renderer, const LayoutConstraints& constraints) {
-  const float measureWidth = constraints.hasExactWidth() ? constraints.maxWidth : (m_explicitWidth ? width() : 0.0F);
+  const float measureWidth =
+      constraints.hasExactWidth() ? constraints.maxWidth : (m_explicitWidth ? width() : 0.0F);
   const float measureHeight =
       constraints.hasExactHeight() ? constraints.maxHeight : (m_explicitHeight ? height() : 0.0F);
   setSizeFromLayout(measureWidth, measureHeight);

@@ -41,19 +41,37 @@ namespace {
   class StubRenderer final : public Renderer {
   public:
     TextMetrics measureText(
-        std::string_view, float fontSize, const TextFont&, float, int, TextAlign, TextEllipsize, bool
+        std::string_view,
+        float fontSize,
+        const TextFont&,
+        float,
+        int,
+        TextAlign,
+        TextEllipsize,
+        bool
     ) override {
       return TextMetrics{.bottom = fontSize};
     }
 
-    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    TextMetrics measureFont(float fontSize, const TextFont&) override {
+      return TextMetrics{.bottom = fontSize};
+    }
 
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        std::vector<float>&,
+        const TextFont&
     ) override {}
 
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        float,
+        std::vector<TextCursorStop>&,
+        const TextFont&
     ) override {}
 
     TextMetrics measureGlyph(char32_t, float) override { return TextMetrics{}; }
@@ -128,7 +146,11 @@ namespace {
     }
     void bindTile(Node&, std::size_t, bool, bool) override {}
     InputArea* beginInlineEdit(
-        Node&, const std::string&, const std::string&, std::function<void(const std::string&)>, std::function<void()>
+        Node&,
+        const std::string&,
+        const std::string&,
+        std::function<void(const std::string&)>,
+        std::function<void()>
     ) override {
       editor->setVisible(true);
       return editor;
@@ -163,7 +185,10 @@ int main() {
     visible.clear();
     viewport.visitVisibleTiles([&](Node&, std::size_t index) { visible.push_back(index); });
     std::ranges::sort(visible);
-    expect(visible == std::vector<std::size_t>{1, 2, 3}, "thumbnail viewport excluded partially visible rows");
+    expect(
+        visible == std::vector<std::size_t>{1, 2, 3},
+        "thumbnail viewport excluded partially visible rows"
+    );
   }
 
   VirtualGridView grid;
@@ -176,7 +201,10 @@ int main() {
   grid.layout(renderer);
 
   for (const float x : {1.0F, 50.0F, 99.0F}) {
-    expect(grid.indexAtSurface(x, 20.0F) == 0, "row hit box did not cover icon, label and trailing padding");
+    expect(
+        grid.indexAtSurface(x, 20.0F) == 0,
+        "row hit box did not cover icon, label and trailing padding"
+    );
   }
   grid.setRowGap(3.0F);
   grid.layout(renderer);
@@ -186,7 +214,10 @@ int main() {
   const auto bindings = adapter.bindings;
   grid.setSize(160.0F, 200.0F);
   grid.layout(renderer);
-  expect(adapter.bindings > bindings, "resizing a cell did not rebind its content and background geometry");
+  expect(
+      adapter.bindings > bindings,
+      "resizing a cell did not rebind its content and background geometry"
+  );
   grid.setSize(100.0F, 200.0F);
   grid.layout(renderer);
 
@@ -329,21 +360,36 @@ int main() {
       selectionGrid.notifyDataChanged(); // Host selection refresh must not cancel the gesture.
     });
     expect(!selectionGrid.beginRubberBand(20.0F, 20.0F), "rubber band captured an existing item");
-    expect(selectionGrid.beginRubberBand(80.0F, 180.0F), "empty viewport space could not start a rubber band");
+    expect(
+        selectionGrid.beginRubberBand(80.0F, 180.0F),
+        "empty viewport space could not start a rubber band"
+    );
     selectionGrid.updateRubberBand(20.0F, 65.0F);
     selectionGrid.layout(renderer);
     expect(selectionGrid.rubberBandActive(), "selection refresh cancelled rubber-band capture");
-    expect(hits == std::vector<std::size_t>{1, 2, 3}, "list rectangle did not intersect logical rows");
+    expect(
+        hits == std::vector<std::size_t>{1, 2, 3},
+        "list rectangle did not intersect logical rows"
+    );
     selectionGrid.endRubberBand();
-    expect(finished && !cancelled && !selectionGrid.rubberBandActive(), "release did not commit selection");
-    expect(selectionAdapter.presses.empty() && selectionAdapter.drags.empty(), "rubber band initiated item dragging");
+    expect(
+        finished && !cancelled && !selectionGrid.rubberBandActive(),
+        "release did not commit selection"
+    );
+    expect(
+        selectionAdapter.presses.empty() && selectionAdapter.drags.empty(),
+        "rubber band initiated item dragging"
+    );
     expect(selectionGrid.beginRubberBand(80.0F, 180.0F), "could not start second gesture");
     selectionGrid.updateRubberBand(20.0F, 20.0F);
     selectionGrid.endRubberBand(true);
     expect(finished && cancelled, "Escape/cancellation did not notify selection owner");
     expect(selectionGrid.beginRubberBand(80.0F, 180.0F), "could not start empty click");
     selectionGrid.endRubberBand();
-    expect(hits.empty() && finished && !cancelled, "empty click did not report empty committed selection");
+    expect(
+        hits.empty() && finished && !cancelled,
+        "empty click did not report empty committed selection"
+    );
 
     // A gutter start permits selection across many recycled grid rows. The
     // pointer remains at a fixed surface position when scrolling advances.
@@ -356,7 +402,10 @@ int main() {
     expect(selectionGrid.absoluteAnchorForIndex(0, firstX, firstY), "missing first item anchor");
     expect(selectionGrid.absoluteAnchorForIndex(1, secondX, secondY), "missing second item anchor");
     const float gutterX = (firstX + secondX) * 0.5F;
-    expect(selectionGrid.beginRubberBand(gutterX, 10.0F), "grid gutter did not start rubber-band selection");
+    expect(
+        selectionGrid.beginRubberBand(gutterX, 10.0F),
+        "grid gutter did not start rubber-band selection"
+    );
     selectionGrid.updateRubberBand(1.0F, 180.0F);
     selectionGrid.scrollView().setScrollOffset(1200.0F);
     selectionGrid.layout(renderer);
@@ -382,8 +431,14 @@ int main() {
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
     animations.tick(60.0F);
     selectionGrid.layout(renderer);
-    expect(selectionGrid.scrollView().scrollOffset() > initialOffset, "stationary edge pointer did not auto-scroll");
-    expect(hits.size() > initialHits, "auto-scroll did not extend selection with a stationary pointer");
+    expect(
+        selectionGrid.scrollView().scrollOffset() > initialOffset,
+        "stationary edge pointer did not auto-scroll"
+    );
+    expect(
+        hits.size() > initialHits,
+        "auto-scroll did not extend selection with a stationary pointer"
+    );
     selectionGrid.endRubberBand(true);
     expect(!animations.hasActive(), "cancel left the edge-scroll driver running");
     selectionGrid.setAnimationManager(nullptr);
@@ -410,7 +465,10 @@ int main() {
     expect(inlineAdapter.presses == 2, "inline editor did not receive press and release");
     expect(inlineAdapter.motions > 0, "inline editor did not receive text-selection drag motion");
     inlineGrid.endInlineEdit("/tmp/name");
-    expect(inlineAdapter.tile->zIndex() == 7, "inline editing changed the tile's original stacking order");
+    expect(
+        inlineAdapter.tile->zIndex() == 7,
+        "inline editing changed the tile's original stacking order"
+    );
   }
 
   {
@@ -430,20 +488,36 @@ int main() {
 
     expect(
         scroll.viewportArea()->dispatchAxis(
-            40.0F, 40.0F, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, 15.0, 1, 120, 1.0F
+            40.0F,
+            40.0F,
+            WL_POINTER_AXIS_VERTICAL_SCROLL,
+            WL_POINTER_AXIS_SOURCE_WHEEL,
+            15.0,
+            1,
+            120,
+            1.0F
         ),
         "wheel scroll axis event was rejected"
     );
     expect(scrollAnims.hasActive(), "wheel scroll did not start scroll animation");
-    expect(stateA.userScrollGeneration == 1, "wheel scroll did not advance stateA userScrollGeneration");
+    expect(
+        stateA.userScrollGeneration == 1,
+        "wheel scroll did not advance stateA userScrollGeneration"
+    );
 
     scroll.bindState(&stateB);
     expect(!scrollAnims.hasActive(), "bindState did not stop the outgoing scroll animation");
     scroll.layout(renderer);
     scrollAnims.tick(50.0F);
-    expect(std::abs(stateB.offset - 240.0F) < 0.01F, "outgoing animation overwrote incoming stateB offset");
+    expect(
+        std::abs(stateB.offset - 240.0F) < 0.01F,
+        "outgoing animation overwrote incoming stateB offset"
+    );
     expect(stateB.userScrollGeneration == 0, "stateB inherited stateA userScrollGeneration");
-    expect(scroll.userScrollGeneration() == 0, "ScrollView reported stale userScrollGeneration for stateB");
+    expect(
+        scroll.userScrollGeneration() == 0,
+        "ScrollView reported stale userScrollGeneration for stateB"
+    );
 
     scroll.bindState(&stateA);
     scroll.layout(renderer);
@@ -452,7 +526,8 @@ int main() {
   }
 
   {
-    // Stage 1: Horizontal ScrollView::requestScrollIntoView and vertical-to-horizontal wheel mapping.
+    // Stage 1: Horizontal ScrollView::requestScrollIntoView and vertical-to-horizontal wheel
+    // mapping.
     ScrollView hScroll;
     hScroll.setOrientation(ScrollOrientation::Horizontal);
     hScroll.setScrollbarVisible(false);
@@ -474,19 +549,35 @@ int main() {
 
     hScroll.requestScrollIntoView(children.back());
     hScroll.layout(renderer);
-    expect(hScroll.scrollOffset() > 250.0F, "horizontal requestScrollIntoView did not reveal the trailing item");
+    expect(
+        hScroll.scrollOffset() > 250.0F,
+        "horizontal requestScrollIntoView did not reveal the trailing item"
+    );
 
     hScroll.requestScrollIntoView(children.front());
     hScroll.layout(renderer);
-    expect(hScroll.scrollOffset() == 0.0F, "horizontal requestScrollIntoView did not scroll back to leading item");
+    expect(
+        hScroll.scrollOffset() == 0.0F,
+        "horizontal requestScrollIntoView did not scroll back to leading item"
+    );
 
     expect(
         hScroll.viewportArea()->dispatchAxis(
-            40.0F, 16.0F, WL_POINTER_AXIS_VERTICAL_SCROLL, WL_POINTER_AXIS_SOURCE_WHEEL, 15.0, 1, 120, 1.0F
+            40.0F,
+            16.0F,
+            WL_POINTER_AXIS_VERTICAL_SCROLL,
+            WL_POINTER_AXIS_SOURCE_WHEEL,
+            15.0,
+            1,
+            120,
+            1.0F
         ),
         "vertical wheel axis event on horizontal ScrollView was rejected"
     );
-    expect(hScroll.scrollOffset() > 0.0F, "vertical wheel did not scroll horizontal ScrollView when enabled");
+    expect(
+        hScroll.scrollOffset() > 0.0F,
+        "vertical wheel did not scroll horizontal ScrollView when enabled"
+    );
   }
 
   {
@@ -504,8 +595,14 @@ int main() {
     InputDispatcher dispatcher;
     dispatcher.setSceneRoot(&middleGrid);
     dispatcher.pointerEnter(20.0F, 20.0F, 1);
-    expect(dispatcher.pointerButton(20.0F, 20.0F, BTN_MIDDLE, true, 2, 1, false), "middle press not accepted");
-    expect(dispatcher.pointerButton(20.0F, 20.0F, BTN_MIDDLE, false, 3, 2, false), "middle release not accepted");
+    expect(
+        dispatcher.pointerButton(20.0F, 20.0F, BTN_MIDDLE, true, 2, 1, false),
+        "middle press not accepted"
+    );
+    expect(
+        dispatcher.pointerButton(20.0F, 20.0F, BTN_MIDDLE, false, 3, 2, false),
+        "middle release not accepted"
+    );
     expect(
         middleAdapter.middleActivations == std::vector<std::size_t>{0},
         "middle-click on item 0 did not trigger onMiddleActivate"
@@ -523,7 +620,10 @@ int main() {
     (void)dispatcher.pointerButton(20.0F, 20.0F, BTN_MIDDLE, true, 7, 5, false);
     middleGrid.resetTransientStateForDataSwap();
     (void)dispatcher.pointerButton(20.0F, 20.0F, BTN_MIDDLE, false, 8, 6, false);
-    expect(middleAdapter.middleActivations.empty(), "resetTransientStateForDataSwap did not cancel middle press");
+    expect(
+        middleAdapter.middleActivations.empty(),
+        "resetTransientStateForDataSwap did not cancel middle press"
+    );
   }
 
   if (gFailures != 0) {

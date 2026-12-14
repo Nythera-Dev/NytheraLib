@@ -31,4 +31,5 @@ private:
   std::vector<Separator*> m_separators;
 };
 
-[[nodiscard]] std::unique_ptr<Flex> makeJoinedSplitAction(std::unique_ptr<Button> action, std::unique_ptr<Button> menu);
+[[nodiscard]] std::unique_ptr<Flex>
+makeJoinedSplitAction(std::unique_ptr<Button> action, std::unique_ptr<Button> menu);

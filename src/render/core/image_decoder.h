@@ -44,5 +44,9 @@ struct DecodedRasterAnimation {
 // `maxFrames` and `maxRgbaBytes` cap the resident decoded size; on overrun the
 // returned `truncated` flag is set and the partial frames are returned (caller
 // may fall back to first-frame-only display).
-[[nodiscard]] std::expected<DecodedRasterAnimation, std::string>
-decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std::size_t maxRgbaBytes);
+[[nodiscard]] std::expected<DecodedRasterAnimation, std::string> decodeAnimatedGif(
+    const std::uint8_t* data,
+    std::size_t size,
+    int maxFrames,
+    std::size_t maxRgbaBytes
+);

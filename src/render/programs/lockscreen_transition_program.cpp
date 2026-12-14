@@ -347,7 +347,18 @@ void LockscreenTransitionProgram::draw(const LockscreenTransitionDrawParams& par
   }
 
   static constexpr std::array<GLfloat, 12> kQuad = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());

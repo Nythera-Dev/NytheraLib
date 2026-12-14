@@ -84,7 +84,8 @@ namespace Style {
   inline constexpr float windowSwitcherOutgoingCardSlide = 0.3F;
   inline constexpr float windowSwitcherRevealScale = 0.95F;
 
-  // Toggle preset geometry. Track height = thumb + 2 * inset; track width = thumb + 2 * inset + travel.
+  // Toggle preset geometry. Track height = thumb + 2 * inset; track width = thumb + 2 * inset +
+  // travel.
   inline constexpr float toggleThumbSizeSm = 14.0F;
   inline constexpr float toggleInsetSm = 2.0F;
   inline constexpr float toggleTravelSm = 12.0F;

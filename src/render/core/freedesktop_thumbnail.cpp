@@ -16,7 +16,10 @@ namespace freedesktop_thumbnail {
     constexpr std::string_view kRenderSize = "X-Nythera::RenderSize";
 
     std::uint32_t read32(const std::uint8_t* p) {
-      return (std::uint32_t{p[0]} << 24) | (std::uint32_t{p[1]} << 16) | (std::uint32_t{p[2]} << 8) | p[3];
+      return (std::uint32_t{p[0]} << 24)
+          | (std::uint32_t{p[1]} << 16)
+          | (std::uint32_t{p[2]} << 8)
+          | p[3];
     }
 
     void append32(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
@@ -24,14 +27,18 @@ namespace freedesktop_thumbnail {
         bytes.push_back(static_cast<std::uint8_t>(value >> shift));
     }
 
-    void appendText(std::vector<std::uint8_t>& bytes, std::string_view key, std::string_view value) {
+    void
+    appendText(std::vector<std::uint8_t>& bytes, std::string_view key, std::string_view value) {
       append32(bytes, static_cast<std::uint32_t>(key.size() + 1 + value.size()));
       const auto start = bytes.size();
       bytes.insert(bytes.end(), {'t', 'E', 'X', 't'});
       bytes.insert(bytes.end(), key.begin(), key.end());
       bytes.push_back(0);
       bytes.insert(bytes.end(), value.begin(), value.end());
-      append32(bytes, static_cast<std::uint32_t>(crc32_z(0, bytes.data() + start, bytes.size() - start)));
+      append32(
+          bytes,
+          static_cast<std::uint32_t>(crc32_z(0, bytes.data() + start, bytes.size() - start))
+      );
     }
 
     std::optional<std::string> textValue(std::string_view type, std::string_view data) {
@@ -57,7 +64,10 @@ namespace freedesktop_thumbnail {
       std::string result(kMaxText, '\0');
       uLongf length = result.size();
       if (uncompress(
-              reinterpret_cast<Bytef*>(result.data()), &length, reinterpret_cast<const Bytef*>(data.data()), data.size()
+              reinterpret_cast<Bytef*>(result.data()),
+              &length,
+              reinterpret_cast<const Bytef*>(data.data()),
+              data.size()
           )
           != Z_OK)
         return std::nullopt;
@@ -90,12 +100,16 @@ namespace freedesktop_thumbnail {
     const std::filesystem::path filename(path);
     if (!filename.is_absolute())
       return std::nullopt;
-    g_autofree gchar* uri = g_filename_to_uri(filename.lexically_normal().c_str(), nullptr, nullptr);
+    g_autofree gchar* uri =
+        g_filename_to_uri(filename.lexically_normal().c_str(), nullptr, nullptr);
     if (uri == nullptr)
       return std::nullopt;
     g_autofree gchar* hash = g_compute_checksum_for_string(G_CHECKSUM_MD5, uri, -1);
     return Identity{
-        uri, std::string(hash) + ".png", std::to_string(source.st_mtim.tv_sec), std::to_string(source.st_size),
+        uri,
+        std::string(hash) + ".png",
+        std::to_string(source.st_mtim.tv_sec),
+        std::to_string(source.st_size),
         std::to_string(source.st_mtim.tv_nsec)
     };
   }
@@ -154,7 +168,9 @@ namespace freedesktop_thumbnail {
             renderSize = Match::RenderedSize;
         }
         if (found != nullptr) {
-          if (*found || separator == std::string_view::npos || textValue(type, data.substr(separator + 1)) != *expected)
+          if (*found
+              || separator == std::string_view::npos
+              || textValue(type, data.substr(separator + 1)) != *expected)
             return Match::Invalid;
           *found = true;
         }
@@ -177,10 +193,14 @@ namespace freedesktop_thumbnail {
       if (png.size() - offset < 12 || size > png.size() - offset - 12)
         return std::nullopt;
       if (type == "tEXt") {
-        const std::string_view payload(reinterpret_cast<const char*>(png.data() + offset + 8), size);
+        const std::string_view payload(
+            reinterpret_cast<const char*>(png.data() + offset + 8),
+            size
+        );
         if (payload.starts_with(prefix))
           return payload.substr(prefix.size()) == software
-              && crc32(0, png.data() + offset + 4, size + 4) == read32(png.data() + offset + 8 + size);
+              && crc32(0, png.data() + offset + 4, size + 4)
+              == read32(png.data() + offset + 8 + size);
       }
       offset += size + 12;
     }
@@ -188,8 +208,13 @@ namespace freedesktop_thumbnail {
   }
 
   std::vector<std::uint8_t> encode(
-      const std::uint8_t* rgba, int width, int height, const Identity& identity, std::string_view software,
-      int renderSize, bool originalSize
+      const std::uint8_t* rgba,
+      int width,
+      int height,
+      const Identity& identity,
+      std::string_view software,
+      int renderSize,
+      bool originalSize
   ) {
     auto png = encodePng(rgba, width, height);
     if (png.size() < 33 || identity.uri.size() > kMaxText)

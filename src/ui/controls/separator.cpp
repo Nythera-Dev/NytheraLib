@@ -95,7 +95,8 @@ void Separator::doLayout(Renderer& /*renderer*/) {
     m_rectEnd->setPosition(halfW, m_spacing);
     m_rectEnd->setFrameSize(w - halfW, m_thickness);
   } else {
-    const float lineH = height() > 0.0F ? height() : (parent() != nullptr ? parent()->height() : 0.0F);
+    const float lineH =
+        height() > 0.0F ? height() : (parent() != nullptr ? parent()->height() : 0.0F);
     setSize(m_thickness + 2.0F * m_spacing, lineH);
     const float halfH = lineH * 0.5F;
     m_rectStart->setPosition(m_spacing, 0.0F);
@@ -122,7 +123,9 @@ void Separator::applyPalette() {
           .fillMode = FillMode::LinearGradient,
           .gradientDirection = dir,
           .gradientStops =
-              {GradientStop{0.0F, startEdge}, GradientStop{0.0F, startEdge}, GradientStop{1.0F, opaque},
+              {GradientStop{0.0F, startEdge},
+               GradientStop{0.0F, startEdge},
+               GradientStop{1.0F, opaque},
                GradientStop{1.0F, opaque}},
           .radius = 0.0F,
           .softness = 0.0F,
@@ -137,7 +140,9 @@ void Separator::applyPalette() {
           .fillMode = FillMode::LinearGradient,
           .gradientDirection = dir,
           .gradientStops =
-              {GradientStop{0.0F, opaque}, GradientStop{0.0F, opaque}, GradientStop{1.0F, endEdge},
+              {GradientStop{0.0F, opaque},
+               GradientStop{0.0F, opaque},
+               GradientStop{1.0F, endEdge},
                GradientStop{1.0F, endEdge}},
           .radius = 0.0F,
           .softness = 0.0F,

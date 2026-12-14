@@ -41,21 +41,37 @@ public:
   void setContext(RenderContext* context) noexcept { m_context = context; }
 
   [[nodiscard]] TextMetrics measureText(
-      std::string_view text, float fontSize, const TextFont& font = {}, float maxWidth = 0.0F, int maxLines = 0,
-      TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
+      std::string_view text,
+      float fontSize,
+      const TextFont& font = {},
+      float maxWidth = 0.0F,
+      int maxLines = 0,
+      TextAlign align = TextAlign::Start,
+      TextEllipsize ellipsize = TextEllipsize::End,
+      bool useMarkup = false
   ) override;
   [[nodiscard]] TextMetrics measureFont(float fontSize, const TextFont& font = {}) override;
   void measureTextCursorStops(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops,
       const TextFont& font = {}
   ) override;
   void measureTextCursorStopsWrapped(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font = {}
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      float maxWidth,
+      std::vector<TextCursorStop>& outStops,
+      const TextFont& font = {}
   ) override;
   void measureTextCharSpans(
-      std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font = {}
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<TextCharSpan>& outSpans,
+      const TextFont& font = {}
   ) override;
   [[nodiscard]] TextMetrics measureGlyph(char32_t codepoint, float fontSize) override;
   [[nodiscard]] TextureManager& textureManager() override;
@@ -93,7 +109,9 @@ public:
   [[nodiscard]] std::uint32_t logicalHeight() const noexcept { return m_logicalHeight; }
   [[nodiscard]] bool isReady() const noexcept;
   [[nodiscard]] RenderSurfaceTarget* surfaceTarget() noexcept { return m_surfaceTarget.get(); }
-  [[nodiscard]] const RenderSurfaceTarget* surfaceTarget() const noexcept { return m_surfaceTarget.get(); }
+  [[nodiscard]] const RenderSurfaceTarget* surfaceTarget() const noexcept {
+    return m_surfaceTarget.get();
+  }
 
   // This target's stable Renderer view. Retained callbacks and components keep
   // this reference for the target's lifetime; destroying the GPU surface target
@@ -104,7 +122,8 @@ public:
   // Physical render scale = buffer-to-logical ratio. Set by the owning surface
   // from its resolved scale; the renderer view reads it on every call.
   void setContentScale(float scale) noexcept;
-  // Target-specific text scale for drawing and measurement. An unset target follows its RenderContext.
+  // Target-specific text scale for drawing and measurement. An unset target follows its
+  // RenderContext.
   void setTextScale(std::optional<float> scale) noexcept;
   [[nodiscard]] std::optional<float> textScale() const noexcept { return m_textScale; }
   [[nodiscard]] std::uint64_t textScaleGeneration() const noexcept { return m_textScaleGeneration; }
@@ -117,13 +136,18 @@ public:
 
   // The compositor must receive pending viewport state with the drawable that EGL attaches.
   void setPresentCallbacks(
-      std::function<void(std::uint32_t, std::uint32_t)> beforePresent, std::function<void()> presentFailed
+      std::function<void(std::uint32_t, std::uint32_t)> beforePresent,
+      std::function<void()> presentFailed
   ) {
     m_beforePresent = std::move(beforePresent);
     m_presentFailed = std::move(presentFailed);
   }
-  [[nodiscard]] bool hasPresentCallback() const noexcept { return static_cast<bool>(m_beforePresent); }
-  void beforePresent(std::uint32_t width, std::uint32_t height) const { m_beforePresent(width, height); }
+  [[nodiscard]] bool hasPresentCallback() const noexcept {
+    return static_cast<bool>(m_beforePresent);
+  }
+  void beforePresent(std::uint32_t width, std::uint32_t height) const {
+    m_beforePresent(width, height);
+  }
   void presentFailed() const {
     if (m_presentFailed) {
       m_presentFailed();

@@ -75,9 +75,12 @@ protected:
   DialogPopupHost();
 
   // Called once during subclass `initialize` to capture the shared deps.
-  void initializeBase(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext);
+  void
+  initializeBase(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext);
   void initializeBase(
-      WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext,
+      WaylandConnection& wayland,
+      ConfigService& config,
+      RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
   );
 
@@ -112,7 +115,9 @@ protected:
   [[nodiscard]] float uiScale() const;
 
   [[nodiscard]] InputDispatcher& inputDispatcher() noexcept { return m_inputDispatcher; }
-  [[nodiscard]] const InputDispatcher& inputDispatcher() const noexcept { return m_inputDispatcher; }
+  [[nodiscard]] const InputDispatcher& inputDispatcher() const noexcept {
+    return m_inputDispatcher;
+  }
   [[nodiscard]] AnimationManager& animations() noexcept { return m_animations; }
   [[nodiscard]] WaylandConnection* wayland() const noexcept { return m_wayland; }
   [[nodiscard]] ConfigService* config() const noexcept { return m_config; }
@@ -125,12 +130,15 @@ protected:
   // close only — not outside click), and the parent context's centering
   // offset. Subclasses use this when wiring the surface in
   // `openPopup`-equivalent code if they need a custom config.
-  [[nodiscard]] PopupSurfaceConfig
-  defaultPopupConfig(const LayerPopupParentContext& parent, std::uint32_t width, std::uint32_t height) const;
+  [[nodiscard]] PopupSurfaceConfig defaultPopupConfig(
+      const LayerPopupParentContext& parent,
+      std::uint32_t width,
+      std::uint32_t height
+  ) const;
 
-  /// Snap `m_sceneRoot` / `m_contentNode` to `m_surface` dimensions. `layoutScene` calls this before and after
-  /// `layoutSheet`; subclasses that resize inside `layoutSheet` must call it once after `resize()` before
-  /// laying out sheet nodes so measurements use the updated inner size.
+  /// Snap `m_sceneRoot` / `m_contentNode` to `m_surface` dimensions. `layoutScene` calls this
+  /// before and after `layoutSheet`; subclasses that resize inside `layoutSheet` must call it once
+  /// after `resize()` before laying out sheet nodes so measurements use the updated inner size.
   void syncSceneGeometryFromSurface();
 
   // ── Hooks ────────────────────────────────────────────────────────
@@ -211,7 +219,8 @@ private:
   void prepareFrame(bool needsUpdate, bool needsLayout);
   void buildScene(std::uint32_t width, std::uint32_t height);
   void layoutScene(float width, float height);
-  [[nodiscard]] bool mapPointerEvent(const PointerEvent& event, float& localX, float& localY) const noexcept;
+  [[nodiscard]] bool
+  mapPointerEvent(const PointerEvent& event, float& localX, float& localY) const noexcept;
   [[nodiscard]] wl_surface* resolveEventSurface(const PointerEvent& event) const noexcept;
   [[nodiscard]] std::optional<LayerPopupParentContext> resolveParentContext() const;
   void syncPointerStateFromCurrentPosition();

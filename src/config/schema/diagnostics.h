@@ -95,16 +95,31 @@ namespace nythera::config::schema {
 
     void warn(std::string path, std::string message, std::string code = "config.warning") {
       entries.push_back(
-          {Severity::Warning, RecoveryScope::Advisory, std::move(code), std::move(path), std::move(message), {}, {}}
+          {Severity::Warning,
+           RecoveryScope::Advisory,
+           std::move(code),
+           std::move(path),
+           std::move(message),
+           {},
+           {}}
       );
     }
     void error(std::string path, std::string message, std::string code = "config.invalid-value") {
       entries.push_back(
-          {Severity::Error, RecoveryScope::Value, std::move(code), std::move(path), std::move(message), {}, {}}
+          {Severity::Error,
+           RecoveryScope::Value,
+           std::move(code),
+           std::move(path),
+           std::move(message),
+           {},
+           {}}
       );
     }
     void componentError(
-        std::string path, std::string ownerPath, std::string message, std::string code = "config.invalid-component"
+        std::string path,
+        std::string ownerPath,
+        std::string message,
+        std::string code = "config.invalid-component"
     ) {
       entries.push_back(
           {Severity::Error,
@@ -116,9 +131,16 @@ namespace nythera::config::schema {
            {}}
       );
     }
-    void fatal(std::string path, std::string message, std::string code = "config.invalid-document") {
+    void
+    fatal(std::string path, std::string message, std::string code = "config.invalid-document") {
       entries.push_back(
-          {Severity::Error, RecoveryScope::Document, std::move(code), std::move(path), std::move(message), {}, {}}
+          {Severity::Error,
+           RecoveryScope::Document,
+           std::move(code),
+           std::move(path),
+           std::move(message),
+           {},
+           {}}
       );
     }
     // Fatal error whose position is known up front (a parse failure, or the
@@ -136,7 +158,9 @@ namespace nythera::config::schema {
     }
 
     [[nodiscard]] bool hasErrors() const {
-      return std::ranges::any_of(entries, [&](const auto& e) { return e.severity == Severity::Error; });
+      return std::ranges::any_of(entries, [&](const auto& e) {
+        return e.severity == Severity::Error;
+      });
     }
 
     [[nodiscard]] bool hasFatalErrors() const {
@@ -151,8 +175,10 @@ namespace nythera::config::schema {
 
     // Origin is deliberately not compared: the same error moving to another line
     // is not a new error.
-    [[nodiscard]] Diagnostics
-    introducedDiagnosticsComparedTo(const Diagnostics& baseline, Severity minSeverity = Severity::Warning) const {
+    [[nodiscard]] Diagnostics introducedDiagnosticsComparedTo(
+        const Diagnostics& baseline,
+        Severity minSeverity = Severity::Warning
+    ) const {
       Diagnostics introduced;
       for (const auto& candidate : entries) {
         if (static_cast<int>(candidate.severity) < static_cast<int>(minSeverity)) {

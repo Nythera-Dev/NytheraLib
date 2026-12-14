@@ -181,11 +181,12 @@ namespace {
       order.emplace_back("prefetch");
       cv.notify_all();
     });
-    auto cancelledToken = scheduler.submit(WorkPriority::Interactive, {}, [&](WorkScheduler::Lease&) {
-      std::scoped_lock lock(mutex);
-      order.emplace_back("cancelled");
-      cv.notify_all();
-    });
+    auto cancelledToken =
+        scheduler.submit(WorkPriority::Interactive, {}, [&](WorkScheduler::Lease&) {
+          std::scoped_lock lock(mutex);
+          order.emplace_back("cancelled");
+          cv.notify_all();
+        });
     scheduler.acquireAsync(WorkPriority::Interactive, {}, [&](WorkScheduler::Lease lease) {
       {
         std::scoped_lock lock(mutex);
@@ -217,7 +218,9 @@ namespace {
     TEST_CHECK(blocker.active());
 
     std::thread waiter([&] {
-      auto lease = scheduler.acquireBlocking(WorkPriority::Interactive, {}, [&] { return cancelled.load(); });
+      auto lease = scheduler.acquireBlocking(WorkPriority::Interactive, {}, [&] {
+        return cancelled.load();
+      });
       TEST_CHECK(!lease.active());
       returned.store(true);
     });

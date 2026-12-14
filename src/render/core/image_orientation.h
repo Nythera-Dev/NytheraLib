@@ -23,4 +23,9 @@ enum class ImageOrientation : std::uint8_t {
 
 // Transforms an RGBA8 buffer into display order, swapping width and height for the
 // quarter-turn orientations. No-op for Normal or for a buffer that is not width*height*4.
-void applyImageOrientation(std::vector<std::uint8_t>& rgba, int& width, int& height, ImageOrientation orientation);
+void applyImageOrientation(
+    std::vector<std::uint8_t>& rgba,
+    int& width,
+    int& height,
+    ImageOrientation orientation
+);

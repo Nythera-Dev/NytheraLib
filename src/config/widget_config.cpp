@@ -54,7 +54,9 @@ namespace nythera::config {
   }
 
   void seedBuiltinWidgets(Config& config) {
-    auto seed = [&](const char* name, WidgetConfig wc) { config.widgets.emplace(name, std::move(wc)); };
+    auto seed = [&](const char* name, WidgetConfig wc) {
+      config.widgets.emplace(name, std::move(wc));
+    };
 
     WidgetConfig cpu;
     cpu.type = "sysmon";
@@ -132,14 +134,18 @@ namespace nythera::config {
     seed("spacer", std::move(spacer));
   }
 
-  WidgetConfig
-  readBarWidgetConfig(std::string_view widgetName, const toml::table& entryTable, const Config& baseConfig) {
+  WidgetConfig readBarWidgetConfig(
+      std::string_view widgetName,
+      const toml::table& entryTable,
+      const Config& baseConfig
+  ) {
     const std::string name(widgetName);
     WidgetConfig wc;
 
     if (auto type = entryTable["type"].value<std::string>()) {
       wc.type = *type;
-      if (auto it = baseConfig.widgets.find(name); it != baseConfig.widgets.end() && it->second.type == wc.type) {
+      if (auto it = baseConfig.widgets.find(name);
+          it != baseConfig.widgets.end() && it->second.type == wc.type) {
         wc.settings = it->second.settings;
         wc.tables = it->second.tables;
       }

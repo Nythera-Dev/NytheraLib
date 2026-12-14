@@ -303,7 +303,8 @@ void Label::applyScrollPosition() {
       Node::mapToScene(this, targetX, targetY, targetSceneX, targetSceneY);
 
       const float scale = std::max(1.0F, m_marqueeRenderScale);
-      const bool sameBufferPosition = std::round(currentSceneX * scale) == std::round(targetSceneX * scale)
+      const bool sameBufferPosition =
+          std::round(currentSceneX * scale) == std::round(targetSceneX * scale)
           && std::round(currentSceneY * scale) == std::round(targetSceneY * scale);
       if (sameBufferPosition) {
         return;
@@ -353,7 +354,10 @@ void Label::startSnapToZero() {
   float durationMs = std::max(36.0F, (from / rewindSpeed) * 1000.0F);
   durationMs = std::min(durationMs, 180.0F);
   m_snapAnimId = animationManager()->animate(
-      from, 0.0F, durationMs, Easing::EaseOutCubic,
+      from,
+      0.0F,
+      durationMs,
+      Easing::EaseOutCubic,
       [this](float v) {
         m_scrollOffset = v;
         applyScrollPosition();
@@ -393,7 +397,10 @@ void Label::startMarqueeLoop() {
   // it must keep scrolling (and at its own speed) regardless of the global motion
   // enable/speed settings, so drive it off real elapsed time.
   m_marqueeAnimId = animationManager()->animateTimer(
-      0.0F, period, durationMs, Easing::Linear,
+      0.0F,
+      period,
+      durationMs,
+      Easing::Linear,
       [this](float v) {
         m_scrollOffset = v;
         applyScrollPosition();
@@ -499,7 +506,11 @@ void Label::measure(Renderer& renderer) {
   measureWithConstraints(renderer, constraints);
 }
 
-LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstraints& constraints, bool fromArrange) {
+LayoutSize Label::measureWithConstraints(
+    Renderer& renderer,
+    const LayoutConstraints& constraints,
+    bool fromArrange
+) {
   const float configuredMaxWidth = m_userMaxWidth;
   float measureMaxWidth = configuredMaxWidth;
   if (fromArrange) {
@@ -510,8 +521,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
     // measure and paint, bouncing the rendered baseline by a pixel per string.
     measureMaxWidth = m_textNode->maxWidth();
   } else if (constraints.hasMaxWidth) {
-    measureMaxWidth =
-        configuredMaxWidth > 0.0F ? std::min(configuredMaxWidth, constraints.maxWidth) : constraints.maxWidth;
+    measureMaxWidth = configuredMaxWidth > 0.0F ? std::min(configuredMaxWidth, constraints.maxWidth)
+                                                : constraints.maxWidth;
   }
   if (m_autoScroll) {
     measureMaxWidth = 0.0F;
@@ -558,7 +569,13 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   }
 
   auto metrics = renderer.measureText(
-      m_plainText, m_textNode->fontSize(), font, measureMaxWidth, effectiveMaxLines, align, m_textNode->ellipsize(),
+      m_plainText,
+      m_textNode->fontSize(),
+      font,
+      measureMaxWidth,
+      effectiveMaxLines,
+      align,
+      m_textNode->ellipsize(),
       m_textNode->useMarkup()
   );
   // Line breaking is decided once, on the measure pass. A divergent line count
@@ -569,8 +586,11 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
     m_measuredLineCount = metrics.lineCount;
   } else if (m_measuredLineCount > 0 && metrics.lineCount != m_measuredLineCount) {
     kLog.warn(
-        "label '{}': line count changed between measure ({}) and arrange ({}); wrap budgets diverged", m_plainText,
-        m_measuredLineCount, metrics.lineCount
+        "label '{}': line count changed between measure ({}) and arrange ({}); wrap budgets "
+        "diverged",
+        m_plainText,
+        m_measuredLineCount,
+        metrics.lineCount
     );
   }
   // Single- vs multi-line is decided by the measured layout, not by the requested
@@ -578,7 +598,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   // measured line count tells us whether to apply single-line cap-band centering
   // or lay out a multi-line block. Auto-scroll always renders a single marquee line.
   const bool singleLine = m_autoScroll || metrics.lineCount <= 1;
-  const float measuredWidth = measureMaxWidth > 0.0F ? std::min(metrics.width, measureMaxWidth) : metrics.width;
+  const float measuredWidth =
+      measureMaxWidth > 0.0F ? std::min(metrics.width, measureMaxWidth) : metrics.width;
   m_fullTextWidth = m_autoScroll ? measuredWidth : 0.0F;
   const bool hasAssignedWidth = constraints.hasExactWidth();
   const float assignedWidth = constraints.maxWidth;
@@ -589,7 +610,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   // relies on, and its ink can be far wider/taller than the advance. Make the
   // box BE the ink so a container that box-centers the label centers the icon on
   // both axes.
-  const bool isIconGlyph = singleLine && inkHeight > 0.0F && StringUtils::isSinglePrivateUseGlyph(m_plainText);
+  const bool isIconGlyph =
+      singleLine && inkHeight > 0.0F && StringUtils::isSinglePrivateUseGlyph(m_plainText);
   const float inkWidth = std::max(0.0F, metrics.inkRight - metrics.inkLeft);
   if (singleLine && inkHeight > 0.0F) {
     float height = 0.0F;
@@ -622,8 +644,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
       // measured cap of 'H', a stable per-font property. Unrounded: the renderer
       // snaps the glyph quad to the pixel grid, so rounding here double-rounds.
       const float capHeight = renderer.measureFont(m_textNode->fontSize(), font).capHeight;
-      m_baselineOffset =
-          capHeight > 0.0F ? height * 0.5F + capHeight * 0.5F : -metrics.top + (height - actualHeight) * 0.5F;
+      m_baselineOffset = capHeight > 0.0F ? height * 0.5F + capHeight * 0.5F
+                                          : -metrics.top + (height - actualHeight) * 0.5F;
     }
     float finalWidth = 0.0F;
     if (m_autoScroll) {
@@ -643,7 +665,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
       // Size to the ink so box-centering can center an icon wider than its advance.
       finalWidth = std::max({inkWidth, measuredWidth, m_minWidth});
     } else {
-      finalWidth = hasAssignedWidth ? std::max(assignedWidth, m_minWidth) : std::max(measuredWidth, m_minWidth);
+      finalWidth = hasAssignedWidth ? std::max(assignedWidth, m_minWidth)
+                                    : std::max(measuredWidth, m_minWidth);
     }
     // Ceil, never round: the box width is fed back to us as an exact arrange
     // constraint, so it must never under-report the text it holds — a box a
@@ -669,7 +692,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
       }
       finalWidth = std::max(boxW, m_minWidth);
     } else {
-      finalWidth = hasAssignedWidth ? std::max(assignedWidth, m_minWidth) : std::max(measuredWidth, m_minWidth);
+      finalWidth = hasAssignedWidth ? std::max(assignedWidth, m_minWidth)
+                                    : std::max(measuredWidth, m_minWidth);
     }
     setSize(std::ceil(finalWidth), std::round(height));
   }
@@ -698,13 +722,20 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
   }
 
   if (overflow && m_autoScroll) {
-    auto gapMetrics =
-        renderer.measureText(std::string(1, kMarqueeGapChar), m_textNode->fontSize(), font, 0.0F, 1, align);
+    auto gapMetrics = renderer.measureText(
+        std::string(1, kMarqueeGapChar),
+        m_textNode->fontSize(),
+        font,
+        0.0F,
+        1,
+        align
+    );
     const auto numChars = gapMetrics.width > 0.0F
         ? static_cast<int>(std::ceil(std::min(width(), kMarqueeGapMaxWidth) / gapMetrics.width))
         : 1;
     auto textWithGap = m_plainText + std::string(numChars, kMarqueeGapChar) + m_plainText;
-    auto textWithGapMetrics = renderer.measureText(textWithGap, m_textNode->fontSize(), font, 0.0F, 1, align);
+    auto textWithGapMetrics =
+        renderer.measureText(textWithGap, m_textNode->fontSize(), font, 0.0F, 1, align);
     m_marqueeLoopPeriod = textWithGapMetrics.width - m_fullTextWidth;
     m_textNode->setText(textWithGap);
   } else {
@@ -712,7 +743,8 @@ LayoutSize Label::measureWithConstraints(Renderer& renderer, const LayoutConstra
     m_textNode->setText(m_plainText);
   }
   if (Style::rtl() && overflow) {
-    const float contentWidth = m_marqueeLoopPeriod > 0.0F ? m_fullTextWidth + m_marqueeLoopPeriod : m_fullTextWidth;
+    const float contentWidth =
+        m_marqueeLoopPeriod > 0.0F ? m_fullTextWidth + m_marqueeLoopPeriod : m_fullTextWidth;
     m_textBaseX = layoutWidth - contentWidth;
   }
 

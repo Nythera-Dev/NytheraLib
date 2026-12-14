@@ -21,7 +21,9 @@ namespace {
   constexpr GLenum GL_BGRA_EXT = 0x80E1;
 #endif
 
-  [[nodiscard]] GLuint toGlesTexture(TextureId id) noexcept { return static_cast<GLuint>(id.value()); }
+  [[nodiscard]] GLuint toGlesTexture(TextureId id) noexcept {
+    return static_cast<GLuint>(id.value());
+  }
 
   [[nodiscard]] GLenum toGlesFormat(TextureDataFormat format) noexcept {
     switch (format) {
@@ -43,8 +45,8 @@ namespace {
     return filter == TextureFilter::Nearest ? GL_NEAREST_MIPMAP_NEAREST : GL_LINEAR_MIPMAP_LINEAR;
   }
 
-  // Drops errors raised before the call we are about to check. Bounded because a robust context that
-  // has been lost keeps reporting GL_CONTEXT_LOST, which would hang an unbounded drain.
+  // Drops errors raised before the call we are about to check. Bounded because a robust context
+  // that has been lost keeps reporting GL_CONTEXT_LOST, which would hang an unbounded drain.
   void clearGlErrors() {
     constexpr int kMaxDrain = 32;
     for (int i = 0; i < kMaxDrain && glGetError() != GL_NO_ERROR; ++i) {
@@ -53,12 +55,34 @@ namespace {
 
   // Uploads level 0 and reports whether the driver accepted it. GLES2 requires internal format and
   // format to be equal, so both come from `format`.
-  [[nodiscard]] bool
-  texImage2dChecked(GLenum format, int width, int height, const std::uint8_t* data, const char* what) {
+  [[nodiscard]] bool texImage2dChecked(
+      GLenum format,
+      int width,
+      int height,
+      const std::uint8_t* data,
+      const char* what
+  ) {
     clearGlErrors();
-    glTexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(format), width, height, 0, format, GL_UNSIGNED_BYTE, data);
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        static_cast<GLint>(format),
+        width,
+        height,
+        0,
+        format,
+        GL_UNSIGNED_BYTE,
+        data
+    );
     if (const GLenum err = glGetError(); err != GL_NO_ERROR) {
-      kLog.warn("glTexImage2D failed for {}x{} {} texture (format=0x{:x}): 0x{:x}", width, height, what, format, err);
+      kLog.warn(
+          "glTexImage2D failed for {}x{} {} texture (format=0x{:x}): 0x{:x}",
+          width,
+          height,
+          what,
+          format,
+          err
+      );
       return false;
     }
     return true;
@@ -69,7 +93,10 @@ namespace {
 GlesTextureManager::GlesTextureManager() : m_generation(g_nextTextureGeneration.fetch_add(1)) {}
 
 TextureHandle GlesTextureManager::decodeEncodedRaster(
-    const std::uint8_t* data, std::size_t size, const std::string* debugPath, bool mipmap
+    const std::uint8_t* data,
+    std::size_t size,
+    const std::string* debugPath,
+    bool mipmap
 ) {
   if (data == nullptr || size == 0) {
     return {};
@@ -81,7 +108,11 @@ TextureHandle GlesTextureManager::decodeEncodedRaster(
   }
 
   if (debugPath != nullptr) {
-    kLog.warn("failed to decode image: {} ({})", ImageSourceLog::describe(*debugPath), decoded.error());
+    kLog.warn(
+        "failed to decode image: {} ({})",
+        ImageSourceLog::describe(*debugPath),
+        decoded.error()
+    );
   }
 
   return {};
@@ -89,7 +120,8 @@ TextureHandle GlesTextureManager::decodeEncodedRaster(
 
 GlesTextureManager::~GlesTextureManager() { cleanup(); }
 
-TextureHandle GlesTextureManager::loadFromFile(const std::string& path, int targetSize, bool mipmap) {
+TextureHandle
+GlesTextureManager::loadFromFile(const std::string& path, int targetSize, bool mipmap) {
   auto loaded = loadImageFile(path, targetSize);
   if (!loaded) {
     kLog.warn("failed to load image: {} ({})", ImageSourceLog::describe(path), loaded.error());
@@ -108,11 +140,13 @@ TextureHandle GlesTextureManager::loadFromFile(const std::string& path, int targ
   return handle;
 }
 
-TextureHandle GlesTextureManager::loadFromEncodedBytes(const std::uint8_t* data, std::size_t size, bool mipmap) {
+TextureHandle
+GlesTextureManager::loadFromEncodedBytes(const std::uint8_t* data, std::size_t size, bool mipmap) {
   return decodeEncodedRaster(data, size, nullptr, mipmap);
 }
 
-TextureHandle GlesTextureManager::loadFromRgba(const std::uint8_t* data, int width, int height, bool mipmap) {
+TextureHandle
+GlesTextureManager::loadFromRgba(const std::uint8_t* data, int width, int height, bool mipmap) {
   if (data == nullptr || width <= 0 || height <= 0) {
     return {};
   }
@@ -120,7 +154,12 @@ TextureHandle GlesTextureManager::loadFromRgba(const std::uint8_t* data, int wid
 }
 
 TextureHandle GlesTextureManager::loadFromPixels(
-    const std::uint8_t* data, int width, int height, TextureDataFormat format, TextureFilter filter, bool mipmap
+    const std::uint8_t* data,
+    int width,
+    int height,
+    TextureDataFormat format,
+    TextureFilter filter,
+    bool mipmap
 ) {
   if (data == nullptr || width <= 0 || height <= 0) {
     return {};
@@ -128,7 +167,12 @@ TextureHandle GlesTextureManager::loadFromPixels(
   return uploadPixels(data, width, height, format, filter, mipmap);
 }
 
-TextureHandle GlesTextureManager::createEmpty(int width, int height, TextureDataFormat format, TextureFilter filter) {
+TextureHandle GlesTextureManager::createEmpty(
+    int width,
+    int height,
+    TextureDataFormat format,
+    TextureFilter filter
+) {
   if (width <= 0 || height <= 0) {
     return {};
   }
@@ -136,26 +180,42 @@ TextureHandle GlesTextureManager::createEmpty(int width, int height, TextureData
 }
 
 TextureHandle GlesTextureManager::loadFromRaw(
-    const std::uint8_t* data, std::size_t size, int width, int height, int stride, PixmapFormat format, bool mipmap
+    const std::uint8_t* data,
+    std::size_t size,
+    int width,
+    int height,
+    int stride,
+    PixmapFormat format,
+    bool mipmap
 ) {
   if (data == nullptr || size == 0 || width <= 0 || height <= 0) {
     return {};
   }
 
-  const std::size_t channels = (format == PixmapFormat::RGB || format == PixmapFormat::BGR) ? 3U : 4U;
+  const std::size_t channels =
+      (format == PixmapFormat::RGB || format == PixmapFormat::BGR) ? 3U : 4U;
   const auto widthSize = static_cast<std::size_t>(width);
   const auto heightSize = static_cast<std::size_t>(height);
   const std::size_t minStride = widthSize * channels;
   const std::size_t actualStride = stride > 0 ? static_cast<std::size_t>(stride) : minStride;
   if (actualStride < minStride) {
-    kLog.warn("raw pixmap stride too small: width={} channels={} stride={}", width, channels, stride);
+    kLog.warn(
+        "raw pixmap stride too small: width={} channels={} stride={}",
+        width,
+        channels,
+        stride
+    );
     return {};
   }
 
   const std::size_t requiredSize = (heightSize - 1U) * actualStride + minStride;
   if (size < requiredSize) {
     kLog.warn(
-        "raw pixmap buffer too small: width={} height={} stride={} have={} need={}", width, height, stride, size,
+        "raw pixmap buffer too small: width={} height={} stride={} have={} need={}",
+        width,
+        height,
+        stride,
+        size,
         requiredSize
     );
     return {};
@@ -247,8 +307,13 @@ void GlesTextureManager::unload(TextureHandle& handle) {
 }
 
 bool GlesTextureManager::replace(
-    TextureHandle& handle, const std::uint8_t* data, int width, int height, TextureDataFormat format,
-    TextureFilter filter, bool mipmap
+    TextureHandle& handle,
+    const std::uint8_t* data,
+    int width,
+    int height,
+    TextureDataFormat format,
+    TextureFilter filter,
+    bool mipmap
 ) {
   TextureHandle next = loadFromPixels(data, width, height, format, filter, mipmap);
   if (next.id == 0) {
@@ -260,7 +325,13 @@ bool GlesTextureManager::replace(
 }
 
 bool GlesTextureManager::updateSubImage(
-    TextureHandle& handle, const std::uint8_t* data, int x, int y, int width, int height, TextureDataFormat format
+    TextureHandle& handle,
+    const std::uint8_t* data,
+    int x,
+    int y,
+    int width,
+    int height,
+    TextureDataFormat format
 ) {
   if (handle.id == 0
       || handle.generation != m_generation
@@ -305,7 +376,8 @@ void GlesTextureManager::probeExtensions() {
   }
 }
 
-TextureHandle GlesTextureManager::uploadBgra(const std::uint8_t* data, int width, int height, bool mipmap) {
+TextureHandle
+GlesTextureManager::uploadBgra(const std::uint8_t* data, int width, int height, bool mipmap) {
   mipmap = mipmap && globalMipmapsEnabled();
   GLuint tex = 0;
   glGenTextures(1, &tex);
@@ -340,12 +412,18 @@ TextureHandle GlesTextureManager::uploadBgra(const std::uint8_t* data, int width
   };
 }
 
-TextureHandle GlesTextureManager::uploadRgba(const std::uint8_t* data, int width, int height, bool mipmap) {
+TextureHandle
+GlesTextureManager::uploadRgba(const std::uint8_t* data, int width, int height, bool mipmap) {
   return uploadPixels(data, width, height, TextureDataFormat::Rgba, TextureFilter::Linear, mipmap);
 }
 
 TextureHandle GlesTextureManager::uploadPixels(
-    const std::uint8_t* data, int width, int height, TextureDataFormat format, TextureFilter filter, bool mipmap
+    const std::uint8_t* data,
+    int width,
+    int height,
+    TextureDataFormat format,
+    TextureFilter filter,
+    bool mipmap
 ) {
   mipmap = mipmap && globalMipmapsEnabled();
   GLuint tex = 0;

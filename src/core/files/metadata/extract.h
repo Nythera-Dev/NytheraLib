@@ -19,11 +19,17 @@ namespace nythera::metadata {
     return mime.starts_with("audio/") || mime.starts_with("video/");
   }
   void extractDocument(
-      const std::string& path, const std::string& mime, const std::vector<Role>& roles, GCancellable* cancel,
+      const std::string& path,
+      const std::string& mime,
+      const std::vector<Role>& roles,
+      GCancellable* cancel,
       Values& out
   );
   void extractMedia(
-      const std::string& path, const std::string& mime, const std::vector<Role>& roles, GCancellable* cancel,
+      const std::string& path,
+      const std::string& mime,
+      const std::vector<Role>& roles,
+      GCancellable* cancel,
       Values& out
   );
   void putText(Values& values, Role role, std::string_view text);

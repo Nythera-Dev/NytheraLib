@@ -18,7 +18,13 @@ namespace {
   class StubRenderer final : public Renderer {
   public:
     TextMetrics measureText(
-        std::string_view text, float fontSize, const TextFont&, float maxWidth, int maxLines, TextAlign, TextEllipsize,
+        std::string_view text,
+        float fontSize,
+        const TextFont&,
+        float maxWidth,
+        int maxLines,
+        TextAlign,
+        TextEllipsize,
         bool
     ) override {
       constexpr float kAdvance = 8.0F;
@@ -41,14 +47,27 @@ namespace {
       };
     }
 
-    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    TextMetrics measureFont(float fontSize, const TextFont&) override {
+      return TextMetrics{.bottom = fontSize};
+    }
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        std::vector<float>&,
+        const TextFont&
     ) override {}
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        float,
+        std::vector<TextCursorStop>&,
+        const TextFont&
     ) override {}
-    TextMetrics measureGlyph(char32_t, float) override { return {.width = 16.0F, .right = 16.0F, .bottom = 16.0F}; }
+    TextMetrics measureGlyph(char32_t, float) override {
+      return {.width = 16.0F, .right = 16.0F, .bottom = 16.0F};
+    }
     TextureManager& textureManager() override { std::abort(); }
     [[nodiscard]] float renderScale() const noexcept override { return 1.0F; }
   };

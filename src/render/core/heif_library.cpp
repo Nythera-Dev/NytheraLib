@@ -27,20 +27,23 @@ namespace {
     const char* message = nullptr;
   };
 
-  constexpr int kHeifErrorOk = 0;                // heif_error_Ok
-  constexpr int kHeifColorspaceRgb = 1;          // heif_colorspace_RGB
-  constexpr int kHeifChromaInterleavedRgba = 11; // heif_chroma_interleaved_RGBA (8 bits per component)
-  constexpr int kHeifChannelInterleaved = 10;    // heif_channel_interleaved
+  constexpr int kHeifErrorOk = 0;       // heif_error_Ok
+  constexpr int kHeifColorspaceRgb = 1; // heif_colorspace_RGB
+  constexpr int kHeifChromaInterleavedRgba =
+      11;                                     // heif_chroma_interleaved_RGBA (8 bits per component)
+  constexpr int kHeifChannelInterleaved = 10; // heif_channel_interleaved
 
   using HeifInitFn = HeifError (*)(void*);
   using HeifContextAllocFn = HeifContext* (*)();
   using HeifContextFreeFn = void (*)(HeifContext*);
-  using HeifContextReadFromMemoryWithoutCopyFn = HeifError (*)(HeifContext*, const void*, std::size_t, const void*);
+  using HeifContextReadFromMemoryWithoutCopyFn =
+      HeifError (*)(HeifContext*, const void*, std::size_t, const void*);
   using HeifContextGetPrimaryImageHandleFn = HeifError (*)(HeifContext*, HeifImageHandle**);
   using HeifImageHandleReleaseFn = void (*)(const HeifImageHandle*);
   using HeifImageHandleGetWidthFn = int (*)(const HeifImageHandle*);
   using HeifImageHandleGetHeightFn = int (*)(const HeifImageHandle*);
-  using HeifDecodeImageFn = HeifError (*)(const HeifImageHandle*, HeifImage**, int, int, const void*);
+  using HeifDecodeImageFn =
+      HeifError (*)(const HeifImageHandle*, HeifImage**, int, int, const void*);
   using HeifImageGetPlaneReadonlyFn = const std::uint8_t* (*)(const HeifImage*, int, int*);
   using HeifImageGetWidthFn = int (*)(const HeifImage*, int);
   using HeifImageGetHeightFn = int (*)(const HeifImage*, int);
@@ -89,9 +92,15 @@ namespace {
       if (!loadDlsymFunction(library, "heif_context_alloc", api.contextAlloc)
           || !loadDlsymFunction(library, "heif_context_free", api.contextFree)
           || !loadDlsymFunction(
-              library, "heif_context_read_from_memory_without_copy", api.contextReadFromMemoryWithoutCopy
+              library,
+              "heif_context_read_from_memory_without_copy",
+              api.contextReadFromMemoryWithoutCopy
           )
-          || !loadDlsymFunction(library, "heif_context_get_primary_image_handle", api.contextGetPrimaryImageHandle)
+          || !loadDlsymFunction(
+              library,
+              "heif_context_get_primary_image_handle",
+              api.contextGetPrimaryImageHandle
+          )
           || !loadDlsymFunction(library, "heif_image_handle_release", api.imageHandleRelease)
           || !loadDlsymFunction(library, "heif_decode_image", api.decodeImage)
           || !loadDlsymFunction(library, "heif_image_get_plane_readonly", api.imageGetPlaneReadonly)
@@ -102,7 +111,11 @@ namespace {
         dlclose(library);
         return;
       }
-      (void)loadDlsymFunction(library, "heif_image_is_premultiplied_alpha", api.imageIsPremultipliedAlpha);
+      (void)loadDlsymFunction(
+          library,
+          "heif_image_is_premultiplied_alpha",
+          api.imageIsPremultipliedAlpha
+      );
       (void)loadDlsymFunction(library, "heif_image_handle_get_width", api.imageHandleGetWidth);
       (void)loadDlsymFunction(library, "heif_image_handle_get_height", api.imageHandleGetHeight);
 
@@ -112,7 +125,10 @@ namespace {
       if (loadDlsymFunction(library, "heif_init", init)) {
         const HeifError err = init(nullptr);
         if (err.code != kHeifErrorOk) {
-          kLog.debug("heif_init failed: {}", err.message != nullptr ? err.message : "unknown error");
+          kLog.debug(
+              "heif_init failed: {}",
+              err.message != nullptr ? err.message : "unknown error"
+          );
         }
       }
       (void)dlerror();
@@ -152,9 +168,21 @@ namespace {
   }
 
   bool isHeifBrand(const std::uint8_t* brand) {
-    // HEIF (ISO/IEC 23008-12) image and sequence brands plus the AVIF (AV1 Image File Format) brands.
+    // HEIF (ISO/IEC 23008-12) image and sequence brands plus the AVIF (AV1 Image File Format)
+    // brands.
     static constexpr std::array<std::string_view, 12> kBrands = {
-        "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1", "avif", "avis",
+        "heic",
+        "heix",
+        "hevc",
+        "hevx",
+        "heim",
+        "heis",
+        "hevm",
+        "hevs",
+        "mif1",
+        "msf1",
+        "avif",
+        "avis",
     };
     const std::string_view candidate(reinterpret_cast<const char*>(brand), 4);
     return std::ranges::contains(kBrands, candidate);
@@ -167,14 +195,16 @@ namespace {
     if (limits.maxDimension > 0 && (width > limits.maxDimension || height > limits.maxDimension)) {
       return false;
     }
-    const std::uint64_t bytes = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4ULL;
+    const std::uint64_t bytes =
+        static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4ULL;
     return limits.maxDecodedBytes == 0 || bytes <= limits.maxDecodedBytes;
   }
 
 } // namespace
 
 bool isHeifContainer(const std::uint8_t* data, std::size_t size) {
-  // ftyp box: u32 size, "ftyp", major brand, u32 minor version, compatible brands up to the box end.
+  // ftyp box: u32 size, "ftyp", major brand, u32 minor version, compatible brands up to the box
+  // end.
   if (data == nullptr || size < 16 || std::memcmp(data + 4, "ftyp", 4) != 0) {
     return false;
   }
@@ -195,7 +225,8 @@ bool isHeifContainer(const std::uint8_t* data, std::size_t size) {
   return false;
 }
 
-std::expected<RasterImageExtent, std::string> probeHeifExtent(const std::uint8_t* data, std::size_t size) {
+std::expected<RasterImageExtent, std::string>
+probeHeifExtent(const std::uint8_t* data, std::size_t size) {
   const HeifApi* api = loadHeifApi();
   if (api == nullptr) {
     return std::unexpected("HEIF/AVIF decoding requires libheif");
@@ -288,7 +319,11 @@ decodeHeif(const std::uint8_t* data, std::size_t size, RasterDecodeLimits limits
   int stride = 0;
   const std::uint8_t* plane = api->imageGetPlaneReadonly(image, kHeifChannelInterleaved, &stride);
   const std::size_t rowBytes = static_cast<std::size_t>(width > 0 ? width : 0) * 4;
-  if (plane == nullptr || width <= 0 || height <= 0 || stride < 0 || static_cast<std::size_t>(stride) < rowBytes) {
+  if (plane == nullptr
+      || width <= 0
+      || height <= 0
+      || stride < 0
+      || static_cast<std::size_t>(stride) < rowBytes) {
     api->imageRelease(image);
     api->contextFree(context);
     return std::unexpected("libheif: decoded image has no pixel data");
@@ -301,7 +336,8 @@ decodeHeif(const std::uint8_t* data, std::size_t size, RasterDecodeLimits limits
   for (int y = 0; y < height; ++y) {
     std::memcpy(
         decoded.pixels.data() + static_cast<std::size_t>(y) * rowBytes,
-        plane + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride), rowBytes
+        plane + static_cast<std::size_t>(y) * static_cast<std::size_t>(stride),
+        rowBytes
     );
   }
 

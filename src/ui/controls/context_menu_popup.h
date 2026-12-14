@@ -38,13 +38,16 @@ struct ContextMenuPopupPlacement {
 
 struct ContextMenuPopupRequest {
   std::vector<ContextMenuControlEntry> entries;
-  // <= 0 sizes the menu to its widest entry, clamped to [minMenuWidth, maxMenuWidth] (0 = unbounded).
+  // <= 0 sizes the menu to its widest entry, clamped to [minMenuWidth, maxMenuWidth] (0 =
+  // unbounded).
   float menuWidth = 0.0F;
   float minMenuWidth = 0.0F;
   float maxMenuWidth = 0.0F;
-  // Scales row heights, fonts, and insets (select-style dropdowns derive this from their font size).
+  // Scales row heights, fonts, and insets (select-style dropdowns derive this from their font
+  // size).
   float contentScale = 1.0F;
-  // Text size multiplier for the popup surface (RenderTarget::setTextScale); nullopt follows the RenderContext.
+  // Text size multiplier for the popup surface (RenderTarget::setTextScale); nullopt follows the
+  // RenderContext.
   std::optional<float> textScale = std::nullopt;
   std::size_t maxVisible = 0;
   // Entry highlighted (and scrolled into view) when the menu opens; out-of-range falls back to the

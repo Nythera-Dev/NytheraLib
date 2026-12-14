@@ -22,7 +22,10 @@ namespace nythera::theme {
       if (!f) {
         return std::unexpected("cannot open file");
       }
-      return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+      return std::vector<uint8_t>(
+          (std::istreambuf_iterator<char>(f)),
+          std::istreambuf_iterator<char>()
+      );
     }
 
     // Hand-port of `image::imageops::sample::resize` (Triangle filter) from
@@ -61,7 +64,8 @@ namespace nythera::theme {
       for (int outy = 0; outy < dstH; ++outy) {
         const double bisect = (static_cast<double>(outy) + 0.5) / factor + kEpsilon;
         const int start = static_cast<int>(std::max(bisect - support + 0.5, 0.0));
-        const int stop = static_cast<int>(std::min(bisect + support + 0.5, static_cast<double>(srcH)));
+        const int stop =
+            static_cast<int>(std::min(bisect + support + 0.5, static_cast<double>(srcH)));
         const int count = stop - start;
         if (count <= 0)
           continue;
@@ -106,7 +110,8 @@ namespace nythera::theme {
       for (int outx = 0; outx < dstW; ++outx) {
         const double bisect = (static_cast<double>(outx) + 0.5) / factor + kEpsilon;
         const int start = static_cast<int>(std::max(bisect - support + 0.5, 0.0));
-        const int stop = static_cast<int>(std::min(bisect + support + 0.5, static_cast<double>(srcW)));
+        const int stop =
+            static_cast<int>(std::min(bisect + support + 0.5, static_cast<double>(srcW)));
         const int count = stop - start;
         if (count <= 0)
           continue;
@@ -234,12 +239,15 @@ namespace nythera::theme {
       }
     }
 
-    std::vector<uint8_t> triangleResize(const uint8_t* srcRgba, int srcW, int srcH, int dstW, int dstH) {
+    std::vector<uint8_t>
+    triangleResize(const uint8_t* srcRgba, int srcW, int srcH, int dstW, int dstH) {
       // image crate order: vertical first → Rgba32FImage(srcW × dstH)
       //                    horizontal      → RgbaImage(dstW × dstH)
       std::vector<float> tmp(static_cast<std::size_t>(srcW) * static_cast<std::size_t>(dstH) * 4U);
       verticalSampleU8ToF32(srcRgba, srcW, srcH, tmp.data(), dstH);
-      std::vector<uint8_t> dst(static_cast<std::size_t>(dstW) * static_cast<std::size_t>(dstH) * 4U);
+      std::vector<uint8_t> dst(
+          static_cast<std::size_t>(dstW) * static_cast<std::size_t>(dstH) * 4U
+      );
       horizontalSampleF32ToU8(tmp.data(), srcW, dstH, dst.data(), dstW);
       return dst;
     }
@@ -247,7 +255,9 @@ namespace nythera::theme {
     std::vector<uint8_t> boxResize(const uint8_t* srcRgba, int srcW, int srcH, int dstW, int dstH) {
       std::vector<float> tmp(static_cast<std::size_t>(srcW) * static_cast<std::size_t>(dstH) * 4U);
       verticalBoxSampleU8ToF32(srcRgba, srcW, srcH, tmp.data(), dstH);
-      std::vector<uint8_t> dst(static_cast<std::size_t>(dstW) * static_cast<std::size_t>(dstH) * 4U);
+      std::vector<uint8_t> dst(
+          static_cast<std::size_t>(dstW) * static_cast<std::size_t>(dstH) * 4U
+      );
       horizontalBoxSampleF32ToU8(tmp.data(), srcW, dstH, dst.data(), dstW);
       return dst;
     }

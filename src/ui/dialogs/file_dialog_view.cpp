@@ -46,9 +46,13 @@ public:
   void setSelectableFn(std::function<bool(std::size_t)> fn) { m_isSelectable = std::move(fn); }
   void setOnActivate(std::function<void(std::size_t)> fn) { m_onActivate = std::move(fn); }
 
-  [[nodiscard]] std::size_t itemCount() const override { return m_entries == nullptr ? 0 : m_entries->size(); }
+  [[nodiscard]] std::size_t itemCount() const override {
+    return m_entries == nullptr ? 0 : m_entries->size();
+  }
 
-  [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<FileEntryRow>(m_scale); }
+  [[nodiscard]] std::unique_ptr<Node> createTile() override {
+    return std::make_unique<FileEntryRow>(m_scale);
+  }
 
   void bindTile(Node& tile, std::size_t index, bool selected, bool hovered) override {
     if (m_renderer == nullptr || m_entries == nullptr || index >= m_entries->size()) {
@@ -56,7 +60,15 @@ public:
     }
     auto* row = static_cast<FileEntryRow*>(&tile);
     const bool disabled = m_isSelectable && !m_isSelectable(index);
-    row->bind(*m_renderer, (*m_entries)[index], index, row->width(), selected, hovered && !selected, disabled);
+    row->bind(
+        *m_renderer,
+        (*m_entries)[index],
+        index,
+        row->width(),
+        selected,
+        hovered && !selected,
+        disabled
+    );
   }
 
   void onActivate(std::size_t index) override {
@@ -75,14 +87,17 @@ private:
 
 class FileGridAdapter final : public VirtualGridAdapter {
 public:
-  FileGridAdapter(float scale, ThumbnailService* thumbnails) : m_scale(scale), m_thumbnails(thumbnails) {}
+  FileGridAdapter(float scale, ThumbnailService* thumbnails)
+      : m_scale(scale), m_thumbnails(thumbnails) {}
 
   void setRenderer(Renderer* renderer) { m_renderer = renderer; }
   void setEntries(const std::vector<FileEntry>* entries) { m_entries = entries; }
   void setSelectableFn(std::function<bool(std::size_t)> fn) { m_isSelectable = std::move(fn); }
   void setOnActivate(std::function<void(std::size_t)> fn) { m_onActivate = std::move(fn); }
 
-  [[nodiscard]] std::size_t itemCount() const override { return m_entries == nullptr ? 0 : m_entries->size(); }
+  [[nodiscard]] std::size_t itemCount() const override {
+    return m_entries == nullptr ? 0 : m_entries->size();
+  }
 
   [[nodiscard]] std::unique_ptr<Node> createTile() override {
     return std::make_unique<FileEntryTile>(m_scale, m_thumbnails);
@@ -98,7 +113,14 @@ public:
     // so per-frame rebinds that VirtualGridView's row-modulo recycling already filters
     // out remain free of thumbnail churn.
     file->bind(
-        *m_renderer, (*m_entries)[index], index, file->width(), file->height(), selected, hovered && !selected, disabled
+        *m_renderer,
+        (*m_entries)[index],
+        index,
+        file->width(),
+        file->height(),
+        selected,
+        hovered && !selected,
+        disabled
     );
   }
 
@@ -526,7 +548,8 @@ void FileDialogView::onOpen(std::string_view /*context*/) {
   m_options = FileDialog::currentOptions();
   m_currentDirectory = resolveStartDirectory(m_options.startDirectory);
   m_filterQuery.clear();
-  m_viewMode = m_options.defaultViewMode == FileDialogViewMode::Grid ? ViewMode::Grid : ViewMode::List;
+  m_viewMode =
+      m_options.defaultViewMode == FileDialogViewMode::Grid ? ViewMode::Grid : ViewMode::List;
   m_sortField = FileDialogSortField::Name;
   m_sortOrder = FileDialogSortOrder::Ascending;
   m_showHiddenFiles = m_options.showHiddenFiles;
@@ -541,8 +564,8 @@ void FileDialogView::onOpen(std::string_view /*context*/) {
   }
   if (m_filenameInput != nullptr) {
     m_filenameInput->setValue(m_options.defaultFilename);
-    const bool showFilename =
-        m_options.mode != FileDialogMode::SelectFolder && m_options.mode != FileDialogMode::SelectFileOrFolder;
+    const bool showFilename = m_options.mode != FileDialogMode::SelectFolder
+        && m_options.mode != FileDialogMode::SelectFileOrFolder;
     m_filenameInput->setVisible(showFilename);
     m_filenameInput->inputArea()->setEnabled(m_options.mode == FileDialogMode::Save);
     m_filenameInput->inputArea()->setFocusable(m_options.mode == FileDialogMode::Save);
@@ -623,8 +646,10 @@ void FileDialogView::doLayout(Renderer& renderer, float width, float height) {
     const float viewportW = m_gridGrid->scrollView().contentViewportWidth();
     if (viewportW > 0.0F) {
       const float gap = Style::spaceSm * contentScale();
-      const std::size_t columns =
-          std::max<std::size_t>(1, static_cast<std::size_t>(std::floor((viewportW + gap) / (m_gridCellSize + gap))));
+      const std::size_t columns = std::max<std::size_t>(
+          1,
+          static_cast<std::size_t>(std::floor((viewportW + gap) / (m_gridCellSize + gap)))
+      );
       m_gridColumns = columns;
     }
   }
@@ -647,7 +672,11 @@ void FileDialogView::doUpdate(Renderer& renderer) {
 }
 
 bool FileDialogView::handleGlobalKey(
-    std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat
+    std::uint32_t sym,
+    std::uint32_t modifiers,
+    bool pressed,
+    bool preedit,
+    bool repeat
 ) {
   if (!pressed || preedit) {
     return false;
@@ -679,8 +708,9 @@ bool FileDialogView::handleGlobalKey(
       return true;
     }
 
-    const bool emptySearchFocused =
-        m_searchInput != nullptr && hostFocusedArea() == m_searchInput->inputArea() && m_searchInput->value().empty();
+    const bool emptySearchFocused = m_searchInput != nullptr
+        && hostFocusedArea() == m_searchInput->inputArea()
+        && m_searchInput->value().empty();
     if (emptySearchFocused) {
       navigateUp();
       return true;
@@ -690,7 +720,8 @@ bool FileDialogView::handleGlobalKey(
   if (m_visibleEntries.empty()) {
     if (!repeat
         && KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)
-        && (m_options.mode == FileDialogMode::SelectFolder || m_options.mode == FileDialogMode::SelectFileOrFolder)) {
+        && (m_options.mode == FileDialogMode::SelectFolder
+            || m_options.mode == FileDialogMode::SelectFileOrFolder)) {
       submitDialog();
       return true;
     }
@@ -707,8 +738,10 @@ bool FileDialogView::handleGlobalKey(
   }
 
   InputArea* focused = hostFocusedArea();
-  const bool filenameFocused = m_filenameInput != nullptr && focused == m_filenameInput->inputArea();
-  const bool textInputFocused = isTextInputFocused() || (focused != nullptr && focused->textInputClient() != nullptr);
+  const bool filenameFocused =
+      m_filenameInput != nullptr && focused == m_filenameInput->inputArea();
+  const bool textInputFocused =
+      isTextInputFocused() || (focused != nullptr && focused->textInputClient() != nullptr);
   if (filenameFocused) {
     return false;
   }
@@ -742,7 +775,9 @@ bool FileDialogView::handleGlobalKey(
     } else if (m_viewMode == ViewMode::Grid && m_gridGrid != nullptr) {
       const float gap = Style::spaceSm * contentScale();
       const float rowPitch = m_gridCellSize + gap;
-      const int rows = rowPitch > 0.0F ? std::max(1, static_cast<int>(std::floor(m_gridGrid->height() / rowPitch))) : 3;
+      const int rows = rowPitch > 0.0F
+          ? std::max(1, static_cast<int>(std::floor(m_gridGrid->height() / rowPitch)))
+          : 3;
       pageStep = rows * static_cast<int>(std::max<std::size_t>(1, m_gridColumns));
     }
     if (m_selectedIndex >= m_visibleEntries.size()) {
@@ -752,9 +787,12 @@ bool FileDialogView::handleGlobalKey(
       return;
     }
     const int target = std::clamp(
-        static_cast<int>(m_selectedIndex) + direction * pageStep, 0, static_cast<int>(m_visibleEntries.size()) - 1
+        static_cast<int>(m_selectedIndex) + direction * pageStep,
+        0,
+        static_cast<int>(m_visibleEntries.size()) - 1
     );
-    for (int i = target; i >= 0 && i < static_cast<int>(m_visibleEntries.size()); i += direction > 0 ? -1 : 1) {
+    for (int i = target; i >= 0 && i < static_cast<int>(m_visibleEntries.size());
+         i += direction > 0 ? -1 : 1) {
       if (isSelectableIndex(static_cast<std::size_t>(i))) {
         selectIndex(static_cast<std::size_t>(i));
         return;
@@ -810,7 +848,13 @@ bool FileDialogView::handleGlobalKey(
 }
 
 void FileDialogView::refreshDirectory() {
-  m_entries = m_scanner.scan(m_currentDirectory, m_options.extensions, m_showHiddenFiles, m_sortField, m_sortOrder);
+  m_entries = m_scanner.scan(
+      m_currentDirectory,
+      m_options.extensions,
+      m_showHiddenFiles,
+      m_sortField,
+      m_sortOrder
+  );
   rebuildBreadcrumb();
   applyFilter(true);
 }
@@ -1002,7 +1046,8 @@ void FileDialogView::updateControls() {
     m_okButton->setText(okText);
     bool enabled = false;
     if (m_options.mode == FileDialogMode::Open) {
-      enabled = m_selectedIndex < m_visibleEntries.size() && !m_visibleEntries[m_selectedIndex].isDir;
+      enabled =
+          m_selectedIndex < m_visibleEntries.size() && !m_visibleEntries[m_selectedIndex].isDir;
     } else if (m_options.mode == FileDialogMode::Save) {
       enabled = m_filenameInput != nullptr && !m_filenameInput->value().empty();
     } else if (m_options.mode == FileDialogMode::SelectFileOrFolder) {
@@ -1030,17 +1075,20 @@ void FileDialogView::updateControls() {
       : " " + i18n::tr("ui.dialogs.file.sort.descending");
   if (m_nameSortButton != nullptr) {
     m_nameSortButton->setText(
-        i18n::tr("ui.dialogs.file.sort.name") + (m_sortField == FileDialogSortField::Name ? arrow : "")
+        i18n::tr("ui.dialogs.file.sort.name")
+        + (m_sortField == FileDialogSortField::Name ? arrow : "")
     );
   }
   if (m_sizeSortButton != nullptr) {
     m_sizeSortButton->setText(
-        i18n::tr("ui.dialogs.file.sort.size") + (m_sortField == FileDialogSortField::Size ? arrow : "")
+        i18n::tr("ui.dialogs.file.sort.size")
+        + (m_sortField == FileDialogSortField::Size ? arrow : "")
     );
   }
   if (m_dateSortButton != nullptr) {
     m_dateSortButton->setText(
-        i18n::tr("ui.dialogs.file.sort.date") + (m_sortField == FileDialogSortField::Modified ? arrow : "")
+        i18n::tr("ui.dialogs.file.sort.date")
+        + (m_sortField == FileDialogSortField::Modified ? arrow : "")
     );
   }
 
@@ -1106,7 +1154,11 @@ void FileDialogView::setSort(FileDialogSortField field) {
 
 void FileDialogView::navigateInto(const std::filesystem::path& path) {
   std::error_code ec;
-  if (path.empty() || !std::filesystem::exists(path, ec) || ec || !std::filesystem::is_directory(path, ec) || ec) {
+  if (path.empty()
+      || !std::filesystem::exists(path, ec)
+      || ec
+      || !std::filesystem::is_directory(path, ec)
+      || ec) {
     return;
   }
   m_currentDirectory = path;
@@ -1152,7 +1204,8 @@ void FileDialogView::handleEntryClick(std::size_t index) {
 
   const FileEntry& entry = m_visibleEntries[index];
   if (entry.isDir) {
-    if (m_options.mode == FileDialogMode::SelectFolder || m_options.mode == FileDialogMode::SelectFileOrFolder) {
+    if (m_options.mode == FileDialogMode::SelectFolder
+        || m_options.mode == FileDialogMode::SelectFileOrFolder) {
       if (m_selectedIndex == index) {
         navigateInto(entry.absPath);
       } else {
@@ -1181,8 +1234,8 @@ void FileDialogView::handleEntryClick(std::size_t index) {
 }
 
 void FileDialogView::activateSelection() {
-  const bool selectFolderOrItem =
-      m_options.mode == FileDialogMode::SelectFolder || m_options.mode == FileDialogMode::SelectFileOrFolder;
+  const bool selectFolderOrItem = m_options.mode == FileDialogMode::SelectFolder
+      || m_options.mode == FileDialogMode::SelectFileOrFolder;
   if (m_selectedIndex >= m_visibleEntries.size()) {
     if (selectFolderOrItem) {
       submitDialog();
@@ -1274,7 +1327,8 @@ void FileDialogView::cycleFocus(bool reverse) {
 
   InputArea* current = hostFocusedArea();
   auto it = std::ranges::find(order, current);
-  std::size_t index = it == order.end() ? 0 : static_cast<std::size_t>(std::distance(order.begin(), it));
+  std::size_t index =
+      it == order.end() ? 0 : static_cast<std::size_t>(std::distance(order.begin(), it));
   if (reverse) {
     index = index == 0 ? order.size() - 1 : index - 1;
   } else {
@@ -1308,7 +1362,8 @@ void FileDialogView::ensureSelectionVisible() {
     const float gap = Style::spaceSm * contentScale();
     const float viewportW = m_gridGrid->scrollView().contentViewportWidth();
     const auto columnsF = static_cast<float>(m_gridColumns);
-    const float cellW = std::max(0.0F, (viewportW - (columnsF - 1.0F) * gap) / std::max(columnsF, 1.0F));
+    const float cellW =
+        std::max(0.0F, (viewportW - (columnsF - 1.0F) * gap) / std::max(columnsF, 1.0F));
     const float cellH = cellW; // squareCells
     const float pitch = cellH + gap;
     const std::size_t row = m_selectedIndex / m_gridColumns;
@@ -1380,7 +1435,8 @@ std::filesystem::path FileDialogView::homeDirectory() const {
   return std::filesystem::current_path();
 }
 
-std::filesystem::path FileDialogView::resolveStartDirectory(const std::filesystem::path& preferred) const {
+std::filesystem::path
+FileDialogView::resolveStartDirectory(const std::filesystem::path& preferred) const {
   std::error_code ec;
   if (!preferred.empty()
       && std::filesystem::exists(preferred, ec)
@@ -1421,7 +1477,9 @@ void FileDialogView::focusHostArea(InputArea* area) {
   }
 }
 
-InputArea* FileDialogView::hostFocusedArea() const { return m_host != nullptr ? m_host->focusedArea() : nullptr; }
+InputArea* FileDialogView::hostFocusedArea() const {
+  return m_host != nullptr ? m_host->focusedArea() : nullptr;
+}
 
 void FileDialogView::acceptDialog(std::optional<std::filesystem::path> result) {
   if (m_host != nullptr) {

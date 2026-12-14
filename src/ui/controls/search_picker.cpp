@@ -100,17 +100,31 @@ namespace {
     }
 
     void bind(
-        const SearchPickerOption& option, std::string_view label, bool child, bool highlighted, bool selected,
+        const SearchPickerOption& option,
+        std::string_view label,
+        bool child,
+        bool highlighted,
+        bool selected,
         bool hovered
     ) {
       const bool hasDetail = !option.description.empty();
       const bool hasIcon = !option.icon.empty();
       const bool hasAppIcon = !option.iconNames.empty();
       const bool hasPreview = !option.preview.empty();
-      const Colors colors =
-          applyState(option.enabled, highlighted, selected, hovered, option.filledSelectionForeground);
+      const Colors colors = applyState(
+          option.enabled,
+          highlighted,
+          selected,
+          hovered,
+          option.filledSelectionForeground
+      );
 
-      setPadding(Style::spaceXs, Style::spaceSm, Style::spaceXs, Style::spaceSm + (child ? kChildIndent : 0.0F));
+      setPadding(
+          Style::spaceXs,
+          Style::spaceSm,
+          Style::spaceXs,
+          Style::spaceSm + (child ? kChildIndent : 0.0F)
+      );
       bindPreview(option.preview, hasPreview);
       if (m_icon != nullptr) {
         if (hasIcon && !hasPreview && !hasAppIcon) {
@@ -139,8 +153,13 @@ namespace {
     }
 
     void bindGroup(
-        std::string_view name, std::size_t count, const ColorSwatchPreview& preview, bool expanded, bool highlighted,
-        bool selected, bool hovered
+        std::string_view name,
+        std::size_t count,
+        const ColorSwatchPreview& preview,
+        bool expanded,
+        bool highlighted,
+        bool selected,
+        bool hovered
     ) {
       const Colors colors = applyState(true, highlighted, selected, hovered);
 
@@ -160,7 +179,9 @@ namespace {
         setShown(m_count, true);
       }
       if (m_chevron != nullptr) {
-        m_chevron->setGlyph(expanded ? "chevron-down" : (Style::rtl() ? "chevron-left" : "chevron-right"));
+        m_chevron->setGlyph(
+            expanded ? "chevron-down" : (Style::rtl() ? "chevron-left" : "chevron-right")
+        );
         m_chevron->setColor(colors.detail);
         setShown(m_chevron, true);
       }
@@ -180,7 +201,10 @@ namespace {
     }
 
     Colors applyState(
-        bool enabled, bool highlighted, bool selected, bool hovered,
+        bool enabled,
+        bool highlighted,
+        bool selected,
+        bool hovered,
         std::optional<ColorSpec> filledSelectionForeground = std::nullopt
     ) {
       if (highlighted) {
@@ -194,20 +218,25 @@ namespace {
       }
 
       if (highlighted) {
-        const auto foreground = filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimary));
+        const auto foreground =
+            filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimary));
         return {foreground, foreground};
       }
       if (hovered) {
         return {colorSpecFromRole(ColorRole::OnHover), colorSpecFromRole(ColorRole::OnHover)};
       }
       if (selected && enabled) {
-        const auto foreground = filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimaryContainer));
+        const auto foreground =
+            filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimaryContainer));
         return {foreground, foreground};
       }
       return {
           enabled ? colorSpecFromRole(ColorRole::OnSurface)
                   : colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha),
-          colorSpecFromRole(ColorRole::OnSurfaceVariant, enabled ? 1.0F : Style::disabledForegroundAlpha),
+          colorSpecFromRole(
+              ColorRole::OnSurfaceVariant,
+              enabled ? 1.0F : Style::disabledForegroundAlpha
+          ),
       };
     }
 
@@ -229,8 +258,8 @@ namespace {
     Glyph* m_chevron = nullptr;
   };
 
-  // A child row drops its group's name when the label starts with it: "Catppuccin Mocha" under "Catppuccin" shows
-  // "Mocha".
+  // A child row drops its group's name when the label starts with it: "Catppuccin Mocha" under
+  // "Catppuccin" shows "Mocha".
   std::string_view childLabel(const SearchPickerOption& option) {
     const std::string_view label = option.label;
     if (label.size() > option.group.size() + 1
@@ -284,10 +313,14 @@ SearchPicker::SearchPicker() : m_measurementRow(std::make_unique<SearchPickerRow
                 if (modifiers == 0U && sym == XKB_KEY_Page_Down) {
                   if (!m_visible.empty()) {
                     const int step = m_list != nullptr && m_list->height() > 0.0F
-                        ? std::max(1, static_cast<int>(std::floor(m_list->height() / Style::controlHeight)))
+                        ? std::max(
+                              1,
+                              static_cast<int>(std::floor(m_list->height() / Style::controlHeight))
+                          )
                         : 6;
-                    const std::size_t current =
-                        m_highlightedVisibleIndex >= m_visible.size() ? 0 : m_highlightedVisibleIndex;
+                    const std::size_t current = m_highlightedVisibleIndex >= m_visible.size()
+                        ? 0
+                        : m_highlightedVisibleIndex;
                     setHighlightedVisibleIndex(
                         std::min(m_visible.size() - 1, current + static_cast<std::size_t>(step))
                     );
@@ -297,13 +330,18 @@ SearchPicker::SearchPicker() : m_measurementRow(std::make_unique<SearchPickerRow
                 if (modifiers == 0U && sym == XKB_KEY_Page_Up) {
                   if (!m_visible.empty()) {
                     const int step = m_list != nullptr && m_list->height() > 0.0F
-                        ? std::max(1, static_cast<int>(std::floor(m_list->height() / Style::controlHeight)))
+                        ? std::max(
+                              1,
+                              static_cast<int>(std::floor(m_list->height() / Style::controlHeight))
+                          )
                         : 6;
                     const std::size_t current = m_highlightedVisibleIndex >= m_visible.size()
                         ? m_visible.size() - 1
                         : m_highlightedVisibleIndex;
                     setHighlightedVisibleIndex(
-                        current > static_cast<std::size_t>(step) ? current - static_cast<std::size_t>(step) : 0
+                        current > static_cast<std::size_t>(step)
+                            ? current - static_cast<std::size_t>(step)
+                            : 0
                     );
                   }
                   return true;
@@ -368,14 +406,17 @@ void SearchPicker::setEmptyText(std::string_view text) {
   markLayoutDirty();
 }
 
-void SearchPicker::setCompatibleEmptyText(std::string_view text) { m_compatibleEmptyText = std::string(text); }
+void SearchPicker::setCompatibleEmptyText(std::string_view text) {
+  m_compatibleEmptyText = std::string(text);
+}
 
 void SearchPicker::setSelectedValue(std::string_view value) {
   const std::string previousValue = m_selectedValue;
   m_selectedValue = std::string(value);
   if (expandSelectedGroup()) {
     rebuildRows();
-    m_highlightedVisibleIndex = std::min(m_highlightedVisibleIndex, m_visible.empty() ? 0 : m_visible.size() - 1);
+    m_highlightedVisibleIndex =
+        std::min(m_highlightedVisibleIndex, m_visible.empty() ? 0 : m_visible.size() - 1);
   }
   if (m_explicitSelectionMode) {
     m_highlightedVisibleIndex = m_visible.size();
@@ -460,7 +501,9 @@ LayoutSize SearchPicker::doMeasure(Renderer& renderer, const LayoutConstraints& 
   return measureByLayout(renderer, constraints);
 }
 
-void SearchPicker::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void SearchPicker::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 std::size_t SearchPicker::itemCount() const { return m_visible.size(); }
 
@@ -519,7 +562,13 @@ float SearchPicker::measureItem(Renderer& renderer, std::size_t index, float wid
 
 std::unique_ptr<Node> SearchPicker::createItem() { return std::make_unique<SearchPickerRow>(); }
 
-void SearchPicker::bindItem(Renderer& /*renderer*/, Node& item, std::size_t index, float /*width*/, bool hovered) {
+void SearchPicker::bindItem(
+    Renderer& /*renderer*/,
+    Node& item,
+    std::size_t index,
+    float /*width*/,
+    bool hovered
+) {
   auto* rowNode = dynamic_cast<SearchPickerRow*>(&item);
   if (rowNode == nullptr || index >= m_visible.size()) {
     return;
@@ -529,8 +578,13 @@ void SearchPicker::bindItem(Renderer& /*renderer*/, Node& item, std::size_t inde
   if (row.kind == RowKind::Group) {
     const Group& group = m_groups[row.index];
     rowNode->bindGroup(
-        group.name, group.members.size(), m_options[group.members.front()].preview, group.expanded, highlighted,
-        !group.expanded && groupContainsSelected(group), hovered
+        group.name,
+        group.members.size(),
+        m_options[group.members.front()].preview,
+        group.expanded,
+        highlighted,
+        !group.expanded && groupContainsSelected(group),
+        hovered
     );
     return;
   }
@@ -703,7 +757,9 @@ void SearchPicker::applyFilter() {
   }
   ++m_revision;
   if (m_emptyLabel != nullptr) {
-    m_emptyLabel->setText(query.empty() && !m_showAllApplications ? m_compatibleEmptyText : m_emptyText);
+    m_emptyLabel->setText(
+        query.empty() && !m_showAllApplications ? m_compatibleEmptyText : m_emptyText
+    );
     m_emptyLabel->setVisible(m_visible.empty());
   }
   if (m_list != nullptr) {
@@ -770,6 +826,7 @@ void SearchPicker::notifyHighlightedChanged(std::size_t previous, std::size_t ne
 }
 
 double SearchPicker::matchScore(const SearchPickerOption& option, std::string_view query) const {
-  const std::string haystack = option.label + " " + option.value + " " + option.description + " " + option.group;
+  const std::string haystack =
+      option.label + " " + option.value + " " + option.description + " " + option.group;
   return FuzzyMatch::score(query, haystack);
 }

@@ -87,7 +87,11 @@ namespace nythera::metadata {
     // Replace this client's demand. Callbacks run only when the owner calls dispatch().
     [[nodiscard]] Client addClient();
     void removeClient(Client client);
-    void submit(Client client, std::vector<Request> requests, std::function<void(const Request&, Values)> callback);
+    void submit(
+        Client client,
+        std::vector<Request> requests,
+        std::function<void(const Request&, Values)> callback
+    );
     void dispatch();
     void clearCache();
     struct CacheInfo {

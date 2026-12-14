@@ -88,7 +88,8 @@ namespace freedesktop {
     return it == m_sections.end() ? nullptr : &it->second;
   }
 
-  std::optional<std::string_view> KeyFile::value(std::string_view sectionName, std::string_view key) const {
+  std::optional<std::string_view>
+  KeyFile::value(std::string_view sectionName, std::string_view key) const {
     const Section* values = section(sectionName);
     if (values == nullptr) {
       return std::nullopt;
@@ -107,7 +108,10 @@ namespace freedesktop {
       return std::unexpected(makeError(ParseFailure::READ_ERROR, "cannot open file"));
     }
 
-    const std::string contents{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    const std::string contents{
+        std::istreambuf_iterator<char>(file),
+        std::istreambuf_iterator<char>()
+    };
     if (file.bad()) {
       return std::unexpected(makeError(ParseFailure::READ_ERROR, "I/O error"));
     }
@@ -127,9 +131,10 @@ namespace freedesktop {
         line.erase(0, 3);
       }
       if (!validUtf8(line)) {
-        return std::unexpected(
-            makeError(ParseFailure::INVALID_ENCODING, "invalid UTF-8 at line " + std::to_string(lineNumber))
-        );
+        return std::unexpected(makeError(
+            ParseFailure::INVALID_ENCODING,
+            "invalid UTF-8 at line " + std::to_string(lineNumber)
+        ));
       }
 
       const std::string_view trimmed = trimView(line);
@@ -149,11 +154,14 @@ namespace freedesktop {
           currentSection.clear();
           continue;
         }
-        const auto [it, inserted] = result.file.m_sections.emplace(std::string(sectionName), KeyFile::Section{});
+        const auto [it, inserted] =
+            result.file.m_sections.emplace(std::string(sectionName), KeyFile::Section{});
         if (inserted) {
           result.file.m_sectionOrder.push_back(it->first);
         } else {
-          result.diagnostics.push_back({lineNumber, "duplicate section '" + std::string(sectionName) + "'"});
+          result.diagnostics.push_back(
+              {lineNumber, "duplicate section '" + std::string(sectionName) + "'"}
+          );
         }
         currentSection = it->first;
         continue;

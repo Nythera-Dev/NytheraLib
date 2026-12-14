@@ -22,11 +22,24 @@ public:
   void abandon() noexcept;
 
   void draw(
-      TextureId texture, float surfaceWidth, float surfaceHeight, float width, float height, const Color& tint,
-      bool monochromeTint, bool alphaMaskTint, float opacity, float radius = 0.0F,
-      const Color& borderColor = {0.0F, 0.0F, 0.0F, 0.0F}, float borderWidth = 0.0F, int fitMode = 0,
-      float textureWidth = 0.0F, float textureHeight = 0.0F, const Mat3& transform = Mat3::identity(),
-      const ImageScrim& scrim = {}, float saturation = 1.0F
+      TextureId texture,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const Color& tint,
+      bool monochromeTint,
+      bool alphaMaskTint,
+      float opacity,
+      float radius = 0.0F,
+      const Color& borderColor = {0.0F, 0.0F, 0.0F, 0.0F},
+      float borderWidth = 0.0F,
+      int fitMode = 0,
+      float textureWidth = 0.0F,
+      float textureHeight = 0.0F,
+      const Mat3& transform = Mat3::identity(),
+      const ImageScrim& scrim = {},
+      float saturation = 1.0F
   ) const;
 
 private:

@@ -13,8 +13,13 @@ GraphNode::~GraphNode() {
 }
 
 void GraphNode::setData(
-    TextureManager& textures, const float* primary, int primaryCount, const float* secondary, int secondaryCount,
-    const float* tertiary, int tertiaryCount
+    TextureManager& textures,
+    const float* primary,
+    int primaryCount,
+    const float* secondary,
+    int secondaryCount,
+    const float* tertiary,
+    int tertiaryCount
 ) {
   if (m_textureManager != nullptr && m_textureManager != &textures) {
     m_textureManager->unload(m_texture);
@@ -26,9 +31,12 @@ void GraphNode::setData(
 
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(newWidth) * 4, 0);
   for (int i = 0; i < newWidth; ++i) {
-    float r = (i < primaryCount) ? primary[i] : (primaryCount > 0 ? primary[primaryCount - 1] : 0.0F);
-    float g = (i < secondaryCount) ? secondary[i] : (secondaryCount > 0 ? secondary[secondaryCount - 1] : 0.0F);
-    float b = (i < tertiaryCount) ? tertiary[i] : (tertiaryCount > 0 ? tertiary[tertiaryCount - 1] : 0.0F);
+    float r =
+        (i < primaryCount) ? primary[i] : (primaryCount > 0 ? primary[primaryCount - 1] : 0.0F);
+    float g = (i < secondaryCount) ? secondary[i]
+                                   : (secondaryCount > 0 ? secondary[secondaryCount - 1] : 0.0F);
+    float b = (i < tertiaryCount) ? tertiary[i]
+                                  : (tertiaryCount > 0 ? tertiary[tertiaryCount - 1] : 0.0F);
     const auto base = static_cast<std::size_t>(i) * 4;
     pixels[base] = static_cast<std::uint8_t>(std::clamp(r, 0.0F, 1.0F) * 255.0F);
     pixels[base + 1] = static_cast<std::uint8_t>(std::clamp(g, 0.0F, 1.0F) * 255.0F);
@@ -38,11 +46,26 @@ void GraphNode::setData(
   m_pixels = pixels;
 
   if (m_texture.id == 0 || newWidth > m_texCapacity) {
-    if (!textures.replace(m_texture, pixels.data(), newWidth, 1, TextureDataFormat::Rgba, TextureFilter::Nearest)) {
+    if (!textures.replace(
+            m_texture,
+            pixels.data(),
+            newWidth,
+            1,
+            TextureDataFormat::Rgba,
+            TextureFilter::Nearest
+        )) {
       return;
     }
     m_texCapacity = newWidth;
-  } else if (!textures.updateSubImage(m_texture, pixels.data(), 0, 0, newWidth, 1, TextureDataFormat::Rgba)) {
+  } else if (!textures.updateSubImage(
+                 m_texture,
+                 pixels.data(),
+                 0,
+                 0,
+                 newWidth,
+                 1,
+                 TextureDataFormat::Rgba
+             )) {
     return;
   }
 
@@ -70,7 +93,12 @@ void GraphNode::doInvalidateGpuResources(Renderer& renderer) {
   }
 
   if (m_textureManager->replace(
-          m_texture, m_pixels.data(), m_texWidth, 1, TextureDataFormat::Rgba, TextureFilter::Nearest
+          m_texture,
+          m_pixels.data(),
+          m_texWidth,
+          1,
+          TextureDataFormat::Rgba,
+          TextureFilter::Nearest
       )) {
     m_texCapacity = m_texWidth;
   }

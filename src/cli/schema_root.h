@@ -31,13 +31,22 @@ namespace nythera::cli {
   };
 
   inline constexpr Command kRestartCmd{
-      "restart", "Gracefully restart the running Nythera shell", {}, {}, {}, {}, {}, false,
+      "restart",
+      "Gracefully restart the running Nythera shell",
+      {},
+      {},
+      {},
+      {},
+      {},
+      false,
   };
   inline constexpr std::array kStartFlags{
       Flag{"--daemon", "-d", {}, "Return after the shell has initialized", {}, {}, false, false},
   };
-  inline constexpr Command kStartCmd{"start", "Start the Nythera shell", {}, {}, kStartFlags, {}, {}, false};
-  inline constexpr Command kStopCmd{"stop", "Gracefully stop the running Nythera shell", {}, {}, {}, {}, {}, false};
+  inline constexpr Command
+      kStartCmd{"start", "Start the Nythera shell", {}, {}, kStartFlags, {}, {}, false};
+  inline constexpr Command
+      kStopCmd{"stop", "Gracefully stop the running Nythera shell", {}, {}, {}, {}, {}, false};
 
   inline constexpr std::array kRootFlags{
       Flag{"--version", "-v", {}, "Show version information", {}, {}, false, false},
@@ -45,8 +54,16 @@ namespace nythera::cli {
   };
 
   inline constexpr std::array kRootSubcommands{
-      kCompletionsCmd, kConfigCmd,  kDmenuCmd, kFirefoxThemeCmd, kMsgCmd,
-      kPluginsCmd,     kRestartCmd, kStartCmd, kStopCmd,         kThemeCmd,
+      kCompletionsCmd,
+      kConfigCmd,
+      kDmenuCmd,
+      kFirefoxThemeCmd,
+      kMsgCmd,
+      kPluginsCmd,
+      kRestartCmd,
+      kStartCmd,
+      kStopCmd,
+      kThemeCmd,
   };
 
   inline constexpr Command kRootCmd{

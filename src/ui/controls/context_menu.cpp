@@ -32,9 +32,15 @@ namespace {
 
   ColorSpec enabledItemColor() { return colorSpecFromRole(ColorRole::OnSurface); }
 
-  ColorSpec disabledItemColor() { return colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha); }
+  ColorSpec disabledItemColor() {
+    return colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha);
+  }
 
-  float toggleColumnWidth(const std::vector<ContextMenuControlEntry>& entries, float scale, bool reserve) {
+  float toggleColumnWidth(
+      const std::vector<ContextMenuControlEntry>& entries,
+      float scale,
+      bool reserve
+  ) {
     // Reserve one shared column regardless of checked state, including across separators.
     const bool hasToggle = std::ranges::any_of(entries, [](const ContextMenuControlEntry& entry) {
       return !entry.separator
@@ -82,14 +88,16 @@ namespace {
     return entry.toggleState == 1 ? "check" : "";
   }
 
-  bool flipPersistentCheckmarkRecursive(std::vector<ContextMenuControlEntry>& entries, std::int32_t id) {
+  bool
+  flipPersistentCheckmarkRecursive(std::vector<ContextMenuControlEntry>& entries, std::int32_t id) {
     for (auto& entry : entries) {
       if (entry.id == id && entry.keepsMenuOpen()) {
-        entry.toggleState =
-            entry.checked() ? ContextMenuControlEntry::PersistentUnchecked : ContextMenuControlEntry::PersistentChecked;
+        entry.toggleState = entry.checked() ? ContextMenuControlEntry::PersistentUnchecked
+                                            : ContextMenuControlEntry::PersistentChecked;
         return true;
       }
-      if (!entry.submenuEntries.empty() && flipPersistentCheckmarkRecursive(entry.submenuEntries, id)) {
+      if (!entry.submenuEntries.empty()
+          && flipPersistentCheckmarkRecursive(entry.submenuEntries, id)) {
         return true;
       }
     }
@@ -154,7 +162,10 @@ void ContextMenuControl::setSubmenuDirection(ContextSubmenuDirection direction) 
   applyHighlightVisuals();
 }
 
-void ContextMenuControl::setOpenSubmenuDirection(std::int32_t entryId, ContextSubmenuDirection direction) {
+void ContextMenuControl::setOpenSubmenuDirection(
+    std::int32_t entryId,
+    ContextSubmenuDirection direction
+) {
   if (m_openSubmenuEntryId == entryId && m_openSubmenuDirection == direction)
     return;
   m_openSubmenuEntryId = entryId;
@@ -170,14 +181,18 @@ void ContextMenuControl::clearOpenSubmenuDirection() {
   applyHighlightVisuals();
 }
 
-ContextSubmenuDirection ContextMenuControl::chevronDirectionFor(const ContextMenuControlEntry& entry) const noexcept {
+ContextSubmenuDirection
+ContextMenuControl::chevronDirectionFor(const ContextMenuControlEntry& entry) const noexcept {
   if (m_openSubmenuEntryId.has_value()) {
-    return entry.id == *m_openSubmenuEntryId ? m_openSubmenuDirection : ContextSubmenuDirection::Right;
+    return entry.id == *m_openSubmenuEntryId ? m_openSubmenuDirection
+                                             : ContextSubmenuDirection::Right;
   }
   return entry.splitSubmenu ? ContextSubmenuDirection::Right : m_submenuDirection;
 }
 
-void ContextMenuControl::setOnActivate(std::function<void(const ContextMenuControlEntry&)> onActivate) {
+void ContextMenuControl::setOnActivate(
+    std::function<void(const ContextMenuControlEntry&)> onActivate
+) {
   m_onActivate = std::move(onActivate);
 }
 
@@ -187,11 +202,15 @@ void ContextMenuControl::setOnSubmenuOpen(
   m_onSubmenuOpen = std::move(onSubmenuOpen);
 }
 
-void ContextMenuControl::setOnRowHover(std::function<void(const ContextMenuControlEntry&, float)> callback) {
+void ContextMenuControl::setOnRowHover(
+    std::function<void(const ContextMenuControlEntry&, float)> callback
+) {
   m_onRowHover = std::move(callback);
 }
 
-void ContextMenuControl::setOnPointerHighlight(std::function<void(std::size_t)> onPointerHighlight) {
+void ContextMenuControl::setOnPointerHighlight(
+    std::function<void(std::size_t)> onPointerHighlight
+) {
   m_onPointerHighlight = std::move(onPointerHighlight);
 }
 
@@ -308,7 +327,10 @@ bool ContextMenuControl::moveHighlightByPage(int direction, std::size_t step) {
   return true;
 }
 
-bool ContextMenuControl::highlightNextMatchingPrefix(std::string_view prefix, bool cycleSameLetter) {
+bool ContextMenuControl::highlightNextMatchingPrefix(
+    std::string_view prefix,
+    bool cycleSameLetter
+) {
   if (prefix.empty() || m_rows.empty()) {
     return false;
   }
@@ -323,7 +345,8 @@ bool ContextMenuControl::highlightNextMatchingPrefix(std::string_view prefix, bo
     if (!m_rows[idx].interactive || idx >= m_entries.size()) {
       continue;
     }
-    const std::string lowerLabel = StringUtils::toLower(StringUtils::trimLeftView(m_entries[idx].label));
+    const std::string lowerLabel =
+        StringUtils::toLower(StringUtils::trimLeftView(m_entries[idx].label));
     if (lowerLabel.starts_with(lowerPrefix)) {
       m_highlightedIndex = idx;
       applyHighlightVisuals();
@@ -337,7 +360,10 @@ bool ContextMenuControl::highlightNextMatchingPrefix(std::string_view prefix, bo
 }
 
 void ContextMenuControl::handleRowPointerHover(std::size_t index) {
-  if (!m_pointerHoverEnabled || index >= m_entries.size() || index >= m_rows.size() || !m_rows[index].interactive) {
+  if (!m_pointerHoverEnabled
+      || index >= m_entries.size()
+      || index >= m_rows.size()
+      || !m_rows[index].interactive) {
     return;
   }
   if (m_lastPointerHoverRow == index && m_highlightedIndex == index) {
@@ -424,10 +450,15 @@ float ContextMenuControl::rowBottom(std::size_t index) const noexcept {
   return m_rows[index].y + m_rows[index].height;
 }
 
-float ContextMenuControl::preferredHeight() const { return preferredHeight(m_entries, m_maxVisible, m_contentScale); }
+float ContextMenuControl::preferredHeight() const {
+  return preferredHeight(m_entries, m_maxVisible, m_contentScale);
+}
 
 float ContextMenuControl::preferredWidth(
-    Renderer& renderer, const std::vector<ContextMenuControlEntry>& entries, float scale, bool reserveToggleSpace
+    Renderer& renderer,
+    const std::vector<ContextMenuControlEntry>& entries,
+    float scale,
+    bool reserveToggleSpace
 ) {
   scale = safeScale(scale);
   const float toggleSlot = toggleColumnWidth(entries, scale, reserveToggleSpace);
@@ -437,12 +468,15 @@ float ContextMenuControl::preferredWidth(
       continue;
     }
     const FontWeight weight = entry.header ? FontWeight::Bold : FontWeight::Normal;
-    const float textWidth = std::ceil(renderer.measureText(entry.label, kMenuFontSize * scale, {weight}).width);
+    const float textWidth =
+        std::ceil(renderer.measureText(entry.label, kMenuFontSize * scale, {weight}).width);
     const float shortcutWidth = entry.shortcut.empty()
         ? 0.0F
-        : std::ceil(renderer.measureText(entry.shortcut, kMenuFontSize * scale).width) + Style::spaceMd * scale;
+        : std::ceil(renderer.measureText(entry.shortcut, kMenuFontSize * scale).width)
+            + Style::spaceMd * scale;
     // Include the 8px left inset as well as the chevron's 30px right slot.
-    const float sidePadding = (entry.hasSubmenu || !entry.submenuEntries.empty() ? 38.0F : 16.0F) * scale;
+    const float sidePadding =
+        (entry.hasSubmenu || !entry.submenuEntries.empty() ? 38.0F : 16.0F) * scale;
     maxRowWidth = std::max(
         maxRowWidth,
         textWidth
@@ -457,7 +491,9 @@ float ContextMenuControl::preferredWidth(
 }
 
 float ContextMenuControl::preferredHeight(
-    const std::vector<ContextMenuControlEntry>& entries, std::size_t maxVisible, float scale
+    const std::vector<ContextMenuControlEntry>& entries,
+    std::size_t maxVisible,
+    float scale
 ) {
   scale = safeScale(scale);
   const std::size_t visibleEntries = std::min(entries.size(), std::max<std::size_t>(1, maxVisible));
@@ -469,7 +505,9 @@ float ContextMenuControl::preferredHeight(
   for (std::size_t i = 0; i < visibleEntries; ++i) {
     contentHeight += (entries[i].separator ? kSeparatorHeight : kItemHeight) * scale;
   }
-  return kMenuPadding * scale * 2.0F + contentHeight + kItemGap * scale * static_cast<float>(visibleEntries - 1);
+  return kMenuPadding * scale * 2.0F
+      + contentHeight
+      + kItemGap * scale * static_cast<float>(visibleEntries - 1);
 }
 
 void ContextMenuControl::doLayout(Renderer& renderer) {
@@ -541,12 +579,17 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const bool hasSubmenu = entry.hasSubmenu || !entry.submenuEntries.empty();
       const float indent = entryIndent(entry, scale);
       const float leadingSlot = leadingVisualSlot(entry, scale);
-      const float measuredShortcutWidth =
-          entry.shortcut.empty() ? 0.0F : std::ceil(renderer.measureText(entry.shortcut, kMenuFontSize * scale).width);
+      const float measuredShortcutWidth = entry.shortcut.empty()
+          ? 0.0F
+          : std::ceil(renderer.measureText(entry.shortcut, kMenuFontSize * scale).width);
       const float shortcutGap = entry.shortcut.empty() ? 0.0F : Style::spaceMd * scale;
       const float textStart = 8.0F * scale + indent + toggleSlot + leadingSlot;
       const auto columns = context_menu_geometry::columns(
-          rowWidth, textStart, (hasSubmenu ? kSubmenuArrowWidth : 8.0F) * scale, measuredShortcutWidth, shortcutGap
+          rowWidth,
+          textStart,
+          (hasSubmenu ? kSubmenuArrowWidth : 8.0F) * scale,
+          measuredShortcutWidth,
+          shortcutGap
       );
       row->addChild(
           ui::box({
@@ -558,14 +601,17 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           })
       );
 
-      const std::string_view toggleGlyph = entry.checkmark ? std::string_view{} : toggleGlyphName(entry);
+      const std::string_view toggleGlyph =
+          entry.checkmark ? std::string_view{} : toggleGlyphName(entry);
       if (entry.checkmark) {
         auto marker = std::make_unique<Separator>();
         toggleMarkerPtr = marker.get();
         marker->setOrientation(SeparatorOrientation::VerticalRule);
         marker->setThickness(2.0F * scale);
         marker->setGradientEdges(true);
-        marker->setColor(colorSpecFromRole(entry.checked() ? ColorRole::Primary : ColorRole::OutlineVariant));
+        marker->setColor(
+            colorSpecFromRole(entry.checked() ? ColorRole::Primary : ColorRole::OutlineVariant)
+        );
         marker->setSize(2.0F * scale, 20.0F * scale);
         marker->setPosition(8.0F * scale + indent, (rowHeight - 20.0F * scale) * 0.5F);
         row->addChild(std::move(marker));
@@ -586,7 +632,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         strip->setMetricsFromFontSize(kMenuFontSize * scale);
         strip->setPreview(entry.swatchPreview);
         strip->setPosition(
-            8.0F * scale + indent + toggleSlot, std::round((rowHeight - strip->preferredHeight()) * 0.5F)
+            8.0F * scale + indent + toggleSlot,
+            std::round((rowHeight - strip->preferredHeight()) * 0.5F)
         );
         row->addChild(std::move(strip));
       } else if (entry.indicatorColor.has_value()) {
@@ -596,7 +643,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         dot->setBorder(colorSpecFromRole(ColorRole::OutlineVariant), 1.5F);
         dot->setFrameSize(dotSize, dotSize);
         dot->setRadius(dotSize * 0.5F);
-        dot->setPosition(8.0F * scale + indent + toggleSlot, std::round((rowHeight - dotSize) * 0.5F));
+        dot->setPosition(
+            8.0F * scale + indent + toggleSlot,
+            std::round((rowHeight - dotSize) * 0.5F)
+        );
         row->addChild(std::move(dot));
       } else if (!entry.gutterIconNames.empty() || !entry.gutterFallbackGlyph.empty()) {
         auto icon = std::make_unique<FileIcon>();
@@ -613,11 +663,13 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         );
         row->addChild(std::move(icon));
       } else if (!entry.actionGlyph.empty() || !entry.actionIconNames.empty()) {
-        const char32_t codepoint = !entry.actionGlyph.empty() && GlyphRegistry::contains(entry.actionGlyph)
+        const char32_t codepoint =
+            !entry.actionGlyph.empty() && GlyphRegistry::contains(entry.actionGlyph)
             ? GlyphRegistry::lookup(entry.actionGlyph)
             : 0;
         const float iconSize = kActionIconSize * scale;
-        const auto ink = codepoint == 0 ? TextMetrics{} : renderer.measureGlyph(codepoint, iconSize);
+        const auto ink =
+            codepoint == 0 ? TextMetrics{} : renderer.measureGlyph(codepoint, iconSize);
         std::unique_ptr<Node> actionIcon;
         if (ink.right > ink.left && ink.bottom > ink.top) {
           auto glyph = std::make_unique<Glyph>();
@@ -638,7 +690,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         }
         if (actionIcon) {
           actionIcon->setPosition(
-              indent + (8.0F + kToggleSlot - kActionIconSize) * scale * 0.5F, std::round((rowHeight - iconSize) * 0.5F)
+              indent + (8.0F + kToggleSlot - kActionIconSize) * scale * 0.5F,
+              std::round((rowHeight - iconSize) * 0.5F)
           );
           row->addChild(std::move(actionIcon));
         }
@@ -647,7 +700,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         icon->setThemedIconNames(entry.iconNames);
         icon->setGlyphSize(kMenuFontSize * scale);
         icon->setSize(kMenuFontSize * scale, kMenuFontSize * scale);
-        icon->setPosition(8.0F * scale + indent + toggleSlot, std::round((rowHeight - kMenuFontSize * scale) * 0.5F));
+        icon->setPosition(
+            8.0F * scale + indent + toggleSlot,
+            std::round((rowHeight - kMenuFontSize * scale) * 0.5F)
+        );
         row->addChild(std::move(icon));
       }
 
@@ -680,7 +736,8 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         });
         shortcut->measure(renderer);
         shortcut->setPosition(
-            columns.shortcutX + columns.shortcutWidth - shortcut->width(), (rowHeight - shortcut->height()) * 0.5F
+            columns.shortcutX + columns.shortcutWidth - shortcut->width(),
+            (rowHeight - shortcut->height()) * 0.5F
         );
         row->addChild(std::move(shortcut));
       }
@@ -688,12 +745,16 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       if (hasSubmenu) {
         auto chevron = ui::glyph({
             .out = &chevronPtr,
-            .glyph = chevronDirectionFor(entry) == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left",
+            .glyph = chevronDirectionFor(entry) == ContextSubmenuDirection::Right ? "chevron-right"
+                                                                                  : "chevron-left",
             .glyphSize = kMenuGlyphSize * scale,
             .color = entry.enabled ? enabledItemColor() : disabledItemColor(),
         });
         chevron->measure(renderer);
-        chevron->setPosition(rowWidth - 8.0F * scale - chevron->width(), (rowHeight - chevron->height()) * 0.5F);
+        chevron->setPosition(
+            rowWidth - 8.0F * scale - chevron->width(),
+            (rowHeight - chevron->height()) * 0.5F
+        );
         row->addChild(std::move(chevron));
       }
     } else {
@@ -737,14 +798,30 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         .interactive = interactive,
     };
     if (rowBgPtr != nullptr && labelPtr != nullptr) {
-      visual.apply = [this, rowBgPtr, labelPtr, togglePtr, toggleMarkerPtr, chevronPtr, shortcutPtr, applicationIcon,
-                      actionGlyphPtr, actionIconPtr, interactive, separator, header = entry.header,
+      visual.apply = [this,
+                      rowBgPtr,
+                      labelPtr,
+                      togglePtr,
+                      toggleMarkerPtr,
+                      chevronPtr,
+                      shortcutPtr,
+                      applicationIcon,
+                      actionGlyphPtr,
+                      actionIconPtr,
+                      interactive,
+                      separator,
+                      header = entry.header,
                       i](bool highlighted) {
         // Gaps and separators retain the row selected by the pointer.
         const bool pointerHighlighted = highlighted && m_lastPointerHoverRow == i;
-        const auto highlightColor = colorSpecFromRole(pointerHighlighted ? ColorRole::Primary : ColorRole::OnHover);
-        const auto itemColor = highlighted ? highlightColor : (interactive ? enabledItemColor() : disabledItemColor());
-        rowBgPtr->setFill(highlighted && !pointerHighlighted ? colorSpecFromRole(ColorRole::Hover) : clearColorSpec());
+        const auto highlightColor =
+            colorSpecFromRole(pointerHighlighted ? ColorRole::Primary : ColorRole::OnHover);
+        const auto itemColor =
+            highlighted ? highlightColor : (interactive ? enabledItemColor() : disabledItemColor());
+        rowBgPtr->setFill(
+            highlighted && !pointerHighlighted ? colorSpecFromRole(ColorRole::Hover)
+                                               : clearColorSpec()
+        );
         if (separator || header) {
           labelPtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
         } else {
@@ -754,22 +831,26 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           togglePtr->setColor(itemColor);
         }
         if (toggleMarkerPtr != nullptr && i < m_entries.size()) {
-          toggleMarkerPtr->setColor(
-              colorSpecFromRole(m_entries[i].checked() ? ColorRole::Primary : ColorRole::OutlineVariant)
-          );
+          toggleMarkerPtr->setColor(colorSpecFromRole(
+              m_entries[i].checked() ? ColorRole::Primary : ColorRole::OutlineVariant
+          ));
         }
         if (chevronPtr != nullptr && i < m_entries.size()) {
           (void)chevronPtr->setGlyph(
-              chevronDirectionFor(m_entries[i]) == ContextSubmenuDirection::Right ? "chevron-right" : "chevron-left"
+              chevronDirectionFor(m_entries[i]) == ContextSubmenuDirection::Right ? "chevron-right"
+                                                                                  : "chevron-left"
           );
           chevronPtr->setColor(itemColor);
         }
         if (shortcutPtr != nullptr) {
-          shortcutPtr->setColor(highlighted ? highlightColor : colorSpecFromRole(ColorRole::OnSurfaceVariant));
+          shortcutPtr->setColor(
+              highlighted ? highlightColor : colorSpecFromRole(ColorRole::OnSurfaceVariant)
+          );
         }
         if (applicationIcon != nullptr)
           applicationIcon->setColor(resolveColorSpec(itemColor));
-        const auto actionColor = colorSpecFromRole(pointerHighlighted ? ColorRole::Primary : ColorRole::OnSurface);
+        const auto actionColor =
+            colorSpecFromRole(pointerHighlighted ? ColorRole::Primary : ColorRole::OnSurface);
         if (actionGlyphPtr != nullptr)
           actionGlyphPtr->setColor(actionColor);
         if (actionIconPtr != nullptr)

@@ -23,7 +23,12 @@ public:
   void destroy();
 
   void draw(
-      float surfaceWidth, float surfaceHeight, float x, float y, float width, float height,
+      float surfaceWidth,
+      float surfaceHeight,
+      float x,
+      float y,
+      float width,
+      float height,
       const LinearGradientStyle& style
   ) const;
 

@@ -75,10 +75,14 @@ namespace nythera::theme {
         {"selection_bg", "selectionBg"},
     }};
 
-    // Format 1 readers took `m` + the capitalized name first (`mOnPrimary`), then the bare name (`onPrimary`).
-    void renameVersion1Key(nlohmann::json& obj, std::string_view current, std::string_view version1) {
+    // Format 1 readers took `m` + the capitalized name first (`mOnPrimary`), then the bare name
+    // (`onPrimary`).
+    void
+    renameVersion1Key(nlohmann::json& obj, std::string_view current, std::string_view version1) {
       std::string prefixed = "m";
-      prefixed.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(version1.front()))));
+      prefixed.push_back(
+          static_cast<char>(std::toupper(static_cast<unsigned char>(version1.front())))
+      );
       prefixed.append(version1.substr(1));
       std::optional<nlohmann::json> value;
       for (const std::string& name : {prefixed, std::string(version1)}) {
@@ -89,7 +93,8 @@ namespace nythera::theme {
           obj.erase(it);
         }
       }
-      // The current name may carry an unrelated value in format 1 (some files had an unused mOutlineVariant).
+      // The current name may carry an unrelated value in format 1 (some files had an unused
+      // mOutlineVariant).
       obj.erase(std::string(current));
       if (value) {
         obj[std::string(current)] = std::move(*value);
@@ -179,7 +184,9 @@ namespace nythera::theme {
     if (version > kPaletteFormatVersion) {
       return std::unexpected(
           std::format(
-              "palette format version {} is newer than the supported version {}", version, kPaletteFormatVersion
+              "palette format version {} is newer than the supported version {}",
+              version,
+              kPaletteFormatVersion
           )
       );
     }
@@ -191,17 +198,19 @@ namespace nythera::theme {
       return;
     }
     if (fromVersion < 2) {
-      // Format 2 dropped the `m` prefix, spells keys in snake_case after the color roles they feed, and renamed
-      // mSurfaceVariant and mOutline to surface_container and outline_variant.
+      // Format 2 dropped the `m` prefix, spells keys in snake_case after the color roles they feed,
+      // and renamed mSurfaceVariant and mOutline to surface_container and outline_variant.
       for (const auto& key : kVersion1RoleKeys) {
         renameVersion1Key(mode, key.current, key.version1);
       }
-      if (auto terminal = mode.find(kTerminalJsonKey); terminal != mode.end() && terminal->is_object()) {
+      if (auto terminal = mode.find(kTerminalJsonKey);
+          terminal != mode.end() && terminal->is_object()) {
         for (const auto& key : kVersion1TerminalKeys) {
           renameVersion1Key(*terminal, key.current, key.version1);
         }
         for (const auto group : {kTerminalNormalJsonKey, kTerminalBrightJsonKey}) {
-          if (auto colors = terminal->find(group); colors != terminal->end() && colors->is_object()) {
+          if (auto colors = terminal->find(group);
+              colors != terminal->end() && colors->is_object()) {
             for (const auto key : kTerminalAnsiColorJsonKeys) {
               renameVersion1Key(*colors, key, key);
             }
@@ -217,13 +226,16 @@ namespace nythera::theme {
       for (const auto& [role, token] : kColorRoleTokens) {
         const auto it = mode.find(std::string(token));
         Color color;
-        if (it != mode.end() && it->is_string() && tryParseHexColor(it->get_ref<const std::string&>(), color))
+        if (it != mode.end()
+            && it->is_string()
+            && tryParseHexColor(it->get_ref<const std::string&>(), color))
           setColorForRole(palette, role, color);
       }
       return palette;
     }
 
-    std::optional<ParsedPaletteFile> readPaletteFile(const std::filesystem::path& path, UiPaletteFile* ui) {
+    std::optional<ParsedPaletteFile>
+    readPaletteFile(const std::filesystem::path& path, UiPaletteFile* ui) {
       try {
         std::ifstream in(path);
         if (!in)
@@ -288,7 +300,10 @@ namespace nythera::theme {
   }
 
   bool writePaletteFile(
-      const std::filesystem::path& path, const ::Palette& dark, const ::Palette& light, std::string* errorOut
+      const std::filesystem::path& path,
+      const ::Palette& dark,
+      const ::Palette& light,
+      std::string* errorOut
   ) {
     try {
       nlohmann::json root = {

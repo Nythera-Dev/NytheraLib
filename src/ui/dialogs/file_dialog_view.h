@@ -57,8 +57,13 @@ public:
     m_rootPtr = m_root.get();
     return std::move(m_root);
   }
-  [[nodiscard]] bool
-  handleGlobalKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat);
+  [[nodiscard]] bool handleGlobalKey(
+      std::uint32_t sym,
+      std::uint32_t modifiers,
+      bool pressed,
+      bool preedit,
+      bool repeat
+  );
 
   [[nodiscard]] float preferredWidth() const { return scaled(800.0F); }
   [[nodiscard]] float preferredHeight() const { return scaled(560.0F); }
@@ -106,7 +111,8 @@ private:
   [[nodiscard]] bool isTextInputFocused() const;
   [[nodiscard]] std::filesystem::path selectedPath() const;
   [[nodiscard]] std::filesystem::path homeDirectory() const;
-  [[nodiscard]] std::filesystem::path resolveStartDirectory(const std::filesystem::path& preferred) const;
+  [[nodiscard]] std::filesystem::path
+  resolveStartDirectory(const std::filesystem::path& preferred) const;
   void requestUpdateOnly();
   void requestLayout();
   void requestRedraw();

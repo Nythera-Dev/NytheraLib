@@ -26,13 +26,15 @@ int main() {
     // 1. Validate NytheraLib's own 29 locale catalogs against kSupportedLanguages.
     const char* rawLibAssets = std::getenv("NYTHERA_LIB_ASSETS_DIR");
     TEST_CHECK(rawLibAssets != nullptr && rawLibAssets[0] != '\0');
-    const std::filesystem::path libTranslations = std::filesystem::path(rawLibAssets) / "translations";
+    const std::filesystem::path libTranslations =
+        std::filesystem::path(rawLibAssets) / "translations";
     TEST_CHECK(std::filesystem::is_directory(libTranslations));
 
     std::set<std::string> supported;
     for (const auto& language : i18n::kSupportedLanguages) {
       supported.insert(std::string(language.code));
-      const std::filesystem::path catalogPath = libTranslations / (std::string(language.code) + ".json");
+      const std::filesystem::path catalogPath =
+          libTranslations / (std::string(language.code) + ".json");
       TEST_CHECK(std::filesystem::is_regular_file(catalogPath));
       std::ifstream in(catalogPath);
       TEST_CHECK(in.is_open());
@@ -47,7 +49,8 @@ int main() {
       TEST_CHECK(supported.contains(entry.path().stem().string()));
     }
 
-    // 2. Validate layered shared + app loading, precedence, fallback, interpolation, and pluralisation.
+    // 2. Validate layered shared + app loading, precedence, fallback, interpolation, and
+    // pluralisation.
     nythera::test::ScopedTempDir temp("nythera-i18n-catalog");
     const auto sharedDir = temp.path() / "shared";
     const auto appDir = temp.path() / "app";
@@ -111,7 +114,8 @@ int main() {
     TEST_CHECK(i18n::tr("shared.greeting", "name", "Nythera") == "Hello Nythera");
     TEST_CHECK(service.lookup("app.only").empty());
 
-    // Layered Shared + App mode: app wins on collision, missing active keys fall back to English in both layers.
+    // Layered Shared + App mode: app wins on collision, missing active keys fall back to English in
+    // both layers.
     service.init("fr", sharedDir, appDir);
     TEST_CHECK(service.language() == "fr");
     TEST_CHECK(service.lookup("shared.override") == "Valeur App");

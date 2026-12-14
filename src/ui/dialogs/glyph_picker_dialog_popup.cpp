@@ -13,7 +13,10 @@
 GlyphPickerDialogPopup::~GlyphPickerDialogPopup() { destroyPopup(); }
 
 void GlyphPickerDialogPopup::initialize(
-    WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, LayerPopupHostRegistry& popupHosts
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext,
+    LayerPopupHostRegistry& popupHosts
 ) {
   initializeBase(wayland, config, renderContext, popupHosts);
   setHazeProfile("glyph-picker");
@@ -50,10 +53,13 @@ void GlyphPickerDialogPopup::onKeyboardEvent(const KeyboardEvent& event) {
 }
 
 bool GlyphPickerDialogPopup::ownsSelectDropdownSurface(wl_surface* surface) const noexcept {
-  return m_selectPopup != nullptr && m_selectPopup->isSelectDropdownOpen() && m_selectPopup->wlSurface() == surface;
+  return m_selectPopup != nullptr
+      && m_selectPopup->isSelectDropdownOpen()
+      && m_selectPopup->wlSurface() == surface;
 }
 
-void GlyphPickerDialogPopup::populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
+void GlyphPickerDialogPopup::
+    populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
   auto sheet = std::make_unique<GlyphPicker>(uiScale());
   sheet->setTitle(GlyphPickerDialog::currentOptions().title);
   sheet->setInitialGlyph(GlyphPickerDialog::currentOptions().initialGlyph);

@@ -180,8 +180,8 @@ Color lerpHsvChromaWeighted(const Color& a, const Color& b, float t) {
     hDelta += 1.0F;
   }
 
-  // A low-chroma color's hue is weak or undefined, so give it proportionally less influence. When both endpoints
-  // have equal chroma this reduces to the usual linear hue interpolation.
+  // A low-chroma color's hue is weak or undefined, so give it proportionally less influence. When
+  // both endpoints have equal chroma this reduces to the usual linear hue interpolation.
   const float fromHueWeight = (1.0F - t) * s0 * v0;
   const float toHueWeight = t * s1 * v1;
   const float hueWeightSum = fromHueWeight + toHueWeight;
@@ -201,16 +201,28 @@ Color readableTextColorForBackground(const Color& background) {
 }
 
 std::string formatRgbHex(const Color& color) {
-  auto toByte = [](float channel) { return static_cast<int>(std::lround(std::clamp(channel, 0.0F, 1.0F) * 255.0F)); };
+  auto toByte = [](float channel) {
+    return static_cast<int>(std::lround(std::clamp(channel, 0.0F, 1.0F) * 255.0F));
+  };
 
   char buffer[16];
-  std::snprintf(buffer, sizeof(buffer), "#%02X%02X%02X", toByte(color.r), toByte(color.g), toByte(color.b));
+  std::snprintf(
+      buffer,
+      sizeof(buffer),
+      "#%02X%02X%02X",
+      toByte(color.r),
+      toByte(color.g),
+      toByte(color.b)
+  );
   return std::string(buffer);
 }
 
 std::string formatRgbaHex(const Color& color) {
   return formatRgbHex(color)
-      + std::format("{:02X}", static_cast<int>(std::lround(std::clamp(color.a, 0.0F, 1.0F) * 255.0F)));
+      + std::format(
+             "{:02X}",
+             static_cast<int>(std::lround(std::clamp(color.a, 0.0F, 1.0F) * 255.0F))
+      );
 }
 
 bool tryParseHexColor(std::string_view input, Color& out) {
@@ -608,4 +620,6 @@ static bool parseCssColor(std::string_view text, Color& out, bool allowNamedColo
 
 bool tryParseCssColor(std::string_view text, Color& out) { return parseCssColor(text, out, false); }
 
-bool tryParseCssColorWithNamedColors(std::string_view text, Color& out) { return parseCssColor(text, out, true); }
+bool tryParseCssColorWithNamedColors(std::string_view text, Color& out) {
+  return parseCssColor(text, out, true);
+}

@@ -18,16 +18,25 @@ namespace {
 
   void loadKeymap(WaylandSeat& seat, const char* variant) {
     const std::unique_ptr<xkb_context, decltype(&xkb_context_unref)> context(
-        xkb_context_new(XKB_CONTEXT_NO_FLAGS), xkb_context_unref
+        xkb_context_new(XKB_CONTEXT_NO_FLAGS),
+        xkb_context_unref
     );
     TEST_CHECK(context != nullptr);
-    const xkb_rule_names rules{.rules = "evdev", .model = "pc105", .layout = "us", .variant = variant, .options = ""};
+    const xkb_rule_names rules{
+        .rules = "evdev",
+        .model = "pc105",
+        .layout = "us",
+        .variant = variant,
+        .options = ""
+    };
     const std::unique_ptr<xkb_keymap, decltype(&xkb_keymap_unref)> keymap(
-        xkb_keymap_new_from_names(context.get(), &rules, XKB_KEYMAP_COMPILE_NO_FLAGS), xkb_keymap_unref
+        xkb_keymap_new_from_names(context.get(), &rules, XKB_KEYMAP_COMPILE_NO_FLAGS),
+        xkb_keymap_unref
     );
     TEST_CHECK(keymap != nullptr);
     const std::unique_ptr<char, decltype(&std::free)> keymapText(
-        xkb_keymap_get_as_string(keymap.get(), XKB_KEYMAP_FORMAT_TEXT_V1), std::free
+        xkb_keymap_get_as_string(keymap.get(), XKB_KEYMAP_FORMAT_TEXT_V1),
+        std::free
     );
     TEST_CHECK(keymapText != nullptr);
     const auto size = std::strlen(keymapText.get()) + 1;
@@ -43,7 +52,12 @@ namespace {
 
   void key(WaylandSeat& seat, std::uint32_t code, bool pressed = true) {
     WaylandSeat::handleKeyboardKey(
-        &seat, nullptr, 1, 0, code, pressed ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED
+        &seat,
+        nullptr,
+        1,
+        0,
+        code,
+        pressed ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED
     );
   }
 
@@ -148,15 +162,18 @@ namespace {
     int sockets[2]{};
     TEST_CHECK(socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sockets) == 0);
     const std::unique_ptr<wl_display, decltype(&wl_display_disconnect)> display(
-        wl_display_connect_to_fd(sockets[0]), wl_display_disconnect
+        wl_display_connect_to_fd(sockets[0]),
+        wl_display_disconnect
     );
     close(sockets[1]);
     TEST_CHECK(display != nullptr);
     const std::unique_ptr<wl_registry, decltype(&wl_registry_destroy)> registry(
-        wl_display_get_registry(display.get()), wl_registry_destroy
+        wl_display_get_registry(display.get()),
+        wl_registry_destroy
     );
     const std::unique_ptr<wl_seat, decltype(&wl_seat_destroy)> proxy(
-        static_cast<wl_seat*>(wl_registry_bind(registry.get(), 1, &wl_seat_interface, 1)), wl_seat_destroy
+        static_cast<wl_seat*>(wl_registry_bind(registry.get(), 1, &wl_seat_interface, 1)),
+        wl_seat_destroy
     );
     TEST_CHECK(proxy != nullptr);
     WaylandSeat::handleSeatCapabilities(&seat, proxy.get(), WL_SEAT_CAPABILITY_KEYBOARD);

@@ -71,7 +71,11 @@ namespace {
   [[nodiscard]] std::optional<int> parseComponent(std::string_view text, int lo, int hi) {
     int value = 0;
     const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (text.empty() || error != std::errc{} || end != text.data() + text.size() || value < lo || value > hi) {
+    if (text.empty()
+        || error != std::errc{}
+        || end != text.data() + text.size()
+        || value < lo
+        || value > hi) {
       return std::nullopt;
     }
     return value;
@@ -81,10 +85,17 @@ namespace {
     return static_cast<int>(std::lround(std::clamp(channel, 0.0F, 1.0F) * 255.0F));
   }
 
-  [[nodiscard]] std::uint8_t toPixel(float channel) { return static_cast<std::uint8_t>(toByte(channel)); }
+  [[nodiscard]] std::uint8_t toPixel(float channel) {
+    return static_cast<std::uint8_t>(toByte(channel));
+  }
 
   void applyColorPickerChildSizes(
-      float pickerWidth, float scale, bool alphaEnabled, Image* svImage, Image* hueImage, Image* alphaImage,
+      float pickerWidth,
+      float scale,
+      bool alphaEnabled,
+      Image* svImage,
+      Image* hueImage,
+      Image* alphaImage,
       const std::vector<Box*>& swatchBoxes
   ) {
     const float stripH = kStripHeight * scale;
@@ -97,7 +108,8 @@ namespace {
       // Swatches shrink to fit rather than wrap, so a long list stays one row.
       const float gap = Style::spaceXs * scale;
       const auto count = static_cast<float>(swatchBoxes.size());
-      const float size = std::min(kSwatchSize * scale, (pickerWidth - gap * (count - 1.0F)) / count);
+      const float size =
+          std::min(kSwatchSize * scale, (pickerWidth - gap * (count - 1.0F)) / count);
       for (Box* swatch : swatchBoxes) {
         swatch->setSize(size, size);
         swatch->setRadius(Style::scaledRadiusSm(scale));
@@ -111,7 +123,10 @@ namespace {
 float ColorPicker::intrinsicColumnHeight(float pickerWidth, float scale) {
   const float s = std::max(0.1F, scale);
   const float pw = std::max(120.0F, pickerWidth);
-  return std::round(pw * kPlaneAspect) + kStripHeight * s + Style::controlHeightSm * s + 2.0F * Style::spaceSm * s;
+  return std::round(pw * kPlaneAspect)
+      + kStripHeight * s
+      + Style::controlHeightSm * s
+      + 2.0F * Style::spaceSm * s;
 }
 
 ColorPicker::ColorPicker() {
@@ -194,14 +209,24 @@ ColorPicker::ColorPicker() {
   );
   m_alphaField->setOnChange([this](const std::string& /*value*/) { onAlphaInputChange(); });
   m_hexInput->setOnChange([this](const std::string& value) { onHexInputChange(value); });
-  m_hexInput->setOnSubmit([this](const std::string& value) { applyHexInput(sanitizeHexFieldInput(value)); });
+  m_hexInput->setOnSubmit([this](const std::string& value) {
+    applyHexInput(sanitizeHexFieldInput(value));
+  });
   m_hexInput->setSubmitOnFocusLoss(true);
   addChild(std::move(fields));
-  addChild(ui::row({.out = &m_swatchRow, .align = FlexAlign::Center, .gap = Style::spaceXs, .visible = false}));
+  addChild(
+      ui::row(
+          {.out = &m_swatchRow, .align = FlexAlign::Center, .gap = Style::spaceXs, .visible = false}
+      )
+  );
 
-  m_svInput = addPickArea([this](const InputArea::PointerData& data) { applyPickFromSv(data.localX, data.localY); });
-  m_hueInput = addPickArea([this](const InputArea::PointerData& data) { applyPickFromHue(data.localX); });
-  m_alphaInput = addPickArea([this](const InputArea::PointerData& data) { applyPickFromAlpha(data.localX); });
+  m_svInput = addPickArea([this](const InputArea::PointerData& data) {
+    applyPickFromSv(data.localX, data.localY);
+  });
+  m_hueInput =
+      addPickArea([this](const InputArea::PointerData& data) { applyPickFromHue(data.localX); });
+  m_alphaInput =
+      addPickArea([this](const InputArea::PointerData& data) { applyPickFromAlpha(data.localX); });
   m_alphaInput->setVisible(false);
 
   addChild(
@@ -240,7 +265,8 @@ InputArea* ColorPicker::primaryInputArea() const noexcept {
   return m_hexInput != nullptr ? m_hexInput->inputArea() : nullptr;
 }
 
-InputArea* ColorPicker::addPickArea(const std::function<void(const InputArea::PointerData&)>& pick) {
+InputArea*
+ColorPicker::addPickArea(const std::function<void(const InputArea::PointerData&)>& pick) {
   auto area = std::make_unique<InputArea>();
   area->setParticipatesInLayout(false);
   area->setZIndex(10);
@@ -287,7 +313,12 @@ void ColorPicker::applyStyle() {
   m_formatSelect->setHorizontalPadding(padding);
   m_formatSelect->setMinWidth(kFormatSelectWidth * m_scale);
   m_alphaField->setSize(kAlphaFieldWidth * m_scale, m_alphaField->height());
-  for (Input* field : {m_hexInput, m_componentInputs[0], m_componentInputs[1], m_componentInputs[2], m_alphaField}) {
+  for (Input* field :
+       {m_hexInput,
+        m_componentInputs[0],
+        m_componentInputs[1],
+        m_componentInputs[2],
+        m_alphaField}) {
     field->setFontSize(fontSize);
     field->setControlHeight(controlHeight);
     field->setHorizontalPadding(padding);
@@ -428,7 +459,10 @@ void ColorPicker::rebuildSwatches() {
             .out = &box,
             .fill = fixedColorSpec(m_swatches[i]),
             .configure = [this](Box& swatch) {
-              swatch.setBorder(colorSpecFromRole(ColorRole::OutlineVariant), Style::borderWidth * m_scale);
+              swatch.setBorder(
+                  colorSpecFromRole(ColorRole::OutlineVariant),
+                  Style::borderWidth * m_scale
+              );
             },
         })
     );
@@ -451,7 +485,12 @@ void ColorPicker::setEnabled(bool enabled) {
     static_cast<InputArea*>(child.get())->setEnabled(enabled);
   }
   m_formatSelect->setEnabled(enabled);
-  for (Input* field : {m_hexInput, m_componentInputs[0], m_componentInputs[1], m_componentInputs[2], m_alphaField}) {
+  for (Input* field :
+       {m_hexInput,
+        m_componentInputs[0],
+        m_componentInputs[1],
+        m_componentInputs[2],
+        m_alphaField}) {
     field->setEnabled(enabled);
   }
   m_copyButton->setEnabled(enabled);
@@ -506,7 +545,8 @@ std::array<int, 3> ColorPicker::componentValues() const {
     h = m_h * 360.0F;
   }
   return {
-      static_cast<int>(std::lround(h)) % 360, static_cast<int>(std::lround(s * 100.0F)),
+      static_cast<int>(std::lround(h)) % 360,
+      static_cast<int>(std::lround(s * 100.0F)),
       static_cast<int>(std::lround(l * 100.0F))
   };
 }
@@ -517,7 +557,8 @@ std::string ColorPicker::colorText() const {
     return m_alphaEnabled ? formatRgbaHex(m_color) : formatRgbHex(m_color);
   }
   const auto [a, b, c] = componentValues();
-  const std::string alpha = m_alphaEnabled ? std::format(", {}%", static_cast<int>(std::lround(m_alpha * 100.0F))) : "";
+  const std::string alpha =
+      m_alphaEnabled ? std::format(", {}%", static_cast<int>(std::lround(m_alpha * 100.0F))) : "";
   if (m_format == Format::Rgb) {
     return std::format("rgb({}, {}, {}{})", a, b, c, alpha);
   }
@@ -543,7 +584,14 @@ void ColorPicker::rebuildSvTexture(Renderer& renderer) {
     }
   }
   m_svImage->setSourceRaw(
-      renderer, m_svPixels.data(), m_svPixels.size(), size, size, size * 4, PixmapFormat::RGBA, false
+      renderer,
+      m_svPixels.data(),
+      m_svPixels.size(),
+      size,
+      size,
+      size * 4,
+      PixmapFormat::RGBA,
+      false
   );
   m_svTextureDirty = false;
 }
@@ -561,7 +609,8 @@ void ColorPicker::rebuildAlphaTexture(Renderer& renderer) {
     for (int x = 0; x < width; ++x) {
       const float t = width > 1 ? static_cast<float>(x) / static_cast<float>(width - 1) : 1.0F;
       const float checker = ((x / cell) + (y / cell)) % 2 == 0 ? 1.0F : 0.8F;
-      const std::size_t o = (static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)) * 4U;
+      const std::size_t o =
+          (static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)) * 4U;
       m_alphaPixels[o + 0U] = toPixel(checker + (m_color.r - checker) * t);
       m_alphaPixels[o + 1U] = toPixel(checker + (m_color.g - checker) * t);
       m_alphaPixels[o + 2U] = toPixel(checker + (m_color.b - checker) * t);
@@ -569,7 +618,14 @@ void ColorPicker::rebuildAlphaTexture(Renderer& renderer) {
     }
   }
   m_alphaImage->setSourceRaw(
-      renderer, m_alphaPixels.data(), m_alphaPixels.size(), width, height, width * 4, PixmapFormat::RGBA, false
+      renderer,
+      m_alphaPixels.data(),
+      m_alphaPixels.size(),
+      width,
+      height,
+      width * 4,
+      PixmapFormat::RGBA,
+      false
   );
   m_alphaTextureDirty = false;
   m_alphaTextureWidth = width;
@@ -582,7 +638,8 @@ void ColorPicker::rebuildHueTexture(Renderer& renderer) {
   }
   std::array<std::uint8_t, static_cast<std::size_t>(kHueTextureWidth) * 4U> pixels{};
   for (int x = 0; x < kHueTextureWidth; ++x) {
-    const Color px = hsv(static_cast<float>(x) / static_cast<float>(kHueTextureWidth - 1), 1.0F, 1.0F);
+    const Color px =
+        hsv(static_cast<float>(x) / static_cast<float>(kHueTextureWidth - 1), 1.0F, 1.0F);
     const auto o = static_cast<std::size_t>(x) * 4U;
     pixels[o + 0U] = toPixel(px.r);
     pixels[o + 1U] = toPixel(px.g);
@@ -590,7 +647,14 @@ void ColorPicker::rebuildHueTexture(Renderer& renderer) {
     pixels[o + 3U] = 255U;
   }
   m_hueTextureReady = m_hueImage->setSourceRaw(
-      renderer, pixels.data(), pixels.size(), kHueTextureWidth, 1, kHueTextureWidth * 4, PixmapFormat::RGBA, false
+      renderer,
+      pixels.data(),
+      pixels.size(),
+      kHueTextureWidth,
+      1,
+      kHueTextureWidth * 4,
+      PixmapFormat::RGBA,
+      false
   );
 }
 
@@ -709,7 +773,8 @@ void ColorPicker::onComponentInputChange() {
     return;
   }
   const bool isHsl = m_format == Format::Hsl;
-  const std::array<int, 3> limits = isHsl ? std::array<int, 3>{359, 100, 100} : std::array<int, 3>{255, 255, 255};
+  const std::array<int, 3> limits =
+      isHsl ? std::array<int, 3>{359, 100, 100} : std::array<int, 3>{255, 255, 255};
   std::array<int, 3> values{};
   bool complete = true;
   for (std::size_t i = 0; i < values.size(); ++i) {
@@ -722,11 +787,14 @@ void ColorPicker::onComponentInputChange() {
   if (!complete) {
     return;
   }
-  const Color next = isHsl ? hsl(static_cast<float>(values[0]), static_cast<float>(values[1]) / 100.0F,
+  const Color next = isHsl ? hsl(static_cast<float>(values[0]),
+                                 static_cast<float>(values[1]) / 100.0F,
                                  static_cast<float>(values[2]) / 100.0F)
                            : rgba(
-                                 static_cast<float>(values[0]) / 255.0F, static_cast<float>(values[1]) / 255.0F,
-                                 static_cast<float>(values[2]) / 255.0F, 1.0F
+                                 static_cast<float>(values[0]) / 255.0F,
+                                 static_cast<float>(values[1]) / 255.0F,
+                                 static_cast<float>(values[2]) / 255.0F,
+                                 1.0F
                              );
   if (isHsl && values[1] == 0) {
     // A gray still remembers the typed hue.
@@ -753,17 +821,25 @@ void ColorPicker::positionOverlays() {
   );
   const float stripW = m_hueImage->width();
   const float x = util::clampOrdered(
-      m_hueImage->x() + m_h * stripW - m_hueThumb->width() * 0.5F, m_hueImage->x(),
+      m_hueImage->x() + m_h * stripW - m_hueThumb->width() * 0.5F,
+      m_hueImage->x(),
       m_hueImage->x() + stripW - m_hueThumb->width()
   );
-  m_hueThumb->setPosition(x, m_hueImage->y() + (m_hueImage->height() - m_hueThumb->height()) * 0.5F);
+  m_hueThumb->setPosition(
+      x,
+      m_hueImage->y() + (m_hueImage->height() - m_hueThumb->height()) * 0.5F
+  );
   if (m_alphaEnabled) {
     const float alphaW = m_alphaImage->width();
     const float alphaX = util::clampOrdered(
-        m_alphaImage->x() + m_alpha * alphaW - m_alphaThumb->width() * 0.5F, m_alphaImage->x(),
+        m_alphaImage->x() + m_alpha * alphaW - m_alphaThumb->width() * 0.5F,
+        m_alphaImage->x(),
         m_alphaImage->x() + alphaW - m_alphaThumb->width()
     );
-    m_alphaThumb->setPosition(alphaX, m_alphaImage->y() + (m_alphaImage->height() - m_alphaThumb->height()) * 0.5F);
+    m_alphaThumb->setPosition(
+        alphaX,
+        m_alphaImage->y() + (m_alphaImage->height() - m_alphaThumb->height()) * 0.5F
+    );
     // The thumb shows the color itself; the strip behind it shows the transparency.
     m_alphaThumb->setFill(rgba(m_color.r, m_color.g, m_color.b, 1.0F));
     m_alphaThumb->setBorder(rgba(1.0F, 1.0F, 1.0F, 1.0F), 2.0F * m_scale);
@@ -779,7 +855,15 @@ void ColorPicker::doLayout(Renderer& renderer) {
   m_hueImage->setRadius(stripRadius);
   m_alphaImage->setRadius(stripRadius);
 
-  applyColorPickerChildSizes(pw, m_scale, m_alphaEnabled, m_svImage, m_hueImage, m_alphaImage, m_swatchBoxes);
+  applyColorPickerChildSizes(
+      pw,
+      m_scale,
+      m_alphaEnabled,
+      m_svImage,
+      m_hueImage,
+      m_alphaImage,
+      m_swatchBoxes
+  );
   m_svImage->layout(renderer);
   rebuildSvTexture(renderer);
   m_hueImage->layout(renderer);
@@ -798,7 +882,13 @@ LayoutSize ColorPicker::doMeasure(Renderer& renderer, const LayoutConstraints& c
     m_pickerWidth = std::max(120.0F, constraints.maxWidth);
   }
   applyColorPickerChildSizes(
-      m_pickerWidth, m_scale, m_alphaEnabled, m_svImage, m_hueImage, m_alphaImage, m_swatchBoxes
+      m_pickerWidth,
+      m_scale,
+      m_alphaEnabled,
+      m_svImage,
+      m_hueImage,
+      m_alphaImage,
+      m_swatchBoxes
   );
   return Flex::doMeasure(renderer, constraints);
 }
@@ -901,7 +991,9 @@ InputArea* ColorPickerSheet::initialFocusArea() const noexcept {
 
 void ColorPickerSheet::setTitle(std::string_view title) {
   if (m_title != nullptr) {
-    m_title->setText(title.empty() ? i18n::tr("ui.dialogs.color-picker.title") : std::string(title));
+    m_title->setText(
+        title.empty() ? i18n::tr("ui.dialogs.color-picker.title") : std::string(title)
+    );
   }
 }
 

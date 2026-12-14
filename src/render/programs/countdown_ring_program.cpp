@@ -114,7 +114,11 @@ void CountdownRingProgram::destroy() {
 void CountdownRingProgram::abandon() noexcept { m_program.abandon(); }
 
 void CountdownRingProgram::draw(
-    float surfaceWidth, float surfaceHeight, float width, float height, const CountdownRingStyle& style,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const CountdownRingStyle& style,
     const Mat3& transform
 ) const {
   if (!m_program.isValid() || width <= 0.0F || height <= 0.0F) {
@@ -122,7 +126,18 @@ void CountdownRingProgram::draw(
   }
 
   const std::array<GLfloat, 12> vertices = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   const float padding = style.thickness + 2.0F;

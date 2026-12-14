@@ -14,7 +14,9 @@ namespace net::discovery {
 
     using Document = std::unique_ptr<xmlDoc, decltype(&xmlFreeDoc)>;
 
-    std::string xmlText(const xmlChar* raw) { return raw ? reinterpret_cast<const char*>(raw) : ""; }
+    std::string xmlText(const xmlChar* raw) {
+      return raw ? reinterpret_cast<const char*>(raw) : "";
+    }
 
     std::string xmlProp(xmlNode* node, const char* name) {
       xmlChar* raw = xmlGetProp(node, reinterpret_cast<const xmlChar*>(name));
@@ -67,20 +69,26 @@ namespace net::discovery {
     return targets;
   }
 
-  std::vector<DiscoveryObservation> parseNmapHostDiscoveryXml(std::string_view xml, std::string_view adapterName) {
+  std::vector<DiscoveryObservation>
+  parseNmapHostDiscoveryXml(std::string_view xml, std::string_view adapterName) {
     std::vector<DiscoveryObservation> observations;
     if (xml.empty() || xml.size() > 8U * 1024U * 1024U || xml.contains('\0'))
       return observations;
 
     Document doc(
         xmlReadMemory(
-            xml.data(), static_cast<int>(xml.size()), nullptr, nullptr,
+            xml.data(),
+            static_cast<int>(xml.size()),
+            nullptr,
+            nullptr,
             XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING
         ),
         xmlFreeDoc
     );
     std::size_t nodeCount = 0;
-    if (!doc || !hasAllowedNmapDoctype(doc.get()) || !boundedXml(xmlDocGetRootElement(doc.get()), 0, nodeCount)) {
+    if (!doc
+        || !hasAllowedNmapDoctype(doc.get())
+        || !boundedXml(xmlDocGetRootElement(doc.get()), 0, nodeCount)) {
       return observations;
     }
 
@@ -142,8 +150,10 @@ namespace net::discovery {
   }
 
   NmapDiscoveryResult runNmapHostDiscovery(
-      const std::vector<AdapterInfo>& adapters, const std::shared_ptr<std::atomic<bool>>& cancel,
-      const std::function<void(DiscoveryObservation)>& onObservation, std::chrono::milliseconds timeoutPerTarget
+      const std::vector<AdapterInfo>& adapters,
+      const std::shared_ptr<std::atomic<bool>>& cancel,
+      const std::function<void(DiscoveryObservation)>& onObservation,
+      std::chrono::milliseconds timeoutPerTarget
   ) {
     NmapDiscoveryResult result;
     result.available = isNmapAvailable();
@@ -166,12 +176,18 @@ namespace net::discovery {
         break;
 
       if (run.timedOut) {
-        result.warnings.push_back("Nmap host discovery timed out for " + target.cidr + " (" + target.adapterName + ")");
+        result.warnings.push_back(
+            "Nmap host discovery timed out for " + target.cidr + " (" + target.adapterName + ")"
+        );
         continue;
       }
       if (run.exitCode != 0) {
         result.warnings.push_back(
-            "Nmap host discovery failed for " + target.cidr + " (exit " + std::to_string(run.exitCode) + ")"
+            "Nmap host discovery failed for "
+            + target.cidr
+            + " (exit "
+            + std::to_string(run.exitCode)
+            + ")"
         );
         continue;
       }

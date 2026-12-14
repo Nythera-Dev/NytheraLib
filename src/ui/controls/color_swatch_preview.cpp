@@ -32,7 +32,8 @@ void ColorSwatchPreviewStrip::doLayout(Renderer& /*renderer*/) {
   positionSwatches(height() > 0.0F ? height() : m_height);
 }
 
-LayoutSize ColorSwatchPreviewStrip::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
+LayoutSize
+ColorSwatchPreviewStrip::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
   syncGeometry();
   return constraints.constrain(LayoutSize{.width = preferredWidth(), .height = m_height});
 }
@@ -106,7 +107,8 @@ void ColorSwatchPreviewStrip::positionSwatches(float height) {
       continue;
     }
     swatch->setPosition(
-        m_paddingX + static_cast<float>(i) * (m_discSize + m_gap), std::round((height - m_discSize) * 0.5F)
+        m_paddingX + static_cast<float>(i) * (m_discSize + m_gap),
+        std::round((height - m_discSize) * 0.5F)
     );
     swatch->setRadii(Radii{discRadius});
   }

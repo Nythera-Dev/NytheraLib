@@ -31,15 +31,21 @@ namespace nythera::theme {
     }
 
     Color toUiColor(const ::Color& color) {
-      auto toByte = [](float value) { return static_cast<int>(std::clamp(value, 0.0F, 1.0F) * 255.0F + 0.5F); };
+      auto toByte = [](float value) {
+        return static_cast<int>(std::clamp(value, 0.0F, 1.0F) * 255.0F + 0.5F);
+      };
       return Color(toByte(color.r), toByte(color.g), toByte(color.b));
     }
 
-    void setToken(TokenMap& dst, std::string_view key, const Color& color) { dst[std::string(key)] = color.toArgb(); }
+    void setToken(TokenMap& dst, std::string_view key, const Color& color) {
+      dst[std::string(key)] = color.toArgb();
+    }
 
     std::uint32_t colorToArgb(const ::Color& color) {
       auto toByte = [](float value) {
-        return static_cast<std::uint32_t>(value <= 0.0F ? 0.0F : (value >= 1.0F ? 255.0F : value * 255.0F + 0.5F));
+        return static_cast<std::uint32_t>(
+            value <= 0.0F ? 0.0F : (value >= 1.0F ? 255.0F : value * 255.0F + 0.5F)
+        );
       };
       return kOpaqueBlack | (toByte(color.r) << 16U) | (toByte(color.g) << 8U) | toByte(color.b);
     }
@@ -48,7 +54,9 @@ namespace nythera::theme {
       dst[std::string(key)] = colorToArgb(color);
     }
 
-    bool hasToken(const TokenMap& tokens, std::string_view key) { return tokens.contains(std::string(key)); }
+    bool hasToken(const TokenMap& tokens, std::string_view key) {
+      return tokens.contains(std::string(key));
+    }
 
     std::uint32_t tokenOr(const TokenMap& tokens, std::string_view key, std::uint32_t fallback) {
       auto it = tokens.find(std::string(key));
@@ -105,7 +113,8 @@ namespace nythera::theme {
       return terminal.selectionBg;
     }
 
-    const TerminalAnsiColors& ansiGroupForKey(const TerminalPalette& terminal, std::string_view key) {
+    const TerminalAnsiColors&
+    ansiGroupForKey(const TerminalPalette& terminal, std::string_view key) {
       return key == kTerminalBrightJsonKey ? terminal.bright : terminal.normal;
     }
 
@@ -128,7 +137,8 @@ namespace nythera::theme {
       return terminal.selectionBg;
     }
 
-    void applyAnsiColors(TokenMap& tokens, std::string_view prefix, const TerminalAnsiColors& colors) {
+    void
+    applyAnsiColors(TokenMap& tokens, std::string_view prefix, const TerminalAnsiColors& colors) {
       for (const auto key : kTerminalAnsiColorJsonKeys) {
         std::string tokenKey(prefix);
         tokenKey += '_';
@@ -187,7 +197,11 @@ namespace nythera::theme {
     };
 
     double brightTone(double tone, bool darkBackground) {
-      return std::clamp(darkBackground ? tone + kAnsiBrightToneStep : tone - kAnsiBrightToneStep, 0.0, 100.0);
+      return std::clamp(
+          darkBackground ? tone + kAnsiBrightToneStep : tone - kAnsiBrightToneStep,
+          0.0,
+          100.0
+      );
     }
 
     // --- Palette style: ANSI colors come from the scheme roles, so they look like the wallpaper.
@@ -205,14 +219,16 @@ namespace nythera::theme {
     constexpr int kAnsiMaxSeparationSteps = 6;
     constexpr double kAnsiBrightSeparationToneStep = 2.0;
 
-    double ucsDistance(const material_color_utilities::Hct& a, const material_color_utilities::Hct& b) {
+    double
+    ucsDistance(const material_color_utilities::Hct& a, const material_color_utilities::Hct& b) {
       const material_color_utilities::Cam camA = material_color_utilities::CamFromInt(a.ToInt());
       const material_color_utilities::Cam camB = material_color_utilities::CamFromInt(b.ToInt());
       return std::hypot(camA.jstar - camB.jstar, camA.astar - camB.astar, camA.bstar - camB.bstar);
     }
 
     double nearestDistance(
-        const material_color_utilities::Hct& color, const std::vector<material_color_utilities::Hct>& taken
+        const material_color_utilities::Hct& color,
+        const std::vector<material_color_utilities::Hct>& taken
     ) {
       double nearest = std::numeric_limits<double>::max();
       for (const auto& other : taken) {
@@ -234,12 +250,17 @@ namespace nythera::theme {
     // staying inside `range`. When every candidate clashes, keeps the one farthest from its
     // nearest neighbor.
     material_color_utilities::Hct distinctColor(
-        const material_color_utilities::Hct& color, const std::vector<material_color_utilities::Hct>& taken,
-        std::uint32_t background, ToneRange range, double toneStep
+        const material_color_utilities::Hct& color,
+        const std::vector<material_color_utilities::Hct>& taken,
+        std::uint32_t background,
+        ToneRange range,
+        double toneStep
     ) {
       const auto readable = [&](double hue, double tone) {
         return material_color_utilities::Hct(ensureTerminalTextContrast(
-            material_color_utilities::Hct(hue, color.get_chroma(), std::clamp(tone, 0.0, 100.0)).ToInt(), background
+            material_color_utilities::Hct(hue, color.get_chroma(), std::clamp(tone, 0.0, 100.0))
+                .ToInt(),
+            background
         ));
       };
       material_color_utilities::Hct best = readable(color.get_hue(), color.get_tone());
@@ -262,7 +283,9 @@ namespace nythera::theme {
         for (int step = 1; step <= kAnsiMaxSeparationSteps; ++step) {
           for (const double sign : {1.0, -1.0}) {
             consider(
-                material_color_utilities::SanitizeDegreesDouble(color.get_hue() + sign * step * kAnsiSeparationHueStep),
+                material_color_utilities::SanitizeDegreesDouble(
+                    color.get_hue() + sign * step * kAnsiSeparationHueStep
+                ),
                 color.get_tone()
             );
           }
@@ -276,7 +299,8 @@ namespace nythera::theme {
       return best;
     }
 
-    AnsiColors paletteAnsiColors(const TokenMap& tokens, std::uint32_t foreground, std::uint32_t background) {
+    AnsiColors
+    paletteAnsiColors(const TokenMap& tokens, std::uint32_t foreground, std::uint32_t background) {
       const std::uint32_t primary = tokenOr(tokens, "primary", foreground);
       const std::uint32_t secondary = tokenOr(tokens, "secondary", primary);
       const std::array<std::uint32_t, 6> roles = {
@@ -303,20 +327,34 @@ namespace nythera::theme {
         const material_color_utilities::Hct normal =
             distinctColor(role, normals, background, ToneRange{}, kAnsiSeparationToneStep);
         const material_color_utilities::Hct brightBase(
-            normal.get_hue(), normal.get_chroma() * kPaletteBrightChromaScale,
-            darkBackground ? normal.get_tone() + kPaletteBrightToneStep : normal.get_tone() - kPaletteBrightToneStep
+            normal.get_hue(),
+            normal.get_chroma() * kPaletteBrightChromaScale,
+            darkBackground ? normal.get_tone() + kPaletteBrightToneStep
+                           : normal.get_tone() - kPaletteBrightToneStep
         );
         // Bright stays on the bright side of its normal color: lighter on dark backgrounds, darker
         // on light ones. Gray schemes leave little room there, so it searches in finer steps.
-        const ToneRange brightRange = darkBackground ? ToneRange{.min = normal.get_tone() + 1.0, .max = 100.0}
-                                                     : ToneRange{.min = 0.0, .max = normal.get_tone() - 1.0};
+        const ToneRange brightRange = darkBackground
+            ? ToneRange{.min = normal.get_tone() + 1.0, .max = 100.0}
+            : ToneRange{.min = 0.0, .max = normal.get_tone() - 1.0};
         // The bright variant must differ from the other brights. Against its own normal it only
         // needs to be visibly different, so it keeps the normal's hue whenever lightness allows.
-        material_color_utilities::Hct bright =
-            distinctColor(brightBase, brights, background, brightRange, kAnsiBrightSeparationToneStep);
+        material_color_utilities::Hct bright = distinctColor(
+            brightBase,
+            brights,
+            background,
+            brightRange,
+            kAnsiBrightSeparationToneStep
+        );
         if (ucsDistance(bright, normal) < kAnsiMinBrightDistance) {
           brights.push_back(normal);
-          bright = distinctColor(brightBase, brights, background, brightRange, kAnsiBrightSeparationToneStep);
+          bright = distinctColor(
+              brightBase,
+              brights,
+              background,
+              brightRange,
+              kAnsiBrightSeparationToneStep
+          );
           brights.pop_back();
         }
         brights.push_back(bright);
@@ -349,32 +387,44 @@ namespace nythera::theme {
     constexpr double kAnsiDarkNormalTone = 70.0;
     constexpr double kAnsiLightNormalTone = 45.0;
 
-    // Material's custom-color harmonization: rotate toward the accent by half the hue distance, at most 15 degrees.
+    // Material's custom-color harmonization: rotate toward the accent by half the hue distance, at
+    // most 15 degrees.
     double harmonizeHue(double hue, const material_color_utilities::Hct& accent) {
       if (accent.get_chroma() < kAnsiMinHueChroma) {
         return hue;
       }
-      const double rotation =
-          std::min(material_color_utilities::DiffDegrees(hue, accent.get_hue()) * 0.5, kAnsiMaxHarmonizeDegrees);
+      const double rotation = std::min(
+          material_color_utilities::DiffDegrees(hue, accent.get_hue()) * 0.5,
+          kAnsiMaxHarmonizeDegrees
+      );
       return material_color_utilities::SanitizeDegreesDouble(
           hue + rotation * material_color_utilities::RotationDirection(hue, accent.get_hue())
       );
     }
 
-    AnsiPair standardAnsiPair(double hue, const material_color_utilities::Hct& accent, std::uint32_t background) {
+    AnsiPair standardAnsiPair(
+        double hue,
+        const material_color_utilities::Hct& accent,
+        std::uint32_t background
+    ) {
       const double chroma = std::clamp(accent.get_chroma(), kAnsiMinChroma, kAnsiMaxChroma);
       const double harmonizedHue = harmonizeHue(hue, accent);
       const bool darkBackground = isDark(Color::fromArgb(background));
       const double normalTone = darkBackground ? kAnsiDarkNormalTone : kAnsiLightNormalTone;
       const auto at = [&](double tone) {
         return ensureTerminalTextContrast(
-            material_color_utilities::Hct(harmonizedHue, chroma, tone).ToInt(), background
+            material_color_utilities::Hct(harmonizedHue, chroma, tone).ToInt(),
+            background
         );
       };
-      return AnsiPair{.normal = at(normalTone), .bright = at(brightTone(normalTone, darkBackground))};
+      return AnsiPair{
+          .normal = at(normalTone),
+          .bright = at(brightTone(normalTone, darkBackground))
+      };
     }
 
-    AnsiColors standardAnsiColors(const TokenMap& tokens, std::uint32_t foreground, std::uint32_t background) {
+    AnsiColors
+    standardAnsiColors(const TokenMap& tokens, std::uint32_t foreground, std::uint32_t background) {
       const material_color_utilities::Hct accent(tokenOr(tokens, "primary", foreground));
       return AnsiColors{
           .red = standardAnsiPair(kAnsiRedHue, accent, background),
@@ -420,7 +470,8 @@ namespace nythera::theme {
   }
 
   void synthesizeTerminalPaletteTokens(TokenMap& tokens) {
-    const std::uint32_t background = tokenOr(tokens, "background", tokenOr(tokens, "surface", kOpaqueBlack));
+    const std::uint32_t background =
+        tokenOr(tokens, "background", tokenOr(tokens, "surface", kOpaqueBlack));
     const std::uint32_t foreground = tokenOr(tokens, "on_surface", kOpaqueWhite);
     const std::uint32_t surface = tokenOr(tokens, "surface", background);
     const std::uint32_t surfaceVariant = tokenOr(tokens, "surface_variant", surface);
@@ -440,14 +491,23 @@ namespace nythera::theme {
     setMissingToken(tokens, "terminal_bright_white", foreground);
 
     const std::uint32_t terminalBackground = tokenOr(tokens, "terminal_background", background);
-    writeAnsiColors(tokens, paletteAnsiColors(tokens, foreground, terminalBackground), /*onlyMissing=*/true);
+    writeAnsiColors(
+        tokens,
+        paletteAnsiColors(tokens, foreground, terminalBackground),
+        /*onlyMissing=*/true
+    );
   }
 
   void applyStandardTerminalColors(TokenMap& tokens) {
-    const std::uint32_t background = tokenOr(tokens, "background", tokenOr(tokens, "surface", kOpaqueBlack));
+    const std::uint32_t background =
+        tokenOr(tokens, "background", tokenOr(tokens, "surface", kOpaqueBlack));
     const std::uint32_t foreground = tokenOr(tokens, "on_surface", kOpaqueWhite);
     const std::uint32_t terminalBackground = tokenOr(tokens, "terminal_background", background);
-    writeAnsiColors(tokens, standardAnsiColors(tokens, foreground, terminalBackground), /*onlyMissing=*/false);
+    writeAnsiColors(
+        tokens,
+        standardAnsiColors(tokens, foreground, terminalBackground),
+        /*onlyMissing=*/false
+    );
   }
 
   void applyStandardTerminalColors(GeneratedPalette& palette) {
@@ -489,14 +549,22 @@ namespace nythera::theme {
     // A container is the accent mixed into the palette's own surface, so it keeps the accent's
     // identity (a pastel stays pastel) at a lower emphasis. Its content color is the accent itself,
     // adjusted only when it lacks contrast.
-    auto makeContainer = [&surface](const Color& accent) { return interpolateColor(surface, accent, 0.30); };
+    auto makeContainer = [&surface](const Color& accent) {
+      return interpolateColor(surface, accent, 0.30);
+    };
     auto makeFixedDark = [](const Color& base) {
       auto [h, s, _] = base.toHsl();
-      return std::make_tuple(Color::fromHsl(h, std::max(s, 0.70), 0.85), Color::fromHsl(h, std::max(s, 0.65), 0.75));
+      return std::make_tuple(
+          Color::fromHsl(h, std::max(s, 0.70), 0.85),
+          Color::fromHsl(h, std::max(s, 0.65), 0.75)
+      );
     };
     auto makeFixedLight = [](const Color& base) {
       auto [h, s, _] = base.toHsl();
-      return std::make_tuple(Color::fromHsl(h, std::max(s, 0.70), 0.40), Color::fromHsl(h, std::max(s, 0.65), 0.30));
+      return std::make_tuple(
+          Color::fromHsl(h, std::max(s, 0.70), 0.40),
+          Color::fromHsl(h, std::max(s, 0.65), 0.30)
+      );
     };
 
     const Color primaryContainer = makeContainer(primary);
@@ -513,22 +581,28 @@ namespace nythera::theme {
     const Color onTertiaryContainer = ensureContrast(tertiary, tertiaryContainer, 4.5);
     const Color onErrorContainer = ensureContrast(error, errorContainer, 4.5);
 
-    const auto [primaryFixed, primaryFixedDim] = isDark ? makeFixedDark(primary) : makeFixedLight(primary);
-    const auto [secondaryFixed, secondaryFixedDim] = isDark ? makeFixedDark(secondary) : makeFixedLight(secondary);
-    const auto [tertiaryFixed, tertiaryFixedDim] = isDark ? makeFixedDark(tertiary) : makeFixedLight(tertiary);
+    const auto [primaryFixed, primaryFixedDim] =
+        isDark ? makeFixedDark(primary) : makeFixedLight(primary);
+    const auto [secondaryFixed, secondaryFixedDim] =
+        isDark ? makeFixedDark(secondary) : makeFixedLight(secondary);
+    const auto [tertiaryFixed, tertiaryFixedDim] =
+        isDark ? makeFixedDark(tertiary) : makeFixedLight(tertiary);
 
-    const Color onPrimaryFixed = isDark ? ensureContrast(Color::fromHsl(primaryH, 0.15, 0.15), primaryFixed, 4.5)
-                                        : ensureContrast(Color::fromHsl(primaryH, 0.15, 0.90), primaryFixed, 4.5);
+    const Color onPrimaryFixed = isDark
+        ? ensureContrast(Color::fromHsl(primaryH, 0.15, 0.15), primaryFixed, 4.5)
+        : ensureContrast(Color::fromHsl(primaryH, 0.15, 0.90), primaryFixed, 4.5);
     const Color onPrimaryFixedVariant = isDark
         ? ensureContrast(Color::fromHsl(primaryH, 0.15, 0.20), primaryFixedDim, 4.5)
         : ensureContrast(Color::fromHsl(primaryH, 0.15, 0.85), primaryFixedDim, 4.5);
-    const Color onSecondaryFixed = isDark ? ensureContrast(Color::fromHsl(secondaryH, 0.15, 0.15), secondaryFixed, 4.5)
-                                          : ensureContrast(Color::fromHsl(secondaryH, 0.15, 0.90), secondaryFixed, 4.5);
+    const Color onSecondaryFixed = isDark
+        ? ensureContrast(Color::fromHsl(secondaryH, 0.15, 0.15), secondaryFixed, 4.5)
+        : ensureContrast(Color::fromHsl(secondaryH, 0.15, 0.90), secondaryFixed, 4.5);
     const Color onSecondaryFixedVariant = isDark
         ? ensureContrast(Color::fromHsl(secondaryH, 0.15, 0.20), secondaryFixedDim, 4.5)
         : ensureContrast(Color::fromHsl(secondaryH, 0.15, 0.85), secondaryFixedDim, 4.5);
-    const Color onTertiaryFixed = isDark ? ensureContrast(Color::fromHsl(tertiaryH, 0.15, 0.15), tertiaryFixed, 4.5)
-                                         : ensureContrast(Color::fromHsl(tertiaryH, 0.15, 0.90), tertiaryFixed, 4.5);
+    const Color onTertiaryFixed = isDark
+        ? ensureContrast(Color::fromHsl(tertiaryH, 0.15, 0.15), tertiaryFixed, 4.5)
+        : ensureContrast(Color::fromHsl(tertiaryH, 0.15, 0.90), tertiaryFixed, 4.5);
     const Color onTertiaryFixedVariant = isDark
         ? ensureContrast(Color::fromHsl(tertiaryH, 0.15, 0.20), tertiaryFixedDim, 4.5)
         : ensureContrast(Color::fromHsl(tertiaryH, 0.15, 0.85), tertiaryFixedDim, 4.5);
@@ -537,26 +611,51 @@ namespace nythera::theme {
     const auto [surfaceContainerH, surfaceContainerS, surfaceContainerL] = surfaceContainer.toHsl();
     const Color surfaceContainerLowest = interpolateColor(surface, surfaceContainer, 0.2);
     const Color surfaceContainerLow = interpolateColor(surface, surfaceContainer, 0.5);
-    const Color surfaceContainerHigh = isDark
-        ? Color::fromHsl(surfaceContainerH, surfaceContainerS, std::min(surfaceContainerL + 0.04, 0.40))
-        : Color::fromHsl(surfaceContainerH, surfaceContainerS, std::max(surfaceContainerL - 0.04, 0.60));
-    const Color surfaceContainerHighest = isDark
-        ? Color::fromHsl(surfaceContainerH, surfaceContainerS, std::min(surfaceContainerL + 0.08, 0.45))
-        : Color::fromHsl(surfaceContainerH, surfaceContainerS, std::max(surfaceContainerL - 0.08, 0.55));
+    const Color surfaceContainerHigh = isDark ? Color::fromHsl(
+                                                    surfaceContainerH,
+                                                    surfaceContainerS,
+                                                    std::min(surfaceContainerL + 0.04, 0.40)
+                                                )
+                                              : Color::fromHsl(
+                                                    surfaceContainerH,
+                                                    surfaceContainerS,
+                                                    std::max(surfaceContainerL - 0.04, 0.60)
+                                                );
+    const Color surfaceContainerHighest = isDark ? Color::fromHsl(
+                                                       surfaceContainerH,
+                                                       surfaceContainerS,
+                                                       std::min(surfaceContainerL + 0.08, 0.45)
+                                                   )
+                                                 : Color::fromHsl(
+                                                       surfaceContainerH,
+                                                       surfaceContainerS,
+                                                       std::max(surfaceContainerL - 0.08, 0.55)
+                                                   );
     const Color surfaceDim = isDark
         ? Color::fromHsl(surfaceH, surfaceS, std::max(surfaceL - 0.04, 0.02))
-        : Color::fromHsl(surfaceContainerH, surfaceContainerS, std::max(surfaceContainerL - 0.12, 0.50));
+        : Color::fromHsl(
+              surfaceContainerH,
+              surfaceContainerS,
+              std::max(surfaceContainerL - 0.12, 0.50)
+          );
     const Color surfaceBright = isDark
-        ? Color::fromHsl(surfaceContainerH, surfaceContainerS, std::min(surfaceContainerL + 0.12, 0.50))
+        ? Color::fromHsl(
+              surfaceContainerH,
+              surfaceContainerS,
+              std::min(surfaceContainerL + 0.12, 0.50)
+          )
         : Color::fromHsl(surfaceH, surfaceS, std::min(surfaceL + 0.03, 0.98));
 
     // outline_variant is the palette's color as given; outline is its contrast-adjusted form.
     const Color outline = ensureContrast(outlineVariant, surface, 3.0);
     const Color scrim(0, 0, 0);
-    const Color inverseSurface = isDark ? Color::fromHsl(surfaceH, 0.08, 0.90) : Color::fromHsl(surfaceH, 0.08, 0.15);
-    const Color inverseOnSurface = isDark ? Color::fromHsl(surfaceH, 0.05, 0.15) : Color::fromHsl(surfaceH, 0.05, 0.90);
-    const Color inversePrimary = isDark ? Color::fromHsl(primaryH, std::max(primaryS * 0.8, 0.5), 0.40)
-                                        : Color::fromHsl(primaryH, std::max(primaryS * 0.8, 0.5), 0.70);
+    const Color inverseSurface =
+        isDark ? Color::fromHsl(surfaceH, 0.08, 0.90) : Color::fromHsl(surfaceH, 0.08, 0.15);
+    const Color inverseOnSurface =
+        isDark ? Color::fromHsl(surfaceH, 0.05, 0.15) : Color::fromHsl(surfaceH, 0.05, 0.90);
+    const Color inversePrimary = isDark
+        ? Color::fromHsl(primaryH, std::max(primaryS * 0.8, 0.5), 0.40)
+        : Color::fromHsl(primaryH, std::max(primaryS * 0.8, 0.5), 0.70);
     const Color background = surface;
     const Color onBackground = onSurface;
 
@@ -592,7 +691,8 @@ namespace nythera::theme {
     setToken(result, "on_error_container", onErrorContainer);
     setToken(result, "surface", surface);
     setToken(result, "on_surface", onSurface);
-    // Fixed palettes have no separate Material surface_variant; the template token mirrors surface_container.
+    // Fixed palettes have no separate Material surface_variant; the template token mirrors
+    // surface_container.
     setToken(result, "surface_variant", surfaceContainer);
     setToken(result, "on_surface_variant", onSurfaceVariant);
     setToken(result, "surface_dim", surfaceDim);
@@ -688,7 +788,8 @@ namespace nythera::theme {
   TerminalPalette terminalPaletteFromTokens(const TokenMap& tokens) {
     TerminalPalette terminal{};
     for (const auto& group : kTerminalAnsiGroupTokenKeys) {
-      TerminalAnsiColors& colors = group.jsonKey == kTerminalBrightJsonKey ? terminal.bright : terminal.normal;
+      TerminalAnsiColors& colors =
+          group.jsonKey == kTerminalBrightJsonKey ? terminal.bright : terminal.normal;
       for (const auto key : kTerminalAnsiColorJsonKeys) {
         std::string tokenKey(group.tokenPrefix);
         tokenKey.push_back('_');

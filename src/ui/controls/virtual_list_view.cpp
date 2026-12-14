@@ -218,8 +218,12 @@ void VirtualListView::doLayout(Renderer& renderer) {
     Slot* slotPtr = slot.get();
     slot->setVisible(false);
     slot->setParticipatesInLayout(false);
-    slot->setOnEnter([this, slotPtr](const InputArea::PointerData&) { setHoveredIndex(slotPtr->boundIndex()); });
-    slot->setOnMotion([this, slotPtr](const InputArea::PointerData&) { setHoveredIndex(slotPtr->boundIndex()); });
+    slot->setOnEnter([this, slotPtr](const InputArea::PointerData&) {
+      setHoveredIndex(slotPtr->boundIndex());
+    });
+    slot->setOnMotion([this, slotPtr](const InputArea::PointerData&) {
+      setHoveredIndex(slotPtr->boundIndex());
+    });
     slot->setOnLeave([this, slotPtr] {
       if (m_hoveredIndex == slotPtr->boundIndex()) {
         setHoveredIndex(std::nullopt);
@@ -293,7 +297,8 @@ void VirtualListView::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
 }
 
-LayoutSize VirtualListView::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
+LayoutSize
+VirtualListView::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
   const float w = constraints.hasExactWidth() ? constraints.maxWidth
       : constraints.hasMaxWidth               ? constraints.maxWidth
                                               : 0.0F;
@@ -303,7 +308,9 @@ LayoutSize VirtualListView::doMeasure(Renderer& /*renderer*/, const LayoutConstr
   return LayoutSize{.width = w, .height = h};
 }
 
-void VirtualListView::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void VirtualListView::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void VirtualListView::onScrollChanged(float /*offset*/) { markLayoutDirty(); }
 
@@ -335,7 +342,10 @@ void VirtualListView::recomputeMetrics(Renderer& renderer, float width) {
     const std::uint64_t key = m_adapter->itemKey(index);
     const std::uint64_t revision = m_adapter->itemRevision(index);
     HeightCache& cache = m_heightCache[index];
-    if (!cache.valid || cache.key != key || cache.revision != revision || cache.widthKey != widthKey) {
+    if (!cache.valid
+        || cache.key != key
+        || cache.revision != revision
+        || cache.widthKey != widthKey) {
       cache.key = key;
       cache.revision = revision;
       cache.widthKey = widthKey;
@@ -385,7 +395,8 @@ std::size_t VirtualListView::firstVisibleIndex(float scrollY) const noexcept {
 
 std::size_t VirtualListView::visibleEndIndex(std::size_t first, float scrollBottom) const noexcept {
   std::size_t index = first;
-  while (index < m_itemCount && index < m_itemOffsets.size() && m_itemOffsets[index] < scrollBottom) {
+  while (
+      index < m_itemCount && index < m_itemOffsets.size() && m_itemOffsets[index] < scrollBottom) {
     ++index;
   }
   return index;

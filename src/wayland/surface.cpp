@@ -50,7 +50,11 @@ namespace {
       .preferred_buffer_transform = nullptr,
   };
 
-  void preferredFractionalScale(void* data, wp_fractional_scale_v1* /*fractionalScale*/, std::uint32_t scale) {
+  void preferredFractionalScale(
+      void* data,
+      wp_fractional_scale_v1* /*fractionalScale*/,
+      std::uint32_t scale
+  ) {
     auto* self = static_cast<Surface*>(data);
     self->onPreferredFractionalScale(scale);
   }
@@ -65,7 +69,8 @@ namespace {
     constexpr auto maxEglExtent = static_cast<std::uint64_t>(std::numeric_limits<int>::max());
     // Limit the numerator before multiplication so even a bad integer scale cannot overflow.
     const auto pixels =
-        (logical * std::min(numerator, maxEglExtent) + kFractionalScaleDenominator - 1) / kFractionalScaleDenominator;
+        (logical * std::min(numerator, maxEglExtent) + kFractionalScaleDenominator - 1)
+        / kFractionalScaleDenominator;
     return static_cast<std::uint32_t>(std::min(pixels, maxEglExtent));
   }
 
@@ -103,10 +108,18 @@ namespace {
     }
 
     kLog.debug(
-        "blur-trace {} name={} self={} wl={} phase={} running={} logical={}x{} buffer={}x{} scale={:.3F}", event,
-        surfaceTraceName(surface), static_cast<const void*>(&surface), static_cast<const void*>(surface.wlSurface()),
-        uiPhaseName(currentUiPhase()), surface.isRunning(), surface.width(), surface.height(),
-        surface.bufferWidthFor(surface.width()), surface.bufferHeightFor(surface.height()),
+        "blur-trace {} name={} self={} wl={} phase={} running={} logical={}x{} buffer={}x{} "
+        "scale={:.3F}",
+        event,
+        surfaceTraceName(surface),
+        static_cast<const void*>(&surface),
+        static_cast<const void*>(surface.wlSurface()),
+        uiPhaseName(currentUiPhase()),
+        surface.isRunning(),
+        surface.width(),
+        surface.height(),
+        surface.bufferWidthFor(surface.width()),
+        surface.bufferHeightFor(surface.height()),
         surface.effectiveBufferScale()
     );
   }
@@ -137,7 +150,8 @@ namespace {
     Render,
   };
 
-  void addSurfaceProfileEvent(SurfaceIdleProfileEntry& entry, SurfaceProfileEvent event, double ms) {
+  void
+  addSurfaceProfileEvent(SurfaceIdleProfileEntry& entry, SurfaceProfileEvent event, double ms) {
     switch (event) {
     case SurfaceProfileEvent::RequestUpdate:
       ++entry.requestUpdate;
@@ -186,7 +200,8 @@ namespace {
     }
   }
 
-  void recordSurfaceProfileEvent(const Surface& surface, SurfaceProfileEvent event, double ms = 0.0) {
+  void
+  recordSurfaceProfileEvent(const Surface& surface, SurfaceProfileEvent event, double ms = 0.0) {
     if (!idleProfileEnabled()) {
       return;
     }
@@ -197,7 +212,10 @@ namespace {
     auto& entry = state.surfaces[&surface];
     if (entry.label.empty()) {
       entry.label = std::format(
-          "{}@{:x} {}x{}", typeid(surface).name(), reinterpret_cast<std::uintptr_t>(&surface), surface.width(),
+          "{}@{:x} {}x{}",
+          typeid(surface).name(),
+          reinterpret_cast<std::uintptr_t>(&surface),
+          surface.width(),
           surface.height()
       );
     }
@@ -207,10 +225,12 @@ namespace {
   template <typename Fn> float elapsedMs(Fn&& fn) {
     const auto start = std::chrono::steady_clock::now();
     fn();
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
   }
 
-  template <typename... Args> void logSlowSurfaceOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
+  template <typename... Args>
+  void logSlowSurfaceOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
     if (ms >= kSlowSurfaceOperationWarnMs) {
       kLog.warn(fmt, std::forward<Args>(args)...);
     } else if (ms >= kSlowSurfaceOperationDebugMs) {
@@ -276,10 +296,12 @@ void Surface::setHazeProfile(std::string id) {
     hash ^= c;
     hash *= 16777619U;
   }
-  m_hazeSeed =
-      m_hazeProfile == "workspace-map-window" ? 0.0F : static_cast<float>((hash + ++instance * 7919U) % 8191U) * 0.013F;
+  m_hazeSeed = m_hazeProfile == "workspace-map-window"
+      ? 0.0F
+      : static_cast<float>((hash + ++instance * 7919U) % 8191U) * 0.013F;
   SurfaceHaze::instance().attach(
-      this, m_hazeProfile,
+      this,
+      m_hazeProfile,
       [this](float seconds) {
         m_hazeTime += seconds;
         requestHazeRedraw();
@@ -336,7 +358,8 @@ void Surface::setConfiguredScaleNumerator(std::uint32_t numerator) noexcept {
 void Surface::updateOutputScale(std::int32_t bufferScale, std::uint32_t configuredScaleNumerator) {
   const std::int32_t nextBufferScale = std::max(1, bufferScale);
   const std::uint32_t nextConfiguredScaleNumerator = std::max(1U, configuredScaleNumerator);
-  if (nextBufferScale == m_bufferScale && nextConfiguredScaleNumerator == m_configuredScaleNumerator) {
+  if (nextBufferScale == m_bufferScale
+      && nextConfiguredScaleNumerator == m_configuredScaleNumerator) {
     return;
   }
 
@@ -375,14 +398,19 @@ void Surface::handleFrameDone(void* data, wl_callback* callback, std::uint32_t c
   }
   self->m_lastFrameAt = now;
 
-  const bool activeAnimations = self->m_animationManager != nullptr && self->m_animationManager->hasActive();
-  const bool runFrameTick = self->m_frameCallbackShouldTick || self->m_frameTickPending || activeAnimations;
+  const bool activeAnimations =
+      self->m_animationManager != nullptr && self->m_animationManager->hasActive();
+  const bool runFrameTick =
+      self->m_frameCallbackShouldTick || self->m_frameTickPending || activeAnimations;
   self->m_frameCallbackShouldTick = false;
 
-  const bool invalidated =
-      self->m_sceneRoot != nullptr && (self->m_sceneRoot->paintDirty() || self->m_sceneRoot->layoutDirty());
-  const bool hasPendingWork =
-      runFrameTick || self->m_updateRequested || self->m_layoutRequested || self->m_redrawRequested || invalidated;
+  const bool invalidated = self->m_sceneRoot != nullptr
+      && (self->m_sceneRoot->paintDirty() || self->m_sceneRoot->layoutDirty());
+  const bool hasPendingWork = runFrameTick
+      || self->m_updateRequested
+      || self->m_layoutRequested
+      || self->m_redrawRequested
+      || invalidated;
   if (hasPendingWork) {
     self->queueFrameWork(runFrameTick, deltaMs);
   }
@@ -406,7 +434,10 @@ void Surface::onSurfaceOutputEnter(wl_surface* surface, wl_output* output) {
     return;
   }
 
-  updateOutputScale(outputInfo->scale, static_cast<std::uint32_t>(std::max(1, outputInfo->configuredScaleNumerator)));
+  updateOutputScale(
+      outputInfo->scale,
+      static_cast<std::uint32_t>(std::max(1, outputInfo->configuredScaleNumerator))
+  );
 }
 
 void Surface::onSurfaceOutputLeave(wl_surface* surface, wl_output* output) {
@@ -451,15 +482,23 @@ void Surface::onConfigure(std::uint32_t width, std::uint32_t height) {
     resizeRenderTarget();
   });
   logSlowSurfaceOperation(
-      resizeMs, "surface configure resize took {:.1F}ms ({}, {}x{} logical)", resizeMs, static_cast<const void*>(this),
-      m_width, m_height
+      resizeMs,
+      "surface configure resize took {:.1F}ms ({}, {}x{} logical)",
+      resizeMs,
+      static_cast<const void*>(this),
+      m_width,
+      m_height
   );
 
   if (m_configureCallback) {
     const float callbackMs = elapsedMs([this] { m_configureCallback(m_width, m_height); });
     logSlowSurfaceOperation(
-        callbackMs, "surface configure callback took {:.1F}ms ({}, {}x{} logical)", callbackMs,
-        static_cast<const void*>(this), m_width, m_height
+        callbackMs,
+        "surface configure callback took {:.1F}ms ({}, {}x{} logical)",
+        callbackMs,
+        static_cast<const void*>(this),
+        m_width,
+        m_height
     );
   }
   m_redrawRequested = true;
@@ -468,15 +507,23 @@ void Surface::onConfigure(std::uint32_t width, std::uint32_t height) {
 
 void Surface::onFrameCallbackDone() {}
 
-void Surface::setConfigureCallback(ConfigureCallback callback) { m_configureCallback = std::move(callback); }
+void Surface::setConfigureCallback(ConfigureCallback callback) {
+  m_configureCallback = std::move(callback);
+}
 
-void Surface::setPrepareFrameCallback(PrepareFrameCallback callback) { m_prepareFrameCallback = std::move(callback); }
+void Surface::setPrepareFrameCallback(PrepareFrameCallback callback) {
+  m_prepareFrameCallback = std::move(callback);
+}
 
 void Surface::setUpdateCallback(UpdateCallback callback) { m_updateCallback = std::move(callback); }
 
-void Surface::setFrameTickCallback(FrameTickCallback callback) { m_frameTickCallback = std::move(callback); }
+void Surface::setFrameTickCallback(FrameTickCallback callback) {
+  m_frameTickCallback = std::move(callback);
+}
 
-void Surface::setScaleChangedCallback(ScaleChangedCallback callback) { m_scaleChangedCallback = std::move(callback); }
+void Surface::setScaleChangedCallback(ScaleChangedCallback callback) {
+  m_scaleChangedCallback = std::move(callback);
+}
 
 void Surface::setOutputChangedCallback(OutputChangedCallback callback) {
   m_outputChangedCallback = std::move(callback);
@@ -515,7 +562,8 @@ void Surface::setSceneRoot(Node* root) {
 }
 
 void Surface::setRenderContext(RenderContext* ctx) {
-  if (m_renderContext == ctx && (ctx == nullptr || m_surface == nullptr || m_renderTarget.surfaceTarget() != nullptr)) {
+  if (m_renderContext == ctx
+      && (ctx == nullptr || m_surface == nullptr || m_renderTarget.surfaceTarget() != nullptr)) {
     return;
   }
 
@@ -559,7 +607,8 @@ void Surface::initializeSurfaceScaleProtocol() {
   }
 
   m_viewport = wp_viewporter_get_viewport(viewporter, m_surface);
-  m_fractionalScale = wp_fractional_scale_manager_v1_get_fractional_scale(fractionalScaleManager, m_surface);
+  m_fractionalScale =
+      wp_fractional_scale_manager_v1_get_fractional_scale(fractionalScaleManager, m_surface);
   if (m_fractionalScale != nullptr) {
     wp_fractional_scale_v1_add_listener(m_fractionalScale, &kFractionalScaleListener, this);
   }
@@ -584,12 +633,15 @@ void Surface::applySurfaceScaleState() {
   if (m_fractionalScale != nullptr && m_viewport != nullptr) {
     wl_surface_set_buffer_scale(m_surface, 1);
     if (m_width > 0 && m_height > 0) {
-      constexpr auto kMaxViewportExtent = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max());
+      constexpr auto kMaxViewportExtent =
+          static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max());
       if (m_width > kMaxViewportExtent || m_height > kMaxViewportExtent) {
         kLog.warn("skipping viewport destination with out-of-range size {}x{}", m_width, m_height);
       } else {
         wp_viewport_set_destination(
-            m_viewport, static_cast<std::int32_t>(m_width), static_cast<std::int32_t>(m_height)
+            m_viewport,
+            static_cast<std::int32_t>(m_width),
+            static_cast<std::int32_t>(m_height)
         );
       }
     }
@@ -603,7 +655,8 @@ void Surface::applyViewportSource(std::uint32_t bufferWidth, std::uint32_t buffe
   if (m_viewport == nullptr || m_fractionalScale == nullptr) {
     return;
   }
-  constexpr auto maxFixedExtent = static_cast<std::uint32_t>(std::numeric_limits<wl_fixed_t>::max() >> 8);
+  constexpr auto maxFixedExtent =
+      static_cast<std::uint32_t>(std::numeric_limits<wl_fixed_t>::max() >> 8);
   if (m_width == 0
       || m_height == 0
       || bufferWidth == 0
@@ -616,8 +669,10 @@ void Surface::applyViewportSource(std::uint32_t bufferWidth, std::uint32_t buffe
 
   // Crop the ceiled buffer to the exact scaled extent, bounded by the drawable being swapped.
   const double scale = static_cast<double>(effectiveScaleNumerator()) / kFractionalScaleDenominator;
-  const auto sourceWidth = wl_fixed_from_double(std::min(m_width * scale, static_cast<double>(bufferWidth)));
-  const auto sourceHeight = wl_fixed_from_double(std::min(m_height * scale, static_cast<double>(bufferHeight)));
+  const auto sourceWidth =
+      wl_fixed_from_double(std::min(m_width * scale, static_cast<double>(bufferWidth)));
+  const auto sourceHeight =
+      wl_fixed_from_double(std::min(m_height * scale, static_cast<double>(bufferHeight)));
   if (sourceWidth != m_viewportSourceWidth || sourceHeight != m_viewportSourceHeight) {
     wp_viewport_set_source(m_viewport, 0, 0, sourceWidth, sourceHeight);
     m_viewportSourceWidth = sourceWidth;
@@ -664,9 +719,16 @@ void Surface::onPreferredFractionalScale(std::uint32_t numerator) {
   m_preferredScaleNumerator = numerator;
   const float preferredScale = std::max(1.0F, static_cast<float>(numerator) / 120.0F);
   kLog.debug(
-      "fractional scale preferred output={} surface={} scale={:.3F} raw={}/120 logical={}x{} buffer={}x{}",
-      outputLabelForSurface(m_connection, m_surface), static_cast<const void*>(m_surface), preferredScale, numerator,
-      m_width, m_height, bufferWidthFor(m_width), bufferHeightFor(m_height)
+      "fractional scale preferred output={} surface={} scale={:.3F} raw={}/120 logical={}x{} "
+      "buffer={}x{}",
+      outputLabelForSurface(m_connection, m_surface),
+      static_cast<const void*>(m_surface),
+      preferredScale,
+      numerator,
+      m_width,
+      m_height,
+      bufferWidthFor(m_width),
+      bufferHeightFor(m_height)
   );
   // Seed target scale before first configure so the first frame is sharp.
   m_renderTarget.setContentScale(effectiveBufferScale());
@@ -720,13 +782,23 @@ void Surface::setOpaque(bool opaque) {
     return;
   }
   // The compositor clips the region to the surface, so it stays valid across resizes.
-  wl_region_add(region, 0, 0, std::numeric_limits<std::int32_t>::max(), std::numeric_limits<std::int32_t>::max());
+  wl_region_add(
+      region,
+      0,
+      0,
+      std::numeric_limits<std::int32_t>::max(),
+      std::numeric_limits<std::int32_t>::max()
+  );
   wl_surface_set_opaque_region(m_surface, region);
   wl_region_destroy(region);
   m_opaque = true;
 }
 
-bool Surface::regionIntersectsBounds(const std::vector<InputRect>& rects, std::uint32_t width, std::uint32_t height) {
+bool Surface::regionIntersectsBounds(
+    const std::vector<InputRect>& rects,
+    std::uint32_t width,
+    std::uint32_t height
+) {
   if (width == 0 || height == 0) {
     return false;
   }
@@ -743,7 +815,15 @@ bool Surface::regionIntersectsBounds(const std::vector<InputRect>& rects, std::u
 }
 
 std::vector<InputRect> Surface::tessellateRoundedRect(
-    int x, int y, int w, int h, float tlRadius, float trRadius, float brRadius, float blRadius, int stripPx
+    int x,
+    int y,
+    int w,
+    int h,
+    float tlRadius,
+    float trRadius,
+    float brRadius,
+    float blRadius,
+    int stripPx
 ) {
   std::vector<InputRect> out;
   if (w <= 0 || h <= 0) {
@@ -790,7 +870,8 @@ std::vector<InputRect> Surface::tessellateRoundedRect(
     const float leftInset = inset(tl, sample);
     const float rightInset = inset(tr, sample);
     const int rx = x + static_cast<int>(std::ceil(leftInset));
-    const int rw = w - static_cast<int>(std::ceil(leftInset)) - static_cast<int>(std::ceil(rightInset));
+    const int rw =
+        w - static_cast<int>(std::ceil(leftInset)) - static_cast<int>(std::ceil(rightInset));
     if (rw > 0) {
       out.push_back({rx, y + row, rw, rowH});
     }
@@ -810,7 +891,8 @@ std::vector<InputRect> Surface::tessellateRoundedRect(
     const float leftInset = inset(bl, sample);
     const float rightInset = inset(br, sample);
     const int rx = x + static_cast<int>(std::ceil(leftInset));
-    const int rw = w - static_cast<int>(std::ceil(leftInset)) - static_cast<int>(std::ceil(rightInset));
+    const int rw =
+        w - static_cast<int>(std::ceil(leftInset)) - static_cast<int>(std::ceil(rightInset));
     if (rw > 0) {
       out.push_back({rx, middleY + middleH + rowFromTop, rw, rowH});
     }
@@ -820,7 +902,13 @@ std::vector<InputRect> Surface::tessellateRoundedRect(
 }
 
 std::vector<InputRect> Surface::tessellateShape(
-    int x, int y, int w, int h, const CornerShapes& corners, const RectInsets& logicalInset, const Radii& radii,
+    int x,
+    int y,
+    int w,
+    int h,
+    const CornerShapes& corners,
+    const RectInsets& logicalInset,
+    const Radii& radii,
     int stripPx
 ) {
   std::vector<InputRect> out;
@@ -853,8 +941,10 @@ std::vector<InputRect> Surface::tessellateShape(
   const float insetB = std::max(0.0F, logicalInset.bottom);
   const int visualX = x - static_cast<int>(std::lround(insetL));
   const int visualY = y - static_cast<int>(std::lround(insetT));
-  const int visualW = w + static_cast<int>(std::lround(insetL)) + static_cast<int>(std::lround(insetR));
-  const int visualH = h + static_cast<int>(std::lround(insetT)) + static_cast<int>(std::lround(insetB));
+  const int visualW =
+      w + static_cast<int>(std::lround(insetL)) + static_cast<int>(std::lround(insetR));
+  const int visualH =
+      h + static_cast<int>(std::lround(insetT)) + static_cast<int>(std::lround(insetB));
 
   const auto W = static_cast<float>(visualW);
   const auto H = static_cast<float>(visualH);
@@ -1009,7 +1099,13 @@ std::vector<InputRect> Surface::tessellateShape(
 }
 
 std::vector<InputRect> Surface::tessellateRotatedRoundedRect(
-    float centerX, float centerY, float width, float height, float radius, float rotationRad, int stripPx
+    float centerX,
+    float centerY,
+    float width,
+    float height,
+    float radius,
+    float rotationRad,
+    int stripPx
 ) {
   constexpr float kRotationEpsilon = 0.001F;
   if (std::abs(rotationRad) < kRotationEpsilon) {
@@ -1168,9 +1264,16 @@ void Surface::traceRegionEvent(std::string_view event, const std::vector<InputRe
     return;
   }
   kLog.debug(
-      "blur-trace {} name={} self={} wl={} phase={} logical={}x{} scale={:.3F} rects={}", event,
-      surfaceTraceName(*this), static_cast<const void*>(this), static_cast<const void*>(m_surface),
-      uiPhaseName(currentUiPhase()), m_width, m_height, effectiveBufferScale(), rects.size()
+      "blur-trace {} name={} self={} wl={} phase={} logical={}x{} scale={:.3F} rects={}",
+      event,
+      surfaceTraceName(*this),
+      static_cast<const void*>(this),
+      static_cast<const void*>(m_surface),
+      uiPhaseName(currentUiPhase()),
+      m_width,
+      m_height,
+      effectiveBufferScale(),
+      rects.size()
   );
 }
 
@@ -1246,7 +1349,9 @@ void Surface::requestFrameTick() {
   queueFrameWork(true, deltaMs);
 }
 
-void Surface::holdFirstFrameUntil(std::function<bool()> ready) { m_firstFrameGate = std::move(ready); }
+void Surface::holdFirstFrameUntil(std::function<bool()> ready) {
+  m_firstFrameGate = std::move(ready);
+}
 
 void Surface::renderNow() {
   if (m_running && m_configured) {
@@ -1275,16 +1380,24 @@ void Surface::render() {
   traceSurfaceEvent(*this, "render-begin");
   const float renderMs = elapsedMs([this] {
     m_renderContext->renderScene(
-        m_renderTarget, m_sceneRoot, m_wallpaperMask ? &*m_wallpaperMask : nullptr,
-        SurfaceHaze::instance().style(m_hazeProfile, m_hazeTime, m_hazeSeed), m_overlayNode
+        m_renderTarget,
+        m_sceneRoot,
+        m_wallpaperMask ? &*m_wallpaperMask : nullptr,
+        SurfaceHaze::instance().style(m_hazeProfile, m_hazeTime, m_hazeSeed),
+        m_overlayNode
     );
     m_hazeBackgroundVisible = m_renderContext->hasSurfaceBackground();
   });
   traceSurfaceEvent(*this, "render-end");
   recordSurfaceProfileEvent(*this, SurfaceProfileEvent::Render, renderMs);
   logSlowSurfaceOperation(
-      renderMs, "surface render took {:.1F}ms ({}x{} logical, {}x{} buffer)", renderMs, m_width, m_height,
-      m_renderTarget.bufferWidth(), m_renderTarget.bufferHeight()
+      renderMs,
+      "surface render took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+      renderMs,
+      m_width,
+      m_height,
+      m_renderTarget.bufferWidth(),
+      m_renderTarget.bufferHeight()
   );
 
   if (m_sceneRoot != nullptr) {
@@ -1326,7 +1439,8 @@ bool Surface::holdFirstFrameForPendingContent() {
   if (now >= *m_pendingContentDeadline) {
     return false;
   }
-  // A held frame stays pending until the next requestRedraw(); poll until the decodes land or the deadline passes.
+  // A held frame stays pending until the next requestRedraw(); poll until the decodes land or the
+  // deadline passes.
   if (!m_pendingContentTimer.active()) {
     m_pendingContentTimer.startRepeating(kPendingContentPoll, [this] { requestRedraw(); });
   }
@@ -1405,12 +1519,17 @@ void Surface::preparePendingFrame() {
   m_updateRequested = false;
   m_layoutRequested = false;
   ScopedBoolFlag preparing{m_inPrepareFrame};
-  const float callbackMs =
-      elapsedMs([this, needsUpdate, needsLayout] { m_prepareFrameCallback(needsUpdate, needsLayout); });
+  const float callbackMs = elapsedMs([this, needsUpdate, needsLayout] {
+    m_prepareFrameCallback(needsUpdate, needsLayout);
+  });
   recordSurfaceProfileEvent(*this, SurfaceProfileEvent::PrepareCallback, callbackMs);
   logSlowSurfaceOperation(
-      callbackMs, "surface prepareFrame callback took {:.1F}ms ({}, {}x{} logical)", callbackMs,
-      static_cast<const void*>(this), m_width, m_height
+      callbackMs,
+      "surface prepareFrame callback took {:.1F}ms ({}, {}x{} logical)",
+      callbackMs,
+      static_cast<const void*>(this),
+      m_width,
+      m_height
   );
 }
 
@@ -1483,8 +1602,12 @@ void Surface::processQueuedFrameWork() {
       const float tickMs = elapsedMs([this, deltaMs] { m_animationManager->tick(deltaMs); });
       recordSurfaceProfileEvent(*this, SurfaceProfileEvent::AnimationTick, tickMs);
       logSlowSurfaceOperation(
-          tickMs, "surface animation tick took {:.1F}ms ({}, {}x{} logical)", tickMs, static_cast<const void*>(this),
-          m_width, m_height
+          tickMs,
+          "surface animation tick took {:.1F}ms ({}, {}x{} logical)",
+          tickMs,
+          static_cast<const void*>(this),
+          m_width,
+          m_height
       );
     }
 
@@ -1495,8 +1618,12 @@ void Surface::processQueuedFrameWork() {
       const float callbackMs = elapsedMs([this, deltaMs] { m_frameTickCallback(deltaMs); });
       recordSurfaceProfileEvent(*this, SurfaceProfileEvent::FrameTick, callbackMs);
       logSlowSurfaceOperation(
-          callbackMs, "surface frame tick callback took {:.1F}ms ({}, {}x{} logical)", callbackMs,
-          static_cast<const void*>(this), m_width, m_height
+          callbackMs,
+          "surface frame tick callback took {:.1F}ms ({}, {}x{} logical)",
+          callbackMs,
+          static_cast<const void*>(this),
+          m_width,
+          m_height
       );
     }
 
@@ -1504,8 +1631,12 @@ void Surface::processQueuedFrameWork() {
       const float updateMs = elapsedMs([this] { m_updateCallback(); });
       recordSurfaceProfileEvent(*this, SurfaceProfileEvent::UpdateCallback, updateMs);
       logSlowSurfaceOperation(
-          updateMs, "surface update callback took {:.1F}ms ({}, {}x{} logical)", updateMs,
-          static_cast<const void*>(this), m_width, m_height
+          updateMs,
+          "surface update callback took {:.1F}ms ({}, {}x{} logical)",
+          updateMs,
+          static_cast<const void*>(this),
+          m_width,
+          m_height
       );
     }
   }
@@ -1516,7 +1647,8 @@ void Surface::processQueuedFrameWork() {
 }
 
 void Surface::queueRenderIfNeeded() {
-  const bool invalidated = m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty());
+  const bool invalidated =
+      m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty());
   const bool animating = m_animationManager != nullptr && m_animationManager->hasActive();
   if (m_redrawRequested || invalidated) {
     queueRender();
@@ -1564,7 +1696,8 @@ void Surface::renderQueuedFrame() {
   }
 
   preparePendingFrame();
-  const bool invalidated = m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty());
+  const bool invalidated =
+      m_sceneRoot != nullptr && (m_sceneRoot->paintDirty() || m_sceneRoot->layoutDirty());
   if (m_redrawRequested || invalidated) {
     render();
   }

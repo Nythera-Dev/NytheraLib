@@ -39,7 +39,9 @@ Segmented::Segmented() {
   m_rovingNav.bindFocusArea(m_focusArea);
 }
 
-std::size_t Segmented::addOption(std::string_view label) { return addOption(label, std::string_view{}); }
+std::size_t Segmented::addOption(std::string_view label) {
+  return addOption(label, std::string_view{});
+}
 
 std::size_t Segmented::addOption(std::string_view label, std::string_view glyph) {
   const std::size_t index = m_buttons.size();
@@ -59,7 +61,9 @@ std::size_t Segmented::addOption(std::string_view label, std::string_view glyph)
 
 void Segmented::setSelectedIndex(std::size_t index) { setSelectedIndexInternal(index, true); }
 
-void Segmented::setSelectedIndexSilently(std::size_t index) { setSelectedIndexInternal(index, false); }
+void Segmented::setSelectedIndexSilently(std::size_t index) {
+  setSelectedIndexInternal(index, false);
+}
 
 void Segmented::setSelectedIndexInternal(std::size_t index, bool notify) {
   if (index >= m_buttons.size() || index == m_selected) {
@@ -178,7 +182,9 @@ void Segmented::clearOptions() {
   markLayoutDirty();
 }
 
-void Segmented::setOnChange(std::function<void(std::size_t)> callback) { m_onChange = std::move(callback); }
+void Segmented::setOnChange(std::function<void(std::size_t)> callback) {
+  m_onChange = std::move(callback);
+}
 
 void Segmented::setSurfaceOpacity(float opacity) {
   const float clamped = std::clamp(opacity, 0.0F, 1.0F);
@@ -281,17 +287,23 @@ void Segmented::refreshVariants() {
               .normal = state(
                   colorSpecFromRole(
                       ColorRole::Primary,
-                      0.14F /* palette-alpha-exception: Quiet active segments keep a primary tint over the host surface.
-                               TabActive is opaque and changes the quiet preset. */
+                      0.14F /* palette-alpha-exception: Quiet active segments keep a primary tint
+                               over the host surface. TabActive is opaque and changes the quiet
+                               preset. */
                   ),
                   colorSpecFromRole(ColorRole::OnSurface)
               ),
-              .hover = state(colorSpecFromRole(ColorRole::Hover), colorSpecFromRole(ColorRole::OnHover)),
-              .pressed = state(colorSpecFromRole(ColorRole::SurfaceContainer), colorSpecFromRole(ColorRole::OnSurface)),
+              .hover =
+                  state(colorSpecFromRole(ColorRole::Hover), colorSpecFromRole(ColorRole::OnHover)),
+              .pressed = state(
+                  colorSpecFromRole(ColorRole::SurfaceContainer),
+                  colorSpecFromRole(ColorRole::OnSurface)
+              ),
               .disabled = state(
                   colorSpecFromRole(
-                      ColorRole::Primary, 0.08F /* palette-alpha-exception: Disabled quiet segments retain the selected
-                                                   tint over the host surface at lower opacity. */
+                      ColorRole::Primary,
+                      0.08F /* palette-alpha-exception: Disabled quiet segments retain the selected
+                               tint over the host surface at lower opacity. */
                   ),
                   colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha)
               ),
@@ -323,13 +335,18 @@ void Segmented::applyOuterStyle() {
 void Segmented::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
   m_rovingNav.layoutOverlay(width(), height());
-  if (m_activeUnderline != nullptr && m_selected < m_buttons.size() && m_buttons[m_selected] != nullptr) {
+  if (m_activeUnderline != nullptr
+      && m_selected < m_buttons.size()
+      && m_buttons[m_selected] != nullptr) {
     Button* active = m_buttons[m_selected];
     const float targetX = active->x();
     const float targetWidth = active->width();
     const float underlineHeight = std::max(2.0F, Style::borderWidth * m_scale);
     m_activeUnderline->setSize(targetWidth, underlineHeight);
-    m_activeUnderline->setPosition(m_activeUnderline->x(), std::max(0.0F, height() - underlineHeight));
+    m_activeUnderline->setPosition(
+        m_activeUnderline->x(),
+        std::max(0.0F, height() - underlineHeight)
+    );
     const bool selectionChanged = !m_underlineSelection || *m_underlineSelection != m_selected;
     const bool positionChanged = std::abs(targetX - m_underlineTargetX) > 0.5F;
     if (selectionChanged || positionChanged) {
@@ -341,13 +358,20 @@ void Segmented::doLayout(Renderer& renderer) {
       m_underlineTargetX = targetX;
       if (selectionChanged && animationManager() != nullptr && from != targetX) {
         m_underlineAnimation = animationManager()->animate(
-            from, targetX, 120.0F, Easing::EaseOutCubic,
+            from,
+            targetX,
+            120.0F,
+            Easing::EaseOutCubic,
             [this](float x) {
               if (m_activeUnderline != nullptr) {
-                m_activeUnderline->setPosition(x, std::max(0.0F, height() - m_activeUnderline->height()));
+                m_activeUnderline->setPosition(
+                    x,
+                    std::max(0.0F, height() - m_activeUnderline->height())
+                );
               }
             },
-            {}, this
+            {},
+            this
         );
       } else {
         m_activeUnderline->setPosition(targetX, std::max(0.0F, height() - underlineHeight));

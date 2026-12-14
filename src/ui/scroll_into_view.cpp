@@ -5,7 +5,12 @@
 
 #include <algorithm>
 
-void scrollNodeIntoScrollView(ScrollView& scrollView, ScrollViewState* state, const Node& target, float margin) {
+void scrollNodeIntoScrollView(
+    ScrollView& scrollView,
+    ScrollViewState* state,
+    const Node& target,
+    float margin
+) {
   Flex* content = scrollView.content();
   if (content == nullptr) {
     return;
@@ -43,7 +48,8 @@ void scrollNodeIntoScrollView(ScrollView& scrollView, ScrollViewState* state, co
     return;
   }
 
-  const float viewportHeight = std::max(0.0F, scrollView.height() - scrollView.viewportPaddingV() * 2.0F);
+  const float viewportHeight =
+      std::max(0.0F, scrollView.height() - scrollView.viewportPaddingV() * 2.0F);
   if (viewportHeight <= 0.0F) {
     return;
   }

@@ -84,13 +84,26 @@ public:
 
   static void handleXdgSurfaceConfigure(void* data, xdg_surface* surface, std::uint32_t serial);
   static void handleToplevelConfigure(
-      void* data, xdg_toplevel* toplevel, std::int32_t width, std::int32_t height, wl_array* states
+      void* data,
+      xdg_toplevel* toplevel,
+      std::int32_t width,
+      std::int32_t height,
+      wl_array* states
   );
   static void handleToplevelClose(void* data, xdg_toplevel* toplevel);
+  static void handleToplevelConfigureBounds(
+      void* data,
+      xdg_toplevel* toplevel,
+      std::int32_t width,
+      std::int32_t height
+  );
   static void
-  handleToplevelConfigureBounds(void* data, xdg_toplevel* toplevel, std::int32_t width, std::int32_t height);
-  static void handleToplevelWmCapabilities(void* data, xdg_toplevel* toplevel, wl_array* capabilities);
-  static void handleDecorationConfigure(void* data, zxdg_toplevel_decoration_v1* decoration, std::uint32_t mode);
+  handleToplevelWmCapabilities(void* data, xdg_toplevel* toplevel, wl_array* capabilities);
+  static void handleDecorationConfigure(
+      void* data,
+      zxdg_toplevel_decoration_v1* decoration,
+      std::uint32_t mode
+  );
 
 private:
   void destroyRoleObjects();

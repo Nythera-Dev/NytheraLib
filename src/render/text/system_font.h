@@ -10,13 +10,15 @@ namespace text {
   // The desktop's preferred UI font, from GTK settings: GSettings org.gnome.desktop.interface
   // font-name (only when the user set it), else gtk-font-name in gtk-3.0 then gtk-4.0 settings.ini.
   struct SystemFont {
-    std::string family;             // empty = not configured
-    float sizePx = 0.0F;            // 0 = not configured
-    float textScalingFactor = 1.0F; // GNOME "Large Text" (org.gnome.desktop.interface text-scaling-factor)
+    std::string family;  // empty = not configured
+    float sizePx = 0.0F; // 0 = not configured
+    float textScalingFactor =
+        1.0F; // GNOME "Large Text" (org.gnome.desktop.interface text-scaling-factor)
 
     bool operator==(const SystemFont&) const = default;
 
-    // Factor for all text: (sizePx, or referenceBodyPx when unset) * textScalingFactor / referenceBodyPx.
+    // Factor for all text: (sizePx, or referenceBodyPx when unset) * textScalingFactor /
+    // referenceBodyPx.
     [[nodiscard]] float textScale(float referenceBodyPx) const noexcept;
   };
 

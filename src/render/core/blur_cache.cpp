@@ -5,7 +5,12 @@
 BlurCache::~BlurCache() { destroy(); }
 
 TextureHandle BlurCache::get(
-    RenderBackend& backend, TextureHandle source, std::uint32_t width, std::uint32_t height, float radius, int rounds
+    RenderBackend& backend,
+    TextureHandle source,
+    std::uint32_t width,
+    std::uint32_t height,
+    float radius,
+    int rounds
 ) {
   if (source.id == TextureId{} || width == 0 || height == 0) {
     return {};
@@ -41,7 +46,8 @@ TextureHandle BlurCache::get(
             .fitMode = RenderImageFitMode::Cover,
             .textureWidth = static_cast<float>(source.width),
             .textureHeight = static_cast<float>(source.height),
-            .transform = Mat3::translation(0.0F, static_cast<float>(height)) * Mat3::scale(1.0F, -1.0F),
+            .transform =
+                Mat3::translation(0.0F, static_cast<float>(height)) * Mat3::scale(1.0F, -1.0F),
         }
     );
 

@@ -235,7 +235,11 @@ void GraphProgram::ensureInitialized() {
   m_aaSizeLoc = glGetUniformLocation(id, "u_aa_size");
   m_dataSourceLoc = glGetUniformLocation(id, "u_data_source");
 
-  if (m_positionLoc < 0 || m_surfaceSizeLoc < 0 || m_quadSizeLoc < 0 || m_transformLoc < 0 || m_dataSourceLoc < 0) {
+  if (m_positionLoc < 0
+      || m_surfaceSizeLoc < 0
+      || m_quadSizeLoc < 0
+      || m_transformLoc < 0
+      || m_dataSourceLoc < 0) {
     throw std::runtime_error("failed to query graph shader locations");
   }
 }
@@ -267,15 +271,32 @@ void GraphProgram::destroy() {
 void GraphProgram::abandon() noexcept { m_program.abandon(); }
 
 void GraphProgram::draw(
-    TextureId dataTexture, int texWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-    const GraphStyle& style, const Mat3& transform
+    TextureId dataTexture,
+    int texWidth,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const GraphStyle& style,
+    const Mat3& transform
 ) const {
   if (!m_program.isValid() || width <= 0.0F || height <= 0.0F || dataTexture == 0) {
     return;
   }
 
   static constexpr std::array<GLfloat, 12> kQuad = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());
@@ -283,9 +304,27 @@ void GraphProgram::draw(
   glUniform2f(m_quadSizeLoc, width, height);
   glUniformMatrix3fv(m_transformLoc, 1, GL_FALSE, transform.m.data());
 
-  glUniform4f(m_lineColor1Loc, style.lineColor1.r, style.lineColor1.g, style.lineColor1.b, style.lineColor1.a);
-  glUniform4f(m_lineColor2Loc, style.lineColor2.r, style.lineColor2.g, style.lineColor2.b, style.lineColor2.a);
-  glUniform4f(m_lineColor3Loc, style.lineColor3.r, style.lineColor3.g, style.lineColor3.b, style.lineColor3.a);
+  glUniform4f(
+      m_lineColor1Loc,
+      style.lineColor1.r,
+      style.lineColor1.g,
+      style.lineColor1.b,
+      style.lineColor1.a
+  );
+  glUniform4f(
+      m_lineColor2Loc,
+      style.lineColor2.r,
+      style.lineColor2.g,
+      style.lineColor2.b,
+      style.lineColor2.a
+  );
+  glUniform4f(
+      m_lineColor3Loc,
+      style.lineColor3.r,
+      style.lineColor3.g,
+      style.lineColor3.b,
+      style.lineColor3.a
+  );
   glUniform1f(m_count1Loc, style.count1);
   glUniform1f(m_count2Loc, style.count2);
   glUniform1f(m_count3Loc, style.count3);

@@ -40,7 +40,8 @@ namespace i18n {
     }
 
     std::string resolveRequestedLanguage(std::string_view preferredLang) {
-      return preferredLang.empty() ? detectSystemLanguage() : detail::normalizeLanguageTag(preferredLang);
+      return preferredLang.empty() ? detectSystemLanguage()
+                                   : detail::normalizeLanguageTag(preferredLang);
     }
 
     bool loadCatalogFile(const std::filesystem::path& path, Catalog& out) {
@@ -84,7 +85,10 @@ namespace i18n {
   }
 
   bool Service::loadCatalog(
-      std::string_view lang, const std::filesystem::path& sharedDir, const std::filesystem::path& appDir, Catalog& out
+      std::string_view lang,
+      const std::filesystem::path& sharedDir,
+      const std::filesystem::path& appDir,
+      Catalog& out
   ) const {
     Catalog merged;
     bool loaded = false;
@@ -101,7 +105,8 @@ namespace i18n {
       Catalog appCatalog;
       if (loadCatalogFile(appPath, appCatalog)) {
         for (auto& [key, value] : appCatalog) {
-          if (const auto existing = merged.find(key); existing != merged.end() && existing->second != value) {
+          if (const auto existing = merged.find(key);
+              existing != merged.end() && existing->second != value) {
             kLog.warn("application catalog {} overrides shared key '{}'", appPath.string(), key);
           }
           merged.insert_or_assign(key, std::move(value));
@@ -121,7 +126,8 @@ namespace i18n {
   }
 
   void Service::init(
-      std::string_view preferredLang, const std::filesystem::path& sharedTranslationsDir,
+      std::string_view preferredLang,
+      const std::filesystem::path& sharedTranslationsDir,
       const std::filesystem::path& appTranslationsDir
   ) {
     m_sharedDir = sharedTranslationsDir;

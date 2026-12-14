@@ -15,19 +15,37 @@ namespace {
   class StubRenderer final : public Renderer {
   public:
     TextMetrics measureText(
-        std::string_view, float fontSize, const TextFont&, float, int, TextAlign, TextEllipsize, bool
+        std::string_view,
+        float fontSize,
+        const TextFont&,
+        float,
+        int,
+        TextAlign,
+        TextEllipsize,
+        bool
     ) override {
       return TextMetrics{.bottom = fontSize};
     }
 
-    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    TextMetrics measureFont(float fontSize, const TextFont&) override {
+      return TextMetrics{.bottom = fontSize};
+    }
 
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        std::vector<float>&,
+        const TextFont&
     ) override {}
 
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        float,
+        std::vector<TextCursorStop>&,
+        const TextFont&
     ) override {}
 
     TextMetrics measureGlyph(char32_t, float) override { return TextMetrics{.width = 18.0F}; }
@@ -69,7 +87,9 @@ int main() {
 
   InputDispatcher dispatcher;
   std::uint32_t cursor = 0;
-  dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) { cursor = shape; });
+  dispatcher.setCursorShapeCallback([&cursor](std::uint32_t, std::uint32_t shape) {
+    cursor = shape;
+  });
   dispatcher.setSceneRoot(&grid);
 
   float cell0X = 0.0F;

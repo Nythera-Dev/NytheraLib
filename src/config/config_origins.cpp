@@ -11,9 +11,16 @@ namespace nythera::config {
     }
   }
 
-  void ConfigOriginIndex::recordInto(std::string& path, const toml::node& node, const std::string& file) {
+  void ConfigOriginIndex::recordInto(
+      std::string& path,
+      const toml::node& node,
+      const std::string& file
+  ) {
     if (const auto& src = node.source(); src.begin.line != 0) {
-      m_entries.insert_or_assign(path, schema::SourceOrigin{file, src.begin.line, src.begin.column});
+      m_entries.insert_or_assign(
+          path,
+          schema::SourceOrigin{file, src.begin.line, src.begin.column}
+      );
     }
     const auto* tbl = node.as_table();
     if (tbl == nullptr) {
@@ -55,7 +62,8 @@ namespace nythera::config {
     }
   }
 
-  schema::SourceOrigin parseErrorOrigin(const toml::parse_error& error, const std::filesystem::path& file) {
+  schema::SourceOrigin
+  parseErrorOrigin(const toml::parse_error& error, const std::filesystem::path& file) {
     const auto& src = error.source();
     return schema::SourceOrigin{file.string(), src.begin.line, src.begin.column};
   }

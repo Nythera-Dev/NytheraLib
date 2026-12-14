@@ -143,9 +143,9 @@ extern Palette palette;
 [[nodiscard]] const Color& colorForRole(ColorRole role) noexcept;
 [[nodiscard]] Color colorForRole(ColorRole role, float alpha) noexcept;
 [[nodiscard]] std::optional<ColorRole> colorRoleFromToken(std::string_view token);
-// Plugin-facing lookup. Temporarily also accepts the retired `surface_variant` and `outline` roles (as
-// surface_container and outline_variant, warning once per name) so third-party plugins keep working while
-// they migrate. Remove in 5.5.0 and switch callers back to colorRoleFromToken().
+// Plugin-facing lookup. Temporarily also accepts the retired `surface_variant` and `outline` roles
+// (as surface_container and outline_variant, warning once per name) so third-party plugins keep
+// working while they migrate. Remove in 5.5.0 and switch callers back to colorRoleFromToken().
 [[nodiscard]] std::optional<ColorRole> colorRoleFromPluginToken(std::string_view token);
 [[nodiscard]] std::string_view colorRoleToken(ColorRole role) noexcept;
 [[nodiscard]] ColorSpec colorSpecFromRole(ColorRole role, float alpha = 1.0F) noexcept;
@@ -158,7 +158,8 @@ void setResolvedThemeLight(bool light) noexcept;
 
 void setPalette(const Palette& p);
 void setColorForRole(Palette& p, ColorRole role, const Color& color) noexcept;
-[[nodiscard]] Palette applyColorRoleOverrides(Palette base, const std::map<ColorRole, Color>& overrides);
+[[nodiscard]] Palette
+applyColorRoleOverrides(Palette base, const std::map<ColorRole, Color>& overrides);
 
 // Snapshot accessor safe to call from non-main threads (e.g. plugin script workers).
 [[nodiscard]] Color colorForRoleSnapshot(ColorRole role);
@@ -170,7 +171,9 @@ void setColorForRole(Palette& p, ColorRole role, const Color& color) noexcept;
   constexpr float thumbOpacity = 0.5F;
   return colorSpecFromRole(ColorRole::OnSurfaceVariant, thumbOpacity);
 }
-[[nodiscard]] inline ColorSpec focusRingColorSpec() noexcept { return colorSpecFromRole(ColorRole::Secondary); }
+[[nodiscard]] inline ColorSpec focusRingColorSpec() noexcept {
+  return colorSpecFromRole(ColorRole::Secondary);
+}
 
 // Fired after setPalette() writes. Controls subscribe in their constructor
 // and re-apply palette-derived colors to their scene nodes on each emit.

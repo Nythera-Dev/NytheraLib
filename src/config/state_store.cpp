@@ -35,7 +35,8 @@ namespace {
   std::string formatToml(const toml::table& table) {
     std::ostringstream out;
     out << toml::toml_formatter{
-        table, toml::toml_formatter::default_flags & ~toml::format_flags::allow_literal_strings
+        table,
+        toml::toml_formatter::default_flags & ~toml::format_flags::allow_literal_strings
     };
     return out.str();
   }
@@ -79,10 +80,17 @@ void StateStore::loadReadOnly(bool /*logLoad*/) {
   } catch (const toml::parse_error& e) {
     const auto& src = e.source();
     m_parseError = std::format(
-        "{} line {}, column {}: {}", m_path.filename().string(), src.begin.line, src.begin.column, e.description()
+        "{} line {}, column {}: {}",
+        m_path.filename().string(),
+        src.begin.line,
+        src.begin.column,
+        e.description()
     );
     kLog.warn(
-        "parse error in {} at line {}, column {}: {}", m_path.string(), src.begin.line, src.begin.column,
+        "parse error in {} at line {}, column {}: {}",
+        m_path.string(),
+        src.begin.line,
+        src.begin.column,
         e.description()
     );
     m_state = toml::table{};
@@ -115,7 +123,8 @@ std::optional<bool> StateStore::boolValue(std::string_view owner, std::string_vi
   return std::nullopt;
 }
 
-std::optional<std::string> StateStore::stringValue(std::string_view owner, std::string_view key) const {
+std::optional<std::string>
+StateStore::stringValue(std::string_view owner, std::string_view key) const {
   if (!validStateIdentifier(owner) || !validStateIdentifier(key)) {
     kLog.warn("invalid state key {}.{}", owner, key);
     return std::nullopt;
@@ -186,7 +195,10 @@ bool StateStore::ownerValid(std::string_view owner) const {
 
 bool StateStore::contains(std::string_view owner, std::string_view key) const {
   const auto* table = m_state[owner].as_table();
-  return validStateIdentifier(owner) && validStateIdentifier(key) && table != nullptr && table->contains(key);
+  return validStateIdentifier(owner)
+      && validStateIdentifier(key)
+      && table != nullptr
+      && table->contains(key);
 }
 
 std::optional<std::vector<std::string>>
@@ -216,7 +228,11 @@ StateStore::stringArrayValue(std::string_view owner, std::string_view key) const
   return std::nullopt;
 }
 
-bool StateStore::setStringArray(std::string_view owner, std::string_view key, const std::vector<std::string>& value) {
+bool StateStore::setStringArray(
+    std::string_view owner,
+    std::string_view key,
+    const std::vector<std::string>& value
+) {
   if (m_path.empty() || !validStateIdentifier(owner) || !validStateIdentifier(key)) {
     return false;
   }
@@ -281,7 +297,8 @@ bool StateStore::setString(std::string_view owner, std::string_view key, std::st
     return false;
   }
 
-  if (auto existing = (*table)[key].value<std::string>(); existing.has_value() && *existing == value) {
+  if (auto existing = (*table)[key].value<std::string>();
+      existing.has_value() && *existing == value) {
     return true;
   }
 
@@ -296,8 +313,10 @@ bool StateStore::setString(std::string_view owner, std::string_view key, std::st
 }
 
 bool StateStore::setValues(
-    std::string_view owner, std::span<const std::pair<std::string_view, std::string_view>> stringEntries,
-    std::string_view mapSubtable, std::span<const std::pair<std::string_view, std::string_view>> mapEntries
+    std::string_view owner,
+    std::span<const std::pair<std::string_view, std::string_view>> stringEntries,
+    std::string_view mapSubtable,
+    std::span<const std::pair<std::string_view, std::string_view>> mapEntries
 ) {
   if (m_path.empty() || !validStateIdentifier(owner)) {
     return false;
@@ -332,7 +351,8 @@ bool StateStore::setValues(
 
   bool dirty = false;
   for (const auto& [key, value] : stringEntries) {
-    if (const auto existing = (*table)[key].value<std::string>(); !existing.has_value() || *existing != value) {
+    if (const auto existing = (*table)[key].value<std::string>();
+        !existing.has_value() || *existing != value) {
       table->insert_or_assign(key, std::string(value));
       dirty = true;
     }
@@ -344,7 +364,8 @@ bool StateStore::setValues(
       return false;
     }
     for (const auto& [key, value] : mapEntries) {
-      if (const auto existing = (*sub)[key].value<std::string>(); !existing.has_value() || *existing != value) {
+      if (const auto existing = (*sub)[key].value<std::string>();
+          !existing.has_value() || *existing != value) {
         sub->insert_or_assign(key, std::string(value));
         dirty = true;
       }

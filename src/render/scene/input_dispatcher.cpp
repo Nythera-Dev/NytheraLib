@@ -30,7 +30,11 @@ namespace {
   }
 
   bool isTabFocusTarget(const InputArea* area) {
-    return area != nullptr && area->enabled() && area->focusable() && area->tabStop() && nodeVisibleInScene(area);
+    return area != nullptr
+        && area->enabled()
+        && area->focusable()
+        && area->tabStop()
+        && nodeVisibleInScene(area);
   }
 
   void collectTabFocusTargets(Node* node, std::vector<InputArea*>& out) {
@@ -109,9 +113,13 @@ void InputDispatcher::setCursorShapeCallback(CursorShapeCallback callback) {
 }
 
 void InputDispatcher::setTextInputContext(
-    wl_surface* surface, TextInputService* service, bool keyboardFocusActivation, wl_surface* keyboardFocusParentSurface
+    wl_surface* surface,
+    TextInputService* service,
+    bool keyboardFocusActivation,
+    wl_surface* keyboardFocusParentSurface
 ) {
-  if ((m_textInputSurface != surface || m_textInputService != service) && m_focusedArea != nullptr) {
+  if ((m_textInputSurface != surface || m_textInputService != service)
+      && m_focusedArea != nullptr) {
     clearTextInputFocus(m_focusedArea);
   }
   m_textInputSurface = surface;
@@ -168,7 +176,8 @@ void InputDispatcher::pointerMotion(float x, float y, std::uint32_t serial) {
     }
 
     pruneDetachedAreas();
-    InputArea* area = std::abs(dy) >= std::abs(dx) ? m_touchGesture.verticalArea : m_touchGesture.horizontalArea;
+    InputArea* area =
+        std::abs(dy) >= std::abs(dx) ? m_touchGesture.verticalArea : m_touchGesture.horizontalArea;
     auto gesture = std::exchange(m_touchGesture, {});
     if (area != nullptr) {
       m_capturedArea = area;
@@ -177,10 +186,25 @@ void InputDispatcher::pointerMotion(float x, float y, std::uint32_t serial) {
       float localY = 0.0F;
       (void)Node::mapFromScene(area, gesture.pressX, gesture.pressY, localX, localY);
       area->dispatchPress(
-          localX, localY, gesture.button, true, gesture.pressX, gesture.pressY, gesture.serial, gesture.time
+          localX,
+          localY,
+          gesture.button,
+          true,
+          gesture.pressX,
+          gesture.pressY,
+          gesture.serial,
+          gesture.time
       );
     } else {
-      (void)pointerButton(gesture.pressX, gesture.pressY, gesture.button, true, gesture.serial, gesture.time, false);
+      (void)pointerButton(
+          gesture.pressX,
+          gesture.pressY,
+          gesture.button,
+          true,
+          gesture.serial,
+          gesture.time,
+          false
+      );
     }
   }
 
@@ -188,13 +212,27 @@ void InputDispatcher::pointerMotion(float x, float y, std::uint32_t serial) {
 }
 
 bool InputDispatcher::pointerButton(
-    float x, float y, std::uint32_t button, bool pressed, std::uint32_t serial, std::uint32_t time, bool touch
+    float x,
+    float y,
+    std::uint32_t button,
+    bool pressed,
+    std::uint32_t serial,
+    std::uint32_t time,
+    bool touch
 ) {
   if (m_touchGesture.pending && pressed) {
     m_touchGesture = {};
   } else if (m_touchGesture.pending && button == m_touchGesture.button) {
     auto gesture = std::exchange(m_touchGesture, {});
-    (void)pointerButton(gesture.pressX, gesture.pressY, gesture.button, true, gesture.serial, gesture.time, false);
+    (void)pointerButton(
+        gesture.pressX,
+        gesture.pressY,
+        gesture.button,
+        true,
+        gesture.serial,
+        gesture.time,
+        false
+    );
   }
   if (serial != 0) {
     m_lastSerial = serial;
@@ -235,9 +273,13 @@ bool InputDispatcher::pointerButton(
       if (area == nullptr || !area->enabled()) {
         continue;
       }
-      if (verticalArea == nullptr && area->touchScrollAxis() == InputArea::TouchScrollAxis::Vertical) {
+      if (verticalArea == nullptr
+          && area->touchScrollAxis() == InputArea::TouchScrollAxis::Vertical) {
         verticalArea = area;
-      } else if (horizontalArea == nullptr && area->touchScrollAxis() == InputArea::TouchScrollAxis::Horizontal) {
+      } else if (
+          horizontalArea == nullptr
+          && area->touchScrollAxis() == InputArea::TouchScrollAxis::Horizontal
+      ) {
         horizontalArea = area;
       }
       if (verticalArea != nullptr && horizontalArea != nullptr) {
@@ -302,14 +344,17 @@ bool InputDispatcher::pointerButton(
       updateHover(x, y, m_lastSerial);
       // Pointer clicks on switches and buttons should not leave keyboard focus behind.
       // Settings rebuilds restore stashed focus and can land on the wrong control.
-      if (m_focusedArea == target && target->textInputClient() == nullptr && !target->retainsFocusOnPointerRelease()) {
+      if (m_focusedArea == target
+          && target->textInputClient() == nullptr
+          && !target->retainsFocusOnPointerRelease()) {
         setFocus(nullptr);
       }
     }
     return true;
   }
 
-  // Release lost its capture (e.g. onClick rebuilt the scene); restore hover without mis-delivering the release.
+  // Release lost its capture (e.g. onClick rebuilt the scene); restore hover without mis-delivering
+  // the release.
   if (!pressed && m_capturedArea == nullptr && m_hasPointerPosition) {
     updateHover(x, y, m_lastSerial);
   }
@@ -328,8 +373,15 @@ void InputDispatcher::syncPointerHover() {
 }
 
 bool InputDispatcher::pointerAxis(
-    float x, float y, std::uint32_t axis, std::uint32_t axisSource, double value, std::int32_t discrete,
-    std::int32_t value120, float lines, std::uint32_t axisGestureSerial
+    float x,
+    float y,
+    std::uint32_t axis,
+    std::uint32_t axisSource,
+    double value,
+    std::int32_t discrete,
+    std::int32_t value120,
+    float lines,
+    std::uint32_t axisGestureSerial
 ) {
   pruneDetachedAreas();
   const auto now = std::chrono::steady_clock::now();
@@ -359,8 +411,17 @@ bool InputDispatcher::pointerAxis(
     float localX = 0.0F;
     float localY = 0.0F;
     (void)Node::mapFromScene(area, x, y, localX, localY);
-    const bool consumed =
-        area->dispatchAxis(localX, localY, axis, axisSource, value, discrete, value120, lines, axisGestureSerial);
+    const bool consumed = area->dispatchAxis(
+        localX,
+        localY,
+        axis,
+        axisSource,
+        value,
+        discrete,
+        value120,
+        lines,
+        axisGestureSerial
+    );
 
     if (!consumed) {
       continue;
@@ -443,11 +504,17 @@ bool InputDispatcher::cycleTabFocusInSubtree(Node* subtree, bool reverse) {
 }
 
 void InputDispatcher::keyEvent(
-    std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat
+    std::uint32_t sym,
+    std::uint32_t utf32,
+    std::uint32_t modifiers,
+    bool pressed,
+    bool preedit,
+    bool repeat
 ) {
   pruneDetachedAreas();
   if (pressed && !preedit) {
-    if (KeybindMatcher::matches(KeybindAction::TabPrevious, sym, modifiers) && cycleTabFocus(true)) {
+    if (KeybindMatcher::matches(KeybindAction::TabPrevious, sym, modifiers)
+        && cycleTabFocus(true)) {
       return;
     }
 
@@ -647,7 +714,9 @@ void InputDispatcher::updateHover(float x, float y, std::uint32_t serial) {
   updateCursor(serial);
 }
 
-bool InputDispatcher::isAttachedToScene(const InputArea* area) const { return nodeAttachedToRoot(area, m_sceneRoot); }
+bool InputDispatcher::isAttachedToScene(const InputArea* area) const {
+  return nodeAttachedToRoot(area, m_sceneRoot);
+}
 
 void InputDispatcher::pruneDetachedAreas() {
   if (m_capturedArea != nullptr && !isAttachedToScene(m_capturedArea)) {
@@ -656,7 +725,8 @@ void InputDispatcher::pruneDetachedAreas() {
   if (m_touchGesture.verticalArea != nullptr && !isAttachedToScene(m_touchGesture.verticalArea)) {
     m_touchGesture.verticalArea = nullptr;
   }
-  if (m_touchGesture.horizontalArea != nullptr && !isAttachedToScene(m_touchGesture.horizontalArea)) {
+  if (m_touchGesture.horizontalArea != nullptr
+      && !isAttachedToScene(m_touchGesture.horizontalArea)) {
     m_touchGesture.horizontalArea = nullptr;
   }
   if (m_axisGestureArea != nullptr && !isAttachedToScene(m_axisGestureArea)) {
@@ -727,7 +797,10 @@ void InputDispatcher::syncTextInputFocus() {
   }
   if (auto* client = m_focusedArea->textInputClient(); client != nullptr) {
     m_textInputService->setFocusedClient(
-        m_textInputSurface, client, m_textInputKeyboardFocusActivation, m_textInputKeyboardFocusParentSurface
+        m_textInputSurface,
+        client,
+        m_textInputKeyboardFocusActivation,
+        m_textInputKeyboardFocusParentSurface
     );
   }
 }

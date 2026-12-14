@@ -21,6 +21,10 @@ enum class SplitPaneFocusResult : std::uint8_t {
 [[nodiscard]] bool isNodeInSubtree(const Node* node, const Node* ancestor) noexcept;
 
 [[nodiscard]] SplitPaneFocusResult handleSplitPaneFocusNavigation(
-    InputDispatcher& dispatcher, const SplitPaneFocusConfig& config, std::uint32_t sym, std::uint32_t modifiers,
-    bool pressed, bool preedit
+    InputDispatcher& dispatcher,
+    const SplitPaneFocusConfig& config,
+    std::uint32_t sym,
+    std::uint32_t modifiers,
+    bool pressed,
+    bool preedit
 );

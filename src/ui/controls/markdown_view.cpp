@@ -107,8 +107,14 @@ namespace {
   constexpr int kWrapUnlimited = 500;
 
   std::unique_ptr<Label> makeMarkdownLabel(
-      const std::string& text, float fontSize, float textScale, ColorRole color, FontWeight weight = FontWeight::Normal,
-      bool markup = false, int maxLines = kWrapUnlimited, std::optional<float> maxWidth = std::nullopt,
+      const std::string& text,
+      float fontSize,
+      float textScale,
+      ColorRole color,
+      FontWeight weight = FontWeight::Normal,
+      bool markup = false,
+      int maxLines = kWrapUnlimited,
+      std::optional<float> maxWidth = std::nullopt,
       std::optional<float> flexGrow = std::nullopt
   ) {
     return ui::label({
@@ -140,7 +146,13 @@ namespace {
     }
     ctx.view->addChild(ui::row({.height = Style::spaceSm * ctx.scale}));
     ctx.view->addChild(makeMarkdownLabel(
-        ctx.textBuf, fontSize, ctx.scale * ctx.fontScale, ColorRole::Primary, FontWeight::Bold, true, 1
+        ctx.textBuf,
+        fontSize,
+        ctx.scale * ctx.fontScale,
+        ColorRole::Primary,
+        FontWeight::Bold,
+        true,
+        1
     ));
     ctx.view->addChild(ui::separator({.spacing = Style::spaceXs * ctx.scale * 0.5F}));
   }
@@ -150,7 +162,12 @@ namespace {
       return;
     }
     auto label = makeMarkdownLabel(
-        ctx.textBuf, Style::fontSizeBody, ctx.scale * ctx.fontScale, ColorRole::OnSurface, FontWeight::Normal, true
+        ctx.textBuf,
+        Style::fontSizeBody,
+        ctx.scale * ctx.fontScale,
+        ColorRole::OnSurface,
+        FontWeight::Normal,
+        true
     );
     ctx.view->trackWrappableLabel(label.get());
     ctx.view->addChild(std::move(label));
@@ -257,7 +274,9 @@ namespace {
     for (const std::size_t characters : ctx.tableColumnWidths) {
       columnWidths.push_back(
           std::clamp(
-              static_cast<float>(characters) * characterWidth + paddingH * 2.0F, 88.0F * ctx.scale, 360.0F * ctx.scale
+              static_cast<float>(characters) * characterWidth + paddingH * 2.0F,
+              88.0F * ctx.scale,
+              360.0F * ctx.scale
           )
       );
     }
@@ -323,9 +342,13 @@ namespace {
         });
 
         auto label = makeMarkdownLabel(
-            i < cells.size() ? cells[i] : std::string{}, Style::fontSizeCaption, ctx.scale * ctx.fontScale,
+            i < cells.size() ? cells[i] : std::string{},
+            Style::fontSizeCaption,
+            ctx.scale * ctx.fontScale,
             isHeader ? ColorRole::OnSurfaceVariant : ColorRole::OnSurface,
-            isHeader ? FontWeight::Bold : FontWeight::Normal, true, kWrapUnlimited,
+            isHeader ? FontWeight::Bold : FontWeight::Normal,
+            true,
+            kWrapUnlimited,
             std::max(0.0F, columnWidths[i] - paddingH * 2.0F)
         );
         cell->addChild(std::move(label));
@@ -359,15 +382,27 @@ namespace {
       bullet = "•";
     }
     row->addChild(makeMarkdownLabel(
-        bullet, Style::fontSizeBody, ctx.scale * ctx.fontScale, ColorRole::OnSurfaceVariant, FontWeight::Normal
+        bullet,
+        Style::fontSizeBody,
+        ctx.scale * ctx.fontScale,
+        ColorRole::OnSurfaceVariant,
+        FontWeight::Normal
     ));
     auto textLabel = makeMarkdownLabel(
-        ctx.textBuf, Style::fontSizeBody, ctx.scale * ctx.fontScale, ColorRole::OnSurface, FontWeight::Normal, true,
-        kWrapUnlimited, std::nullopt, 1.0F
+        ctx.textBuf,
+        Style::fontSizeBody,
+        ctx.scale * ctx.fontScale,
+        ColorRole::OnSurface,
+        FontWeight::Normal,
+        true,
+        kWrapUnlimited,
+        std::nullopt,
+        1.0F
     );
     ctx.view->trackWrappableLabel(textLabel.get());
     row->addChild(std::move(textLabel));
-    const float indent = Style::spaceMd * ctx.scale * static_cast<float>(ctx.listOrderedStack.size() - 1);
+    const float indent =
+        Style::spaceMd * ctx.scale * static_cast<float>(ctx.listOrderedStack.size() - 1);
     if (indent > 0.0F) {
       row->setPadding(0.0F, 0.0F, 0.0F, indent);
     }
@@ -676,13 +711,17 @@ void MarkdownView::addImage(std::string src, const std::string& path) {
       ui::row(
           {.out = &row, .align = FlexAlign::Start, .fillWidth = true},
           ui::image(
-              {.out = &image, .fit = ImageFit::Contain, .styleRadius = Style::radiusMd, .styleRadiusScale = m_scale}
+              {.out = &image,
+               .fit = ImageFit::Contain,
+               .styleRadius = Style::radiusMd,
+               .styleRadiusScale = m_scale}
           )
       )
   );
   // Hidden until the texture arrives, so a pending or undecodable image takes no gap in the column.
   row->setVisible(false);
-  auto& entry = m_images.emplace_back(ImageEntry{.row = row, .image = image, .src = std::move(src)});
+  auto& entry =
+      m_images.emplace_back(ImageEntry{.row = row, .image = image, .src = std::move(src)});
   loadImage(entry, path);
 }
 
@@ -722,7 +761,8 @@ void MarkdownView::loadImage(ImageEntry& entry, const std::string& path) {
       m_imageSource.onLayoutNeeded();
     }
   });
-  const bool loaded = entry.image->setSourceFile(renderer, path, {.targetSize = targetSize, .mipmap = true});
+  const bool loaded =
+      entry.image->setSourceFile(renderer, path, {.targetSize = targetSize, .mipmap = true});
   entry.row->setVisible(loaded);
 }
 

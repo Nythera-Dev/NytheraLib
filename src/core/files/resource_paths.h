@@ -37,6 +37,7 @@ namespace paths {
 
   [[nodiscard]] std::filesystem::path resolveShellAssetsRoot(const AssetResolutionContext& context);
   [[nodiscard]] std::filesystem::path resolveFilesAssetsRoot(const AssetResolutionContext& context);
-  [[nodiscard]] std::filesystem::path resolveSharedAssetsRoot(const SharedAssetResolutionContext& context);
+  [[nodiscard]] std::filesystem::path
+  resolveSharedAssetsRoot(const SharedAssetResolutionContext& context);
 
 } // namespace paths

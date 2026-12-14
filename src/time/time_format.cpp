@@ -17,8 +17,10 @@
 
 namespace {
 
-  std::string
-  formatAgeSeconds(std::int64_t secs, std::optional<std::chrono::system_clock::time_point> calendarAfterSixDays) {
+  std::string formatAgeSeconds(
+      std::int64_t secs,
+      std::optional<std::chrono::system_clock::time_point> calendarAfterSixDays
+  ) {
     using namespace std::chrono;
     secs = std::max<std::int64_t>(secs, 0);
     if (secs < 60) {
@@ -56,7 +58,11 @@ namespace {
     return i18n::tr("time.duration.two-parts", "first", first, "second", second);
   }
 
-  std::string formatDurationParts(const std::string& first, const std::string& second, const std::string& third) {
+  std::string formatDurationParts(
+      const std::string& first,
+      const std::string& second,
+      const std::string& third
+  ) {
     return i18n::tr("time.duration.three-parts", "first", first, "second", second, "third", third);
   }
 
@@ -129,8 +135,11 @@ namespace {
     return {};
   }
 
-  std::string
-  formatStrftimeWithUnixSeconds(std::string_view fmt, const std::tm& tm, std::optional<std::int64_t> unixSeconds) {
+  std::string formatStrftimeWithUnixSeconds(
+      std::string_view fmt,
+      const std::tm& tm,
+      std::optional<std::int64_t> unixSeconds
+  ) {
     if (!unixSeconds.has_value() || !fmt.contains("%s")) {
       return formatStrftimeRaw(fmt, tm);
     }
@@ -168,7 +177,9 @@ namespace {
   }
 
   std::optional<std::string> formatStrftimeCompat(
-      std::string_view fmt, const std::tm& local, std::optional<std::int64_t> unixSeconds = std::nullopt
+      std::string_view fmt,
+      const std::tm& local,
+      std::optional<std::int64_t> unixSeconds = std::nullopt
   ) {
     if (!shouldUseStrftimeCompat(fmt)) {
       return std::nullopt;
@@ -235,7 +246,8 @@ bool formatShowsSeconds(std::string_view fmt) noexcept {
       continue;
     }
     // glibc flags and field width, then the E/O alternative-representation modifier.
-    while (j < fmt.size() && (std::string_view{"-_0^#"}.contains(fmt[j]) || (fmt[j] >= '0' && fmt[j] <= '9'))) {
+    while (j < fmt.size()
+           && (std::string_view{"-_0^#"}.contains(fmt[j]) || (fmt[j] >= '0' && fmt[j] <= '9'))) {
       ++j;
     }
     if (j < fmt.size() && (fmt[j] == 'E' || fmt[j] == 'O')) {
@@ -283,7 +295,8 @@ bool isValidTimezone(std::string_view tzName) {
   }
 }
 
-std::string formatTimezoneUnixTime(std::int64_t unixSeconds, std::string_view fmt, std::string_view tzName) {
+std::string
+formatTimezoneUnixTime(std::int64_t unixSeconds, std::string_view fmt, std::string_view tzName) {
   if (tzName.empty()) {
     return formatLocalUnixTime(unixSeconds, fmt);
   }
@@ -383,8 +396,11 @@ std::string formatIsoTime(std::string_view isoTime, const char* fmt) {
 
   std::string normalizedFmt = normalizeFormatEscapes(fmt);
   if (auto compat = formatStrftimeCompat(
-          normalizedFmt, tm,
-          unixSeconds == static_cast<std::time_t>(-1) ? std::nullopt : std::make_optional<std::int64_t>(unixSeconds)
+          normalizedFmt,
+          tm,
+          unixSeconds == static_cast<std::time_t>(-1)
+              ? std::nullopt
+              : std::make_optional<std::int64_t>(unixSeconds)
       )) {
     return *compat;
   }
@@ -406,7 +422,9 @@ std::string formatIsoTime(std::string_view isoTime, const char* fmt) {
   }
 }
 
-std::string formatStrftime(std::string_view fmt, const std::tm& tm) { return formatStrftimeRaw(fmt, tm); }
+std::string formatStrftime(std::string_view fmt, const std::tm& tm) {
+  return formatStrftimeRaw(fmt, tm);
+}
 
 std::string formatUtcTime(std::chrono::system_clock::time_point tp, std::string_view fmt) {
   const std::time_t raw = std::chrono::system_clock::to_time_t(tp);
@@ -421,8 +439,9 @@ int localeFirstDayOfWeek() {
   // WEEK_1STDAY is a YYYYMMDD anchor packed into the low 32 bits of the returned
   // pointer; FIRST_WEEKDAY is a 1-based offset from that anchor in the first byte.
   const char* firstWeekdayInfo = nl_langinfo(_NL_TIME_FIRST_WEEKDAY);
-  const auto week1stday =
-      static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(nl_langinfo(_NL_TIME_WEEK_1STDAY)));
+  const auto week1stday = static_cast<std::uint32_t>(
+      reinterpret_cast<std::uintptr_t>(nl_langinfo(_NL_TIME_WEEK_1STDAY))
+  );
   if (firstWeekdayInfo != nullptr && week1stday > 0) {
     const int firstWeekday = static_cast<unsigned char>(*firstWeekdayInfo);
     const int year = static_cast<int>(week1stday / 10000);
@@ -434,7 +453,8 @@ int localeFirstDayOfWeek() {
         / std::chrono::day{static_cast<unsigned>(day)}
     };
     if (firstWeekday >= 1 && anchor.ok()) {
-      const int anchorWeekday = static_cast<int>(std::chrono::weekday{std::chrono::sys_days{anchor}}.c_encoding());
+      const int anchorWeekday =
+          static_cast<int>(std::chrono::weekday{std::chrono::sys_days{anchor}}.c_encoding());
       return (anchorWeekday + firstWeekday - 1) % 7;
     }
   }
@@ -475,7 +495,8 @@ std::string formatFileTime(const std::filesystem::file_time_type& time) {
   }
   const auto systemNow = std::chrono::system_clock::now();
   const auto fileNow = std::filesystem::file_time_type::clock::now();
-  const auto systemTime = std::chrono::time_point_cast<std::chrono::system_clock::duration>(time - fileNow + systemNow);
+  const auto systemTime =
+      std::chrono::time_point_cast<std::chrono::system_clock::duration>(time - fileNow + systemNow);
   const std::time_t value = std::chrono::system_clock::to_time_t(systemTime);
   std::tm tm{};
   localtime_r(&value, &tm);
@@ -509,7 +530,9 @@ std::string formatDuration(std::chrono::seconds duration) {
     std::string dayText = formatDurationUnit("time.units.day", days);
     if (hours > 0 && minutes > 0) {
       return formatDurationParts(
-          dayText, formatDurationUnit("time.units.hour", hours), formatDurationUnit("time.units.minute", minutes)
+          dayText,
+          formatDurationUnit("time.units.hour", hours),
+          formatDurationUnit("time.units.minute", minutes)
       );
     }
     if (hours > 0) {

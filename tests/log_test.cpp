@@ -27,7 +27,11 @@ namespace {
   using nythera::test::ScopedEnvVar;
   using nythera::test::ScopedTestEnv;
 
-  constexpr LogFileOptions kFilesLog{.application = "files", .basename = "files", .dailyRetentionDays = 7};
+  constexpr LogFileOptions kFilesLog{
+      .application = "files",
+      .basename = "files",
+      .dailyRetentionDays = 7
+  };
   constexpr LogFileOptions kShellLog{.application = "shell", .basename = "nythera"};
 
   std::string readFile(const std::filesystem::path& path) {
@@ -55,14 +59,23 @@ namespace {
 
   bool readsLogLevelEnvironment() {
     setLogLevel(LogLevel::Info);
-    bool ok = expect(setenv("NYTHERA_LOG_LEVEL", "warn", 1) == 0, "failed to set NYTHERA_LOG_LEVEL");
+    bool ok =
+        expect(setenv("NYTHERA_LOG_LEVEL", "warn", 1) == 0, "failed to set NYTHERA_LOG_LEVEL");
     initLogLevelFromEnvironment();
     ok = expect(currentLogLevel() == LogLevel::Warn, "environment log level was not applied") && ok;
 
     setLogLevel(LogLevel::Error);
-    ok = expect(setenv("NYTHERA_LOG_LEVEL", "WRN", 1) == 0, "failed to set invalid NYTHERA_LOG_LEVEL") && ok;
+    ok = expect(
+             setenv("NYTHERA_LOG_LEVEL", "WRN", 1) == 0,
+             "failed to set invalid NYTHERA_LOG_LEVEL"
+         )
+        && ok;
     initLogLevelFromEnvironment();
-    ok = expect(currentLogLevel() == LogLevel::Error, "invalid environment log level changed current level") && ok;
+    ok = expect(
+             currentLogLevel() == LogLevel::Error,
+             "invalid environment log level changed current level"
+         )
+        && ok;
     unsetenv("NYTHERA_LOG_LEVEL");
     return ok;
   }
@@ -115,12 +128,18 @@ namespace {
     ok = expect(backupSize == initialSize, "rotated backup size did not match original log") && ok;
 
     const std::string currentLog = readFile(logPath);
-    ok = expect(currentLog.contains("rotate-now"), "new log did not receive post-rotation line") && ok;
-    ok = expect(currentLog.size() <= kMaxLogLineBytes, "post-rotation log line exceeded 8 KiB") && ok;
+    ok = expect(currentLog.contains("rotate-now"), "new log did not receive post-rotation line")
+        && ok;
+    ok = expect(currentLog.size() <= kMaxLogLineBytes, "post-rotation log line exceeded 8 KiB")
+        && ok;
 
     fs::resize_file(logPath, kMaxLogBytes + 1);
     initLogFile(kShellLog);
-    ok = expect(fs::file_size(backupPath) == kMaxLogBytes + 1, "startup did not replace the size backup") && ok;
+    ok = expect(
+             fs::file_size(backupPath) == kMaxLogBytes + 1,
+             "startup did not replace the size backup"
+         )
+        && ok;
     ok = expect(fs::file_size(logPath) == 0, "startup did not open an empty size log") && ok;
     return ok;
   }
@@ -138,7 +157,9 @@ namespace {
     const year_month_day day(date);
     return dir
         / std::format(
-               "files-{:04}-{:02}-{:02}.log", static_cast<int>(day.year()), static_cast<unsigned>(day.month()),
+               "files-{:04}-{:02}-{:02}.log",
+               static_cast<int>(day.year()),
+               static_cast<unsigned>(day.month()),
                static_cast<unsigned>(day.day())
         );
   }
@@ -186,17 +207,28 @@ namespace {
       TEST_CHECK(!readFile(newLog).contains("shell-destination"));
       TEST_CHECK(!readFile(currentLogFilePath()).contains("after-rollover"));
 
-      const ScopedEnvVar overrideState("NYTHERA_STATE_HOME", (env.root() / "override-state").string());
+      const ScopedEnvVar overrideState(
+          "NYTHERA_STATE_HOME",
+          (env.root() / "override-state").string()
+      );
       initLogFile(kFilesLog);
-      TEST_CHECK(currentLogFilePath() == datedLog(env.root() / "override-state/nythera/files/logs", localDay()));
+      TEST_CHECK(
+          currentLogFilePath()
+          == datedLog(env.root() / "override-state/nythera/files/logs", localDay())
+      );
 
       const ScopedEnvVar unsetOverride("NYTHERA_STATE_HOME", nullptr);
       const ScopedEnvVar relative("XDG_STATE_HOME", "invalid-relative-state");
       initLogFile(kFilesLog);
-      TEST_CHECK(currentLogFilePath() == datedLog(env.home() / ".local/state/nythera/files/logs", localDay()));
+      TEST_CHECK(
+          currentLogFilePath()
+          == datedLog(env.home() / ".local/state/nythera/files/logs", localDay())
+      );
       const ScopedEnvVar unset("XDG_STATE_HOME", nullptr);
       initLogFile(kShellLog);
-      TEST_CHECK(currentLogFilePath() == env.home() / ".local/state/nythera/shell/logs/nythera.log");
+      TEST_CHECK(
+          currentLogFilePath() == env.home() / ".local/state/nythera/shell/logs/nythera.log"
+      );
       const auto customDirectory = env.work() / "explicit-logs";
       initLogFile(kFilesLog, customDirectory);
       TEST_CHECK(currentLogFilePath() == datedLog(customDirectory, localDay()));
@@ -286,7 +318,9 @@ namespace {
         const auto body = line.find("[DBG] ");
         TEST_CHECK(body != std::string::npos);
         const auto message = std::string_view(line).substr(body + 6);
-        TEST_CHECK(message == std::string(kMessageSize, 'A') || message == std::string(kMessageSize, 'B'));
+        TEST_CHECK(
+            message == std::string(kMessageSize, 'A') || message == std::string(kMessageSize, 'B')
+        );
         ++counts[message.front() == 'A' ? 0 : 1];
       }
     }

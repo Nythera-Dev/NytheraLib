@@ -30,7 +30,9 @@ public:
   [[nodiscard]] std::uint32_t width() const noexcept { return m_width; }
   [[nodiscard]] std::uint32_t height() const noexcept { return m_height; }
   [[nodiscard]] bool dirty() const noexcept { return m_dirty; }
-  [[nodiscard]] bool valid() const noexcept { return m_framebuffer != nullptr && m_framebuffer->valid(); }
+  [[nodiscard]] bool valid() const noexcept {
+    return m_framebuffer != nullptr && m_framebuffer->valid();
+  }
 
   void destroy();
   void abandon() noexcept;

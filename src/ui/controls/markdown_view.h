@@ -30,8 +30,8 @@ public:
   void clear();
   void trackWrappableLabel(Label* label) { m_wrappableLabels.push_back(label); }
 
-  // Parser hooks: resolveImage asks the image source, addImage appends a block image for a reference
-  // resolveImage accepted.
+  // Parser hooks: resolveImage asks the image source, addImage appends a block image for a
+  // reference resolveImage accepted.
   std::optional<std::string> resolveImage(const std::string& src) const;
   void addImage(std::string src, const std::string& path);
 

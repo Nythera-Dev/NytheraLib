@@ -46,15 +46,18 @@ namespace nythera::cli {
       const Flag& flag = command.flags[i];
       if (flag.longName.empty() && flag.shortName.empty())
         return false;
-      if (flag.valueName.empty() && (!flag.choices.empty() || !flag.defaultValue.empty() || flag.required))
+      if (flag.valueName.empty()
+          && (!flag.choices.empty() || !flag.defaultValue.empty() || flag.required))
         return false;
       if (!flag.longName.empty() && flag.longName == flag.shortName)
         return false;
 
       for (std::size_t j = i + 1; j < command.flags.size(); ++j) {
         const Flag& other = command.flags[j];
-        if ((!flag.longName.empty() && (flag.longName == other.longName || flag.longName == other.shortName))
-            || (!flag.shortName.empty() && (flag.shortName == other.longName || flag.shortName == other.shortName))) {
+        if ((!flag.longName.empty()
+             && (flag.longName == other.longName || flag.longName == other.shortName))
+            || (!flag.shortName.empty()
+                && (flag.shortName == other.longName || flag.shortName == other.shortName))) {
           return false;
         }
       }

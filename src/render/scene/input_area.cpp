@@ -27,7 +27,8 @@ namespace {
   constexpr auto kContinuousStepInterval = std::chrono::milliseconds(80);
 
   bool isWheelSource(std::uint32_t axisSource) noexcept {
-    return axisSource == WL_POINTER_AXIS_SOURCE_WHEEL || axisSource == WL_POINTER_AXIS_SOURCE_WHEEL_TILT;
+    return axisSource == WL_POINTER_AXIS_SOURCE_WHEEL
+        || axisSource == WL_POINTER_AXIS_SOURCE_WHEEL_TILT;
   }
 
 } // namespace
@@ -114,7 +115,8 @@ bool InputArea::containsLocalPoint(float localX, float localY, bool includeHitOu
   const float centerX = width() * 0.5F;
   const float centerY = height() * 0.5F;
   const float baseRadius = std::min(width(), height()) * 0.5F;
-  const float radius = baseRadius + std::max({outset.left, outset.top, outset.right, outset.bottom});
+  const float radius =
+      baseRadius + std::max({outset.left, outset.top, outset.right, outset.bottom});
   const float dx = localX - centerX;
   const float dy = localY - centerY;
   return dx * dx + dy * dy <= radius * radius;
@@ -134,7 +136,10 @@ void InputArea::setTooltip(std::vector<TooltipRow> rows) {
   notifyTooltipChanged();
 }
 
-void InputArea::setTooltipProvider(TooltipProvider provider, std::chrono::milliseconds refreshInterval) {
+void InputArea::setTooltipProvider(
+    TooltipProvider provider,
+    std::chrono::milliseconds refreshInterval
+) {
   m_tooltipContent = std::monostate{};
   m_tooltipProvider = std::move(provider);
   m_tooltipRefreshInterval = refreshInterval;
@@ -186,7 +191,9 @@ void InputArea::setOnKeyUp(KeyCallback callback) { m_onKeyUp = std::move(callbac
 void InputArea::setOnFocusGain(VoidCallback callback) { m_onFocusGain = std::move(callback); }
 void InputArea::setOnFocusLoss(VoidCallback callback) { m_onFocusLoss = std::move(callback); }
 void InputArea::setTextInputClient(TextInputClient* client) { m_textInputClient = client; }
-void InputArea::setRetainsFocusOnPointerRelease(bool retain) { m_retainsFocusOnPointerRelease = retain; }
+void InputArea::setRetainsFocusOnPointerRelease(bool retain) {
+  m_retainsFocusOnPointerRelease = retain;
+}
 
 void InputArea::dispatchEnter(float localX, float localY) {
   m_hovered = true;
@@ -219,7 +226,13 @@ void InputArea::dispatchMotion(float localX, float localY) {
 }
 
 void InputArea::dispatchPress(
-    float localX, float localY, std::uint32_t button, bool isPressed, float sceneX, float sceneY, std::uint32_t serial,
+    float localX,
+    float localY,
+    std::uint32_t button,
+    bool isPressed,
+    float sceneX,
+    float sceneY,
+    std::uint32_t serial,
     std::uint32_t time
 ) {
   const PointerData data{
@@ -275,8 +288,15 @@ void InputArea::dispatchCancel() {
 }
 
 bool InputArea::dispatchAxis(
-    float localX, float localY, std::uint32_t axis, std::uint32_t axisSource, double axisValue,
-    std::int32_t axisDiscrete, std::int32_t axisValue120, float axisLines, std::uint32_t axisGestureSerial
+    float localX,
+    float localY,
+    std::uint32_t axis,
+    std::uint32_t axisSource,
+    double axisValue,
+    std::int32_t axisDiscrete,
+    std::int32_t axisValue120,
+    float axisLines,
+    std::uint32_t axisGestureSerial
 ) {
   if (!m_onAxis) {
     return false;
@@ -294,7 +314,8 @@ bool InputArea::dispatchAxis(
       } else if (axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL) {
         direction = delta < 0.0F ? ScrollDirection::Left : ScrollDirection::Right;
       }
-      if (direction.has_value() && (m_acceptedScrollDirections & scrollDirectionMask(*direction)) == 0) {
+      if (direction.has_value()
+          && (m_acceptedScrollDirections & scrollDirectionMask(*direction)) == 0) {
         return false;
       }
     }
@@ -322,7 +343,8 @@ bool InputArea::dispatchAxis(
       m_axisGestureSerial[axis] = axisGestureSerial;
     }
     float& accum = m_scrollStepAccum[axis];
-    const float detentDelta = axisLines != 0.0F ? axisLines : static_cast<float>(axisValue) / kScrollUnitsPerStep;
+    const float detentDelta =
+        axisLines != 0.0F ? axisLines : static_cast<float>(axisValue) / kScrollUnitsPerStep;
     if ((detentDelta > 0.0F && accum < 0.0F) || (detentDelta < 0.0F && accum > 0.0F)) {
       accum = 0.0F;
     }
@@ -338,8 +360,11 @@ bool InputArea::dispatchAxis(
       // steps: spinning faster stays proportional. Without them the stream is continuous
       // (touchpads, and wheels on compositors that send neither) and crosses the threshold as
       // fast as the finger moves, so it is rate-capped instead.
-      const bool detentCounted = isWheelSource(axisSource) && (axisValue120 != 0 || axisDiscrete != 0);
-      if (!detentCounted && !startsGesture && now - m_lastScrollStepTime[axis] < kContinuousStepInterval) {
+      const bool detentCounted =
+          isWheelSource(axisSource) && (axisValue120 != 0 || axisDiscrete != 0);
+      if (!detentCounted
+          && !startsGesture
+          && now - m_lastScrollStepTime[axis] < kContinuousStepInterval) {
         // Drop the surplus rather than banking it, so a capped step cannot fire late.
         axisSteps = 0.0F;
         accum = 0.0F;
@@ -367,10 +392,20 @@ bool InputArea::dispatchAxis(
 }
 
 void InputArea::dispatchKey(
-    std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool pressed, bool preedit, bool repeat
+    std::uint32_t sym,
+    std::uint32_t utf32,
+    std::uint32_t modifiers,
+    bool pressed,
+    bool preedit,
+    bool repeat
 ) {
   const KeyData data{
-      .sym = sym, .utf32 = utf32, .modifiers = modifiers, .pressed = pressed, .preedit = preedit, .repeat = repeat
+      .sym = sym,
+      .utf32 = utf32,
+      .modifiers = modifiers,
+      .pressed = pressed,
+      .preedit = preedit,
+      .repeat = repeat
   };
   if (pressed) {
     if (m_onKeyDown) {

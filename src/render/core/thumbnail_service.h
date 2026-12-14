@@ -75,10 +75,19 @@ public:
   // and bound their input, pixels and runtime. A missing result falls back to
   // the built-in decoder when the source is within its limits.
   using Provider = std::function<std::optional<DecodedRasterImage>(
-      int fd, const std::string& path, std::size_t sourceBytes, std::size_t sourceLimit, int targetPx, bool browsing,
+      int fd,
+      const std::string& path,
+      std::size_t sourceBytes,
+      std::size_t sourceLimit,
+      int targetPx,
+      bool browsing,
       const std::function<bool()>& canceled
   )>;
-  ThumbnailService(CacheBackend backend, Provider provider, std::string cacheSoftware = "NytheraLib");
+  ThumbnailService(
+      CacheBackend backend,
+      Provider provider,
+      std::string cacheSoftware = "NytheraLib"
+  );
 
   struct DiskCacheInfo {
     std::uintmax_t bytes = 0;
@@ -89,7 +98,8 @@ public:
     DiskCacheInfo owned;
     std::size_t failures = 0;
   };
-  void requestFreedesktopCacheDetails(bool clear, std::function<void(FreedesktopCacheInfo)> callback);
+  void
+  requestFreedesktopCacheDetails(bool clear, std::function<void(FreedesktopCacheInfo)> callback);
   // Apply to future requests. A zero cache budget disables automatic pruning.
   void setSourceFileLimit(std::size_t bytes);
   void setFreedesktopCacheBudget(std::size_t bytes);
@@ -111,7 +121,8 @@ public:
   // Returns the uploaded handle if already decoded, or {0} if a decode is
   // pending. Each acquire must be paired with a release() using the same
   // (path, targetPx).
-  [[nodiscard]] TextureHandle acquire(const std::string& path, int targetPx = kDefaultTargetPx, bool diskCache = true);
+  [[nodiscard]] TextureHandle
+  acquire(const std::string& path, int targetPx = kDefaultTargetPx, bool diskCache = true);
 
   // Non-owning lookup used while refreshing an already-acquired thumbnail.
   [[nodiscard]] TextureHandle
@@ -160,7 +171,10 @@ private:
   };
 
   ThumbnailService(
-      CacheBackend backend, Provider provider, std::string cacheSoftware, std::filesystem::path privateCacheDir
+      CacheBackend backend,
+      Provider provider,
+      std::string cacheSoftware,
+      std::filesystem::path privateCacheDir
   );
   void workerLoop(const std::filesystem::path& privateCacheDir);
   void signalMain();

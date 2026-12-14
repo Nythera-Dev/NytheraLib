@@ -103,8 +103,13 @@ public:
   // primary/secondary arrays contain normalized [0..1] values.
   // Pass nullptr and 0 for unused channels.
   void setData(
-      TextureManager& textures, const float* primary, int primaryCount, const float* secondary, int secondaryCount,
-      const float* tertiary = nullptr, int tertiaryCount = 0
+      TextureManager& textures,
+      const float* primary,
+      int primaryCount,
+      const float* secondary,
+      int secondaryCount,
+      const float* tertiary = nullptr,
+      int tertiaryCount = 0
   );
 
 private:

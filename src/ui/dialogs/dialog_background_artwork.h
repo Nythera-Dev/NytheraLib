@@ -12,7 +12,12 @@
 // loads it with the dialog surface's renderer during layout.
 class DialogBackgroundArtwork final : public Image {
 public:
-  DialogBackgroundArtwork(std::string_view filename, float width, float height, ColorRole role = ColorRole::Primary)
+  DialogBackgroundArtwork(
+      std::string_view filename,
+      float width,
+      float height,
+      ColorRole role = ColorRole::Primary
+  )
       : m_path(paths::assetPath("dialogue-window-artwork/" + std::string(filename)).string()) {
     setHitTestVisible(false);
     setParticipatesInLayout(false);

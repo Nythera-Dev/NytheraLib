@@ -34,11 +34,28 @@ namespace {
       nythera::cli::Positional{"input", "Input", {}, true, false, false},
   };
   constexpr nythera::cli::Command kCommand{
-      "sample", "Sample", {}, {}, kFlags, kPositionals, {}, false,
+      "sample",
+      "Sample",
+      {},
+      {},
+      kFlags,
+      kPositionals,
+      {},
+      false,
   };
 
   void checkFlags() {
-    Args args{"-v", "--output=result.json", "--render", "a:b", "-r", "c:d", "--mode", "light", "input.png"};
+    Args args{
+        "-v",
+        "--output=result.json",
+        "--render",
+        "a:b",
+        "-r",
+        "c:d",
+        "--mode",
+        "light",
+        "input.png"
+    };
     auto parsed = nythera::cli::parseArgs(kCommand, args.pointers);
     TEST_CHECK(parsed.has_value());
     TEST_CHECK(parsed->has("--verbose"));
@@ -65,7 +82,9 @@ namespace {
       Args args{"--mode", "sideways", "input.png"};
       auto parsed = nythera::cli::parseArgs(kCommand, args.pointers);
       TEST_CHECK(!parsed.has_value());
-      TEST_CHECK(parsed.error() == "error: invalid value 'sideways' for <mode> (expected dark, light)");
+      TEST_CHECK(
+          parsed.error() == "error: invalid value 'sideways' for <mode> (expected dark, light)"
+      );
     }
     {
       Args args{"--output"};
@@ -120,7 +139,8 @@ namespace {
         nythera::cli::Positional{"summary", {}, {}, true, false, false},
         nythera::cli::Positional{"body", {}, {}, true, false, true},
     };
-    static constexpr nythera::cli::Command command{"notification-show", {}, {}, {}, {}, positionals, {}, false};
+    static constexpr nythera::cli::Command
+        command{"notification-show", {}, {}, {}, {}, positionals, {}, false};
     Args args{"Hello", "World", "!"};
     auto parsed = nythera::cli::parseArgs(command, args.pointers);
     TEST_CHECK(parsed.has_value());
@@ -136,7 +156,8 @@ namespace {
     static constexpr std::array positionals{
         nythera::cli::Positional{"target", {}, {}, false, false, true},
     };
-    static constexpr nythera::cli::Command command{"capture", {}, {}, {}, flags, positionals, {}, false};
+    static constexpr nythera::cli::Command
+        command{"capture", {}, {}, {}, flags, positionals, {}, false};
     Args args{"--flag", "Dell", "U2720Q", "--flag"};
     auto parsed = nythera::cli::parseArgs(command, args.pointers);
     TEST_CHECK(parsed.has_value());

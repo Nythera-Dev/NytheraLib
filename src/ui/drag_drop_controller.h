@@ -11,7 +11,8 @@ class RenderProxyNode;
 
 class DragDropController {
 public:
-  using DropCallback = std::function<void(std::string callback, std::string payload, std::string target)>;
+  using DropCallback =
+      std::function<void(std::string callback, std::string payload, std::string target)>;
 
   enum class State {
     Idle,
@@ -43,7 +44,13 @@ public:
   [[nodiscard]] DropZone* currentTarget() const noexcept { return m_target; }
 
 private:
-  void scenePosition(const DragSource& source, float localX, float localY, float& sceneX, float& sceneY) const;
+  void scenePosition(
+      const DragSource& source,
+      float localX,
+      float localY,
+      float& sceneX,
+      float& sceneY
+  ) const;
   [[nodiscard]] DropZone* targetAt(float sceneX, float sceneY) const;
   void updateTarget(float sceneX, float sceneY);
   void clearTarget();

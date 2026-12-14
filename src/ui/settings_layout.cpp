@@ -129,7 +129,8 @@ namespace ui {
                   }
                 },
         },
-        std::move(textCol), std::move(rightCluster)
+        std::move(textCol),
+        std::move(rightCluster)
     );
     Flex* raw = rowNode.get();
     cardBody.addChild(std::move(rowNode));
@@ -141,14 +142,14 @@ namespace ui {
     message.setColor(colorSpecFromRole(error ? ColorRole::Error : ColorRole::Secondary));
     banner.setFill(colorSpecFromRole(
         error ? ColorRole::Error : ColorRole::Secondary,
-        0.14F /* palette-alpha-exception: The status banner tints the current surface by severity. Opaque container
-                 roles change the backdrop and contrast. */
+        0.14F /* palette-alpha-exception: The status banner tints the current surface by severity.
+                 Opaque container roles change the backdrop and contrast. */
     ));
     banner.setBorder(
         colorSpecFromRole(
             error ? ColorRole::Error : ColorRole::Secondary,
-            0.45F /* palette-alpha-exception: The status banner outline blends with the severity tint. No outline role
-                     preserves both severity colours. */
+            0.45F /* palette-alpha-exception: The status banner outline blends with the severity
+                     tint. No outline role preserves both severity colours. */
         ),
         Style::borderWidth
     );
@@ -168,14 +169,14 @@ namespace ui {
           row.setRadius(Style::scaledRadiusMd(scale));
           row.setFill(colorSpecFromRole(
               error ? ColorRole::Error : ColorRole::Secondary,
-              0.14F /* palette-alpha-exception: The status banner tints the current surface by severity. Opaque
-                       container roles change the backdrop and contrast. */
+              0.14F /* palette-alpha-exception: The status banner tints the current surface by
+                       severity. Opaque container roles change the backdrop and contrast. */
           ));
           row.setBorder(
               colorSpecFromRole(
                   error ? ColorRole::Error : ColorRole::Secondary,
-                  0.45F /* palette-alpha-exception: The status banner outline blends with the severity tint. No outline
-                           role preserves both severity colours. */
+                  0.45F /* palette-alpha-exception: The status banner outline blends with the
+                           severity tint. No outline role preserves both severity colours. */
               ),
               Style::borderWidth
           );
@@ -210,7 +211,11 @@ namespace ui {
   }
 
   std::unique_ptr<Button> makeSettingsSidebarNavButton(
-      std::string_view glyph, std::string text, float scale, bool selected, std::function<void()> onClick
+      std::string_view glyph,
+      std::string text,
+      float scale,
+      bool selected,
+      std::function<void()> onClick
   ) {
     return ui::button({
         .text = std::move(text),
@@ -234,8 +239,12 @@ namespace ui {
     });
   }
 
-  std::unique_ptr<Flex>
-  makeSettingsEmptyCategoryState(std::string title, std::string description, std::string glyph, float scale) {
+  std::unique_ptr<Flex> makeSettingsEmptyCategoryState(
+      std::string title,
+      std::string description,
+      std::string glyph,
+      float scale
+  ) {
     return ui::column(
         {
             .align = FlexAlign::Center,

@@ -41,7 +41,9 @@ namespace app_identity {
     }
 
     MatchStrength matchStrength(
-        std::string_view valueLower, std::string_view idLower, std::string_view startupWmClassLower,
+        std::string_view valueLower,
+        std::string_view idLower,
+        std::string_view startupWmClassLower,
         std::string_view nameLower
     ) {
       if (valueLower.empty()) {
@@ -68,14 +70,18 @@ namespace app_identity {
     }
 
     MatchStrength matchStrength(const DesktopEntry& entry, std::string_view valueLower) {
-      const std::string idLower = entry.idLower.empty() ? StringUtils::toLower(entry.id) : entry.idLower;
-      const std::string startupWmClassLower =
-          entry.startupWmClassLower.empty() ? StringUtils::toLower(entry.startupWmClass) : entry.startupWmClassLower;
-      const std::string nameLower = entry.nameLower.empty() ? StringUtils::toLower(entry.name) : entry.nameLower;
+      const std::string idLower =
+          entry.idLower.empty() ? StringUtils::toLower(entry.id) : entry.idLower;
+      const std::string startupWmClassLower = entry.startupWmClassLower.empty()
+          ? StringUtils::toLower(entry.startupWmClass)
+          : entry.startupWmClassLower;
+      const std::string nameLower =
+          entry.nameLower.empty() ? StringUtils::toLower(entry.name) : entry.nameLower;
       return matchStrength(valueLower, idLower, startupWmClassLower, nameLower);
     }
 
-    std::optional<DesktopEntry> findBestRankedMatch(std::string_view appLower, std::span<const DesktopEntry> entries) {
+    std::optional<DesktopEntry>
+    findBestRankedMatch(std::string_view appLower, std::span<const DesktopEntry> entries) {
       const DesktopEntry* best = nullptr;
       MatchStrength bestStrength = MatchStrength::None;
       bool ambiguous = false;
@@ -87,7 +93,10 @@ namespace app_identity {
           bestStrength = strength;
           ambiguous = false;
         } else if (
-            strength != MatchStrength::None && strength == bestStrength && best != nullptr && entry.id != best->id
+            strength != MatchStrength::None
+            && strength == bestStrength
+            && best != nullptr
+            && entry.id != best->id
         ) {
           ambiguous = true;
         }
@@ -116,10 +125,12 @@ namespace app_identity {
 
     std::string_view appIdTail(std::string_view appKey) {
       std::string_view tail = appKey;
-      if (const auto slash = tail.find_last_of('/'); slash != std::string_view::npos && slash + 1 < tail.size()) {
+      if (const auto slash = tail.find_last_of('/');
+          slash != std::string_view::npos && slash + 1 < tail.size()) {
         tail = tail.substr(slash + 1);
       }
-      if (const auto dot = tail.find_last_of('.'); dot != std::string_view::npos && dot + 1 < tail.size()) {
+      if (const auto dot = tail.find_last_of('.');
+          dot != std::string_view::npos && dot + 1 < tail.size()) {
         tail = tail.substr(dot + 1);
       }
       return tail;
@@ -150,7 +161,10 @@ namespace app_identity {
       return tokens;
     }
 
-    std::size_t sharedIdentityTokenScore(const std::unordered_set<std::string>& appTokens, const DesktopEntry& entry) {
+    std::size_t sharedIdentityTokenScore(
+        const std::unordered_set<std::string>& appTokens,
+        const DesktopEntry& entry
+    ) {
       auto entryTokens = identityTokens(entry.id);
       const auto startupWmClassTokens = identityTokens(entry.startupWmClass);
       entryTokens.insert(startupWmClassTokens.begin(), startupWmClassTokens.end());
@@ -164,8 +178,10 @@ namespace app_identity {
       return score;
     }
 
-    std::optional<DesktopEntry>
-    findDesktopEntryByUniqueTokens(std::string_view appKey, std::span<const DesktopEntry> allEntries) {
+    std::optional<DesktopEntry> findDesktopEntryByUniqueTokens(
+        std::string_view appKey,
+        std::span<const DesktopEntry> allEntries
+    ) {
       const auto appTokens = identityTokens(appKey);
       if (appTokens.empty()) {
         return std::nullopt;
@@ -234,7 +250,8 @@ namespace app_identity {
     };
 
     DesktopEntryResolution resolveRunningDesktopEntryWithStatus(
-        std::string_view runningAppId, std::span<const DesktopEntry> allEntries,
+        std::string_view runningAppId,
+        std::span<const DesktopEntry> allEntries,
         std::span<const DesktopEntry> priorityEntries = {}
     ) {
       if (auto matched = findDesktopEntry(runningAppId, allEntries, priorityEntries)) {
@@ -262,20 +279,28 @@ namespace app_identity {
   } // namespace
 
   bool matchesLower(
-      std::string_view valueLower, std::string_view idLower, std::string_view startupWmClassLower,
+      std::string_view valueLower,
+      std::string_view idLower,
+      std::string_view startupWmClassLower,
       std::string_view nameLower
   ) {
-    return matchStrength(valueLower, idLower, startupWmClassLower, nameLower) != MatchStrength::None;
+    return matchStrength(valueLower, idLower, startupWmClassLower, nameLower)
+        != MatchStrength::None;
   }
 
   bool desktopEntryMatchesLower(const DesktopEntry& entry, std::string_view valueLower) {
     return matchesLower(
-        valueLower, StringUtils::toLower(entry.id), StringUtils::toLower(entry.startupWmClass), entry.nameLower
+        valueLower,
+        StringUtils::toLower(entry.id),
+        StringUtils::toLower(entry.startupWmClass),
+        entry.nameLower
     );
   }
 
   std::optional<DesktopEntry> findDesktopEntry(
-      std::string_view appKey, std::span<const DesktopEntry> allEntries, std::span<const DesktopEntry> priorityEntries
+      std::string_view appKey,
+      std::span<const DesktopEntry> allEntries,
+      std::span<const DesktopEntry> priorityEntries
   ) {
     if (appKey.empty()) {
       return std::nullopt;
@@ -315,19 +340,24 @@ namespace app_identity {
     return std::nullopt;
   }
 
-  std::optional<DesktopEntry> findDesktopEntryExact(std::string_view appKey, std::span<const DesktopEntry> allEntries) {
+  std::optional<DesktopEntry>
+  findDesktopEntryExact(std::string_view appKey, std::span<const DesktopEntry> allEntries) {
     if (appKey.empty()) {
       return std::nullopt;
     }
     return findBestRankedMatch(StringUtils::toLower(appKey), allEntries);
   }
 
-  DesktopEntry resolveRunningDesktopEntry(std::string_view runningAppId, std::span<const DesktopEntry> allEntries) {
+  DesktopEntry resolveRunningDesktopEntry(
+      std::string_view runningAppId,
+      std::span<const DesktopEntry> allEntries
+  ) {
     return resolveRunningDesktopEntryWithStatus(runningAppId, allEntries).entry;
   }
 
   std::vector<ResolvedRunningApp> resolveRunningApps(
-      std::span<const std::string> runningAppIds, std::span<const DesktopEntry> allEntries,
+      std::span<const std::string> runningAppIds,
+      std::span<const DesktopEntry> allEntries,
       std::span<const DesktopEntry> priorityEntries
   ) {
     std::vector<ResolvedRunningApp> resolved;
@@ -338,8 +368,10 @@ namespace app_identity {
 
     for (const auto& runningAppId : runningAppIds) {
       const std::string runningLower = StringUtils::toLower(runningAppId);
-      const auto resolution = resolveRunningDesktopEntryWithStatus(runningAppId, allEntries, priorityEntries);
-      std::string dedupeKey = resolution.matchedDesktopEntry ? StringUtils::toLower(resolution.entry.id) : runningLower;
+      const auto resolution =
+          resolveRunningDesktopEntryWithStatus(runningAppId, allEntries, priorityEntries);
+      std::string dedupeKey =
+          resolution.matchedDesktopEntry ? StringUtils::toLower(resolution.entry.id) : runningLower;
       if (dedupeKey.empty()) {
         dedupeKey = runningLower;
       }

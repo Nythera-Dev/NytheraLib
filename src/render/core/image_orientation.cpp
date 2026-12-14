@@ -16,7 +16,8 @@ namespace {
   constexpr std::array<std::uint8_t, 8> kPngSignature{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
 
   [[nodiscard]] std::uint16_t readU16(const std::uint8_t* p, bool bigEndian) {
-    return bigEndian ? static_cast<std::uint16_t>((p[0] << 8) | p[1]) : static_cast<std::uint16_t>(p[0] | (p[1] << 8));
+    return bigEndian ? static_cast<std::uint16_t>((p[0] << 8) | p[1])
+                     : static_cast<std::uint16_t>(p[0] | (p[1] << 8));
   }
 
   [[nodiscard]] std::uint32_t readU32(const std::uint8_t* p, bool bigEndian) {
@@ -24,17 +25,23 @@ namespace {
     const std::uint32_t b1 = p[1];
     const std::uint32_t b2 = p[2];
     const std::uint32_t b3 = p[3];
-    return bigEndian ? (b0 << 24U) | (b1 << 16U) | (b2 << 8U) | b3 : (b3 << 24U) | (b2 << 16U) | (b1 << 8U) | b0;
+    return bigEndian ? (b0 << 24U) | (b1 << 16U) | (b2 << 8U) | b3
+                     : (b3 << 24U) | (b2 << 16U) | (b1 << 8U) | b0;
   }
 
-  [[nodiscard]] bool startsWith(std::span<const std::uint8_t> data, std::span<const std::uint8_t> prefix) {
-    return data.size() >= prefix.size() && std::memcmp(data.data(), prefix.data(), prefix.size()) == 0;
+  [[nodiscard]] bool
+  startsWith(std::span<const std::uint8_t> data, std::span<const std::uint8_t> prefix) {
+    return data.size() >= prefix.size()
+        && std::memcmp(data.data(), prefix.data(), prefix.size()) == 0;
   }
 
-  [[nodiscard]] bool chunkIs(const std::uint8_t* type, const char* name) { return std::memcmp(type, name, 4) == 0; }
+  [[nodiscard]] bool chunkIs(const std::uint8_t* type, const char* name) {
+    return std::memcmp(type, name, 4) == 0;
+  }
 
   [[nodiscard]] ImageOrientation orientationFromValue(std::uint32_t value) {
-    return value >= 1U && value <= 8U ? static_cast<ImageOrientation>(value) : ImageOrientation::Normal;
+    return value >= 1U && value <= 8U ? static_cast<ImageOrientation>(value)
+                                      : ImageOrientation::Normal;
   }
 
   // TIFF header plus IFD0; only tag 0x0112 is read, sub-IFDs are irrelevant for it.
@@ -109,7 +116,8 @@ namespace {
         return ImageOrientation::Normal;
       }
 
-      const std::size_t segmentLength = (static_cast<std::size_t>(data[pos + 2]) << 8U) | data[pos + 3];
+      const std::size_t segmentLength =
+          (static_cast<std::size_t>(data[pos + 2]) << 8U) | data[pos + 3];
       if (segmentLength < 2 || pos + 2 + segmentLength > data.size()) {
         return ImageOrientation::Normal;
       }
@@ -217,7 +225,12 @@ ImageOrientation exifOrientation(const std::uint8_t* data, std::size_t size) {
   return ImageOrientation::Normal;
 }
 
-void applyImageOrientation(std::vector<std::uint8_t>& rgba, int& width, int& height, ImageOrientation orientation) {
+void applyImageOrientation(
+    std::vector<std::uint8_t>& rgba,
+    int& width,
+    int& height,
+    ImageOrientation orientation
+) {
   if (orientation == ImageOrientation::Normal || width <= 0 || height <= 0) {
     return;
   }
@@ -229,7 +242,8 @@ void applyImageOrientation(std::vector<std::uint8_t>& rgba, int& width, int& hei
   const OrientationMapping mapping = mappingFor(orientation, width, height);
   std::vector<std::uint8_t> rotated(rgba.size());
   for (int y = 0; y < height; ++y) {
-    const std::uint8_t* source = rgba.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4U);
+    const std::uint8_t* source =
+        rgba.data() + (static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4U);
     std::ptrdiff_t destination = mapping.base + (static_cast<std::ptrdiff_t>(y) * mapping.stepY);
     for (int x = 0; x < width; ++x) {
       std::memcpy(rotated.data() + (static_cast<std::size_t>(destination) * 4U), source, 4U);

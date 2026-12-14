@@ -80,7 +80,9 @@ namespace nythera::theme {
     // The final assembly also preserves cluster index order (matches Rust
     // IndexMap insertion order) instead of population-sorting + std::map.
     std::vector<ClusterEntry> wsmeansMatugenOrder(
-        const std::vector<mcu::Argb>& input_pixels, const std::vector<mcu::Argb>& starting_clusters, uint16_t max_colors
+        const std::vector<mcu::Argb>& input_pixels,
+        const std::vector<mcu::Argb>& starting_clusters,
+        uint16_t max_colors
     ) {
       if (max_colors == 0 || input_pixels.empty())
         return {};
@@ -123,7 +125,10 @@ namespace nythera::theme {
       for (std::size_t i = 0; i < points.size(); i++)
         cluster_indices.push_back(i % cluster_count);
 
-      std::vector<std::vector<DistanceToIndex>> dmat(cluster_count, std::vector<DistanceToIndex>(cluster_count));
+      std::vector<std::vector<DistanceToIndex>> dmat(
+          cluster_count,
+          std::vector<DistanceToIndex>(cluster_count)
+      );
       std::array<std::uint32_t, 256> pixel_count_sums{};
 
       constexpr std::size_t kMaxIterations = 10;
@@ -193,7 +198,9 @@ namespace nythera::theme {
             continue;
           }
           clusters[i] = {
-              sa[i] / static_cast<double>(cnt), sb[i] / static_cast<double>(cnt), sc[i] / static_cast<double>(cnt)
+              sa[i] / static_cast<double>(cnt),
+              sb[i] / static_cast<double>(cnt),
+              sc[i] / static_cast<double>(cnt)
           };
         }
       }
@@ -223,7 +230,8 @@ namespace nythera::theme {
     // Hand-port of material_colors Rust Score::score (score.rs). Identical
     // math to MCU's RankedSuggestions, but iterates clusters in input order
     // and uses std::stable_sort.
-    std::vector<mcu::Argb> scoreMatugen(const std::vector<ClusterEntry>& clusters, int desired, bool filter) {
+    std::vector<mcu::Argb>
+    scoreMatugen(const std::vector<ClusterEntry>& clusters, int desired, bool filter) {
       constexpr double kTargetChroma = 48.0;
       constexpr double kWeightProportion = 0.7;
       constexpr double kWeightChromaAbove = 0.3;
@@ -331,13 +339,16 @@ namespace nythera::theme {
       // get_source_color_from_image, which calls IndexMap::retain on the
       // quantizer output). This DOES skew the proportions in score, but
       // matugen ships it that way and we need bug-for-bug parity.
-      std::erase_if(clusters, [](const ClusterEntry& c) { return mcu::CamFromInt(c.argb).chroma < 5.0; });
+      std::erase_if(clusters, [](const ClusterEntry& c) {
+        return mcu::CamFromInt(c.argb).chroma < 5.0;
+      });
 
       auto ranked = scoreMatugen(clusters, 4, true);
       return ranked.empty() ? 0xff4285f4U : ranked.front();
     }
 
-    std::unique_ptr<mcu::DynamicScheme> makeScheme(const mcu::Hct& source, Scheme scheme, bool isDark) {
+    std::unique_ptr<mcu::DynamicScheme>
+    makeScheme(const mcu::Hct& source, Scheme scheme, bool isDark) {
       switch (scheme) {
       case Scheme::TonalSpot:
         return std::make_unique<mcu::SchemeTonalSpot>(source, isDark, 0.0);

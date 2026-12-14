@@ -9,12 +9,13 @@ namespace net::discovery {
   NetworkDiscoveryService::Providers NetworkDiscoveryService::defaultProviders() {
     return Providers{
         .readSystem = [] { return readNetworkSystemSnapshot(); },
-        .runWsDiscovery =
-            [](const std::atomic<bool>& cancelToken, const std::function<void(DiscoveryObservation)>& onObs) {
-              return ::net::discovery::runWsDiscovery(cancelToken, onObs);
-            },
+        .runWsDiscovery = [](
+                              const std::atomic<bool>& cancelToken,
+                              const std::function<void(DiscoveryObservation)>& onObs
+                          ) { return ::net::discovery::runWsDiscovery(cancelToken, onObs); },
         .runNmap = [](
-                       const std::vector<AdapterInfo>& adapters, const std::shared_ptr<std::atomic<bool>>& cancelToken,
+                       const std::vector<AdapterInfo>& adapters,
+                       const std::shared_ptr<std::atomic<bool>>& cancelToken,
                        const std::function<void(DiscoveryObservation)>& onObs
                    ) { return runNmapHostDiscovery(adapters, cancelToken, onObs); },
         .runAvahi = [](
@@ -26,7 +27,8 @@ namespace net::discovery {
     };
   }
 
-  NetworkDiscoveryService::NetworkDiscoveryService(Providers providers) : m_providers(std::move(providers)) {
+  NetworkDiscoveryService::NetworkDiscoveryService(Providers providers)
+      : m_providers(std::move(providers)) {
     if (!m_providers.readSystem)
       m_providers.readSystem = [] { return readNetworkSystemSnapshot(); };
     if (!m_providers.isNmapAvailable)

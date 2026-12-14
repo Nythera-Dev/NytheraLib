@@ -18,7 +18,8 @@ namespace {
     };
   }
 
-  ColorSwatchPreview previewFromMetadata(const nythera::theme::AvailablePalette::PreviewMode& metadata) {
+  ColorSwatchPreview
+  previewFromMetadata(const nythera::theme::AvailablePalette::PreviewMode& metadata) {
     ColorSwatchPreview preview;
     Color surface;
     if (tryParseHexColor(metadata.surface, surface)) {
@@ -36,11 +37,15 @@ namespace {
 
 } // namespace
 
-ColorSwatchPreview builtinPaletteSwatchPreview(const nythera::theme::BuiltinPalette& entry, ThemeMode mode) {
-  return previewFromFixedPalette(mode == ThemeMode::Light ? entry.light.palette : entry.dark.palette);
+ColorSwatchPreview
+builtinPaletteSwatchPreview(const nythera::theme::BuiltinPalette& entry, ThemeMode mode) {
+  return previewFromFixedPalette(
+      mode == ThemeMode::Light ? entry.light.palette : entry.dark.palette
+  );
 }
 
-ColorSwatchPreview availablePaletteSwatchPreview(const nythera::theme::AvailablePalette& entry, ThemeMode mode) {
+ColorSwatchPreview
+availablePaletteSwatchPreview(const nythera::theme::AvailablePalette& entry, ThemeMode mode) {
   if (mode == ThemeMode::Light) {
     ColorSwatchPreview preview = previewFromMetadata(entry.preview.light);
     if (!preview.empty()) {

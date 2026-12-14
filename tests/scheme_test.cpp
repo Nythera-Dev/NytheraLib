@@ -61,9 +61,18 @@ namespace {
     using nythera::theme::Scheme;
     bool ok = true;
     const auto parsed = nythera::theme::schemeFromString("soft");
-    ok = expect(parsed.has_value() && *parsed == Scheme::Soft, "parses canonical soft scheme") && ok;
-    ok = expect(nythera::theme::schemeToString(Scheme::Soft) == "soft", "serializes canonical soft scheme") && ok;
-    ok = expect(!nythera::theme::schemeFromString("softened").has_value(), "rejects non-canonical soft alias") && ok;
+    ok =
+        expect(parsed.has_value() && *parsed == Scheme::Soft, "parses canonical soft scheme") && ok;
+    ok = expect(
+             nythera::theme::schemeToString(Scheme::Soft) == "soft",
+             "serializes canonical soft scheme"
+         )
+        && ok;
+    ok = expect(
+             !nythera::theme::schemeFromString("softened").has_value(),
+             "rejects non-canonical soft alias"
+         )
+        && ok;
     return ok;
   }
 
@@ -77,8 +86,14 @@ namespace {
 
     bool ok = true;
     const std::string required[] = {
-        "source_color", "primary",   "on_primary", "surface",
-        "on_surface",   "secondary", "tertiary",   "terminal_normal_red",
+        "source_color",
+        "primary",
+        "on_primary",
+        "surface",
+        "on_surface",
+        "secondary",
+        "tertiary",
+        "terminal_normal_red",
     };
     for (const auto& name : required) {
       ok = expect(soft.dark.contains(name), "soft dark palette has required token " + name) && ok;
@@ -86,7 +101,8 @@ namespace {
     }
 
     ok = expect(
-             token(soft, "source_color") == token(faithful, "source_color"), "soft uses faithful source color selection"
+             token(soft, "source_color") == token(faithful, "source_color"),
+             "soft uses faithful source color selection"
          )
         && ok;
 
@@ -143,7 +159,8 @@ namespace {
       }
     }
 
-    const auto custom = nythera::theme::generateCustom(makeColorfulBuffer(), nythera::theme::Scheme::Faithful);
+    const auto custom =
+        nythera::theme::generateCustom(makeColorfulBuffer(), nythera::theme::Scheme::Faithful);
     const double customPrimarySaturation = saturation(token(custom, "primary"));
     const double customContainerSaturation = saturation(token(custom, "primary_container"));
     ok = expect(
@@ -165,19 +182,26 @@ namespace {
              "OKLCH-adjusted foreground has readable contrast"
          )
         && ok;
-    ok = expect(adjusted.toHex() == "#6b6ea6", "OKLCH adjustment preserves pale lavender character") && ok;
+    ok = expect(adjusted.toHex() == "#6b6ea6", "OKLCH adjustment preserves pale lavender character")
+        && ok;
 
     const auto readable = nythera::theme::Color::fromHex("#5158a1");
-    ok = expect(
-             nythera::theme::ensureContrast(readable, background, 4.5).toArgb() == readable.toArgb(),
-             "already-readable foreground remains unchanged"
-         )
+    ok =
+        expect(
+            nythera::theme::ensureContrast(readable, background, 4.5).toArgb() == readable.toArgb(),
+            "already-readable foreground remains unchanged"
+        )
         && ok;
 
     const auto impossibleBackground = nythera::theme::Color::fromHex("#777777");
     const auto impossibleForeground = nythera::theme::Color::fromHex("#888888");
-    const auto bestPossible = nythera::theme::ensureContrast(impossibleForeground, impossibleBackground, 7.0, 1);
-    ok = expect(bestPossible.toHex() == "#000000", "impossible target returns the best-contrast endpoint") && ok;
+    const auto bestPossible =
+        nythera::theme::ensureContrast(impossibleForeground, impossibleBackground, 7.0, 1);
+    ok = expect(
+             bestPossible.toHex() == "#000000",
+             "impossible target returns the best-contrast endpoint"
+         )
+        && ok;
     return ok;
   }
 
@@ -185,21 +209,42 @@ namespace {
     using nythera::theme::Scheme;
 
     constexpr std::array schemes{
-        Scheme::TonalSpot, Scheme::Content,  Scheme::FruitSalad, Scheme::Rainbow,       Scheme::Monochrome,
-        Scheme::Vibrant,   Scheme::Faithful, Scheme::Soft,       Scheme::Dysfunctional, Scheme::Muted,
+        Scheme::TonalSpot,
+        Scheme::Content,
+        Scheme::FruitSalad,
+        Scheme::Rainbow,
+        Scheme::Monochrome,
+        Scheme::Vibrant,
+        Scheme::Faithful,
+        Scheme::Soft,
+        Scheme::Dysfunctional,
+        Scheme::Muted,
     };
     constexpr std::array<std::string_view, 12> colorKeys{
-        "terminal_normal_red",     "terminal_normal_green", "terminal_normal_yellow",  "terminal_normal_blue",
-        "terminal_normal_magenta", "terminal_normal_cyan",  "terminal_bright_red",     "terminal_bright_green",
-        "terminal_bright_yellow",  "terminal_bright_blue",  "terminal_bright_magenta", "terminal_bright_cyan",
+        "terminal_normal_red",
+        "terminal_normal_green",
+        "terminal_normal_yellow",
+        "terminal_normal_blue",
+        "terminal_normal_magenta",
+        "terminal_normal_cyan",
+        "terminal_bright_red",
+        "terminal_bright_green",
+        "terminal_bright_yellow",
+        "terminal_bright_blue",
+        "terminal_bright_magenta",
+        "terminal_bright_cyan",
     };
-    constexpr std::array<std::string_view, 4> accentKeys{"primary", "secondary", "tertiary", "error"};
+    constexpr std::array<std::string_view, 4>
+        accentKeys{"primary", "secondary", "tertiary", "error"};
 
     const auto rgb = makeColorfulBuffer();
     bool ok = true;
     for (const Scheme scheme : schemes) {
       const auto generated = nythera::theme::generate(rgb, scheme);
-      if (!expect(generated.has_value(), std::string(nythera::theme::schemeToString(scheme)) + " palette generated")) {
+      if (!expect(
+              generated.has_value(),
+              std::string(nythera::theme::schemeToString(scheme)) + " palette generated"
+          )) {
         ok = false;
         continue;
       }

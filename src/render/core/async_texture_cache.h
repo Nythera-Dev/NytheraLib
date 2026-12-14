@@ -30,7 +30,8 @@ struct ImageDecodeRequest {
   // Crops the source to its centered square before bounding it to targetSize.
   bool centerSquareCrop = false;
   int blurRadius = 0;
-  // App-icon colorization (image_effects::colorizeAppIcon), resolved from the palette on the main thread.
+  // App-icon colorization (image_effects::colorizeAppIcon), resolved from the palette on the main
+  // thread.
   std::optional<Color> appIconTint;
   bool appIconLightTheme = false;
   // Symbolic icon recolor (image_effects::symbolicMask).
@@ -62,7 +63,11 @@ public:
   private:
     friend class AsyncTextureCache;
 
-    ReadySubscription(AsyncTextureCache* cache, std::weak_ptr<void> lifetimeToken, std::uint64_t id);
+    ReadySubscription(
+        AsyncTextureCache* cache,
+        std::weak_ptr<void> lifetimeToken,
+        std::uint64_t id
+    );
 
     AsyncTextureCache* m_cache = nullptr;
     std::weak_ptr<void> m_lifetimeToken;
@@ -76,10 +81,13 @@ public:
   AsyncTextureCache& operator=(const AsyncTextureCache&) = delete;
 
   void initialize(GlSharedContext* sharedGl);
-  void setMakeCurrentCallback(std::function<void()> callback) { m_makeCurrentCallback = std::move(callback); }
+  void setMakeCurrentCallback(std::function<void()> callback) {
+    m_makeCurrentCallback = std::move(callback);
+  }
 
   // Settled requests (ready or failed) call back immediately and return an empty subscription.
-  [[nodiscard]] ReadySubscription subscribeReady(const ImageDecodeRequest& request, TextureReadyCallback callback);
+  [[nodiscard]] ReadySubscription
+  subscribeReady(const ImageDecodeRequest& request, TextureReadyCallback callback);
 
   // Takes a reference and queues the decode; returns the texture when it is already resident.
   TextureHandle acquire(const ImageDecodeRequest& request);
@@ -91,11 +99,17 @@ public:
   [[nodiscard]] std::uint64_t generation(const std::string& path) const;
   void invalidatePath(const std::string& path);
 
-  [[nodiscard]] TextureHandle acquire(const std::string& path, int targetSize = 0, bool mipmap = false);
-  [[nodiscard]] TextureHandle peek(const std::string& path, int targetSize = 0, bool mipmap = false) const;
+  [[nodiscard]] TextureHandle
+  acquire(const std::string& path, int targetSize = 0, bool mipmap = false);
+  [[nodiscard]] TextureHandle
+  peek(const std::string& path, int targetSize = 0, bool mipmap = false) const;
   void release(const std::string& path, int targetSize = 0, bool mipmap = false);
-  [[nodiscard]] ReadySubscription
-  subscribeReady(const std::string& path, int targetSize, bool mipmap, TextureReadyCallback callback);
+  [[nodiscard]] ReadySubscription subscribeReady(
+      const std::string& path,
+      int targetSize,
+      bool mipmap,
+      TextureReadyCallback callback
+  );
 
   void trimUnused(std::size_t maxUnusedEntries = 0);
   void abandonGpuResources() noexcept;

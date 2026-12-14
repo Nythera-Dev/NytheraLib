@@ -9,7 +9,8 @@
 class RectNode;
 
 enum class SeparatorOrientation : std::uint8_t {
-  // Infer from parent: horizontal rule inside a vertical Flex, vertical rule inside a horizontal Flex.
+  // Infer from parent: horizontal rule inside a vertical Flex, vertical rule inside a horizontal
+  // Flex.
   Auto,
   HorizontalRule,
   VerticalRule,

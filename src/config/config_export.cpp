@@ -41,7 +41,11 @@ namespace config_export {
       return table;
     }
 
-    void insertWidgetSettingValue(toml::table& table, std::string_view key, const WidgetSettingValue& value) {
+    void insertWidgetSettingValue(
+        toml::table& table,
+        std::string_view key,
+        const WidgetSettingValue& value
+    ) {
       std::visit(
           [&](const auto& concrete) {
             using T = std::decay_t<decltype(concrete)>;
@@ -298,7 +302,8 @@ namespace config_export {
           if (ovr.match.empty()) {
             continue;
           }
-          toml::table monitor = schema::writeTable(applyMonitorOverride(bar, ovr), schema::barFieldsSchema());
+          toml::table monitor =
+              schema::writeTable(applyMonitorOverride(bar, ovr), schema::barFieldsSchema());
           monitor.insert_or_assign("match", ovr.match);
           if (ovr.position) {
             monitor.insert_or_assign("position", *ovr.position);
@@ -311,7 +316,9 @@ namespace config_export {
     }
 
     toml::table widgetsPlacementTable(
-        bool enabled, std::int32_t schemaVersion, const DesktopWidgetsGridState& grid,
+        bool enabled,
+        std::int32_t schemaVersion,
+        const DesktopWidgetsGridState& grid,
         const std::vector<DesktopWidgetState>& widgets
     ) {
       toml::table table;
@@ -372,7 +379,10 @@ namespace config_export {
 
     toml::table desktopWidgetsTable(const DesktopWidgetsConfig& desktopWidgets) {
       return widgetsPlacementTable(
-          desktopWidgets.enabled, desktopWidgets.schemaVersion, desktopWidgets.grid, desktopWidgets.widgets
+          desktopWidgets.enabled,
+          desktopWidgets.schemaVersion,
+          desktopWidgets.grid,
+          desktopWidgets.widgets
       );
     }
 
@@ -389,7 +399,9 @@ namespace config_export {
     root.insert_or_assign(
         "lockscreen_widgets",
         widgetsPlacementTable(
-            config.lockscreenWidgets.enabled, config.lockscreenWidgets.schemaVersion, config.lockscreenWidgets.grid,
+            config.lockscreenWidgets.enabled,
+            config.lockscreenWidgets.schemaVersion,
+            config.lockscreenWidgets.grid,
             config.lockscreenWidgets.widgets
         )
     );

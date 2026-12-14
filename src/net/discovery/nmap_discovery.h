@@ -28,7 +28,8 @@ namespace net::discovery {
 
   // Collects deduplicated IPv4 scan targets for active running non-loopback adapters,
   // clamping subnets larger than /22 to the /22 containing the host IP.
-  [[nodiscard]] std::vector<NmapScanTarget> collectNmapScanTargets(const std::vector<AdapterInfo>& adapters);
+  [[nodiscard]] std::vector<NmapScanTarget>
+  collectNmapScanTargets(const std::vector<AdapterInfo>& adapters);
 
   // Parses `nmap -sn -oX -` XML output into DiscoveryObservation records.
   // Retains all up hosts regardless of services/ports.
@@ -37,7 +38,8 @@ namespace net::discovery {
 
   // Runs unprivileged `nmap -sn -oX - <cidr>` general host discovery only (no port scanning).
   [[nodiscard]] NmapDiscoveryResult runNmapHostDiscovery(
-      const std::vector<AdapterInfo>& adapters, const std::shared_ptr<std::atomic<bool>>& cancel,
+      const std::vector<AdapterInfo>& adapters,
+      const std::shared_ptr<std::atomic<bool>>& cancel,
       const std::function<void(DiscoveryObservation)>& onObservation = {},
       std::chrono::milliseconds timeoutPerTarget = std::chrono::seconds(20)
   );

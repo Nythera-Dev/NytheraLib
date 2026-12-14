@@ -27,7 +27,9 @@ namespace {
   Values read(Service& service, Request request) {
     const auto client = service.addClient();
     std::optional<Values> values;
-    service.submit(client, {std::move(request)}, [&](const Request&, Values result) { values = std::move(result); });
+    service.submit(client, {std::move(request)}, [&](const Request&, Values result) {
+      values = std::move(result);
+    });
     const auto until = std::chrono::steady_clock::now() + 4s;
     while (!values && std::chrono::steady_clock::now() < until) {
       std::this_thread::sleep_for(2ms);
@@ -42,8 +44,10 @@ namespace {
     std::string body = "%PDF-1.4\n";
     std::vector<std::size_t> offsets;
     for (const auto* object :
-         {"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>", "<< /Title (Example PDF) /Author (Author) >>"}) {
+         {"<< /Type /Catalog /Pages 2 0 R >>",
+          "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+          "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>",
+          "<< /Title (Example PDF) /Author (Author) >>"}) {
       offsets.push_back(body.size());
       body += std::format("{} 0 obj\n{}\nendobj\n", offsets.size(), object);
     }
@@ -51,24 +55,35 @@ namespace {
     body += "xref\n0 5\n0000000000 65535 f \n";
     for (auto offset : offsets)
       body += std::format("{:010} 00000 n \n", offset);
-    body += std::format("trailer\n<< /Root 1 0 R /Info 4 0 R /Size 5 >>\nstartxref\n{}\n%%EOF\n", xref);
+    body +=
+        std::format("trailer\n<< /Root 1 0 R /Info 4 0 R /Size 5 >>\nstartxref\n{}\n%%EOF\n", xref);
     write(path, body);
   }
 
-  void makeOffice(const fs::path& path, std::initializer_list<std::pair<const char*, std::string_view>> files) {
-    const std::unique_ptr<archive, decltype(&archive_write_free)> archive(archive_write_new(), archive_write_free);
+  void makeOffice(
+      const fs::path& path,
+      std::initializer_list<std::pair<const char*, std::string_view>> files
+  ) {
+    const std::unique_ptr<archive, decltype(&archive_write_free)> archive(
+        archive_write_new(),
+        archive_write_free
+    );
     TEST_CHECK(archive_write_set_format_zip(archive.get()) == ARCHIVE_OK);
     TEST_CHECK(archive_write_open_filename(archive.get(), path.c_str()) == ARCHIVE_OK);
     for (const auto& [name, xml] : files) {
       const std::unique_ptr<archive_entry, decltype(&archive_entry_free)> entry(
-          archive_entry_new(), archive_entry_free
+          archive_entry_new(),
+          archive_entry_free
       );
       archive_entry_set_pathname(entry.get(), name);
       archive_entry_set_size(entry.get(), static_cast<la_int64_t>(xml.size()));
       archive_entry_set_filetype(entry.get(), AE_IFREG);
       archive_entry_set_perm(entry.get(), 0600);
       TEST_CHECK(archive_write_header(archive.get(), entry.get()) == ARCHIVE_OK);
-      TEST_CHECK(archive_write_data(archive.get(), xml.data(), xml.size()) == static_cast<la_ssize_t>(xml.size()));
+      TEST_CHECK(
+          archive_write_data(archive.get(), xml.data(), xml.size())
+          == static_cast<la_ssize_t>(xml.size())
+      );
     }
     TEST_CHECK(archive_write_close(archive.get()) == ARCHIVE_OK);
   }
@@ -81,7 +96,8 @@ namespace {
         "one two\r\nthree\xC2\xA0"
         "four\rfive"
     );
-    auto values = read(service, {text, "text/plain", {Role::Words, Role::Lines, Role::Title, Role::Owner}});
+    auto values =
+        read(service, {text, "text/plain", {Role::Words, Role::Lines, Role::Title, Role::Owner}});
     TEST_CHECK(std::get<std::int64_t>(values.at(Role::Words)) == 5);
     TEST_CHECK(std::get<std::int64_t>(values.at(Role::Lines)) == 3);
     TEST_CHECK(!values.contains(Role::Title) && values.contains(Role::Owner));
@@ -117,7 +133,8 @@ namespace {
     const auto odf = root / "example.odt";
     makeOffice(odf, {{"meta.xml", R"(<document-meta><meta><title>ODF</title>
       <document-statistic word-count="12" page-count="3"/></meta></document-meta>)"}});
-    values = read(service, {odf, "application/vnd.oasis.opendocument.text", {Role::Title, Role::Words}});
+    values =
+        read(service, {odf, "application/vnd.oasis.opendocument.text", {Role::Title, Role::Words}});
     TEST_CHECK(std::get<std::string>(values.at(Role::Title)) == "ODF");
     TEST_CHECK(std::get<std::int64_t>(values.at(Role::Words)) == 12);
 
@@ -125,7 +142,8 @@ namespace {
     makeOffice(
         docx,
         {{"docProps/core.xml", "<properties><title>OOXML</title></properties>"},
-         {"docProps/app.xml", "<Properties><Pages>10</Pages><Company>Publisher</Company></Properties>"}}
+         {"docProps/app.xml",
+          "<Properties><Pages>10</Pages><Company>Publisher</Company></Properties>"}}
     );
     values = read(
         service,
@@ -146,7 +164,10 @@ namespace {
     TEST_CHECK(std::get<double>(values.at(Role::AudioDuration)) == 1.0);
     const auto video = root / "example.y4m";
     write(video, "YUV4MPEG2 W4 H2 F25:1 Ip A1:1 C420jpeg\nFRAME\n" + std::string(12, '\x80'));
-    values = read(service, {video, "video/x-yuv4mpeg", {Role::VideoDimensions, Role::FrameRate, Role::AspectRatio}});
+    values = read(
+        service,
+        {video, "video/x-yuv4mpeg", {Role::VideoDimensions, Role::FrameRate, Role::AspectRatio}}
+    );
     TEST_CHECK(values.contains(Role::VideoDimensions));
     TEST_CHECK(std::get<Dimensions>(values.at(Role::VideoDimensions)) == (Dimensions{4, 2}));
     TEST_CHECK(values.contains(Role::FrameRate));
@@ -167,7 +188,9 @@ namespace {
       int replies = 0;
       auto background = request;
       background.priority = Priority::Sort;
-      service.submit(first, {background}, [&](const Request&, const Values&) { TEST_CHECK(false); });
+      service.submit(first, {background}, [&](const Request&, const Values&) {
+        TEST_CHECK(false);
+      });
       auto urgent = request;
       urgent.priority = Priority::Visible;
       service.submit(keep, {urgent, urgent}, [&](const Request&, Values result) {
@@ -196,11 +219,18 @@ namespace {
       service.clearCache();
     }
     sqlite3* handle = nullptr;
-    TEST_CHECK(sqlite3_open_v2(database.c_str(), &handle, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK);
+    TEST_CHECK(
+        sqlite3_open_v2(database.c_str(), &handle, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK
+    );
     const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> connection(handle, sqlite3_close);
     sqlite3_stmt* raw = nullptr;
-    TEST_CHECK(sqlite3_prepare_v2(handle, "SELECT count(*) FROM metadata", -1, &raw, nullptr) == SQLITE_OK);
-    const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(raw, sqlite3_finalize);
+    TEST_CHECK(
+        sqlite3_prepare_v2(handle, "SELECT count(*) FROM metadata", -1, &raw, nullptr) == SQLITE_OK
+    );
+    const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(
+        raw,
+        sqlite3_finalize
+    );
     TEST_CHECK(sqlite3_step(raw) == SQLITE_ROW);
     TEST_CHECK(sqlite3_column_int(raw, 0) == 0);
   }
@@ -251,7 +281,9 @@ namespace {
     TEST_CHECK(usage.complete && fs::file_size(file.string() + "-wal") > 0);
     TEST_CHECK(
         usage.bytes
-        == fs::file_size(file) + fs::file_size(file.string() + "-wal") + fs::file_size(file.string() + "-shm")
+        == fs::file_size(file)
+            + fs::file_size(file.string() + "-wal")
+            + fs::file_size(file.string() + "-shm")
     );
     cache.setBudget(72 * 1024);
     TEST_CHECK(info(false).bytes < usage.bytes);
@@ -290,9 +322,13 @@ namespace {
     }
     {
       sqlite3* handle = nullptr;
-      TEST_CHECK(sqlite3_open_v2(file.c_str(), &handle, SQLITE_OPEN_READWRITE, nullptr) == SQLITE_OK);
+      TEST_CHECK(
+          sqlite3_open_v2(file.c_str(), &handle, SQLITE_OPEN_READWRITE, nullptr) == SQLITE_OK
+      );
       const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> connection(handle, sqlite3_close);
-      TEST_CHECK(sqlite3_exec(handle, "UPDATE metadata SET seen=0", nullptr, nullptr, nullptr) == SQLITE_OK);
+      TEST_CHECK(
+          sqlite3_exec(handle, "UPDATE metadata SET seen=0", nullptr, nullptr, nullptr) == SQLITE_OK
+      );
     }
     Cache reopened(file);
     TEST_CHECK(!reopened.read("source", "first revision"));

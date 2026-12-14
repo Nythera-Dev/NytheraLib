@@ -48,7 +48,10 @@ int main() {
               return sys;
             },
         .runWsDiscovery =
-            [&gate](const std::atomic<bool>&, const std::function<void(DiscoveryObservation)>& onObs) {
+            [&gate](
+                const std::atomic<bool>&,
+                const std::function<void(DiscoveryObservation)>& onObs
+            ) {
               while (!gate.load())
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
               WsDiscoveryResult res;
@@ -58,14 +61,17 @@ int main() {
               obs.hostnames = {"win-pc"};
               obs.ipv4Addresses = {"192.168.50.15"};
               obs.adapters = {"eno1"};
-              obs.destinations.push_back({FilesystemProtocol::Smb, "WIN-PC", "smb://192.168.50.15/", ""});
+              obs.destinations.push_back(
+                  {FilesystemProtocol::Smb, "WIN-PC", "smb://192.168.50.15/", ""}
+              );
               onObs(obs);
               res.observations.push_back(obs);
               return res;
             },
         .runNmap =
             [&gate](
-                const std::vector<AdapterInfo>&, const std::shared_ptr<std::atomic<bool>>&,
+                const std::vector<AdapterInfo>&,
+                const std::shared_ptr<std::atomic<bool>>&,
                 const std::function<void(DiscoveryObservation)>& onObs
             ) {
               while (!gate.load())
@@ -82,7 +88,10 @@ int main() {
               return res;
             },
         .runAvahi =
-            [&gate](const std::shared_ptr<std::atomic<bool>>&, const std::function<void(DiscoveryObservation)>& onObs) {
+            [&gate](
+                const std::shared_ptr<std::atomic<bool>>&,
+                const std::function<void(DiscoveryObservation)>& onObs
+            ) {
               while (!gate.load())
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
               AvahiDiscoveryResult res;
@@ -119,7 +128,10 @@ int main() {
     ok &= check(snap.nmapAvailable && snap.avahiAvailable, "availability flags set");
     ok &= check(snapshotUpdates.load() >= 3, "progressive snapshot updates emitted");
     ok &= check(snap.devices.size() == 3, "gateway + merged WIN-PC + MediaBox = 3 devices");
-    ok &= check(snap.warnings == std::vector<std::string>{"avahi partial note"}, "warnings aggregated");
+    ok &= check(
+        snap.warnings == std::vector<std::string>{"avahi partial note"},
+        "warnings aggregated"
+    );
 
     bool foundMergedWin = false;
     for (const auto& d : snap.devices) {
@@ -143,14 +155,16 @@ int main() {
               return WsDiscoveryResult{};
             },
         .runNmap =
-            [](const std::vector<AdapterInfo>&, const std::shared_ptr<std::atomic<bool>>& cancel,
+            [](const std::vector<AdapterInfo>&,
+               const std::shared_ptr<std::atomic<bool>>& cancel,
                const std::function<void(DiscoveryObservation)>&) {
               while (!cancel->load())
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
               return NmapDiscoveryResult{};
             },
         .runAvahi =
-            [](const std::shared_ptr<std::atomic<bool>>& cancel, const std::function<void(DiscoveryObservation)>&) {
+            [](const std::shared_ptr<std::atomic<bool>>& cancel,
+               const std::function<void(DiscoveryObservation)>&) {
               while (!cancel->load())
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
               return AvahiDiscoveryResult{};

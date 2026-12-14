@@ -44,9 +44,17 @@ namespace nythera::metadata {
         int width = 0;
         int height = 0;
         if (gdk_pixbuf_get_file_info(path.c_str(), &width, &height))
-          dimensions(out, Role::ImageDimensions, Role::ImageWidth, Role::ImageHeight, width, height);
+          dimensions(
+              out,
+              Role::ImageDimensions,
+              Role::ImageWidth,
+              Role::ImageHeight,
+              width,
+              height
+          );
       }
-      if (!std::ranges::contains(roles, Role::PhotoDate) && !std::ranges::contains(roles, Role::Orientation))
+      if (!std::ranges::contains(roles, Role::PhotoDate)
+          && !std::ranges::contains(roles, Role::Orientation))
         return;
       try {
         static std::mutex xmpMutex;
@@ -66,7 +74,10 @@ namespace nythera::metadata {
           return;
         picture->readMetadata();
         const auto& exif = picture->exifData();
-        for (const auto* key : {"Exif.Photo.DateTimeOriginal", "Exif.Photo.DateTimeDigitized", "Exif.Image.DateTime"}) {
+        for (const auto* key :
+             {"Exif.Photo.DateTimeOriginal",
+              "Exif.Photo.DateTimeDigitized",
+              "Exif.Image.DateTime"}) {
           auto date = exif.findKey(Exiv2::ExifKey(key));
           if (date != exif.end() && date->count() > 0) {
             auto value = date->toString();
@@ -94,7 +105,10 @@ namespace nythera::metadata {
   } // namespace
 
   void extractMedia(
-      const std::string& path, const std::string& mime, const std::vector<Role>& roles, GCancellable* cancel,
+      const std::string& path,
+      const std::string& mime,
+      const std::vector<Role>& roles,
+      GCancellable* cancel,
       Values& out
   ) {
     if (imageMetadataType(mime) && requested(roles, Role::PhotoDate, Role::Orientation)) {
@@ -107,13 +121,18 @@ namespace nythera::metadata {
     if (!context)
       return;
     context->interrupt_callback = {
-        [](void* arg) -> int { return g_cancellable_is_cancelled(static_cast<GCancellable*>(arg)); }, cancel
+        [](void* arg) -> int {
+          return g_cancellable_is_cancelled(static_cast<GCancellable*>(arg));
+        },
+        cancel
     };
     AVDictionary* options = nullptr;
     av_dict_set(&options, "protocol_whitelist", "file", 0);
     av_dict_set(
-        &options, "format_whitelist",
-        "aac,ac3,aiff,amr,ape,asf,avi,caf,dts,eac3,flac,flv,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,mp3,mpeg,mpegts,"
+        &options,
+        "format_whitelist",
+        "aac,ac3,aiff,amr,ape,asf,avi,caf,dts,eac3,flac,flv,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,"
+        "mp3,mpeg,mpegts,"
         "ogg,opus,rm,tta,wav,wv,dsf,dtshd,mxf,vc1,h264,hevc,av1,ivf,au,yuv4mpegpipe",
         0
     );
@@ -131,13 +150,22 @@ namespace nythera::metadata {
         && !mime.starts_with("audio/");
     if (audio >= 0) {
       const auto* codec = context->streams[audio]->codecpar;
-      putText(out, hasVideo ? Role::VideoAudioCodec : Role::AudioCodec, avcodec_get_name(codec->codec_id));
+      putText(
+          out,
+          hasVideo ? Role::VideoAudioCodec : Role::AudioCodec,
+          avcodec_get_name(codec->codec_id)
+      );
       if (!hasVideo)
-        positive(out, Role::AudioBitrate, codec->bit_rate > 0 ? codec->bit_rate : context->bit_rate);
+        positive(
+            out,
+            Role::AudioBitrate,
+            codec->bit_rate > 0 ? codec->bit_rate : context->bit_rate
+        );
     }
     if (context->duration > 0)
       out.emplace(
-          hasVideo ? Role::VideoDuration : Role::AudioDuration, static_cast<double>(context->duration) / AV_TIME_BASE
+          hasVideo ? Role::VideoDuration : Role::AudioDuration,
+          static_cast<double>(context->duration) / AV_TIME_BASE
       );
     if (!hasVideo) {
       const auto* tags = context->metadata;
@@ -152,7 +180,14 @@ namespace nythera::metadata {
     auto* stream = context->streams[video];
     const auto* codec = stream->codecpar;
     positive(out, Role::VideoBitrate, codec->bit_rate > 0 ? codec->bit_rate : context->bit_rate);
-    dimensions(out, Role::VideoDimensions, Role::VideoWidth, Role::VideoHeight, codec->width, codec->height);
+    dimensions(
+        out,
+        Role::VideoDimensions,
+        Role::VideoWidth,
+        Role::VideoHeight,
+        codec->width,
+        codec->height
+    );
     putText(out, Role::VideoCodec, avcodec_get_name(codec->codec_id));
     if (const auto* space = av_color_space_name(codec->color_space);
         space && codec->color_space != AVCOL_SPC_UNSPECIFIED)

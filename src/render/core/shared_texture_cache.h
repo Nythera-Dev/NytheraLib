@@ -28,10 +28,11 @@ enum class SharedTextureKind : std::uint8_t {
   AlphaMask,
 };
 
-// Physical pixels a texture still has to cover where it is drawn. The cache halves the decoded image with a 2x2 box
-// filter while the result stays at least this large on both axes: exactly the mip levels the GPU would generate and
-// never sample for that coverage, so nothing on screen changes. An empty coverage keeps the full resolution, as do
-// disabled mipmaps (the renderer then samples the base level directly, so dropping it would change pixels).
+// Physical pixels a texture still has to cover where it is drawn. The cache halves the decoded
+// image with a 2x2 box filter while the result stays at least this large on both axes: exactly the
+// mip levels the GPU would generate and never sample for that coverage, so nothing on screen
+// changes. An empty coverage keeps the full resolution, as do disabled mipmaps (the renderer then
+// samples the base level directly, so dropping it would change pixels).
 struct TextureCoverage {
   int width = 0;
   int height = 0;
@@ -48,15 +49,18 @@ struct SharedTextureRequest {
   bool operator==(const SharedTextureRequest&) const = default;
 };
 
-// Path-keyed, refcounted cache for large image textures (wallpapers and their masks). Images are decoded on a
-// background thread and uploaded from dispatch() on the main thread, so a huge file never blocks the event loop.
+// Path-keyed, refcounted cache for large image textures (wallpapers and their masks). Images are
+// decoded on a background thread and uploaded from dispatch() on the main thread, so a huge file
+// never blocks the event loop.
 //
-// With a shared EGL context every consumer (wallpaper, backdrop, lockscreen, editors) shares one upload. Without
-// one, each entry is uploaded into the RenderBackend its consumer draws with; the decode is still shared.
+// With a shared EGL context every consumer (wallpaper, backdrop, lockscreen, editors) shares one
+// upload. Without one, each entry is uploaded into the RenderBackend its consumer draws with; the
+// decode is still shared.
 class SharedTextureCache : public PollSource {
 public:
-  // A consumer's hold on one texture. Releases its reference when destroyed or reset. texture() stays invalid while
-  // the image decodes, after a decode failure, and between a GPU reset and the re-upload that follows it.
+  // A consumer's hold on one texture. Releases its reference when destroyed or reset. texture()
+  // stays invalid while the image decodes, after a decode failure, and between a GPU reset and the
+  // re-upload that follows it.
   class Lease {
   public:
     Lease() = default;
@@ -71,8 +75,9 @@ public:
     [[nodiscard]] bool empty() const noexcept { return m_cache == nullptr; }
     [[nodiscard]] TextureHandle texture() const;
     [[nodiscard]] bool failed() const;
-    // Re-targets the lease at another coverage. The current texture stays valid until the new one is uploaded, then
-    // onChange fires; like every texture() change this happens from dispatch(), never inside this call.
+    // Re-targets the lease at another coverage. The current texture stays valid until the new one
+    // is uploaded, then onChange fires; like every texture() change this happens from dispatch(),
+    // never inside this call.
     void setCoverage(TextureCoverage coverage);
     void reset();
 
@@ -95,11 +100,13 @@ public:
 
   void initialize(GlSharedContext* sharedGl);
 
-  // Takes a reference on `request`. `backend` receives the upload when there is no shared context and is ignored
-  // otherwise; it must outlive the lease. `onChange` runs on the main thread from dispatch() whenever the lease's
-  // texture() or failed() changes. It never runs from inside acquire(), so callers can apply a texture that is
-  // already resident right away. Returns an empty lease for an empty path or a missing non-shared backend.
-  [[nodiscard]] Lease acquire(SharedTextureRequest request, RenderBackend* backend, std::function<void()> onChange);
+  // Takes a reference on `request`. `backend` receives the upload when there is no shared context
+  // and is ignored otherwise; it must outlive the lease. `onChange` runs on the main thread from
+  // dispatch() whenever the lease's texture() or failed() changes. It never runs from inside
+  // acquire(), so callers can apply a texture that is already resident right away. Returns an empty
+  // lease for an empty path or a missing non-shared backend.
+  [[nodiscard]] Lease
+  acquire(SharedTextureRequest request, RenderBackend* backend, std::function<void()> onChange);
 
   void abandonGpuResources() noexcept;
   // Queues a fresh decode for every entry that lost its texture in a GPU reset.
@@ -163,7 +170,8 @@ private:
   void releaseLease(std::uint64_t id);
   [[nodiscard]] const Entry* findLeaseEntry(std::uint64_t id) const;
   void setLeaseCoverage(std::uint64_t id, TextureCoverage coverage);
-  // Promotes a lease's pending entry once it is uploaded, or drops it if it failed. True if texture() changed.
+  // Promotes a lease's pending entry once it is uploaded, or drops it if it failed. True if
+  // texture() changed.
   bool resolvePending(LeaseRecord& record);
   [[nodiscard]] static TextureCoverage effectiveCoverage(TextureCoverage coverage);
 

@@ -47,8 +47,12 @@ namespace {
   void pressHome(Input& input) { sendKey(input, XKB_KEY_Home, 0, 0); }
   void ctrlBackspace(Input& input) { sendKey(input, XKB_KEY_BackSpace, 0, KeyMod::Ctrl); }
   void ctrlDelete(Input& input) { sendKey(input, XKB_KEY_Delete, 0, KeyMod::Ctrl); }
-  void ctrlShiftLeft(Input& input) { sendKey(input, XKB_KEY_Left, 0, KeyMod::Ctrl | KeyMod::Shift); }
-  void ctrlShiftRight(Input& input) { sendKey(input, XKB_KEY_Right, 0, KeyMod::Ctrl | KeyMod::Shift); }
+  void ctrlShiftLeft(Input& input) {
+    sendKey(input, XKB_KEY_Left, 0, KeyMod::Ctrl | KeyMod::Shift);
+  }
+  void ctrlShiftRight(Input& input) {
+    sendKey(input, XKB_KEY_Right, 0, KeyMod::Ctrl | KeyMod::Shift);
+  }
   void ctrlA(Input& input) { sendKey(input, 'a', 'a', KeyMod::Ctrl); }
   void ctrlC(Input& input) { sendKey(input, 'c', 'c', KeyMod::Ctrl); }
   void ctrlX(Input& input) { sendKey(input, 'x', 'x', KeyMod::Ctrl); }
@@ -70,7 +74,8 @@ int main() {
     Input input;
     setup(input, "foo bar", false);
     ctrlBackspace(input);
-    ok = expect(input.value() == "foo ", "non-password Ctrl+Backspace deletes only the last word") && ok;
+    ok = expect(input.value() == "foo ", "non-password Ctrl+Backspace deletes only the last word")
+        && ok;
   }
   {
     Input input;
@@ -85,7 +90,8 @@ int main() {
     setup(input, "foo bar", false);
     pressHome(input);
     ctrlDelete(input);
-    ok = expect(input.value() == " bar", "non-password Ctrl+Delete deletes only the first word") && ok;
+    ok = expect(input.value() == " bar", "non-password Ctrl+Delete deletes only the first word")
+        && ok;
   }
   {
     Input input;
@@ -101,7 +107,8 @@ int main() {
     setup(input, "foo bar", false);
     ctrlShiftLeft(input);
     pressBackspace(input);
-    ok = expect(input.value() == "foo ", "non-password Ctrl+Shift+Left selects a single word") && ok;
+    ok =
+        expect(input.value() == "foo ", "non-password Ctrl+Shift+Left selects a single word") && ok;
   }
   {
     Input input;
@@ -118,7 +125,8 @@ int main() {
     pressHome(input);
     ctrlShiftRight(input);
     pressBackspace(input);
-    ok = expect(input.value() == "bar", "non-password Ctrl+Shift+Right selects a single word") && ok;
+    ok =
+        expect(input.value() == "bar", "non-password Ctrl+Shift+Right selects a single word") && ok;
   }
   {
     Input input;
@@ -135,7 +143,8 @@ int main() {
     setup(input, "foo bar baz", false);
     doubleClickAtStart(input);
     pressBackspace(input);
-    ok = expect(input.value() == " bar baz", "non-password double-click selects a single word") && ok;
+    ok = expect(input.value() == " bar baz", "non-password double-click selects a single word")
+        && ok;
   }
   {
     Input input;
@@ -153,7 +162,11 @@ int main() {
     setup(input, "foo bar", false);
     ctrlA(input);
     ctrlC(input);
-    ok = expect(clipboard.wasSet() && clipboard.text() == "foo bar", "non-password Ctrl+C copies the selection") && ok;
+    ok = expect(
+             clipboard.wasSet() && clipboard.text() == "foo bar",
+             "non-password Ctrl+C copies the selection"
+         )
+        && ok;
   }
   {
     MockClipboard clipboard;
@@ -174,7 +187,11 @@ int main() {
     ctrlA(input);
     ctrlX(input);
     ok = expect(input.value().empty(), "non-password Ctrl+X clears the field") && ok;
-    ok = expect(clipboard.wasSet() && clipboard.text() == "foo bar", "non-password Ctrl+X copies the cut text") && ok;
+    ok = expect(
+             clipboard.wasSet() && clipboard.text() == "foo bar",
+             "non-password Ctrl+X copies the cut text"
+         )
+        && ok;
   }
   {
     MockClipboard clipboard;
@@ -219,18 +236,29 @@ int main() {
     ok = expect(input.passwordRevealed(), "password field can be revealed") && ok;
     ctrlA(input);
     ctrlC(input);
-    ok = expect(!clipboard.wasSet(), "revealed password Ctrl+C never writes to the clipboard") && ok;
+    ok =
+        expect(!clipboard.wasSet(), "revealed password Ctrl+C never writes to the clipboard") && ok;
     ctrlX(input);
     ok = expect(input.value().empty(), "revealed password Ctrl+X still clears the field") && ok;
-    ok = expect(!clipboard.wasSet(), "revealed password Ctrl+X never writes to the clipboard") && ok;
+    ok =
+        expect(!clipboard.wasSet(), "revealed password Ctrl+X never writes to the clipboard") && ok;
     ctrlZ(input);
-    ok = expect(input.value().empty(), "revealed password Ctrl+Z cannot resurrect a cleared password") && ok;
+    ok = expect(
+             input.value().empty(),
+             "revealed password Ctrl+Z cannot resurrect a cleared password"
+         )
+        && ok;
     input.setValue("secret");
     const TextInputState state = input.textInputState();
-    ok = expect(state.purpose == TextInputPurpose::Password, "revealed password keeps the password purpose") && ok;
+    ok = expect(
+             state.purpose == TextInputPurpose::Password,
+             "revealed password keeps the password purpose"
+         )
+        && ok;
     ok = expect(state.sensitiveData, "revealed password stays sensitive for input methods") && ok;
     ok = expect(
-             !state.sendSurroundingText && state.surroundingText.empty(), "revealed password withholds surrounding text"
+             !state.sendSurroundingText && state.surroundingText.empty(),
+             "revealed password withholds surrounding text"
          )
         && ok;
   }

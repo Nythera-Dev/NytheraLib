@@ -12,7 +12,8 @@ namespace {
 
   std::filesystem::path uniqueTestDir() {
     const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-    return std::filesystem::temp_directory_path() / ("nythera-freedesktop-key-file-test-" + std::to_string(now));
+    return std::filesystem::temp_directory_path()
+        / ("nythera-freedesktop-key-file-test-" + std::to_string(now));
   }
 
   bool expect(bool condition, std::string_view message) {
@@ -70,12 +71,22 @@ int main() {
              "assignment was not split on the first equals sign"
          )
         && ok;
-    ok = expect(parsed->file.value("scalable", "Type") == "Threshold", "duplicate key was not last-wins") && ok;
+    ok = expect(
+             parsed->file.value("scalable", "Type") == "Threshold",
+             "duplicate key was not last-wins"
+         )
+        && ok;
     ok = expect(parsed->diagnostics.size() == 4, "unexpected diagnostic count") && ok;
-    ok = expect(hasDiagnostic(*parsed, "outside a section"), "orphan assignment was not diagnosed") && ok;
-    ok = expect(hasDiagnostic(*parsed, "duplicate section"), "duplicate section was not diagnosed") && ok;
+    ok = expect(hasDiagnostic(*parsed, "outside a section"), "orphan assignment was not diagnosed")
+        && ok;
+    ok = expect(hasDiagnostic(*parsed, "duplicate section"), "duplicate section was not diagnosed")
+        && ok;
     ok = expect(hasDiagnostic(*parsed, "duplicate key"), "duplicate key was not diagnosed") && ok;
-    ok = expect(hasDiagnostic(*parsed, "malformed assignment"), "malformed assignment was not diagnosed") && ok;
+    ok = expect(
+             hasDiagnostic(*parsed, "malformed assignment"),
+             "malformed assignment was not diagnosed"
+         )
+        && ok;
   }
 
   const auto invalidUtf8Path = dir / "invalid-utf8.theme";
@@ -86,7 +97,8 @@ int main() {
   const auto invalidUtf8 = freedesktop::parseKeyFile(invalidUtf8Path);
   ok = expect(!invalidUtf8.has_value(), "invalid UTF-8 was accepted") && ok;
   ok = expect(
-           !invalidUtf8.has_value() && invalidUtf8.error().reason == freedesktop::ParseFailure::INVALID_ENCODING,
+           !invalidUtf8.has_value()
+               && invalidUtf8.error().reason == freedesktop::ParseFailure::INVALID_ENCODING,
            "invalid UTF-8 did not return the encoding failure"
        )
       && ok;

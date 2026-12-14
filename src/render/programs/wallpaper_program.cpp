@@ -516,8 +516,10 @@ void WallpaperProgram::abandon() noexcept {
 }
 
 void WallpaperProgram::initProgram(std::size_t index, const char* fragSource) {
-  const std::string fullFrag =
-      std::string(kCommonPrefix) + std::string(wallpaper_shader::kSamplingSource) + kCommonSuffix + fragSource;
+  const std::string fullFrag = std::string(kCommonPrefix)
+      + std::string(wallpaper_shader::kSamplingSource)
+      + kCommonSuffix
+      + fragSource;
 
   auto& pd = m_programs[index];
   pd.program.create(kVertexShader, fullFrag.c_str());
@@ -569,7 +571,10 @@ void WallpaperProgram::initProgram(std::size_t index, const char* fragSource) {
 
 void WallpaperProgram::draw(const WallpaperDrawParams& p) const {
   auto idx = static_cast<std::size_t>(p.transition);
-  if (idx >= kTransitionCount || !m_programs[idx].program.isValid() || p.quadWidth <= 0.0F || p.quadHeight <= 0.0F) {
+  if (idx >= kTransitionCount
+      || !m_programs[idx].program.isValid()
+      || p.quadWidth <= 0.0F
+      || p.quadHeight <= 0.0F) {
     return;
   }
   if (p.from.kind == WallpaperSourceKind::Image && p.from.texture == 0) {
@@ -580,7 +585,18 @@ void WallpaperProgram::draw(const WallpaperDrawParams& p) const {
   const TransitionParams& tp = p.params;
 
   static constexpr float kQuad[] = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(pd.program.id());
@@ -588,8 +604,9 @@ void WallpaperProgram::draw(const WallpaperDrawParams& p) const {
   glUniform2f(pd.quadSizeLoc, p.quadWidth, p.quadHeight);
   glUniformMatrix3fv(pd.transformLoc, 1, GL_FALSE, p.transform.m.data());
 
-  // Textures. Repeat wraps in the sampler so tile edges keep continuous UV derivatives (mip level) and filter across
-  // the seam. Textures are shared, so other fill modes keep the clamp set at upload.
+  // Textures. Repeat wraps in the sampler so tile edges keep continuous UV derivatives (mip level)
+  // and filter across the seam. Textures are shared, so other fill modes keep the clamp set at
+  // upload.
   const bool repeat = p.fillMode > 3.5F && p.fillMode < 4.5F;
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(p.from.texture.value()));

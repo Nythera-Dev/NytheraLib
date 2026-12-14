@@ -34,7 +34,11 @@ namespace {
 
   constexpr Point kCenter = kViewBox * .5;
   constexpr std::array kSubpaths{
-      std::pair{0, 100}, std::pair{102, 113}, std::pair{115, 129}, std::pair{131, 144}, std::pair{146, 160}
+      std::pair{0, 100},
+      std::pair{102, 113},
+      std::pair{115, 129},
+      std::pair{131, 144},
+      std::pair{146, 160}
   };
 
   struct Segment {
@@ -128,7 +132,9 @@ namespace {
       for (std::size_t i = 0; i < contour.size(); ++i) {
         const Segment segment = reverse ? reversed(contour[contour.size() - 1 - i]) : contour[i];
         MeasuredSegment measured{
-            .segment = segment, .start = length, .steps = segment.command.type == 'L' ? 1 : kCurveSamples
+            .segment = segment,
+            .start = length,
+            .steps = segment.command.type == 'L' ? 1 : kCurveSamples
         };
         Point last = segment.start;
         for (int j = 1; j <= measured.steps; ++j) {
@@ -162,8 +168,10 @@ namespace {
           const double local = std::min(stop - measured.start, measured.samples[measured.steps]);
           const auto samples = std::span(measured.samples).first(measured.steps + 1);
           const auto i = std::ranges::lower_bound(samples, local) - samples.begin();
-          const double part = (local - measured.samples[i - 1]) / (measured.samples[i] - measured.samples[i - 1]);
-          front.partial = prefix(measured.segment, (static_cast<double>(i - 1) + part) / measured.steps);
+          const double part =
+              (local - measured.samples[i - 1]) / (measured.samples[i] - measured.samples[i - 1]);
+          front.partial =
+              prefix(measured.segment, (static_cast<double>(i - 1) + part) / measured.steps);
           front.hasPartial = true;
           front.end = front.partial.command.end;
         }
@@ -185,7 +193,12 @@ namespace {
 
   Branch branch(int from, int tip, int to, double start, double finish, Contour root = {}) {
     return {
-        Rail(contour(from, tip)), Rail(contour(tip, to), true), kCommands[from].end, kCommands[to].end, start, finish,
+        Rail(contour(from, tip)),
+        Rail(contour(tip, to), true),
+        kCommands[from].end,
+        kCommands[to].end,
+        start,
+        finish,
         std::move(root)
     };
   }
@@ -197,7 +210,15 @@ namespace {
     returnEdge.push_back({kCommands[30].end, {'L', {}, {}, kCommands[37].end}});
     const auto tail = contour(37, 40);
     returnEdge.insert(returnEdge.end(), tail.begin(), tail.end());
-    return {Rail(contour(23, 27)), Rail(returnEdge, true), kCommands[23].end, kCommands[40].end, 0, .92, {}};
+    return {
+        Rail(contour(23, 27)),
+        Rail(returnEdge, true),
+        kCommands[23].end,
+        kCommands[40].end,
+        0,
+        .92,
+        {}
+    };
   }
 
   const auto& branches() {
@@ -219,8 +240,13 @@ namespace {
   }
 
   void appendBody(cairo_t* cr) {
-    static const auto segments =
-        std::array{contour(5, 8), contour(19, 23), contour(49, 52), contour(68, 76), contour(83, 95)};
+    static const auto segments = std::array{
+        contour(5, 8),
+        contour(19, 23),
+        contour(49, 52),
+        contour(68, 76),
+        contour(83, 95)
+    };
     moveTo(cr, kCommands[5].end);
     append(cr, segments[0]);
     lineTo(cr, kCommands[19].end);
@@ -253,7 +279,8 @@ namespace {
     const Point center = mix(a.end, b.end, .5);
     const Point root = mix(branch.from, branch.to, .5);
     const double length = distance(root, center);
-    const double bulge = std::min(distance(a.end, b.end) * .65, length * .55) * std::min(1.0, (1.0 - amount) * 12.0);
+    const double bulge =
+        std::min(distance(a.end, b.end) * .65, length * .55) * std::min(1.0, (1.0 - amount) * 12.0);
     if (bulge > 0.0) {
       const Point tip = mix(center, root, -bulge / length);
       const Point c1 = mix(a.end, tip, 2.0 / 3.0);
@@ -273,12 +300,18 @@ namespace {
     cairo_close_path(cr);
   }
 
-  void source(cairo_t* cr, Color color) { cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a); }
+  void source(cairo_t* cr, Color color) {
+    cairo_set_source_rgba(cr, color.r, color.g, color.b, color.a);
+  }
 
   void drawSphere(cairo_t* cr, double radius, double opacity, Color base, Color light, Color rim) {
     const auto shade = std::unique_ptr<cairo_pattern_t, decltype(&cairo_pattern_destroy)>(
         cairo_pattern_create_radial(
-            kCenter.x - .32 * radius, kCenter.y - .48 * radius, 0, kCenter.x - .32 * radius, kCenter.y - .48 * radius,
+            kCenter.x - .32 * radius,
+            kCenter.y - .48 * radius,
+            0,
+            kCenter.x - .32 * radius,
+            kCenter.y - .48 * radius,
             1.52 * radius
         ),
         cairo_pattern_destroy
@@ -399,7 +432,8 @@ TextureId AwakeningGlyphNode::textureForDraw(TextureManager& textures, float ren
       return {};
     }
     constexpr auto format = TextureDataFormat::Rgba;
-    if ((size != m_texture.width || !textures.updateSubImage(m_texture, m_pixels.data(), 0, 0, size, size, format))
+    if ((size != m_texture.width
+         || !textures.updateSubImage(m_texture, m_pixels.data(), 0, 0, size, size, format))
         && !textures.replace(m_texture, m_pixels.data(), size, size, format)) {
       return {};
     }
@@ -411,9 +445,13 @@ TextureId AwakeningGlyphNode::textureForDraw(TextureManager& textures, float ren
 
 bool AwakeningGlyphNode::rasterize(int size, double scale) const {
   const auto surface = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>(
-      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size), cairo_surface_destroy
+      cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size),
+      cairo_surface_destroy
   );
-  const auto context = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
+  const auto context = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(
+      cairo_create(surface.get()),
+      cairo_destroy
+  );
   auto* cr = context.get();
   if (cairo_status(cr) != CAIRO_STATUS_SUCCESS) {
     return false;
@@ -426,23 +464,45 @@ bool AwakeningGlyphNode::rasterize(int size, double scale) const {
   if (m_retainSphere) {
     const float tint = .12F * m_progress;
     drawSphere(
-        cr, sphereRadius, 1.0, lerpColor(m_housing, m_accent, tint), lerpColor(sphereLight, m_accent, tint), m_rim
+        cr,
+        sphereRadius,
+        1.0,
+        lerpColor(m_housing, m_accent, tint),
+        lerpColor(sphereLight, m_accent, tint),
+        m_rim
     );
   } else {
     const double phase = unit(m_progress / .46);
     if (phase < 1.0) {
-      drawSphere(cr, sphereRadius - 24.0 * phase, 1.0 - smooth(phase), m_housing, sphereLight, m_rim);
+      drawSphere(
+          cr,
+          sphereRadius - 24.0 * phase,
+          1.0 - smooth(phase),
+          m_housing,
+          sphereLight,
+          m_rim
+      );
     }
   }
   if (m_progress > 0.0F) {
     cairo_push_group_with_content(cr, CAIRO_CONTENT_ALPHA);
     cairo_set_source_rgba(cr, 1, 1, 1, 1);
     awakening::paintMark(cr, m_progress);
-    const auto mask =
-        std::unique_ptr<cairo_pattern_t, decltype(&cairo_pattern_destroy)>(cairo_pop_group(cr), cairo_pattern_destroy);
+    const auto mask = std::unique_ptr<cairo_pattern_t, decltype(&cairo_pattern_destroy)>(
+        cairo_pop_group(cr),
+        cairo_pattern_destroy
+    );
     // A soft, palette-derived halo around the revealed silhouette.
-    constexpr std::array offsets{Point{1, 0},   Point{-1, 0},   Point{0, 1},    Point{0, -1},
-                                 Point{.7, .7}, Point{-.7, .7}, Point{.7, -.7}, Point{-.7, -.7}};
+    constexpr std::array offsets{
+        Point{1, 0},
+        Point{-1, 0},
+        Point{0, 1},
+        Point{0, -1},
+        Point{.7, .7},
+        Point{-.7, .7},
+        Point{.7, -.7},
+        Point{-.7, -.7}
+    };
     source(cr, withAlpha(m_accent, m_accent.a * .05F));
     for (const Point offset : offsets) {
       cairo_save(cr);

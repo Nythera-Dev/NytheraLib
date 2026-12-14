@@ -23,7 +23,9 @@ struct WallpaperMaskDrawParams;
 class RenderContext {
 public:
   void setAsyncTextureCache(AsyncTextureCache* cache) noexcept { m_asyncTextureCache = cache; }
-  [[nodiscard]] AsyncTextureCache* asyncTextureCache() const noexcept { return m_asyncTextureCache; }
+  [[nodiscard]] AsyncTextureCache* asyncTextureCache() const noexcept {
+    return m_asyncTextureCache;
+  }
   RenderContext();
   ~RenderContext();
 
@@ -37,8 +39,11 @@ public:
   void finishGraphicsResetRecovery() noexcept { m_graphicsResetPending = false; }
 
   void renderScene(
-      RenderTarget& target, Node* sceneRoot, const WallpaperMaskDrawParams* wallpaperMask = nullptr,
-      const SurfaceHazeStyle& haze = {}, const Node* overlay = nullptr
+      RenderTarget& target,
+      Node* sceneRoot,
+      const WallpaperMaskDrawParams* wallpaperMask = nullptr,
+      const SurfaceHazeStyle& haze = {},
+      const Node* overlay = nullptr
   );
   [[nodiscard]] bool hasSurfaceBackground() const noexcept { return m_hasSurfaceBackground; }
   // Returns false if the surface could not be made current (e.g. teardown);
@@ -63,7 +68,9 @@ public:
 
   // Texture/text-generation access for ScaledRenderer views and graphics-lifecycle owners.
   [[nodiscard]] TextureManager& textureManager();
-  [[nodiscard]] std::uint64_t textMetricsGeneration() const noexcept { return m_textMetricsGeneration; }
+  [[nodiscard]] std::uint64_t textMetricsGeneration() const noexcept {
+    return m_textMetricsGeneration;
+  }
 
 private:
   AsyncTextureCache* m_asyncTextureCache = nullptr;
@@ -73,30 +80,62 @@ private:
   // Scale-parameterized measurement/text ops. ScaledRenderer forwards here with
   // an explicit scale; no call mutates any shared render scale.
   [[nodiscard]] TextMetrics measureTextScaled(
-      float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-      TextAlign align, TextEllipsize ellipsize, bool useMarkup
+      float scale,
+      std::string_view text,
+      float fontSize,
+      const TextFont& font,
+      float maxWidth,
+      int maxLines,
+      TextAlign align,
+      TextEllipsize ellipsize,
+      bool useMarkup
   );
   [[nodiscard]] TextMetrics measureFontScaled(float scale, float fontSize, const TextFont& font);
   void measureTextCursorStopsScaled(
-      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<float>& outStops, const TextFont& font
+      float scale,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops,
+      const TextFont& font
   );
   void measureTextCursorStopsWrappedScaled(
-      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-      std::vector<TextCursorStop>& outStops, const TextFont& font
+      float scale,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      float maxWidth,
+      std::vector<TextCursorStop>& outStops,
+      const TextFont& font
   );
   void measureTextCharSpansScaled(
-      float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font
+      float scale,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<TextCharSpan>& outSpans,
+      const TextFont& font
   );
   [[nodiscard]] TextMetrics measureGlyphScaled(float scale, char32_t codepoint, float fontSize);
 
   bool makeCurrentNoSurface();
   void handleGraphicsReset(RenderGraphicsResetStatus status);
   void renderNode(
-      float renderScale, const Node* node, const Mat3& parentTransform, float parentOpacity, float sw, float sh,
-      float bw, float bh, float clipLeft, float clipTop, float clipRight, float clipBottom, bool hasClip,
-      bool ignoreNodeOpacity, bool parentPaintContained
+      float renderScale,
+      const Node* node,
+      const Mat3& parentTransform,
+      float parentOpacity,
+      float sw,
+      float sh,
+      float bw,
+      float bh,
+      float clipLeft,
+      float clipTop,
+      float clipRight,
+      float clipBottom,
+      bool hasClip,
+      bool ignoreNodeOpacity,
+      bool parentPaintContained
   );
 
   SurfaceHazeStyle m_haze;

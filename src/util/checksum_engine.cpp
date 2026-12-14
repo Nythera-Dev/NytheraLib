@@ -27,7 +27,9 @@ namespace nythera::util::checksum {
         {"XXH3-128", 32},
     }};
 
-    const AlgorithmInfo& info(Algorithm algorithm) { return algorithms.at(static_cast<std::size_t>(algorithm)); }
+    const AlgorithmInfo& info(Algorithm algorithm) {
+      return algorithms.at(static_cast<std::size_t>(algorithm));
+    }
 
     std::string toHex(const std::uint8_t* data, std::size_t count) {
       constexpr std::string_view digits = "0123456789abcdef";
@@ -55,7 +57,12 @@ namespace nythera::util::checksum {
     }
 
     bool changed(GError** error) {
-      g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_BUSY, "File changed while it was being read.");
+      g_set_error_literal(
+          error,
+          G_IO_ERROR,
+          G_IO_ERROR_BUSY,
+          "File changed while it was being read."
+      );
       return false;
     }
 
@@ -64,7 +71,10 @@ namespace nythera::util::checksum {
   } // namespace
 
   bool readRegular(
-      const std::filesystem::path& path, GCancellable* cancellable, GError** error, const Progress& progress,
+      const std::filesystem::path& path,
+      GCancellable* cancellable,
+      GError** error,
+      const Progress& progress,
       const Consume& consume
   ) {
     if (g_cancellable_set_error_if_cancelled(cancellable, error))
@@ -74,7 +84,9 @@ namespace nythera::util::checksum {
       return ioError(error);
     if (!S_ISREG(entry.st_mode)) {
       g_set_error_literal(
-          error, G_IO_ERROR, G_IO_ERROR_NOT_REGULAR_FILE,
+          error,
+          G_IO_ERROR,
+          G_IO_ERROR_NOT_REGULAR_FILE,
           "Choose a regular local file. Symbolic links are not supported."
       );
       return false;
@@ -166,7 +178,9 @@ namespace nythera::util::checksum {
       while (!bytes.empty()) {
         const auto count = std::min(bytes.size(), static_cast<std::size_t>(G_MAXSSIZE));
         g_checksum_update(
-            m_state->glib.get(), reinterpret_cast<const guchar*>(bytes.data()), static_cast<gssize>(count)
+            m_state->glib.get(),
+            reinterpret_cast<const guchar*>(bytes.data()),
+            static_cast<gssize>(count)
         );
         bytes.remove_prefix(count);
       }
@@ -195,7 +209,9 @@ namespace nythera::util::checksum {
 
   std::string normalize(std::string_view digest) {
     std::string result(trim(digest));
-    std::ranges::transform(result, result.begin(), [](char value) { return g_ascii_tolower(value); });
+    std::ranges::transform(result, result.begin(), [](char value) {
+      return g_ascii_tolower(value);
+    });
     return result;
   }
 
@@ -204,7 +220,11 @@ namespace nythera::util::checksum {
   }
 
   bool calculate(
-      const std::filesystem::path& path, Algorithm algorithm, GCancellable* cancellable, Result& result, GError** error,
+      const std::filesystem::path& path,
+      Algorithm algorithm,
+      GCancellable* cancellable,
+      Result& result,
+      GError** error,
       const Progress& progress
   ) {
     Hasher hasher(algorithm);

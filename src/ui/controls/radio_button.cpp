@@ -53,7 +53,9 @@ void RadioButton::setEnabled(bool enabled) {
   applyState();
 }
 
-void RadioButton::setOnChange(std::function<void(bool)> callback) { m_onChange = std::move(callback); }
+void RadioButton::setOnChange(std::function<void(bool)> callback) {
+  m_onChange = std::move(callback);
+}
 
 void RadioButton::setScale(float scale) {
   m_scale = std::max(0.1F, scale);
@@ -61,9 +63,13 @@ void RadioButton::setScale(float scale) {
   markLayoutDirty();
 }
 
-bool RadioButton::hovered() const noexcept { return m_inputArea != nullptr && m_inputArea->hovered(); }
+bool RadioButton::hovered() const noexcept {
+  return m_inputArea != nullptr && m_inputArea->hovered();
+}
 
-bool RadioButton::pressed() const noexcept { return m_inputArea != nullptr && m_inputArea->pressed(); }
+bool RadioButton::pressed() const noexcept {
+  return m_inputArea != nullptr && m_inputArea->pressed();
+}
 
 void RadioButton::doLayout(Renderer& /*renderer*/) {
   const float touchSize = Style::controlHeightSm * m_scale;

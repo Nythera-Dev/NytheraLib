@@ -73,7 +73,11 @@ public:
   // toggle unless a caller passes an explicit showBorder.
   void setSurfaceBackground(bool enabled = true);
   [[nodiscard]] bool hasBackgroundFill() const;
-  void setCardStyle(float scale = 1.0F, float fillOpacity = 1.0F, bool showBorder = Style::cardBordersEnabled());
+  void setCardStyle(
+      float scale = 1.0F,
+      float fillOpacity = 1.0F,
+      bool showBorder = Style::cardBordersEnabled()
+  );
 
   void setMinWidth(float minWidth);
   void setMinHeight(float minHeight);
@@ -87,8 +91,8 @@ public:
   void setRowLayout();
   void setChildGapExcluded(Node* child, bool excluded);
 
-  // Keep the gap-excluded set in sync with the child list so a freed-then-reused Node address never inherits
-  // a stale exclusion (which would collapse the gap around it).
+  // Keep the gap-excluded set in sync with the child list so a freed-then-reused Node address never
+  // inherits a stale exclusion (which would collapse the gap around it).
   Node* addChild(std::unique_ptr<Node> child) override;
   Node* insertChildAt(std::size_t index, std::unique_ptr<Node> child) override;
   std::unique_ptr<Node> removeChild(Node* child) override;
@@ -135,7 +139,8 @@ private:
   std::optional<Radii> m_styleRadii;
   float m_styleRadiusScale = 1.0F;
   std::optional<Signal<>::ScopedConnection> m_radiusConn;
-  LayoutSize runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool arrangeChildren);
+  LayoutSize
+  runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool arrangeChildren);
 
   RectNode* m_background = nullptr;
   ColorSpec m_fill = clearColorSpec();

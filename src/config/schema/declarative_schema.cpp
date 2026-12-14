@@ -101,7 +101,8 @@ namespace nythera::config {
 
     bool validCsvNumberList(std::string_view text, const FieldSpec& spec) {
       std::size_t count = 0;
-      const std::size_t maxCount = spec.allowedCounts.empty() ? 64 : *std::ranges::max_element(spec.allowedCounts);
+      const std::size_t maxCount =
+          spec.allowedCounts.empty() ? 64 : *std::ranges::max_element(spec.allowedCounts);
       while (count < maxCount) {
         const auto comma = text.find(',');
         const auto token = text.substr(0, comma);
@@ -139,7 +140,8 @@ namespace nythera::config {
           token.remove_prefix(spec.optionalPrefix.size());
         }
         const auto found = std::ranges::find(spec.tokens, token);
-        if (found == spec.tokens.end() || (comma != std::string_view::npos && i + 1 == spec.tokens.size())) {
+        if (found == spec.tokens.end()
+            || (comma != std::string_view::npos && i + 1 == spec.tokens.size())) {
           return false;
         }
         const auto idx = static_cast<std::size_t>(found - spec.tokens.begin());
@@ -151,7 +153,9 @@ namespace nythera::config {
           if (i + 1 != spec.tokens.size()
               && (i + 1 != spec.legacyTokenCount
                   || !std::ranges::all_of(
-                      seen.begin(), seen.begin() + static_cast<std::ptrdiff_t>(i + 1), [](bool value) { return value; }
+                      seen.begin(),
+                      seen.begin() + static_cast<std::ptrdiff_t>(i + 1),
+                      [](bool value) { return value; }
                   )))
             return false;
           break;
@@ -160,12 +164,14 @@ namespace nythera::config {
       }
       for (const auto& req : spec.requiredVisible) {
         const auto it = std::ranges::find(spec.tokens, req);
-        if (it == spec.tokens.end() || !visibleState[static_cast<std::size_t>(it - spec.tokens.begin())])
+        if (it == spec.tokens.end()
+            || !visibleState[static_cast<std::size_t>(it - spec.tokens.begin())])
           return false;
       }
       for (const auto& req : spec.requiredHidden) {
         const auto it = std::ranges::find(spec.tokens, req);
-        if (it == spec.tokens.end() || visibleState[static_cast<std::size_t>(it - spec.tokens.begin())])
+        if (it == spec.tokens.end()
+            || visibleState[static_cast<std::size_t>(it - spec.tokens.begin())])
           return false;
       }
       return true;
@@ -317,7 +323,12 @@ namespace nythera::config {
       return node;
     }
 
-    bool insertTomlDefault(toml::table& target, std::string_view key, const nlohmann::json& val, std::string& error) {
+    bool insertTomlDefault(
+        toml::table& target,
+        std::string_view key,
+        const nlohmann::json& val,
+        std::string& error
+    ) {
       if (val.is_boolean()) {
         target.insert_or_assign(key, val.get<bool>());
         return true;
@@ -350,7 +361,12 @@ namespace nythera::config {
       return false;
     }
 
-    bool parseFieldSpec(const nlohmann::json& obj, std::string name, FieldSpec& out, std::string& error) {
+    bool parseFieldSpec(
+        const nlohmann::json& obj,
+        std::string name,
+        FieldSpec& out,
+        std::string& error
+    ) {
       if (!obj.is_object()) {
         error = std::format("Field '{}' specification must be an object", name);
         return false;
@@ -473,7 +489,8 @@ namespace nythera::config {
           if (v.is_string())
             out.tokens.push_back(v.get<std::string>());
       }
-      if (const auto it = obj.find("extended_tokens"); it != obj.end() && it->is_array() && !it->empty()) {
+      if (const auto it = obj.find("extended_tokens");
+          it != obj.end() && it->is_array() && !it->empty()) {
         out.legacyTokenCount = out.tokens.size();
         for (const auto& v : *it)
           if (v.is_string())
@@ -520,12 +537,15 @@ namespace nythera::config {
           if (!parseFieldSpec(*it, out.name + ".*", *nested, error))
             return false;
           out.valueType = std::move(nested);
-        } else if (const auto refs = obj.find("field_refs"); refs != obj.end() && refs->is_array()) {
+        } else if (
+            const auto refs = obj.find("field_refs"); refs != obj.end() && refs->is_array()
+        ) {
           for (const auto& v : *refs)
             if (v.is_string())
               out.fieldRefs.push_back(v.get<std::string>());
         }
-        if (const auto vfields = obj.find("value_fields"); vfields != obj.end() && vfields->is_object()) {
+        if (const auto vfields = obj.find("value_fields");
+            vfields != obj.end() && vfields->is_object()) {
           for (const auto& [k, v] : vfields->items()) {
             FieldSpec member;
             if (!parseFieldSpec(v, k, member, error))
@@ -539,7 +559,10 @@ namespace nythera::config {
           }
         }
         if (!out.valueType && out.fieldRefs.empty() && out.valueFields.empty()) {
-          error = std::format("table_map field '{}' requires value_type, field_refs, or value_fields", out.name);
+          error = std::format(
+              "table_map field '{}' requires value_type, field_refs, or value_fields",
+              out.name
+          );
           return false;
         }
       }
@@ -607,7 +630,8 @@ namespace nythera::config {
     std::error_code ec;
     if (path.empty() || !fs::exists(path, ec) || ec) {
       result.status = SchemaLoadStatus::NotFound;
-      result.error = path.empty() ? "Schema path is empty" : std::format("Schema file '{}' not found", path.string());
+      result.error = path.empty() ? "Schema path is empty"
+                                  : std::format("Schema file '{}' not found", path.string());
       return result;
     }
     std::ifstream in(path, std::ios::binary);
@@ -648,13 +672,18 @@ namespace nythera::config {
     result.foundVersion = versionIt->get<int>();
     if (result.foundVersion != kDeclarativeSchemaVersion) {
       result.status = SchemaLoadStatus::UnsupportedVersion;
-      result.error =
-          std::format("Unsupported schema_version {} (expected {})", result.foundVersion, kDeclarativeSchemaVersion);
+      result.error = std::format(
+          "Unsupported schema_version {} (expected {})",
+          result.foundVersion,
+          kDeclarativeSchemaVersion
+      );
       return result;
     }
 
     const auto appIdIt = root.find("app_id");
-    if (appIdIt == root.end() || !appIdIt->is_string() || appIdIt->get<std::string_view>().empty()) {
+    if (appIdIt == root.end()
+        || !appIdIt->is_string()
+        || appIdIt->get<std::string_view>().empty()) {
       result.status = SchemaLoadStatus::Malformed;
       result.error = "Missing or invalid 'app_id'";
       return result;
@@ -703,7 +732,8 @@ namespace nythera::config {
           for (const auto& ref : field.fieldRefs) {
             if (!section.fieldIndex.contains(ref)) {
               result.status = SchemaLoadStatus::Malformed;
-              result.error = std::format("table_map '{}' references unknown field '{}'", field.name, ref);
+              result.error =
+                  std::format("table_map '{}' references unknown field '{}'", field.name, ref);
               return result;
             }
           }
@@ -732,7 +762,8 @@ namespace nythera::config {
     return result;
   }
 
-  std::optional<ConfigurationProblem> DeclarativeConfigSchema::validate(const SourcedMergeResult& loaded) const {
+  std::optional<ConfigurationProblem>
+  DeclarativeConfigSchema::validate(const SourcedMergeResult& loaded) const {
     if (!loaded.config.firstError.empty())
       return ConfigurationProblem{loaded.config.firstErrorOrigin, loaded.config.firstError};
     if (!m_impl)
@@ -749,7 +780,8 @@ namespace nythera::config {
       const auto secIt = m_impl->sectionIndex.find(std::string(sectionKey.str()));
       if (table == nullptr || secIt == m_impl->sectionIndex.end()) {
         return invalid(
-            {std::string(sectionKey.str())}, std::format("Invalid {} section '{}'", m_errorLabel, sectionKey.str())
+            {std::string(sectionKey.str())},
+            std::format("Invalid {} section '{}'", m_errorLabel, sectionKey.str())
         );
       }
       const auto& section = m_impl->sections[secIt->second];
@@ -814,7 +846,9 @@ namespace nythera::config {
   }
 
   static fs::path discoverAppConfigSchemaPath(
-      std::string_view appId, const SchemaDiscoveryContext& context, const fs::path& userDataDir
+      std::string_view appId,
+      const SchemaDiscoveryContext& context,
+      const fs::path& userDataDir
   ) {
     if (appId.empty())
       return {};
@@ -834,11 +868,14 @@ namespace nythera::config {
         candidates.push_back(dir / "nythera" / "config-schemas" / filename);
     }
     if (!context.installPrefix.empty() || !context.installDatadir.empty()) {
-      const auto datadir = context.installDatadir.empty() ? fs::path("share") : context.installDatadir;
+      const auto datadir =
+          context.installDatadir.empty() ? fs::path("share") : context.installDatadir;
       if (datadir.is_absolute()) {
         candidates.push_back(datadir / "nythera" / "config-schemas" / filename);
       } else if (!context.installPrefix.empty()) {
-        candidates.push_back(context.installPrefix / datadir / "nythera" / "config-schemas" / filename);
+        candidates.push_back(
+            context.installPrefix / datadir / "nythera" / "config-schemas" / filename
+        );
       }
     }
     candidates.push_back(fs::path("/usr/local/share/nythera/config-schemas") / filename);
@@ -852,7 +889,8 @@ namespace nythera::config {
     return {};
   }
 
-  fs::path discoverAppConfigSchemaPath(std::string_view appId, const SchemaDiscoveryContext& context) {
+  fs::path
+  discoverAppConfigSchemaPath(std::string_view appId, const SchemaDiscoveryContext& context) {
     return discoverAppConfigSchemaPath(appId, context, {});
   }
 
@@ -871,7 +909,9 @@ namespace nythera::config {
   }
 
   bool isExecutableInstalled(
-      std::string_view executableName, std::string_view pathEnv, const std::vector<fs::path>& extraDirs
+      std::string_view executableName,
+      std::string_view pathEnv,
+      const std::vector<fs::path>& extraDirs
   ) {
     if (executableName.empty())
       return false;
@@ -900,7 +940,8 @@ namespace nythera::config {
     return false;
   }
 
-  ApplicationConfigMonitor::Validator makeDeclarativeAppConfigValidator(DeclarativeValidatorOptions options) {
+  ApplicationConfigMonitor::Validator
+  makeDeclarativeAppConfigValidator(DeclarativeValidatorOptions options) {
     struct State {
       DeclarativeValidatorOptions options;
       fs::path cachedPath;
@@ -913,8 +954,9 @@ namespace nythera::config {
       if (!loaded.config.firstError.empty())
         return ConfigurationProblem{loaded.config.firstErrorOrigin, loaded.config.firstError};
 
-      const fs::path schemaPath = state->options.resolveSchemaPath ? state->options.resolveSchemaPath()
-                                                                   : discoverAppConfigSchemaPath(state->options.appId);
+      const fs::path schemaPath = state->options.resolveSchemaPath
+          ? state->options.resolveSchemaPath()
+          : discoverAppConfigSchemaPath(state->options.appId);
       if (schemaPath.empty()) {
         state->cachedPath.clear();
         state->cachedSig = {};
@@ -923,7 +965,8 @@ namespace nythera::config {
             || (state->options.isApplicationInstalled && state->options.isApplicationInstalled());
         if (installed) {
           return ConfigurationProblem{
-              {}, std::format("Configuration schema for {} is missing", state->options.displayName)
+              {},
+              std::format("Configuration schema for {} is missing", state->options.displayName)
           };
         }
         return std::nullopt;
@@ -945,7 +988,9 @@ namespace nythera::config {
         return ConfigurationProblem{
             {.file = schemaPath},
             std::format(
-                "Invalid configuration schema for {}: {}", state->options.displayName, state->cachedResult.error
+                "Invalid configuration schema for {}: {}",
+                state->options.displayName,
+                state->cachedResult.error
             ),
         };
       }
@@ -953,7 +998,11 @@ namespace nythera::config {
       auto problem = state->cachedResult.schema->validate(loaded);
       if (problem
           && state->options.trustAttestedWrites
-          && matchesValidatedApplicationConfigWrite(state->options.appId, state->options.configDir, loaded)) {
+          && matchesValidatedApplicationConfigWrite(
+              state->options.appId,
+              state->options.configDir,
+              loaded
+          )) {
         problem.reset();
       }
       return problem;

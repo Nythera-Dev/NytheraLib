@@ -18,9 +18,11 @@ int main() {
   bool ok = true;
 
   // 1. Decimal and single-character backslash escape unescaping
-  ok &= check(unescapeAvahiText("My\\032NAS\\032Server") == "My NAS Server", "unescapes \\032 space");
+  ok &=
+      check(unescapeAvahiText("My\\032NAS\\032Server") == "My NAS Server", "unescapes \\032 space");
   ok &= check(
-      unescapeAvahiText("Google Inc\\. Google Nest Hub Max #2F34") == "Google Inc. Google Nest Hub Max #2F34",
+      unescapeAvahiText("Google Inc\\. Google Nest Hub Max #2F34")
+          == "Google Inc. Google Nest Hub Max #2F34",
       "unescapes \\. in service name"
   );
   ok &= check(unescapeAvahiText(R"(A\\B\;C)") == "A\\B;C", R"(unescapes \\ and \;)");
@@ -45,21 +47,27 @@ int main() {
     );
 
     ok &= check(
-        obs[1].destinations.size() == 1 && obs[1].destinations[0].uri == "smb://192.168.50.12:4445/",
+        obs[1].destinations.size() == 1
+            && obs[1].destinations[0].uri == "smb://192.168.50.12:4445/",
         "non-standard SMB port 4445 preserved"
     );
 
     ok &= check(
-        obs[2].destinations.size() == 1 && obs[2].destinations[0].uri == "nfs://[fd9a::20]/srv/media",
+        obs[2].destinations.size() == 1
+            && obs[2].destinations[0].uri == "nfs://[fd9a::20]/srv/media",
         "IPv6 bracketed NFS URI with path"
     );
 
     ok &= check(
-        obs[3].destinations.size() == 1 && obs[3].destinations[0].uri == "nfs://192.168.50.20:12049/exports/public",
+        obs[3].destinations.size() == 1
+            && obs[3].destinations[0].uri == "nfs://192.168.50.20:12049/exports/public",
         "non-standard NFS port 12049 and normalised leading slash preserved"
     );
 
-    ok &= check(obs[4].avahiServices == std::vector<std::string>{"_googlecast._tcp"}, "googlecast service recorded");
+    ok &= check(
+        obs[4].avahiServices == std::vector<std::string>{"_googlecast._tcp"},
+        "googlecast service recorded"
+    );
     ok &= check(obs[4].metadataNotes.size() == 2, "md= and fn= TXT notes captured");
   }
 

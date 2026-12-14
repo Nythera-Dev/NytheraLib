@@ -18,13 +18,18 @@ namespace {
 int main() {
   bool ok = true;
 
-  const std::vector<std::string> blacklist = normalizeNotificationBlacklist({" Discord ", "discord", ""});
+  const std::vector<std::string> blacklist =
+      normalizeNotificationBlacklist({" Discord ", "discord", ""});
 
   ok &= check(blacklist.size() == 1, "blacklist dedupes and normalizes");
   ok &= check(
       notificationMatchesBlacklist(
           blacklist,
-          NotificationFilterFields{.appName = "Discord", .category = std::nullopt, .desktopEntry = std::nullopt}
+          NotificationFilterFields{
+              .appName = "Discord",
+              .category = std::nullopt,
+              .desktopEntry = std::nullopt
+          }
       ),
       "app name exact match"
   );
@@ -75,7 +80,10 @@ int main() {
 
   const auto allUrgencies = normalizeAllowedUrgencies({});
   ok &= check(urgencyIsAllowed(allUrgencies, Urgency::Low), "empty allowed list permits low");
-  ok &= check(urgencyIsAllowed(allUrgencies, Urgency::Critical), "empty allowed list permits critical");
+  ok &= check(
+      urgencyIsAllowed(allUrgencies, Urgency::Critical),
+      "empty allowed list permits critical"
+  );
 
   const auto normalOnly = normalizeAllowedUrgencies({"normal", "invalid"});
   ok &= check(urgencyIsAllowed(normalOnly, Urgency::Normal), "configured normal allowed");
@@ -109,7 +117,10 @@ int main() {
           .desktopEntry = std::nullopt,
       }
   );
-  ok &= check(blocked.matched && !blocked.showToast && !blocked.saveHistory, "first filter blocks discord");
+  ok &= check(
+      blocked.matched && !blocked.showToast && !blocked.saveHistory,
+      "first filter blocks discord"
+  );
 
   const auto lowOnlyFilter = resolveNotificationFilter(
       {NotificationFilterConfig{
@@ -128,9 +139,13 @@ int main() {
       }
   );
   ok &= check(
-      lowOnlyFilter.matched && urgencyIsAllowed(lowOnlyFilter.allowedUrgencies, Urgency::Low), "filter low allowed"
+      lowOnlyFilter.matched && urgencyIsAllowed(lowOnlyFilter.allowedUrgencies, Urgency::Low),
+      "filter low allowed"
   );
-  ok &= check(!urgencyIsAllowed(lowOnlyFilter.allowedUrgencies, Urgency::Normal), "filter normal blocked");
+  ok &= check(
+      !urgencyIsAllowed(lowOnlyFilter.allowedUrgencies, Urgency::Normal),
+      "filter normal blocked"
+  );
 
   const auto noPermanent = resolveNotificationFilter(
       {NotificationFilterConfig{
@@ -161,7 +176,8 @@ int main() {
   );
   ok &= check(dndBypass.matched && dndBypass.bypassDnd, "filter allows DND bypass");
   ok &= check(
-      !resolveNotificationFilter({}, NotificationFilterFields{.appName = "Medication Reminder"}).bypassDnd,
+      !resolveNotificationFilter({}, NotificationFilterFields{.appName = "Medication Reminder"})
+           .bypassDnd,
       "default respects DND"
   );
   ok &= check(
@@ -177,7 +193,10 @@ int main() {
           .desktopEntry = std::nullopt,
       }
   );
-  ok &= check(music.matched && music.showToast && !music.saveHistory && music.playSound, "music filter toast only");
+  ok &= check(
+      music.matched && music.showToast && !music.saveHistory && music.playSound,
+      "music filter toast only"
+  );
 
   const auto unmatched = resolveNotificationFilter(
       filters,
@@ -187,7 +206,10 @@ int main() {
           .desktopEntry = std::nullopt,
       }
   );
-  ok &= check(!unmatched.matched && unmatched.showToast && unmatched.saveHistory, "default allow when no match");
+  ok &= check(
+      !unmatched.matched && unmatched.showToast && unmatched.saveHistory,
+      "default allow when no match"
+  );
 
   return ok ? 0 : 1;
 }

@@ -34,7 +34,12 @@ int main() {
     float value = 0.0F;
     bool completed = false;
     const auto id = manager.animate(
-        0.0F, 10.0F, 200.0F, Easing::Linear, [&value](float v) { value = v; }, [&completed] { completed = true; }
+        0.0F,
+        10.0F,
+        200.0F,
+        Easing::Linear,
+        [&value](float v) { value = v; },
+        [&completed] { completed = true; }
     );
 
     ok &= check(id != 0, "reduced-motion animation with completion should remain cancellable");
@@ -55,16 +60,24 @@ int main() {
     float value = 0.0F;
     bool completed = false;
     const auto id = manager.animate(
-        0.0F, 10.0F, 1000.0F, Easing::Linear, [&value](float v) { value = v; }, [&completed] { completed = true; }
+        0.0F,
+        10.0F,
+        1000.0F,
+        Easing::Linear,
+        [&value](float v) { value = v; },
+        [&completed] { completed = true; }
     );
 
     ok &= check(id != 0, "normal animation did not start");
 
     MotionService::instance().setEnabled(false);
 
-    ok &= check(nearlyEqual(value, 10.0F), "active animation did not snap when motion was disabled");
-    ok &= check(!completed, "active animation completion ran synchronously when motion was disabled");
-    ok &= check(manager.hasActive(), "active animation did not remain pending for async completion");
+    ok &=
+        check(nearlyEqual(value, 10.0F), "active animation did not snap when motion was disabled");
+    ok &=
+        check(!completed, "active animation completion ran synchronously when motion was disabled");
+    ok &=
+        check(manager.hasActive(), "active animation did not remain pending for async completion");
 
     manager.tick(0.0F);
 
@@ -80,7 +93,12 @@ int main() {
     float value = -1.0F;
     bool completed = false;
     const auto id = manager.animateTimer(
-        1.0F, 0.0F, 1000.0F, Easing::Linear, [&value](float v) { value = v; }, [&completed] { completed = true; }
+        1.0F,
+        0.0F,
+        1000.0F,
+        Easing::Linear,
+        [&value](float v) { value = v; },
+        [&completed] { completed = true; }
     );
 
     ok &= check(id != 0, "timer animation did not start while motion was disabled");

@@ -44,7 +44,9 @@ namespace {
     return std::round(value * safeScale) / safeScale;
   }
 
-  void hashCombine(std::size_t& seed, std::size_t v) { seed ^= v + 0x9E3779B97F4A7C15ULL + (seed << 12) + (seed >> 4); }
+  void hashCombine(std::size_t& seed, std::size_t v) {
+    seed ^= v + 0x9E3779B97F4A7C15ULL + (seed << 12) + (seed >> 4);
+  }
 
   // Fixed salt mixed into the glyph cache key hash. std::hash<integral> is the
   // identity map on most libstdc++/libc++ builds, which clusters sequential
@@ -65,7 +67,8 @@ namespace {
     return cairo_scaled_font_create(face, &fontMatrix, &ctm, fontOptions);
   }
 
-  CairoGlyphRenderer::TextMetrics metrics_from_extents(const cairo_text_extents_t& extents, float invScale) {
+  CairoGlyphRenderer::TextMetrics
+  metrics_from_extents(const cairo_text_extents_t& extents, float invScale) {
     return CairoGlyphRenderer::TextMetrics{
         .width = static_cast<float>(extents.x_advance) * invScale,
         .left = static_cast<float>(extents.x_bearing) * invScale,
@@ -83,9 +86,16 @@ namespace {
     float yOffset = 0.0F;
   };
 
-  bool shapeDisplayText(FT_Face face, std::string_view text, float rasterSize, std::vector<ShapedGlyph>& out) {
+  bool shapeDisplayText(
+      FT_Face face,
+      std::string_view text,
+      float rasterSize,
+      std::vector<ShapedGlyph>& out
+  ) {
     out.clear();
-    if (face == nullptr || text.empty() || text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+    if (face == nullptr
+        || text.empty()
+        || text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
       return false;
     FT_Set_Pixel_Sizes(face, 0, static_cast<FT_UInt>(std::round(rasterSize)));
     hb_font_t* font = hb_ft_font_create_referenced(face);
@@ -97,7 +107,13 @@ namespace {
       hb_font_destroy(font);
       return false;
     }
-    hb_buffer_add_utf8(buffer, text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
+    hb_buffer_add_utf8(
+        buffer,
+        text.data(),
+        static_cast<int>(text.size()),
+        0,
+        static_cast<int>(text.size())
+    );
     hb_buffer_guess_segment_properties(buffer);
     hb_shape(font, buffer, nullptr, 0);
     unsigned int count = 0;
@@ -146,7 +162,10 @@ CairoGlyphRenderer::CairoGlyphRenderer() = default;
 CairoGlyphRenderer::~CairoGlyphRenderer() { cleanup(); }
 
 void CairoGlyphRenderer::initialize(
-    const std::string& fontPath, RenderBackend* backend, TextureManager* textures, bool requireIconFont
+    const std::string& fontPath,
+    RenderBackend* backend,
+    TextureManager* textures,
+    bool requireIconFont
 ) {
   m_backend = backend;
   m_textureManager = textures;
@@ -208,14 +227,17 @@ void CairoGlyphRenderer::initializeDisplayFont(const std::string& fontPath) {
     throw std::runtime_error("CairoGlyphRenderer: failed to load display font: " + fontPath);
   }
   m_displayCairoFace = cairo_ft_font_face_create_for_ft_face(m_displayFace, 0);
-  if (m_displayCairoFace == nullptr || cairo_font_face_status(m_displayCairoFace) != CAIRO_STATUS_SUCCESS) {
+  if (m_displayCairoFace == nullptr
+      || cairo_font_face_status(m_displayCairoFace) != CAIRO_STATUS_SUCCESS) {
     if (m_displayCairoFace != nullptr) {
       cairo_font_face_destroy(m_displayCairoFace);
       m_displayCairoFace = nullptr;
     }
     FT_Done_Face(m_displayFace);
     m_displayFace = nullptr;
-    throw std::runtime_error("CairoGlyphRenderer: failed to create display Cairo face: " + fontPath);
+    throw std::runtime_error(
+        "CairoGlyphRenderer: failed to create display Cairo face: " + fontPath
+    );
   }
 }
 
@@ -274,7 +296,9 @@ void CairoGlyphRenderer::cleanup() {
   m_textureManager = nullptr;
 }
 
-void CairoGlyphRenderer::touch(CacheMap::iterator it) { m_lru.splice(m_lru.begin(), m_lru, it->second.lruIt); }
+void CairoGlyphRenderer::touch(CacheMap::iterator it) {
+  m_lru.splice(m_lru.begin(), m_lru, it->second.lruIt);
+}
 
 void CairoGlyphRenderer::evict(CacheMap::iterator it) {
   if (m_textureManager != nullptr) {
@@ -335,14 +359,18 @@ CairoGlyphRenderer::measureGlyph(float contentScale, char32_t codepoint, float f
 
 CairoGlyphRenderer::TextMetrics
 CairoGlyphRenderer::measureDisplayText(float contentScale, std::string_view text, float fontSize) {
-  if (m_displayFace == nullptr || m_displayCairoFace == nullptr || contentScale <= 0.0F || fontSize <= 0.0F)
+  if (m_displayFace == nullptr
+      || m_displayCairoFace == nullptr
+      || contentScale <= 0.0F
+      || fontSize <= 0.0F)
     return {};
   const float rasterSize = std::max(1.0F, fontSize * contentScale);
   const float invScale = 1.0F / contentScale;
   std::vector<ShapedGlyph> glyphs;
   if (!shapeDisplayText(m_displayFace, text, rasterSize, glyphs))
     return {};
-  cairo_scaled_font_t* scaledFont = create_scaled_font(m_displayCairoFace, m_fontOptions, rasterSize);
+  cairo_scaled_font_t* scaledFont =
+      create_scaled_font(m_displayCairoFace, m_fontOptions, rasterSize);
   if (scaledFont == nullptr || cairo_scaled_font_status(scaledFont) != CAIRO_STATUS_SUCCESS) {
     if (scaledFont != nullptr)
       cairo_scaled_font_destroy(scaledFont);
@@ -352,7 +380,11 @@ CairoGlyphRenderer::measureDisplayText(float contentScale, std::string_view text
   float left = 0.0F, right = 0.0F, top = 0.0F, bottom = 0.0F;
   bool hasInk = false;
   for (const auto& shaped : glyphs) {
-    cairo_glyph_t glyph{.index = shaped.index, .x = penX + shaped.xOffset, .y = -penY - shaped.yOffset};
+    cairo_glyph_t glyph{
+        .index = shaped.index,
+        .x = penX + shaped.xOffset,
+        .y = -penY - shaped.yOffset
+    };
     cairo_text_extents_t ext{};
     cairo_scaled_font_glyph_extents(scaledFont, &glyph, 1, &ext);
     if (ext.width > 0.0 || ext.height > 0.0) {
@@ -386,7 +418,8 @@ CairoGlyphRenderer::measureDisplayText(float contentScale, std::string_view text
   };
 }
 
-CairoGlyphRenderer::TextMetrics CairoGlyphRenderer::measureDisplayFont(float contentScale, float fontSize) {
+CairoGlyphRenderer::TextMetrics
+CairoGlyphRenderer::measureDisplayFont(float contentScale, float fontSize) {
   if (m_displayFace == nullptr || contentScale <= 0.0F || fontSize <= 0.0F)
     return {};
   const auto cap = measureDisplayText(contentScale, "H", fontSize);
@@ -402,7 +435,11 @@ CairoGlyphRenderer::TextMetrics CairoGlyphRenderer::measureDisplayFont(float con
 }
 
 CairoGlyphRenderer::CacheEntry* CairoGlyphRenderer::lookupOrRasterize(
-    float contentScale, char32_t codepoint, float fontSize, bool displayFont, FT_UInt forcedGlyphIndex
+    float contentScale,
+    char32_t codepoint,
+    float fontSize,
+    bool displayFont,
+    FT_UInt forcedGlyphIndex
 ) {
   CacheKey key;
   key.codepoint = codepoint;
@@ -423,7 +460,8 @@ CairoGlyphRenderer::CacheEntry* CairoGlyphRenderer::lookupOrRasterize(
     return nullptr;
   FT_Set_Pixel_Sizes(activeFace, 0, static_cast<FT_UInt>(std::round(rasterSize)));
 
-  const FT_UInt glyphIndex = forcedGlyphIndex != 0 ? forcedGlyphIndex : FT_Get_Char_Index(activeFace, codepoint);
+  const FT_UInt glyphIndex =
+      forcedGlyphIndex != 0 ? forcedGlyphIndex : FT_Get_Char_Index(activeFace, codepoint);
   if (glyphIndex == 0) {
     return nullptr;
   }
@@ -482,11 +520,14 @@ CairoGlyphRenderer::CacheEntry* CairoGlyphRenderer::lookupOrRasterize(
   unsigned char* data = cairo_image_surface_get_data(surface);
 
   // Repack tightly to pxWidth bytes per row (cairo's stride is 4-byte aligned).
-  std::vector<unsigned char> tight(static_cast<std::size_t>(pxWidth) * static_cast<std::size_t>(pxHeight));
+  std::vector<unsigned char> tight(
+      static_cast<std::size_t>(pxWidth) * static_cast<std::size_t>(pxHeight)
+  );
   for (int y = 0; y < pxHeight; ++y) {
     const auto row = static_cast<std::size_t>(y);
     std::memcpy(
-        tight.data() + row * static_cast<std::size_t>(pxWidth), data + row * static_cast<std::size_t>(stride),
+        tight.data() + row * static_cast<std::size_t>(pxWidth),
+        data + row * static_cast<std::size_t>(stride),
         static_cast<std::size_t>(pxWidth)
     );
   }
@@ -498,7 +539,11 @@ CairoGlyphRenderer::CacheEntry* CairoGlyphRenderer::lookupOrRasterize(
   }
 
   entry.texture = m_textureManager->loadFromPixels(
-      tight.data(), pxWidth, pxHeight, TextureDataFormat::Alpha, TextureFilter::Linear
+      tight.data(),
+      pxWidth,
+      pxHeight,
+      TextureDataFormat::Alpha,
+      TextureFilter::Linear
   );
   if (entry.texture.id == 0) {
     return nullptr;
@@ -518,8 +563,15 @@ CairoGlyphRenderer::CacheEntry* CairoGlyphRenderer::lookupOrRasterize(
 }
 
 void CairoGlyphRenderer::drawGlyph(
-    float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, char32_t codepoint,
-    float fontSize, const Color& color, const Mat3& transform
+    float contentScale,
+    float surfaceWidth,
+    float surfaceHeight,
+    float x,
+    float baselineY,
+    char32_t codepoint,
+    float fontSize,
+    const Color& color,
+    const Mat3& transform
 ) {
   if (m_face == nullptr || m_backend == nullptr || codepoint == 0) {
     return;
@@ -564,10 +616,20 @@ void CairoGlyphRenderer::drawGlyph(
 }
 
 void CairoGlyphRenderer::drawDisplayText(
-    float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-    float fontSize, const Color& color, const Mat3& transform
+    float contentScale,
+    float surfaceWidth,
+    float surfaceHeight,
+    float x,
+    float baselineY,
+    std::string_view text,
+    float fontSize,
+    const Color& color,
+    const Mat3& transform
 ) {
-  if (m_displayFace == nullptr || m_displayCairoFace == nullptr || m_backend == nullptr || contentScale <= 0.0F)
+  if (m_displayFace == nullptr
+      || m_displayCairoFace == nullptr
+      || m_backend == nullptr
+      || contentScale <= 0.0F)
     return;
   const float rasterSize = std::max(1.0F, fontSize * contentScale);
   std::vector<ShapedGlyph> glyphs;
@@ -575,8 +637,13 @@ void CairoGlyphRenderer::drawDisplayText(
     return;
   float penPxX = 0.0F, penPxY = 0.0F;
   for (const auto& shaped : glyphs) {
-    CacheEntry* entry =
-        lookupOrRasterize(contentScale, static_cast<char32_t>(shaped.index), fontSize, true, shaped.index);
+    CacheEntry* entry = lookupOrRasterize(
+        contentScale,
+        static_cast<char32_t>(shaped.index),
+        fontSize,
+        true,
+        shaped.index
+    );
     if (entry == nullptr || entry->texture.id == 0)
       return;
     const float invScale = 1.0F / contentScale;

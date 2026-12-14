@@ -23,7 +23,9 @@ namespace {
   }
 
   [[nodiscard]] std::uint8_t straightChannel(std::uint32_t value, std::uint32_t alpha) noexcept {
-    return alpha == 0 ? 0 : static_cast<std::uint8_t>(std::min(255U, (value * 255U + alpha / 2U) / alpha));
+    return alpha == 0
+        ? 0
+        : static_cast<std::uint8_t>(std::min(255U, (value * 255U + alpha / 2U) / alpha));
   }
 
   [[nodiscard]] bool fitsInMemory(int width, int height) noexcept {
@@ -39,7 +41,8 @@ ImageExtent fitImageWithin(int width, int height, int maxWidth, int maxHeight) n
     return {.width = std::max(width, 0), .height = std::max(height, 0)};
   }
   const float scale = std::min(
-      {1.0F, static_cast<float>(maxWidth) / static_cast<float>(width),
+      {1.0F,
+       static_cast<float>(maxWidth) / static_cast<float>(width),
        static_cast<float>(maxHeight) / static_cast<float>(height)}
   );
   if (scale >= 1.0F) {
@@ -52,7 +55,11 @@ ImageExtent fitImageWithin(int width, int height, int maxWidth, int maxHeight) n
 }
 
 std::vector<std::uint8_t> resizeToRgba(
-    const std::uint8_t* source, int sourceWidth, int sourceHeight, ResizeSourceLayout layout, int targetWidth,
+    const std::uint8_t* source,
+    int sourceWidth,
+    int sourceHeight,
+    ResizeSourceLayout layout,
+    int targetWidth,
     int targetHeight
 ) {
   if (source == nullptr
@@ -65,17 +72,33 @@ std::vector<std::uint8_t> resizeToRgba(
     return {};
   }
 
-  std::vector<std::uint8_t> out(static_cast<std::size_t>(targetWidth) * static_cast<std::size_t>(targetHeight) * 4U);
+  std::vector<std::uint8_t> out(
+      static_cast<std::size_t>(targetWidth) * static_cast<std::size_t>(targetHeight) * 4U
+  );
 
-  // Premultiplied and opaque sources stay premultiplied through stbir, which then only filters and swizzles. stbir
-  // also skips alpha conversion when it point-samples an unchanged size, so straightening is done here instead.
+  // Premultiplied and opaque sources stay premultiplied through stbir, which then only filters and
+  // swizzles. stbir also skips alpha conversion when it point-samples an unchanged size, so
+  // straightening is done here instead.
   const bool straightSource = layout == ResizeSourceLayout::Rgba;
   STBIR_RESIZE resize;
   stbir_resize_init(
-      &resize, source, sourceWidth, sourceHeight, 0, out.data(), targetWidth, targetHeight, 0, STBIR_RGBA,
+      &resize,
+      source,
+      sourceWidth,
+      sourceHeight,
+      0,
+      out.data(),
+      targetWidth,
+      targetHeight,
+      0,
+      STBIR_RGBA,
       STBIR_TYPE_UINT8_SRGB
   );
-  stbir_set_pixel_layouts(&resize, stbirSourceLayout(layout), straightSource ? STBIR_RGBA : STBIR_RGBA_PM);
+  stbir_set_pixel_layouts(
+      &resize,
+      stbirSourceLayout(layout),
+      straightSource ? STBIR_RGBA : STBIR_RGBA_PM
+  );
   if (stbir_resize_extended(&resize) == 0) {
     return {};
   }

@@ -29,8 +29,12 @@
 #include <vector>
 #include <zlib.h>
 
-void setThumbnailCacheWriteHookForTesting(std::function<bool(const std::string&, const std::string&)> hook);
-void setThumbnailDecodeObserverHookForTesting(std::function<void(const std::string&, std::size_t)> hook);
+void setThumbnailCacheWriteHookForTesting(
+    std::function<bool(const std::string&, const std::string&)> hook
+);
+void setThumbnailDecodeObserverHookForTesting(
+    std::function<void(const std::string&, std::size_t)> hook
+);
 
 class ThumbnailServiceTestAccess {
 public:
@@ -39,7 +43,8 @@ public:
     service.m_memoryBudgetBytes = bytes;
   }
   static bool isFailed(const ThumbnailService& service, const std::string& path, int targetPx) {
-    const auto it = service.m_entries.find(ThumbnailService::RequestKey{.path = path, .targetPx = targetPx});
+    const auto it =
+        service.m_entries.find(ThumbnailService::RequestKey{.path = path, .targetPx = targetPx});
     return it != service.m_entries.end() && it->second.failed;
   }
   static bool hasInFlight(const ThumbnailService& service) {
@@ -59,18 +64,38 @@ namespace {
       return {.id = TextureId{1}, .width = width, .height = height};
     }
     TextureHandle loadFromFile(const std::string&, int, bool) override { return {}; }
-    TextureHandle loadFromEncodedBytes(const std::uint8_t*, std::size_t, bool) override { return {}; }
-    TextureHandle loadFromRaw(const std::uint8_t*, std::size_t, int, int, int, PixmapFormat, bool) override {
+    TextureHandle loadFromEncodedBytes(const std::uint8_t*, std::size_t, bool) override {
       return {};
     }
-    TextureHandle loadFromPixels(const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
+    TextureHandle
+    loadFromRaw(const std::uint8_t*, std::size_t, int, int, int, PixmapFormat, bool) override {
+      return {};
+    }
+    TextureHandle
+    loadFromPixels(const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
       return {};
     }
     TextureHandle createEmpty(int, int, TextureDataFormat, TextureFilter) override { return {}; }
-    bool replace(TextureHandle&, const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
+    bool replace(
+        TextureHandle&,
+        const std::uint8_t*,
+        int,
+        int,
+        TextureDataFormat,
+        TextureFilter,
+        bool
+    ) override {
       return false;
     }
-    bool updateSubImage(TextureHandle&, const std::uint8_t*, int, int, int, int, TextureDataFormat) override {
+    bool updateSubImage(
+        TextureHandle&,
+        const std::uint8_t*,
+        int,
+        int,
+        int,
+        int,
+        TextureDataFormat
+    ) override {
       return false;
     }
     void unload(TextureHandle& handle) override { handle = {}; }
@@ -82,13 +107,18 @@ namespace {
   void write(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes) {
     TEST_CHECK(!bytes.empty());
     std::ofstream file(path, std::ios::binary);
-    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    file.write(
+        reinterpret_cast<const char*>(bytes.data()),
+        static_cast<std::streamsize>(bytes.size())
+    );
     TEST_CHECK(file.good());
   }
 
   std::vector<std::uint8_t> load(
-      const std::filesystem::path& path, int target,
-      ThumbnailService::CacheBackend backend = ThumbnailService::CacheBackend::PrivateWebP, bool diskCache = true
+      const std::filesystem::path& path,
+      int target,
+      ThumbnailService::CacheBackend backend = ThumbnailService::CacheBackend::PrivateWebP,
+      bool diskCache = true
   ) {
     RecordingTextures textures;
     ThumbnailService service(backend);
@@ -130,11 +160,15 @@ namespace {
   }
 
   void checkFixture(
-      const std::filesystem::path& path, const std::vector<std::uint8_t>& encoded, int target, std::uint8_t alpha
+      const std::filesystem::path& path,
+      const std::vector<std::uint8_t>& encoded,
+      int target,
+      std::uint8_t alpha
   ) {
     write(path, encoded);
     checkAlpha(load(path, target), alpha);
-    // Retain the cache key, but make source decoding fail. A second service must read the on-disk WebP.
+    // Retain the cache key, but make source decoding fail. A second service must read the on-disk
+    // WebP.
     const auto mtime = std::filesystem::last_write_time(path);
     write(path, std::vector<std::uint8_t>(encoded.size(), 0));
     std::filesystem::last_write_time(path, mtime);
@@ -187,7 +221,10 @@ int main() {
       uLongf length = compressed.size();
       TEST_CHECK(
           compress(
-              reinterpret_cast<Bytef*>(compressed.data()), &length, reinterpret_cast<const Bytef*>(uri), strlen(uri)
+              reinterpret_cast<Bytef*>(compressed.data()),
+              &length,
+              reinterpret_cast<const Bytef*>(uri),
+              strlen(uri)
           )
           == Z_OK
       );
@@ -247,8 +284,13 @@ int main() {
         fs::create_directories(webp.parent_path());
         write(webp, foreign);
         const auto before = inspect(false);
-        TEST_CHECK(before.shared.bytes == 2 * ownedBytes + foreignBytes && before.owned.bytes == 2 * ownedBytes);
-        TEST_CHECK(before.shared.thumbnails == 3 && before.owned.thumbnails == 2 && before.failures == 0);
+        TEST_CHECK(
+            before.shared.bytes == 2 * ownedBytes + foreignBytes
+            && before.owned.bytes == 2 * ownedBytes
+        );
+        TEST_CHECK(
+            before.shared.thumbnails == 3 && before.owned.thumbnails == 2 && before.failures == 0
+        );
 
         service.setFreedesktopCacheBudget(ownedBytes);
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
@@ -259,7 +301,9 @@ int main() {
 
         fs::create_directory_symlink(cacheDir, cacheDir.parent_path() / "x-large");
         const auto after = inspect(true);
-        TEST_CHECK(after.shared.bytes == foreignBytes && after.owned.bytes == 0 && after.failures == 1);
+        TEST_CHECK(
+            after.shared.bytes == foreignBytes && after.owned.bytes == 0 && after.failures == 1
+        );
         TEST_CHECK(after.shared.thumbnails == 1 && after.owned.thumbnails == 0);
         TEST_CHECK(fs::exists(foreignLeaf) && fs::exists(webp) && !fs::exists(ownedNewer));
         fs::remove(cacheDir.parent_path() / "x-large");
@@ -281,13 +325,18 @@ int main() {
       write(large, encodePng(rgba.data(), 600, 300));
       write(small, encodePng(rgba.data(), 64, 32));
       std::atomic_int decodes{0};
-      const auto restoreObserver = nythera::test::makeScopeExit([] { setThumbnailDecodeObserverHookForTesting({}); });
+      const auto restoreObserver =
+          nythera::test::makeScopeExit([] { setThumbnailDecodeObserverHookForTesting({}); });
       setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t) { ++decodes; });
       TEST_CHECK(load(large, 64, backend).size() == 64 * 32 * 4);
       TEST_CHECK(load(large, 420, backend).size() == 420 * 210 * 4);
       g_autofree gchar* uri = g_filename_to_uri(large.c_str(), nullptr, nullptr);
       g_autofree gchar* hash = g_compute_checksum_for_string(G_CHECKSUM_MD5, uri, -1);
-      TEST_CHECK(std::filesystem::is_regular_file(root / "thumbnails" / "x-large" / (std::string(hash) + ".png")));
+      TEST_CHECK(
+          std::filesystem::is_regular_file(
+              root / "thumbnails" / "x-large" / (std::string(hash) + ".png")
+          )
+      );
       TEST_CHECK(load(large, 193, backend).size() == 193 * 97 * 4);
       TEST_CHECK(decodes == 2);
 
@@ -297,8 +346,9 @@ int main() {
       TEST_CHECK(decodes == 3);
     }
 
-    for (const auto& [target, bucket] :
-         std::array<std::pair<int, const char*>, 3>{{{65, "normal"}, {340, "x-large"}, {900, "xx-large"}}}) {
+    for (const auto& [target, bucket] : std::array<std::pair<int, const char*>, 3>{
+             {{65, "normal"}, {340, "x-large"}, {900, "xx-large"}}
+         }) {
       const auto source = root / (std::to_string(target) + ".png");
       std::vector<std::uint8_t> rgba(300 * 300 * 4, 255);
       write(source, encodePng(rgba.data(), 300, 300));
@@ -330,13 +380,15 @@ int main() {
     checkAlpha(load(oldCacheSource, 8), 0);
 
     // A valid transparent 1x1 GIF, including a transparency control extension.
-    const std::vector<std::uint8_t> gif{'G', 'I', 'F', '8', '9',  'a',  1, 0, 1, 0,    0x80, 0, 0,    0, 0,
-                                        0,   255, 255, 255, 0x21, 0xF9, 4, 1, 0, 0,    0,    0, 0x2C, 0, 0,
-                                        0,   0,   1,   0,   1,    0,    0, 2, 2, 0x44, 1,    0, 0x3B};
+    const std::vector<std::uint8_t> gif{'G', 'I', 'F', '8', '9', 'a',  1,    0,   1,    0,    0x80,
+                                        0,   0,   0,   0,   0,   255,  255,  255, 0x21, 0xF9, 4,
+                                        1,   0,   0,   0,   0,   0x2C, 0,    0,   0,    0,    1,
+                                        0,   1,   0,   0,   2,   2,    0x44, 1,   0,    0x3B};
     checkFixture(root / "transparent.gif", gif, 8, 0);
 
     // Hidden blue must not bleed into red at a downsampled transparent boundary.
-    const std::vector<std::uint8_t> edge{0, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 128, 0, 0, 255, 0};
+    const std::vector<std::uint8_t>
+        edge{0, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 128, 0, 0, 255, 0};
     const auto edgePath = root / "edge.png";
     write(edgePath, encodePng(edge.data(), 4, 1));
     const auto resized = load(edgePath, 2);
@@ -351,17 +403,18 @@ int main() {
       TEST_CHECK(cached[i + 3] == resized[i + 3]);
     }
 
-    const auto pumpUntil = [](ThumbnailService& service, RecordingTextures& textures, auto predicate) {
-      std::vector<pollfd> fds;
-      const auto index = service.addPollFds(fds);
-      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-      while (!predicate() && std::chrono::steady_clock::now() < deadline) {
-        (void)poll(fds.data(), fds.size(), 50);
-        service.dispatch(fds, index);
-        (void)service.uploadPending(textures);
-      }
-      TEST_CHECK(predicate());
-    };
+    const auto pumpUntil =
+        [](ThumbnailService& service, RecordingTextures& textures, auto predicate) {
+          std::vector<pollfd> fds;
+          const auto index = service.addPollFds(fds);
+          const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+          while (!predicate() && std::chrono::steady_clock::now() < deadline) {
+            (void)poll(fds.data(), fds.size(), 50);
+            service.dispatch(fds, index);
+            (void)service.uploadPending(textures);
+          }
+          TEST_CHECK(predicate());
+        };
 
     {
       const auto cacheDir = root / "nythera/shell/thumbnails";
@@ -369,9 +422,11 @@ int main() {
       ThumbnailService service(cacheDir);
       TEST_CHECK(service.acquire(edgePath.string(), 2).id == 0);
       pumpUntil(service, textures, [&] { return service.peek(edgePath.string(), 2).id != 0; });
-      TEST_CHECK(std::ranges::any_of(std::filesystem::directory_iterator(cacheDir), [](const auto& entry) {
-        return entry.path().extension() == ".webp";
-      }));
+      TEST_CHECK(
+          std::ranges::any_of(std::filesystem::directory_iterator(cacheDir), [](const auto& entry) {
+            return entry.path().extension() == ".webp";
+          })
+      );
       service.release(edgePath.string(), 2);
     }
 
@@ -385,7 +440,8 @@ int main() {
       for (const auto& entry : std::filesystem::directory_iterator(cacheDir)) {
         const auto fname = entry.path().filename().string();
         TEST_CHECK(!fname.starts_with(".tmp-"));
-        // Check all SHA-256 v6 cache entries written by ThumbnailService (excluding the legacy 16-hex v4 seed).
+        // Check all SHA-256 v6 cache entries written by ThumbnailService (excluding the legacy
+        // 16-hex v4 seed).
         if (fname.ends_with(".webp") && fname.size() == 69) {
           struct stat fileStat{};
           TEST_CHECK(lstat(entry.path().c_str(), &fileStat) == 0 && S_ISREG(fileStat.st_mode));
@@ -429,7 +485,10 @@ int main() {
       const auto outsideTargetDir = root / "outside-cache-target";
       std::filesystem::create_directories(symlinkCacheBase / "nythera");
       std::filesystem::create_directories(outsideTargetDir);
-      std::filesystem::create_symlink(outsideTargetDir, symlinkCacheBase / "nythera" / "thumbnails");
+      std::filesystem::create_symlink(
+          outsideTargetDir,
+          symlinkCacheBase / "nythera" / "thumbnails"
+      );
       {
         nythera::test::ScopedEnvVar cacheEnv("XDG_CACHE_HOME", symlinkCacheBase.string());
 
@@ -463,8 +522,11 @@ int main() {
           + '.'
           + std::to_string(static_cast<long long>(srcStat.st_mtim.tv_nsec))
           + "\n8\nthumbnail-service-v6";
-      g_autofree gchar* digest =
-          g_compute_checksum_for_data(G_CHECKSUM_SHA256, reinterpret_cast<const guchar*>(key.data()), key.size());
+      g_autofree gchar* digest = g_compute_checksum_for_data(
+          G_CHECKSUM_SHA256,
+          reinterpret_cast<const guchar*>(key.data()),
+          key.size()
+      );
       TEST_CHECK(digest != nullptr);
       const auto poisonedLeaf = entryCacheDir / (std::string(digest) + ".webp");
       std::filesystem::create_symlink(victimFile, poisonedLeaf);
@@ -495,7 +557,9 @@ int main() {
       const auto hugeImg = root / "oversized.png";
       const int fd = ::open(hugeImg.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
       TEST_CHECK(fd >= 0);
-      TEST_CHECK(::ftruncate(fd, static_cast<off_t>(ThumbnailService::kMaxSourceFileBytes + 4096)) == 0);
+      TEST_CHECK(
+          ::ftruncate(fd, static_cast<off_t>(ThumbnailService::kMaxSourceFileBytes + 4096)) == 0
+      );
       TEST_CHECK(::close(fd) == 0);
 
       std::atomic_bool observerCalled{false};
@@ -505,7 +569,9 @@ int main() {
       RecordingTextures textures;
       ThumbnailService service;
       TEST_CHECK(service.acquire(hugeImg.string(), 8).id == 0);
-      pumpUntil(service, textures, [&] { return ThumbnailServiceTestAccess::isFailed(service, hugeImg.string(), 8); });
+      pumpUntil(service, textures, [&] {
+        return ThumbnailServiceTestAccess::isFailed(service, hugeImg.string(), 8);
+      });
       setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(!observerCalled.load(std::memory_order_acquire));
       TEST_CHECK(textures.pixels.empty());
@@ -555,7 +621,9 @@ int main() {
       for (const auto& p : files)
         (void)service.acquire(p.string(), 16);
       pumpUntil(service, textures, [&] {
-        return std::ranges::all_of(files, [&](const auto& p) { return service.peek(p.string(), 16).id != 0; });
+        return std::ranges::all_of(files, [&](const auto& p) {
+          return service.peek(p.string(), 16).id != 0;
+        });
       });
       setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) <= tightBudget);
@@ -586,7 +654,8 @@ int main() {
         TEST_CHECK(!entry.path().filename().string().starts_with(".tmp-"));
     }
 
-    // F-05.8: Cancellation (release during decode) and destruction while workers/subscriptions are active.
+    // F-05.8: Cancellation (release during decode) and destruction while workers/subscriptions are
+    // active.
     {
       const auto cancelImgA = root / "cancel-a.png";
       const auto cancelImgB = root / "cancel-b.png";
@@ -667,7 +736,8 @@ int main() {
       readySub.disconnect();
     }
 
-    // F-05.9: Oversized synthetic images and malformed inputs are rejected before large allocations.
+    // F-05.9: Oversized synthetic images and malformed inputs are rejected before large
+    // allocations.
     {
       auto crc32 = [](const std::uint8_t* data, std::size_t len) -> std::uint32_t {
         std::uint32_t crc = 0xFFFFFFFFU;
@@ -727,7 +797,8 @@ int main() {
       TEST_CHECK(bmpExtent.has_value() && bmpExtent->width == 20000 && bmpExtent->height == 20000);
       TEST_CHECK(!decodeRasterImage(bombBmp.data(), bombBmp.size()).has_value());
 
-      // Synthetic ICO with INT32_MIN BMP width (must not trigger signed-negation UB) and oversized PNG-in-ICO.
+      // Synthetic ICO with INT32_MIN BMP width (must not trigger signed-negation UB) and oversized
+      // PNG-in-ICO.
       std::vector<std::uint8_t> badIco(6 + 16 + 40, 0);
       badIco[2] = 1;         // ICO type
       badIco[4] = 1;         // 1 entry
@@ -752,16 +823,19 @@ int main() {
 
       // Truncated / malformed PNG, WebP, and HEIF ftyp inputs must fail cleanly.
       TEST_CHECK(!decodeRasterImage(bombPng.data(), 20).has_value());
-      constexpr std::array<std::uint8_t, 16> kBadWebp{'R', 'I', 'F', 'F', 0xFF, 0,   0,   0,
-                                                      'W', 'E', 'B', 'P', 'V',  'P', '8', ' '};
+      constexpr std::array<std::uint8_t, 16>
+          kBadWebp{'R', 'I', 'F', 'F', 0xFF, 0, 0, 0, 'W', 'E', 'B', 'P', 'V', 'P', '8', ' '};
       TEST_CHECK(!decodeRasterImage(kBadWebp.data(), kBadWebp.size()).has_value());
-      constexpr std::array<std::uint8_t, 16> kBadHeif{0, 0, 0, 16, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
+      constexpr std::array<std::uint8_t, 16>
+          kBadHeif{0, 0, 0, 16, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
       TEST_CHECK(!decodeRasterImage(kBadHeif.data(), kBadHeif.size()).has_value());
     }
 
-    // F-05.10: Concurrent decoding accounts for decoded RGBA memory even when compressed inputs are tiny.
+    // F-05.10: Concurrent decoding accounts for decoded RGBA memory even when compressed inputs are
+    // tiny.
     {
-      // Solid 512x512 PNG compresses to ~1-3 KiB, while decoded RGBA is 1 MiB (working estimate ~2 MiB).
+      // Solid 512x512 PNG compresses to ~1-3 KiB, while decoded RGBA is 1 MiB (working estimate ~2
+      // MiB).
       std::vector<std::uint8_t> solid512(512ULL * 512ULL * 4ULL);
       for (std::size_t i = 0; i < solid512.size(); i += 4) {
         solid512[i] = 40;
@@ -802,7 +876,9 @@ int main() {
       for (const auto& p : files)
         (void)service.acquire(p.string(), 64);
       pumpUntil(service, textures, [&] {
-        return std::ranges::all_of(files, [&](const auto& p) { return service.peek(p.string(), 64).id != 0; });
+        return std::ranges::all_of(files, [&](const auto& p) {
+          return service.peek(p.string(), 64).id != 0;
+        });
       });
       setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) <= decodedBudget);
@@ -831,7 +907,11 @@ int main() {
     };
 
     auto gzipCompress = [](std::string_view text) -> std::vector<std::uint8_t> {
-      GInputStream* mem = g_memory_input_stream_new_from_data(text.data(), static_cast<gssize>(text.size()), nullptr);
+      GInputStream* mem = g_memory_input_stream_new_from_data(
+          text.data(),
+          static_cast<gssize>(text.size()),
+          nullptr
+      );
       GZlibCompressor* comp = g_zlib_compressor_new(G_ZLIB_COMPRESSOR_FORMAT_GZIP, 6);
       GInputStream* conv = g_converter_input_stream_new(mem, G_CONVERTER(comp));
       g_object_unref(comp);
@@ -925,7 +1005,8 @@ int main() {
       TEST_CHECK(loaded->rgba == textures.pixels);
 
       const auto oversizedSvgz = root / "oversized-output.svgz";
-      std::string paddedSvg = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">)SVG";
+      std::string paddedSvg =
+          R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">)SVG";
       paddedSvg.append(ThumbnailService::kMaxSvgSourceBytes, ' ');
       paddedSvg += "</svg>";
       write(oversizedSvgz, gzipCompress(paddedSvg));
@@ -1002,8 +1083,12 @@ int main() {
         const int fd = ::open(oversizedSvg.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
         TEST_CHECK(fd >= 0);
         const std::string_view header = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
-        TEST_CHECK(::write(fd, header.data(), header.size()) == static_cast<ssize_t>(header.size()));
-        TEST_CHECK(::ftruncate(fd, static_cast<off_t>(ThumbnailService::kMaxSvgSourceBytes + 1U)) == 0);
+        TEST_CHECK(
+            ::write(fd, header.data(), header.size()) == static_cast<ssize_t>(header.size())
+        );
+        TEST_CHECK(
+            ::ftruncate(fd, static_cast<off_t>(ThumbnailService::kMaxSvgSourceBytes + 1U)) == 0
+        );
         ::close(fd);
       }
       (void)service.acquire(oversizedSvg.string(), 64);
@@ -1090,7 +1175,9 @@ int main() {
       for (const auto& p : svgFiles)
         (void)service.acquire(p.string(), 96);
       pumpUntil(service, textures, [&] {
-        return std::ranges::all_of(svgFiles, [&](const auto& p) { return service.peek(p.string(), 96).id != 0; });
+        return std::ranges::all_of(svgFiles, [&](const auto& p) {
+          return service.peek(p.string(), 96).id != 0;
+        });
       });
       setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) <= svgBudget);
@@ -1194,7 +1281,9 @@ int main() {
         RecordingTextures textures;
         ThumbnailService service;
         (void)service.acquire(cachedSvg.string(), 32, false);
-        pumpUntil(service, textures, [&] { return service.peek(cachedSvg.string(), 32, false).id != 0; });
+        pumpUntil(service, textures, [&] {
+          return service.peek(cachedSvg.string(), 32, false).id != 0;
+        });
         TEST_CHECK(decodeHits.load(std::memory_order_acquire) == 3);
         TEST_CHECK(textures.pixels[0] <= 10 && textures.pixels[1] >= 240);
         service.release(cachedSvg.string(), 32, false);
@@ -1204,6 +1293,9 @@ int main() {
       setThumbnailDecodeObserverHookForTesting({});
     }
 
-    std::println("thumbnail service: alpha, symlink safety, private atomic cache, memory budget and lifecycle passed");
+    std::println(
+        "thumbnail service: alpha, symlink safety, private atomic cache, memory budget and "
+        "lifecycle passed"
+    );
   });
 }

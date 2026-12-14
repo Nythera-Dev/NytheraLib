@@ -56,7 +56,9 @@ constexpr std::uint32_t hexDigit(char c) {
   throw std::invalid_argument("invalid hex digit");
 }
 
-constexpr std::uint32_t hexByte(char high, char low) { return (hexDigit(high) << 4U) | hexDigit(low); }
+constexpr std::uint32_t hexByte(char high, char low) {
+  return (hexDigit(high) << 4U) | hexDigit(low);
+}
 
 // Parses "#rgb", "#rgba", "#rrggbb", or "#rrggbbaa" (literal '#' required); throws otherwise.
 constexpr Color hex(std::string_view value) {

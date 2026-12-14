@@ -19,15 +19,25 @@ public:
   AnimationManager& operator=(AnimationManager&&) = delete;
 
   Id animate(
-      float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-      std::function<void()> onComplete = {}, const void* owner = nullptr
+      float from,
+      float to,
+      float durationMs,
+      Easing easing,
+      std::function<void(float)> setter,
+      std::function<void()> onComplete = {},
+      const void* owner = nullptr
   );
   // Real elapsed-time driver: ignores global motion enable/speed. Use for timeouts,
   // and for visual effects with a deliberate fixed duration that must stay independent
   // of the global animation settings (e.g. the wallpaper crossfade).
   Id animateTimer(
-      float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-      std::function<void()> onComplete = {}, const void* owner = nullptr
+      float from,
+      float to,
+      float durationMs,
+      Easing easing,
+      std::function<void(float)> setter,
+      std::function<void()> onComplete = {},
+      const void* owner = nullptr
   );
   void cancel(Id id);
   void cancelAll();
@@ -50,7 +60,14 @@ private:
   Id m_nextId = 1;
 
   Id animateInternal(
-      float from, float to, float durationMs, Easing easing, std::function<void(float)> setter,
-      std::function<void()> onComplete, const void* owner, bool scaleDuration, bool respectMotionEnabled
+      float from,
+      float to,
+      float durationMs,
+      Easing easing,
+      std::function<void(float)> setter,
+      std::function<void()> onComplete,
+      const void* owner,
+      bool scaleDuration,
+      bool respectMotionEnabled
   );
 };

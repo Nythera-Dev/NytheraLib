@@ -35,7 +35,9 @@ namespace StringUtils {
     return s;
   }
 
-  [[nodiscard]] inline std::string trim(std::string_view s) { return std::string(trimRightView(trimLeftView(s))); }
+  [[nodiscard]] inline std::string trim(std::string_view s) {
+    return std::string(trimRightView(trimLeftView(s)));
+  }
 
   // Window titles may contain embedded newlines, collapse to a single display/match line.
   [[nodiscard]] inline std::string windowTitleSingleLine(std::string_view text) {
@@ -47,7 +49,13 @@ namespace StringUtils {
     out.reserve(text.size());
     bool pendingSpace = false;
     for (unsigned char ch : text) {
-      if (ch == '\n' || ch == '\r' || ch == '\t' || ch == '\v' || ch == '\f' || ch == ' ' || std::isspace(ch) != 0) {
+      if (ch == '\n'
+          || ch == '\r'
+          || ch == '\t'
+          || ch == '\v'
+          || ch == '\f'
+          || ch == ' '
+          || std::isspace(ch) != 0) {
         pendingSpace = !out.empty();
         continue;
       }
@@ -60,7 +68,8 @@ namespace StringUtils {
     return out;
   }
 
-  template <typename T> [[nodiscard]] inline std::optional<T> parseDotDecimal(std::string_view text) {
+  template <typename T>
+  [[nodiscard]] inline std::optional<T> parseDotDecimal(std::string_view text) {
     static_assert(std::is_floating_point_v<T>);
 
     const std::string trimmed = trim(text);
@@ -89,8 +98,13 @@ namespace StringUtils {
 
   [[nodiscard]] inline std::string formatFixedDotDecimal(double value, int precision) {
     std::array<char, 64> buffer{};
-    const auto [ptr, ec] =
-        std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::fixed, precision);
+    const auto [ptr, ec] = std::to_chars(
+        buffer.data(),
+        buffer.data() + buffer.size(),
+        value,
+        std::chars_format::fixed,
+        precision
+    );
     if (ec != std::errc{}) {
       return {};
     }
@@ -99,7 +113,9 @@ namespace StringUtils {
 
   [[nodiscard]] inline std::string toLower(std::string_view s) {
     std::string out(s);
-    std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::ranges::transform(out, out.begin(), [](unsigned char c) {
+      return static_cast<char>(std::tolower(c));
+    });
     return out;
   }
 
@@ -137,7 +153,10 @@ namespace StringUtils {
         }
         for (std::size_t k = 0; k < aLen; ++k) {
           if (a[aZero + k] != b[bZero + k]) {
-            return static_cast<unsigned char>(a[aZero + k]) < static_cast<unsigned char>(b[bZero + k]) ? -1 : 1;
+            return static_cast<unsigned char>(a[aZero + k])
+                    < static_cast<unsigned char>(b[bZero + k])
+                ? -1
+                : 1;
           }
         }
         const std::size_t aDigits = aEnd - i;
@@ -237,7 +256,9 @@ namespace StringUtils {
   }
 
   inline void toLowerInPlace(std::string& s) {
-    std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::ranges::transform(s, s.begin(), [](unsigned char c) {
+      return static_cast<char>(std::tolower(c));
+    });
   }
 
   [[nodiscard]] inline bool equalsInsensitive(std::string_view lhs, std::string_view rhs) {
@@ -246,7 +267,8 @@ namespace StringUtils {
     });
   }
 
-  [[nodiscard]] inline bool containsInsensitive(std::string_view haystack, std::string_view needle) {
+  [[nodiscard]] inline bool
+  containsInsensitive(std::string_view haystack, std::string_view needle) {
     if (haystack.empty() || needle.empty()) {
       return false;
     }
@@ -262,10 +284,13 @@ namespace StringUtils {
     if (haystack.empty() || needle.empty()) {
       return false;
     }
-    for (std::size_t pos = haystack.find(needle); pos != std::string_view::npos; pos = haystack.find(needle, pos + 1)) {
-      const bool startOk = pos == 0 || std::isspace(static_cast<unsigned char>(haystack[pos - 1])) != 0;
+    for (std::size_t pos = haystack.find(needle); pos != std::string_view::npos;
+         pos = haystack.find(needle, pos + 1)) {
+      const bool startOk =
+          pos == 0 || std::isspace(static_cast<unsigned char>(haystack[pos - 1])) != 0;
       const std::size_t end = pos + needle.size();
-      const bool endOk = end == haystack.size() || std::isspace(static_cast<unsigned char>(haystack[end])) != 0;
+      const bool endOk =
+          end == haystack.size() || std::isspace(static_cast<unsigned char>(haystack[end])) != 0;
       if (startOk && endOk) {
         return true;
       }
@@ -285,8 +310,8 @@ namespace StringUtils {
         lineEnd = text.size();
       }
       const std::string_view line = text.substr(start, lineEnd - start);
-      const bool blankLine =
-          line.empty() || std::ranges::all_of(line, [](unsigned char ch) { return std::isspace(ch) != 0; });
+      const bool blankLine = line.empty()
+          || std::ranges::all_of(line, [](unsigned char ch) { return std::isspace(ch) != 0; });
       if (!blankLine) {
         break;
       }
@@ -300,7 +325,8 @@ namespace StringUtils {
     return std::string(text.substr(start));
   }
 
-  [[nodiscard]] inline std::string truncateByLines(std::string_view text, int maxLines, bool* didTruncate = nullptr) {
+  [[nodiscard]] inline std::string
+  truncateByLines(std::string_view text, int maxLines, bool* didTruncate = nullptr) {
     if (didTruncate != nullptr) {
       *didTruncate = false;
     }
@@ -331,18 +357,24 @@ namespace StringUtils {
       return std::string(1, static_cast<char>(codepoint));
     }
     if (codepoint <= 0x7FFU) {
-      return {static_cast<char>(0xC0U | (codepoint >> 6U)), static_cast<char>(0x80U | (codepoint & 0x3FU))};
+      return {
+          static_cast<char>(0xC0U | (codepoint >> 6U)),
+          static_cast<char>(0x80U | (codepoint & 0x3FU))
+      };
     }
     if (codepoint <= 0xFFFFU) {
       return {
-          static_cast<char>(0xE0U | (codepoint >> 12U)), static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)),
+          static_cast<char>(0xE0U | (codepoint >> 12U)),
+          static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)),
           static_cast<char>(0x80U | (codepoint & 0x3FU))
       };
     }
     if (codepoint <= 0x10FFFFU) {
       return {
-          static_cast<char>(0xF0U | (codepoint >> 18U)), static_cast<char>(0x80U | ((codepoint >> 12U) & 0x3FU)),
-          static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)), static_cast<char>(0x80U | (codepoint & 0x3FU))
+          static_cast<char>(0xF0U | (codepoint >> 18U)),
+          static_cast<char>(0x80U | ((codepoint >> 12U) & 0x3FU)),
+          static_cast<char>(0x80U | ((codepoint >> 6U) & 0x3FU)),
+          static_cast<char>(0x80U | (codepoint & 0x3FU))
       };
     }
     return {};
@@ -383,10 +415,13 @@ namespace StringUtils {
       }
       cp = (cp << 6) | (byte & 0x3FU);
     }
-    return (cp >= 0xE000 && cp <= 0xF8FF) || (cp >= 0xF0000 && cp <= 0xFFFFD) || (cp >= 0x100000 && cp <= 0x10FFFD);
+    return (cp >= 0xE000 && cp <= 0xF8FF)
+        || (cp >= 0xF0000 && cp <= 0xFFFFD)
+        || (cp >= 0x100000 && cp <= 0x10FFFD);
   }
 
-  [[nodiscard]] inline std::string truncateUtf8CodePoints(std::string_view text, std::size_t maxCodePoints) {
+  [[nodiscard]] inline std::string
+  truncateUtf8CodePoints(std::string_view text, std::size_t maxCodePoints) {
     std::size_t codePoints = 0;
     std::size_t bytePos = 0;
     while (bytePos < text.size() && codePoints < maxCodePoints) {
@@ -465,7 +500,9 @@ namespace StringUtils {
           const std::string_view tag = s.substr(i + 1, close - i - 1);
           if (isMarkupTag(tag)) {
             const std::string_view trimmedTag = trimRightView(trimLeftView(tag));
-            if (tagEquals(trimmedTag, "br") || tagEquals(trimmedTag, "br/") || tagEquals(trimmedTag, "br /")) {
+            if (tagEquals(trimmedTag, "br")
+                || tagEquals(trimmedTag, "br/")
+                || tagEquals(trimmedTag, "br /")) {
               out += '\n';
             }
             i = close + 1;
@@ -538,7 +575,8 @@ namespace StringUtils {
     return result;
   }
 
-  [[nodiscard]] inline std::string join(const std::vector<std::string>& parts, std::string_view separator) {
+  [[nodiscard]] inline std::string
+  join(const std::vector<std::string>& parts, std::string_view separator) {
     std::string result;
     for (std::size_t i = 0; i < parts.size(); ++i) {
       if (i > 0) {
@@ -549,7 +587,8 @@ namespace StringUtils {
     return result;
   }
 
-  [[nodiscard]] inline std::string replaceAll(std::string_view input, std::string_view from, std::string_view to) {
+  [[nodiscard]] inline std::string
+  replaceAll(std::string_view input, std::string_view from, std::string_view to) {
     if (from.empty()) {
       return std::string(input);
     }
@@ -570,7 +609,8 @@ namespace StringUtils {
   }
 
   [[nodiscard]] inline bool isBlank(std::string_view text) {
-    return text.empty() || std::ranges::all_of(text, [](unsigned char ch) { return std::isspace(ch) != 0; });
+    return text.empty()
+        || std::ranges::all_of(text, [](unsigned char ch) { return std::isspace(ch) != 0; });
   }
 
   [[nodiscard]] inline std::string shellQuote(std::string_view text) {
@@ -590,7 +630,8 @@ namespace StringUtils {
   // "..." honours \" \\ \$ \` escapes; a backslash outside quotes escapes the next character.
   // Adjacent quoted and unquoted parts join into one word, and '' yields an empty word.
   // Fails on an unterminated quote.
-  [[nodiscard]] inline std::expected<std::vector<std::string>, std::string> splitShellWords(std::string_view text) {
+  [[nodiscard]] inline std::expected<std::vector<std::string>, std::string>
+  splitShellWords(std::string_view text) {
     std::vector<std::string> words;
     std::string current;
     bool inWord = false;
@@ -715,8 +756,22 @@ namespace StringUtils {
     return std::format(
         "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-"
         "{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10],
-        bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+        bytes[9],
+        bytes[10],
+        bytes[11],
+        bytes[12],
+        bytes[13],
+        bytes[14],
+        bytes[15]
     );
   }
 } // namespace StringUtils

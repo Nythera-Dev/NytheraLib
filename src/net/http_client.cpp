@@ -21,7 +21,8 @@ namespace {
   }
 
   float elapsedSince(std::chrono::steady_clock::time_point start) {
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
   }
 
   std::string urlForLog(std::string_view url) {
@@ -144,7 +145,10 @@ void HttpClient::applyCommonOptions(CURL* easy) const {
   curl_easy_setopt(easy, CURLOPT_QUICK_EXIT, 1L);
 }
 
-void HttpClient::applyTlsClientCert(CURL* easy, const std::shared_ptr<const HttpTlsClientCert>& cert) {
+void HttpClient::applyTlsClientCert(
+    CURL* easy,
+    const std::shared_ptr<const HttpTlsClientCert>& cert
+) {
   if (cert == nullptr) {
     return;
   }
@@ -155,7 +159,8 @@ void HttpClient::applyTlsClientCert(CURL* easy, const std::shared_ptr<const Http
 
 void HttpClient::setUserAgent(std::string_view value) { userAgent() = value; }
 
-HttpClient::HttpClient(std::filesystem::path caBundlePath) : m_caBundlePath(std::move(caBundlePath)) {
+HttpClient::HttpClient(std::filesystem::path caBundlePath)
+    : m_caBundlePath(std::move(caBundlePath)) {
   curl_global_init(CURL_GLOBAL_DEFAULT);
   m_multi = curl_multi_init();
 }
@@ -198,10 +203,17 @@ HttpClient::~HttpClient() {
 }
 
 bool HttpClient::hasActiveTransfers() const {
-  return !m_transfers.empty() || !m_postTransfers.empty() || !m_requestTransfers.empty() || !m_streamTransfers.empty();
+  return !m_transfers.empty()
+      || !m_postTransfers.empty()
+      || !m_requestTransfers.empty()
+      || !m_streamTransfers.empty();
 }
 
-void HttpClient::download(std::string_view url, const std::filesystem::path& destPath, CompletionCallback cb) {
+void HttpClient::download(
+    std::string_view url,
+    const std::filesystem::path& destPath,
+    CompletionCallback cb
+) {
   if (m_offlineMode) {
     kLog.warn("download skipped in offline mode url={}", urlForLog(url));
     deferFailure(std::move(cb));
@@ -262,7 +274,11 @@ void HttpClient::download(std::string_view url, const std::filesystem::path& des
       std::fclose(failedTransfer.file);
     }
     std::filesystem::remove(failedTransfer.tempPath);
-    kLog.warn("download failed to add curl handle url={} error={}", urlForLog(urlStr), curl_multi_strerror(addResult));
+    kLog.warn(
+        "download failed to add curl handle url={} error={}",
+        urlForLog(urlStr),
+        curl_multi_strerror(addResult)
+    );
     deferFailures(std::move(failedTransfer.callbacks));
     return;
   }
@@ -270,7 +286,11 @@ void HttpClient::download(std::string_view url, const std::filesystem::path& des
   performMulti("download start");
 }
 
-void HttpClient::download(std::vector<std::string> urls, const std::filesystem::path& destPath, CompletionCallback cb) {
+void HttpClient::download(
+    std::vector<std::string> urls,
+    const std::filesystem::path& destPath,
+    CompletionCallback cb
+) {
   if (urls.empty()) {
     deferFailure(std::move(cb));
     return;
@@ -296,7 +316,12 @@ void HttpClient::downloadSequential(const std::shared_ptr<SequentialDownload>& s
   });
 }
 
-void HttpClient::post(std::string_view url, std::string body, std::string_view contentType, CompletionCallback cb) {
+void HttpClient::post(
+    std::string_view url,
+    std::string body,
+    std::string_view contentType,
+    CompletionCallback cb
+) {
   if (m_offlineMode) {
     kLog.warn("post skipped in offline mode url={}", urlForLog(url));
     deferFailure(std::move(cb));
@@ -342,7 +367,11 @@ void HttpClient::post(std::string_view url, std::string body, std::string_view c
     if (failedPost.headers != nullptr) {
       curl_slist_free_all(failedPost.headers);
     }
-    kLog.warn("post failed to add curl handle url={} error={}", urlForLog(urlStr), curl_multi_strerror(addResult));
+    kLog.warn(
+        "post failed to add curl handle url={} error={}",
+        urlForLog(urlStr),
+        curl_multi_strerror(addResult)
+    );
     deferFailure(std::move(failedPost.callback));
     return;
   }
@@ -429,7 +458,9 @@ void HttpClient::request(HttpRequest req, ResponseCallback cb) {
       curl_slist_free_all(failed.headers);
     }
     kLog.warn(
-        "request failed to add curl handle url={} error={}", urlForLog(failed.url), curl_multi_strerror(addResult)
+        "request failed to add curl handle url={} error={}",
+        urlForLog(failed.url),
+        curl_multi_strerror(addResult)
     );
     deferResponse(std::move(failed.callback));
     return;
@@ -437,7 +468,8 @@ void HttpClient::request(HttpRequest req, ResponseCallback cb) {
   performMulti("request start");
 }
 
-HttpClient::StreamId HttpClient::startStream(HttpRequest req, StreamDataCallback onData, StreamCloseCallback onClose) {
+HttpClient::StreamId
+HttpClient::startStream(HttpRequest req, StreamDataCallback onData, StreamCloseCallback onClose) {
   if (m_offlineMode) {
     kLog.warn("stream skipped in offline mode url={}", urlForLog(req.url));
     deferStreamClose(std::move(onClose));
@@ -518,7 +550,9 @@ HttpClient::StreamId HttpClient::startStream(HttpRequest req, StreamDataCallback
       curl_slist_free_all(failed.headers);
     }
     kLog.warn(
-        "stream failed to add curl handle url={} error={}", urlForLog(failed.url), curl_multi_strerror(addResult)
+        "stream failed to add curl handle url={} error={}",
+        urlForLog(failed.url),
+        curl_multi_strerror(addResult)
     );
     deferStreamClose(std::move(failed.onClose));
     return 0;
@@ -620,11 +654,16 @@ void HttpClient::dispatch(const std::vector<pollfd>& /*fds*/, std::size_t /*star
 void HttpClient::performMulti(const char* reason) {
   const auto now = std::chrono::steady_clock::now();
   if (m_lastServiceAt != std::chrono::steady_clock::time_point{}) {
-    const float serviceGapMs = std::chrono::duration<float, std::milli>(now - m_lastServiceAt).count();
+    const float serviceGapMs =
+        std::chrono::duration<float, std::milli>(now - m_lastServiceAt).count();
     if (serviceGapMs >= kCurlServiceGapWarnMs) {
       kLog.warn(
-          "http client was not serviced for {:.1F}ms before {} (downloads={} posts={} running={})", serviceGapMs,
-          reason, m_transfers.size(), m_postTransfers.size(), m_running
+          "http client was not serviced for {:.1F}ms before {} (downloads={} posts={} running={})",
+          serviceGapMs,
+          reason,
+          m_transfers.size(),
+          m_postTransfers.size(),
+          m_running
       );
     }
   }
@@ -670,21 +709,31 @@ void HttpClient::finishTransfer(CURL* easy, CURLcode result) {
     std::filesystem::rename(transfer.tempPath, transfer.destPath, ec);
     if (ec) {
       std::filesystem::copy_file(
-          transfer.tempPath, transfer.destPath, std::filesystem::copy_options::overwrite_existing, ec
+          transfer.tempPath,
+          transfer.destPath,
+          std::filesystem::copy_options::overwrite_existing,
+          ec
       );
       std::filesystem::remove(transfer.tempPath);
       success = !ec;
       if (!success) {
         kLog.warn(
-            "download failed to move {} to {}: {}", transfer.tempPath.string(), transfer.destPath.string(), ec.message()
+            "download failed to move {} to {}: {}",
+            transfer.tempPath.string(),
+            transfer.destPath.string(),
+            ec.message()
         );
       }
     }
   } else {
-    const char* detail = transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
+    const char* detail =
+        transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
     kLog.warn(
-        "download failed url={} curl={} http={} error={}", urlForLog(transfer.url), static_cast<int>(result),
-        responseCode, detail
+        "download failed url={} curl={} http={} error={}",
+        urlForLog(transfer.url),
+        static_cast<int>(result),
+        responseCode,
+        detail
     );
     std::filesystem::remove(transfer.tempPath);
   }
@@ -717,9 +766,13 @@ void HttpClient::finishPostTransfer(CURL* easy, CURLcode result) {
 
   const bool success = result == CURLE_OK;
   if (!success) {
-    const char* detail = post.errorBuffer[0] != '\0' ? post.errorBuffer.data() : curl_easy_strerror(result);
+    const char* detail =
+        post.errorBuffer[0] != '\0' ? post.errorBuffer.data() : curl_easy_strerror(result);
     kLog.warn(
-        "post failed url={} curl={} http={} error={}", urlForLog(post.url), static_cast<int>(result), responseCode,
+        "post failed url={} curl={} http={} error={}",
+        urlForLog(post.url),
+        static_cast<int>(result),
+        responseCode,
         detail
     );
   }
@@ -740,8 +793,9 @@ void HttpClient::finishRequestTransfer(CURL* easy, CURLcode result) {
   long responseCode = 0;
   curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &responseCode);
   std::string effectiveUrl;
-  if (char* value = nullptr;
-      curl_easy_getinfo(easy, CURLINFO_EFFECTIVE_URL, &value) == CURLE_OK && value != nullptr && value[0] != '\0') {
+  if (char* value = nullptr; curl_easy_getinfo(easy, CURLINFO_EFFECTIVE_URL, &value) == CURLE_OK
+      && value != nullptr
+      && value[0] != '\0') {
     effectiveUrl = value;
   }
 
@@ -763,10 +817,14 @@ void HttpClient::finishRequestTransfer(CURL* easy, CURLcode result) {
   response.headers = std::move(transfer.responseHeaders);
   response.effectiveUrl = std::move(effectiveUrl);
   if (!response.transportOk) {
-    const char* detail = transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
+    const char* detail =
+        transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
     kLog.warn(
-        "request failed url={} curl={} http={} error={}", urlForLog(transfer.url), static_cast<int>(result),
-        responseCode, detail
+        "request failed url={} curl={} http={} error={}",
+        urlForLog(transfer.url),
+        static_cast<int>(result),
+        responseCode,
+        detail
     );
   }
 
@@ -801,9 +859,13 @@ void HttpClient::finishStreamTransfer(CURL* easy, CURLcode result) {
   streamResult.transportOk = result == CURLE_OK;
   streamResult.status = responseCode;
   if (!streamResult.transportOk) {
-    const char* detail = transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
+    const char* detail =
+        transfer.errorBuffer[0] != '\0' ? transfer.errorBuffer.data() : curl_easy_strerror(result);
     kLog.warn(
-        "stream ended url={} curl={} http={} error={}", urlForLog(transfer.url), static_cast<int>(result), responseCode,
+        "stream ended url={} curl={} http={} error={}",
+        urlForLog(transfer.url),
+        static_cast<int>(result),
+        responseCode,
         detail
     );
   }

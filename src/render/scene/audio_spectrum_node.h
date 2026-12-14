@@ -22,7 +22,8 @@ public:
   }
 
   bool setSpectrumValues(const std::vector<float>& values) {
-    if (m_values.size() == values.size() && std::equal(values.begin(), values.end(), m_values.begin())) {
+    if (m_values.size() == values.size()
+        && std::equal(values.begin(), values.end(), m_values.begin())) {
       return false;
     }
     m_values = values;

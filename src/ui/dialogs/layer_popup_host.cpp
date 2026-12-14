@@ -6,7 +6,9 @@
 #include <algorithm>
 
 void LayerPopupHostRegistry::registerHost(
-    ContextResolver contextResolver, PopupHook beginAttachedPopup, PopupHook endAttachedPopup,
+    ContextResolver contextResolver,
+    PopupHook beginAttachedPopup,
+    PopupHook endAttachedPopup,
     FallbackResolver fallbackResolver
 ) {
   m_hosts.push_back(
@@ -19,7 +21,8 @@ void LayerPopupHostRegistry::registerHost(
   );
 }
 
-std::optional<LayerPopupParentContext> LayerPopupHostRegistry::contextForSurface(wl_surface* surface) const {
+std::optional<LayerPopupParentContext>
+LayerPopupHostRegistry::contextForSurface(wl_surface* surface) const {
   if (surface == nullptr) {
     return std::nullopt;
   }
@@ -49,7 +52,8 @@ std::optional<LayerPopupParentContext> LayerPopupHostRegistry::fallbackContext()
   return std::nullopt;
 }
 
-std::pair<std::int32_t, std::int32_t> LayerPopupParentContext::centeringOffset(WaylandConnection& wayland) const {
+std::pair<std::int32_t, std::int32_t>
+LayerPopupParentContext::centeringOffset(WaylandConnection& wayland) const {
   if (!usedFallback) {
     return {0, 0};
   }
@@ -59,12 +63,18 @@ std::pair<std::int32_t, std::int32_t> LayerPopupParentContext::centeringOffset(W
     return {0, 0};
   }
 
-  const std::int32_t outputW = out->logicalWidth > 0 ? out->logicalWidth : out->width / std::max(1, out->scale);
-  const std::int32_t outputH = out->logicalHeight > 0 ? out->logicalHeight : out->height / std::max(1, out->scale);
-  return {(outputW - static_cast<std::int32_t>(width)) / 2, (outputH - static_cast<std::int32_t>(height)) / 2};
+  const std::int32_t outputW =
+      out->logicalWidth > 0 ? out->logicalWidth : out->width / std::max(1, out->scale);
+  const std::int32_t outputH =
+      out->logicalHeight > 0 ? out->logicalHeight : out->height / std::max(1, out->scale);
+  return {
+      (outputW - static_cast<std::int32_t>(width)) / 2,
+      (outputH - static_cast<std::int32_t>(height)) / 2
+  };
 }
 
-std::optional<LayerPopupParentContext> LayerPopupHostRegistry::resolveForInput(WaylandConnection& wayland) const {
+std::optional<LayerPopupParentContext>
+LayerPopupHostRegistry::resolveForInput(WaylandConnection& wayland) const {
   const auto trySurface = [this](wl_surface* surface) { return contextForSurface(surface); };
 
   if (wayland.lastInputSource() == WaylandSeat::InputSource::Keyboard) {

@@ -77,7 +77,8 @@ namespace {
   };
 
   float elapsedSince(std::chrono::steady_clock::time_point start) {
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
   }
 
   bool idleProfileEnabled() {
@@ -102,7 +103,8 @@ namespace {
   std::string demangleTypeName(const char* name) {
     int status = 0;
     std::unique_ptr<char, decltype(&std::free)> demangled{
-        abi::__cxa_demangle(name, nullptr, nullptr, &status), &std::free
+        abi::__cxa_demangle(name, nullptr, nullptr, &status),
+        &std::free
     };
     if (status == 0 && demangled != nullptr) {
       return demangled.get();
@@ -132,7 +134,10 @@ namespace {
   }
 
   std::uint64_t requestTotal(const SurfaceIdleProfileEntry& entry) {
-    return entry.requestUpdate + entry.requestUpdateOnly + entry.requestLayout + entry.requestRedraw;
+    return entry.requestUpdate
+        + entry.requestUpdateOnly
+        + entry.requestLayout
+        + entry.requestRedraw;
   }
 
   void maybeReportIdleProfile() {
@@ -147,25 +152,51 @@ namespace {
     }
 
     const double seconds = std::chrono::duration<double>(now - profile.windowStart).count();
-    const double processCpuMs = std::max(0.0, cpuClockMs(CLOCK_PROCESS_CPUTIME_ID) - profile.processCpuStartMs);
-    const double mainThreadCpuMs = std::max(0.0, cpuClockMs(CLOCK_THREAD_CPUTIME_ID) - profile.mainThreadCpuStartMs);
+    const double processCpuMs =
+        std::max(0.0, cpuClockMs(CLOCK_PROCESS_CPUTIME_ID) - profile.processCpuStartMs);
+    const double mainThreadCpuMs =
+        std::max(0.0, cpuClockMs(CLOCK_THREAD_CPUTIME_ID) - profile.mainThreadCpuStartMs);
     const double backgroundCpuMs = std::max(0.0, processCpuMs - mainThreadCpuMs);
     const double pctDenom = std::max(0.001, seconds * 10.0);
     const auto surfaceSnapshot = Surface::takeIdleProfileSnapshot(true);
     kLog.info(
         "idle profile {:.1F}s: loops={} cpu(process/thread/bg)={:.1F}/{:.1F}/{:.1F}ms "
-        "{:.2F}/{:.2F}/{:.2F}% poll(fd/timeout/immediate)={}/{}/{} wlFd(total/in/out/err)={}/{}/{}/{} "
+        "{:.2F}/{:.2F}/{:.2F}% poll(fd/timeout/immediate)={}/{}/{} "
+        "wlFd(total/in/out/err)={}/{}/{}/{} "
         "prep={:.2F}ms "
         "wait={:.1F}ms deferred={} callbacks {:.2F}ms wl(flush/read/dispatch)={}/{}/{} "
-        "{:.2F}/{:.2F}/{:.2F}ms sourceDispatch={:.2F}ms surfaceDrains(frame/render)={}/{} {:.2F}/{:.2F}ms",
-        seconds, profile.iterations, processCpuMs, mainThreadCpuMs, backgroundCpuMs, processCpuMs / pctDenom,
-        mainThreadCpuMs / pctDenom, backgroundCpuMs / pctDenom, profile.pollFdWakeups, profile.pollTimeoutWakeups,
-        profile.pollImmediateWakeups, profile.waylandFdWakeups, profile.waylandReadableWakeups,
-        profile.waylandWritableWakeups, profile.waylandErrorWakeups, profile.pollPrepMs, profile.pollWaitMs,
-        profile.deferredBatches, profile.deferredMs, profile.waylandFlushCalls, profile.waylandReadCalls,
-        profile.waylandDispatchCalls, profile.waylandFlushMs, profile.waylandReadMs, profile.waylandDispatchMs,
-        profile.sourceDispatchMs, profile.surfaceFrameWorkDrains, profile.surfaceRenderDrains,
-        profile.surfaceFrameWorkMs, profile.surfaceRenderMs
+        "{:.2F}/{:.2F}/{:.2F}ms sourceDispatch={:.2F}ms surfaceDrains(frame/render)={}/{} "
+        "{:.2F}/{:.2F}ms",
+        seconds,
+        profile.iterations,
+        processCpuMs,
+        mainThreadCpuMs,
+        backgroundCpuMs,
+        processCpuMs / pctDenom,
+        mainThreadCpuMs / pctDenom,
+        backgroundCpuMs / pctDenom,
+        profile.pollFdWakeups,
+        profile.pollTimeoutWakeups,
+        profile.pollImmediateWakeups,
+        profile.waylandFdWakeups,
+        profile.waylandReadableWakeups,
+        profile.waylandWritableWakeups,
+        profile.waylandErrorWakeups,
+        profile.pollPrepMs,
+        profile.pollWaitMs,
+        profile.deferredBatches,
+        profile.deferredMs,
+        profile.waylandFlushCalls,
+        profile.waylandReadCalls,
+        profile.waylandDispatchCalls,
+        profile.waylandFlushMs,
+        profile.waylandReadMs,
+        profile.waylandDispatchMs,
+        profile.sourceDispatchMs,
+        profile.surfaceFrameWorkDrains,
+        profile.surfaceRenderDrains,
+        profile.surfaceFrameWorkMs,
+        profile.surfaceRenderMs
     );
 
     std::vector<SourceIdleProfile> sources;
@@ -196,20 +227,43 @@ namespace {
       kLog.info(
           "idle profile source {}: wake={} fd={} timeout={} dispatch={} time={:.3F}ms max={:.3F}ms "
           "timeoutVotes={} zeroVotes={}",
-          source.name, source.wakeDispatches, source.fdWakeups, source.timeoutWakeups, source.dispatchCalls,
-          source.dispatchMs, source.maxDispatchMs, source.timeoutVotes, source.zeroTimeoutVotes
+          source.name,
+          source.wakeDispatches,
+          source.fdWakeups,
+          source.timeoutWakeups,
+          source.dispatchCalls,
+          source.dispatchMs,
+          source.maxDispatchMs,
+          source.timeoutVotes,
+          source.zeroTimeoutVotes
       );
     }
 
     const auto& total = surfaceSnapshot.total;
     kLog.info(
-        "idle profile surfaces: requests(update/updateOnly/layout/redraw)={}/{}/{}/{} queued(frame/render)={}/{} "
-        "processed(frame/render)={}/{} prepare={} {:.3F}ms frameTick={} {:.3F}ms animation={} {:.3F}ms "
+        "idle profile surfaces: requests(update/updateOnly/layout/redraw)={}/{}/{}/{} "
+        "queued(frame/render)={}/{} "
+        "processed(frame/render)={}/{} prepare={} {:.3F}ms frameTick={} {:.3F}ms animation={} "
+        "{:.3F}ms "
         "updateCb={} {:.3F}ms renders={} {:.3F}ms",
-        total.requestUpdate, total.requestUpdateOnly, total.requestLayout, total.requestRedraw, total.queuedFrameWork,
-        total.queuedRenders, total.processedFrameWork, total.processedQueuedRenders, total.prepareCallbacks,
-        total.prepareMs, total.frameTicks, total.frameTickMs, total.animationTicks, total.animationMs,
-        total.updateCallbacks, total.updateMs, total.renders, total.renderMs
+        total.requestUpdate,
+        total.requestUpdateOnly,
+        total.requestLayout,
+        total.requestRedraw,
+        total.queuedFrameWork,
+        total.queuedRenders,
+        total.processedFrameWork,
+        total.processedQueuedRenders,
+        total.prepareCallbacks,
+        total.prepareMs,
+        total.frameTicks,
+        total.frameTickMs,
+        total.animationTicks,
+        total.animationMs,
+        total.updateCallbacks,
+        total.updateMs,
+        total.renders,
+        total.renderMs
     );
 
     auto surfaces = surfaceSnapshot.surfaces;
@@ -239,9 +293,20 @@ namespace {
       kLog.info(
           "idle profile surface {}: requests={}/{}/{}/{} frame/render={}/{} prepare={} {:.3F}ms "
           "frameTick={} {:.3F}ms updateCb={} {:.3F}ms renders={} {:.3F}ms",
-          surface.label, surface.requestUpdate, surface.requestUpdateOnly, surface.requestLayout, surface.requestRedraw,
-          surface.processedFrameWork, surface.processedQueuedRenders, surface.prepareCallbacks, surface.prepareMs,
-          surface.frameTicks, surface.frameTickMs, surface.updateCallbacks, surface.updateMs, surface.renders,
+          surface.label,
+          surface.requestUpdate,
+          surface.requestUpdateOnly,
+          surface.requestLayout,
+          surface.requestRedraw,
+          surface.processedFrameWork,
+          surface.processedQueuedRenders,
+          surface.prepareCallbacks,
+          surface.prepareMs,
+          surface.frameTicks,
+          surface.frameTickMs,
+          surface.updateCallbacks,
+          surface.updateMs,
+          surface.renders,
           surface.renderMs
       );
     }
@@ -249,7 +314,8 @@ namespace {
     resetIdleProfile(profile, now);
   }
 
-  template <typename... Args> void logSlowMainLoopOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
+  template <typename... Args>
+  void logSlowMainLoopOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
     if (ms >= kSlowMainLoopOperationWarnMs) {
       kLog.warn(fmt, std::forward<Args>(args)...);
     } else if (ms >= kSlowMainLoopOperationDebugMs) {
@@ -257,23 +323,34 @@ namespace {
     }
   }
 
-  [[noreturn]] void
-  throwWaylandFailure(const WaylandConnection& wayland, std::string_view operation, int operationErrno) {
-    throw std::runtime_error(std::format("{}: {}", operation, wayland.describeDisplayError(operationErrno)));
+  [[noreturn]] void throwWaylandFailure(
+      const WaylandConnection& wayland,
+      std::string_view operation,
+      int operationErrno
+  ) {
+    throw std::runtime_error(
+        std::format("{}: {}", operation, wayland.describeDisplayError(operationErrno))
+    );
   }
 
   // EPIPE/ECONNRESET: compositor closed the display (logout). Exit cleanly.
-  bool isWaylandDisconnectErrno(int operationErrno) { return operationErrno == EPIPE || operationErrno == ECONNRESET; }
+  bool isWaylandDisconnectErrno(int operationErrno) {
+    return operationErrno == EPIPE || operationErrno == ECONNRESET;
+  }
 
   bool handleWaylandDisconnect(
-      const WaylandConnection& wayland, std::string_view operation, int operationErrno,
+      const WaylandConnection& wayland,
+      std::string_view operation,
+      int operationErrno,
       const std::function<void()>& requestShutdown
   ) {
     if (!isWaylandDisconnectErrno(operationErrno)) {
       return false;
     }
     kLog.info(
-        "Wayland display closed during {}; shutting down ({})", operation, wayland.describeDisplayError(operationErrno)
+        "Wayland display closed during {}; shutting down ({})",
+        operation,
+        wayland.describeDisplayError(operationErrno)
     );
     if (requestShutdown)
       requestShutdown();
@@ -309,11 +386,17 @@ namespace {
 } // namespace
 
 MainLoop::MainLoop(
-    WaylandConnection& wayland, PollSourcesProvider sourcesProvider, std::function<bool()> shouldStop,
-    std::function<void()> onShutdown, std::function<void()> requestShutdown
+    WaylandConnection& wayland,
+    PollSourcesProvider sourcesProvider,
+    std::function<bool()> shouldStop,
+    std::function<void()> onShutdown,
+    std::function<void()> requestShutdown
 )
-    : m_wayland(wayland), m_sourcesProvider(std::move(sourcesProvider)), m_shouldStop(std::move(shouldStop)),
-      m_onShutdown(std::move(onShutdown)), m_requestShutdown(std::move(requestShutdown)) {}
+    : m_wayland(wayland),
+      m_sourcesProvider(std::move(sourcesProvider)),
+      m_shouldStop(std::move(shouldStop)),
+      m_onShutdown(std::move(onShutdown)),
+      m_requestShutdown(std::move(requestShutdown)) {}
 
 void MainLoop::run() {
   if (idleProfileEnabled()) {
@@ -355,11 +438,18 @@ void MainLoop::run() {
       if (dispatchPendingGuarded(m_wayland.display()) < 0) {
         const int dispatchErrno = errno;
         if (handleWaylandDisconnect(
-                m_wayland, "failed to dispatch pending Wayland events before poll", dispatchErrno, m_requestShutdown
+                m_wayland,
+                "failed to dispatch pending Wayland events before poll",
+                dispatchErrno,
+                m_requestShutdown
             )) {
           return;
         }
-        throwWaylandFailure(m_wayland, "failed to dispatch pending Wayland events before poll", dispatchErrno);
+        throwWaylandFailure(
+            m_wayland,
+            "failed to dispatch pending Wayland events before poll",
+            dispatchErrno
+        );
       }
       const float ms = elapsedSince(opStart);
       logSlowMainLoopOperation(ms, "wl_display_dispatch_pending took {:.1F}ms before poll", ms);
@@ -390,7 +480,10 @@ void MainLoop::run() {
       if (flushErrno != EAGAIN) {
         wl_display_cancel_read(m_wayland.display());
         if (handleWaylandDisconnect(
-                m_wayland, "failed to flush Wayland display before poll", flushErrno, m_requestShutdown
+                m_wayland,
+                "failed to flush Wayland display before poll",
+                flushErrno,
+                m_requestShutdown
             )) {
           return;
         }
@@ -403,9 +496,12 @@ void MainLoop::run() {
     // fetched fresh each iteration so config reloads can add/remove poll sources
     // (e.g. polkit/brightness) without leaving stale pointers in the loop.
     opStart = std::chrono::steady_clock::now();
-    const std::vector<PollSource*> sources = m_sourcesProvider ? m_sourcesProvider() : std::vector<PollSource*>{};
+    const std::vector<PollSource*> sources =
+        m_sourcesProvider ? m_sourcesProvider() : std::vector<PollSource*>{};
     std::vector<pollfd> pollFds;
-    pollFds.push_back({.fd = wl_display_get_fd(m_wayland.display()), .events = waylandPollEvents, .revents = 0});
+    pollFds.push_back(
+        {.fd = wl_display_get_fd(m_wayland.display()), .events = waylandPollEvents, .revents = 0}
+    );
 
     int pollTimeout = -1;
     std::vector<std::size_t> sourceStartIndices;
@@ -454,9 +550,11 @@ void MainLoop::run() {
       }
 
       // Round up so poll() sleeps until a sub-millisecond deadline has passed.
-      const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(it->second - nowBeforePoll).count();
-      const int remainingMs =
-          remaining < 0 ? 0 : static_cast<int>(std::min<std::int64_t>(remaining, std::numeric_limits<int>::max()));
+      const auto remaining =
+          std::chrono::ceil<std::chrono::milliseconds>(it->second - nowBeforePoll).count();
+      const int remainingMs = remaining < 0
+          ? 0
+          : static_cast<int>(std::min<std::int64_t>(remaining, std::numeric_limits<int>::max()));
       if (pollTimeout < 0 || remainingMs < pollTimeout) {
         pollTimeout = remainingMs;
       }
@@ -477,8 +575,12 @@ void MainLoop::run() {
       idleProfile().pollPrepMs += ms;
     }
     logSlowMainLoopOperation(
-        ms, "poll source preparation took {:.1F}ms (sources={} fds={} timeout={}ms)", ms, sources.size(),
-        pollFds.size(), pollTimeout
+        ms,
+        "poll source preparation took {:.1F}ms (sources={} fds={} timeout={}ms)",
+        ms,
+        sources.size(),
+        pollFds.size(),
+        pollTimeout
     );
 
 #ifndef NDEBUG
@@ -565,7 +667,10 @@ void MainLoop::run() {
       if (flushRet < 0 && flushErrno != EAGAIN) {
         wl_display_cancel_read(m_wayland.display());
         if (handleWaylandDisconnect(
-                m_wayland, "failed to flush Wayland display after POLLOUT", flushErrno, m_requestShutdown
+                m_wayland,
+                "failed to flush Wayland display after POLLOUT",
+                flushErrno,
+                m_requestShutdown
             )) {
           return;
         }
@@ -580,7 +685,12 @@ void MainLoop::run() {
       opStart = std::chrono::steady_clock::now();
       if (wl_display_read_events(m_wayland.display()) < 0) {
         const int readErrno = errno;
-        if (handleWaylandDisconnect(m_wayland, "failed to read Wayland events", readErrno, m_requestShutdown)) {
+        if (handleWaylandDisconnect(
+                m_wayland,
+                "failed to read Wayland events",
+                readErrno,
+                m_requestShutdown
+            )) {
           return;
         }
         throwWaylandFailure(m_wayland, "failed to read Wayland events", readErrno);
@@ -600,11 +710,18 @@ void MainLoop::run() {
     if (dispatchPendingGuarded(m_wayland.display()) < 0) {
       const int dispatchErrno = errno;
       if (handleWaylandDisconnect(
-              m_wayland, "failed to dispatch pending Wayland events after poll", dispatchErrno, m_requestShutdown
+              m_wayland,
+              "failed to dispatch pending Wayland events after poll",
+              dispatchErrno,
+              m_requestShutdown
           )) {
         return;
       }
-      throwWaylandFailure(m_wayland, "failed to dispatch pending Wayland events after poll", dispatchErrno);
+      throwWaylandFailure(
+          m_wayland,
+          "failed to dispatch pending Wayland events after poll",
+          dispatchErrno
+      );
     }
     ms = elapsedSince(opStart);
     if (idleProfileEnabled()) {
@@ -618,9 +735,10 @@ void MainLoop::run() {
       logSlowMainLoopOperation(ms, "wl_display_dispatch_pending took {:.1F}ms after poll", ms);
     }
 
-    // The compositor closed the socket. libwayland reports EOF as EPIPE only when its input buffer is empty;
-    // a trailing partial message makes wl_display_read_events succeed forever and the loop spins on POLLHUP.
-    // Everything readable was consumed and dispatched above, so treat the hangup as the disconnect it is.
+    // The compositor closed the socket. libwayland reports EOF as EPIPE only when its input buffer
+    // is empty; a trailing partial message makes wl_display_read_events succeed forever and the
+    // loop spins on POLLHUP. Everything readable was consumed and dispatched above, so treat the
+    // hangup as the disconnect it is.
     if ((pollFds[0].revents & (POLLHUP | POLLERR)) != 0) {
       handleWaylandDisconnect(m_wayland, "Wayland socket hangup", EPIPE, m_requestShutdown);
       return;
@@ -636,7 +754,8 @@ void MainLoop::run() {
     for (std::size_t i = 0; i < sources.size(); ++i) {
       const bool fdReady = sourceHasReadyFd(pollFds, sourceStartIndices[i], sourceFdCounts[i]);
       const auto deadlineIt = m_sourceDeadlines.find(sources[i]);
-      const bool timeoutWake = deadlineIt != m_sourceDeadlines.end() && nowAfterPoll >= deadlineIt->second;
+      const bool timeoutWake =
+          deadlineIt != m_sourceDeadlines.end() && nowAfterPoll >= deadlineIt->second;
       auto* source = sources[i];
       if (fdReady || timeoutWake) {
         const std::vector<PollSource*> latestSources =
@@ -665,7 +784,12 @@ void MainLoop::run() {
           }
           idleProfile().sourceDispatchMs += ms;
         }
-        logSlowMainLoopOperation(ms, "poll source {} dispatch took {:.1F}ms", typeid(*source).name(), ms);
+        logSlowMainLoopOperation(
+            ms,
+            "poll source {} dispatch took {:.1F}ms",
+            typeid(*source).name(),
+            ms
+        );
       }
       const std::vector<PollSource*> latestSources =
           m_sourcesProvider ? m_sourcesProvider() : std::vector<PollSource*>{};
@@ -706,11 +830,15 @@ void MainLoop::run() {
   if (dispatchPendingGuarded(m_wayland.display()) < 0) {
     const int dispatchErrno = errno;
     kLog.warn(
-        "failed to dispatch pending Wayland events during shutdown: {}", m_wayland.describeDisplayError(dispatchErrno)
+        "failed to dispatch pending Wayland events during shutdown: {}",
+        m_wayland.describeDisplayError(dispatchErrno)
     );
   }
   if (wl_display_flush(m_wayland.display()) < 0) {
     const int flushErrno = errno;
-    kLog.warn("failed to flush Wayland display during shutdown: {}", m_wayland.describeDisplayError(flushErrno));
+    kLog.warn(
+        "failed to flush Wayland display during shutdown: {}",
+        m_wayland.describeDisplayError(flushErrno)
+    );
   }
 }

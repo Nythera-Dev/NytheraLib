@@ -22,8 +22,15 @@ public:
   void abandon() noexcept;
 
   void draw(
-      float surfaceWidth, float surfaceHeight, float pixelScaleX, float pixelScaleY, float width, float height,
-      const AudioSpectrumStyle& style, std::span<const float> values, const Mat3& transform = Mat3::identity()
+      float surfaceWidth,
+      float surfaceHeight,
+      float pixelScaleX,
+      float pixelScaleY,
+      float width,
+      float height,
+      const AudioSpectrumStyle& style,
+      std::span<const float> values,
+      const Mat3& transform = Mat3::identity()
   ) const;
 
 private:

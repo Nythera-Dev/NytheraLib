@@ -167,9 +167,10 @@ void ScrollView::setOrientation(ScrollOrientation orientation) {
 
 void ScrollView::updateTouchScrollAxis() {
   m_viewportArea->setTouchScrollAxis(
-      scrollable() ? (m_orientation == ScrollOrientation::Horizontal ? InputArea::TouchScrollAxis::Horizontal
-                                                                     : InputArea::TouchScrollAxis::Vertical)
-                   : InputArea::TouchScrollAxis::None
+      scrollable()
+          ? (m_orientation == ScrollOrientation::Horizontal ? InputArea::TouchScrollAxis::Horizontal
+                                                            : InputArea::TouchScrollAxis::Vertical)
+          : InputArea::TouchScrollAxis::None
   );
 }
 
@@ -218,13 +219,21 @@ void ScrollView::animateScrollTo(float target, float durationMs) {
   }
 
   const float distance = std::abs(clampedTarget - m_scrollOffset);
-  const float resolvedDuration = durationMs > 0.0F
-      ? durationMs
-      : std::clamp(distance * kScrollAnimMsPerPx, kMinScrollAnimDurationMs, static_cast<float>(Style::animNormal));
+  const float resolvedDuration = durationMs > 0.0F ? durationMs
+                                                   : std::clamp(
+                                                         distance * kScrollAnimMsPerPx,
+                                                         kMinScrollAnimDurationMs,
+                                                         static_cast<float>(Style::animNormal)
+                                                     );
 
   m_scrollAnimId = animationManager()->animate(
-      m_scrollOffset, clampedTarget, resolvedDuration, Easing::EaseOutCubic,
-      [this](float value) { applyScrollOffsetValue(value); }, [this] { m_scrollAnimId = 0; }, this
+      m_scrollOffset,
+      clampedTarget,
+      resolvedDuration,
+      Easing::EaseOutCubic,
+      [this](float value) { applyScrollOffsetValue(value); },
+      [this] { m_scrollAnimId = 0; },
+      this
   );
   markPaintDirty();
 }
@@ -239,14 +248,18 @@ void ScrollView::startFling() {
     return;
   }
 
-  const float flingDistance = (offsetVelocity * std::abs(offsetVelocity)) / (2.0F * kFlingDeceleration);
+  const float flingDistance =
+      (offsetVelocity * std::abs(offsetVelocity)) / (2.0F * kFlingDeceleration);
   const float target = clampOffset(m_scrollOffset + flingDistance);
   if (std::abs(target - m_scrollOffset) < 1.0F) {
     return;
   }
 
-  const float duration =
-      std::clamp(std::abs(flingDistance) * kFlingAnimMsPerPx, kMinScrollAnimDurationMs, kMaxScrollAnimDurationMs);
+  const float duration = std::clamp(
+      std::abs(flingDistance) * kFlingAnimMsPerPx,
+      kMinScrollAnimDurationMs,
+      kMaxScrollAnimDurationMs
+  );
   animateScrollTo(target, duration);
 }
 
@@ -314,7 +327,9 @@ void ScrollView::setBorder(const ColorSpec& border, float width) {
   applyPalette();
 }
 
-void ScrollView::setBorder(const Color& border, float width) { setBorder(fixedColorSpec(border), width); }
+void ScrollView::setBorder(const Color& border, float width) {
+  setBorder(fixedColorSpec(border), width);
+}
 
 void ScrollView::clearBorder() {
   if (m_backgroundBorderWidth != 0.0F) {
@@ -373,7 +388,9 @@ void ScrollView::bindState(ScrollViewState* state) {
   markLayoutDirty();
 }
 
-void ScrollView::setOnScrollChanged(std::function<void(float)> callback) { m_onScrollChanged = std::move(callback); }
+void ScrollView::setOnScrollChanged(std::function<void(float)> callback) {
+  m_onScrollChanged = std::move(callback);
+}
 
 void ScrollView::setStickToBottom(bool enabled) { m_stickToBottom = enabled; }
 
@@ -431,7 +448,8 @@ float ScrollView::contentViewportWidth(bool reserveScrollbarGutter) const noexce
 }
 
 float ScrollView::contentViewportHeight() const noexcept {
-  const float gutter = m_orientation == ScrollOrientation::Horizontal && m_scrollbarShown ? scrollbarGutter() : 0.0F;
+  const float gutter =
+      m_orientation == ScrollOrientation::Horizontal && m_scrollbarShown ? scrollbarGutter() : 0.0F;
   return std::max(0.0F, height() - (m_viewportPaddingV + m_backgroundBorderWidth) * 2.0F - gutter);
 }
 
@@ -451,7 +469,10 @@ void ScrollView::applyPalette() {
 }
 
 void ScrollView::doLayout(Renderer& renderer) {
-  if (m_background == nullptr || m_viewportArea == nullptr || m_content == nullptr || m_scrollbar == nullptr) {
+  if (m_background == nullptr
+      || m_viewportArea == nullptr
+      || m_content == nullptr
+      || m_scrollbar == nullptr) {
     return;
   }
 
@@ -480,7 +501,10 @@ void ScrollView::doLayout(Renderer& renderer) {
     m_content->arrange(
         renderer,
         LayoutRect{
-            .x = m_viewportPaddingH, .y = m_viewportPaddingV, .width = contentWidth, .height = contentSize.height
+            .x = m_viewportPaddingH,
+            .y = m_viewportPaddingV,
+            .width = contentWidth,
+            .height = contentSize.height
         }
     );
 
@@ -510,7 +534,12 @@ void ScrollView::doLayout(Renderer& renderer) {
     LayoutSize contentSize = m_content->measure(renderer, contentConstraints);
     m_content->arrange(
         renderer,
-        LayoutRect{.x = m_viewportPaddingH, .y = m_viewportPaddingV, .width = availableW, .height = contentSize.height}
+        LayoutRect{
+            .x = m_viewportPaddingH,
+            .y = m_viewportPaddingV,
+            .width = availableW,
+            .height = contentSize.height
+        }
     );
 
     const float naturalH = contentSize.height + insetV * 2.0F;
@@ -534,7 +563,8 @@ void ScrollView::doLayout(Renderer& renderer) {
       contentConstraints.setExactWidth(contentWidth);
       contentSize = m_content->measure(renderer, contentConstraints);
       m_content->arrange(
-          renderer, LayoutRect{.x = 0.0F, .y = 0.0F, .width = contentWidth, .height = contentSize.height}
+          renderer,
+          LayoutRect{.x = 0.0F, .y = 0.0F, .width = contentWidth, .height = contentSize.height}
       );
     }
 
@@ -542,7 +572,8 @@ void ScrollView::doLayout(Renderer& renderer) {
     m_maxScrollOffset = std::max(0.0F, contentHeight - viewportH);
     if (!m_measuring) {
       updateTouchScrollAxis();
-      const float scrollbarX = Style::rtl() ? insetH : insetH + m_viewportWidth - m_scrollbar->reservedThickness();
+      const float scrollbarX =
+          Style::rtl() ? insetH : insetH + m_viewportWidth - m_scrollbar->reservedThickness();
       m_scrollbar->setPosition(scrollbarX, insetV);
       m_scrollbar->setVisible(m_showScrollbar);
       m_scrollbar->update(viewportH, contentHeight, m_scrollOffset);
@@ -571,7 +602,9 @@ void ScrollView::doLayout(Renderer& renderer) {
   std::optional<float> nextOffset;
   if (requestedOffset.has_value()) {
     nextOffset = clampOffset(*requestedOffset);
-  } else if ((jumpToBottom || (m_stickToBottom && wasAtBottom)) && m_scrollOffset < m_maxScrollOffset) {
+  } else if (
+      (jumpToBottom || (m_stickToBottom && wasAtBottom)) && m_scrollOffset < m_maxScrollOffset
+  ) {
     nextOffset = m_maxScrollOffset;
   }
   if (nextOffset.has_value() && std::abs(*nextOffset - m_scrollOffset) >= 0.001F) {
@@ -608,7 +641,9 @@ LayoutSize ScrollView::doMeasure(Renderer& renderer, const LayoutConstraints& co
   return measured;
 }
 
-void ScrollView::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void ScrollView::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void ScrollView::applyScrollOffset() {
   if (m_content != nullptr) {
@@ -620,12 +655,16 @@ void ScrollView::applyScrollOffset() {
     }
   }
   if (m_scrollbar != nullptr && m_scrollbarShown) {
-    const float viewportExtent = m_orientation == ScrollOrientation::Horizontal ? m_viewportWidth : m_viewportHeight;
+    const float viewportExtent =
+        m_orientation == ScrollOrientation::Horizontal ? m_viewportWidth : m_viewportHeight;
     const float contentExtent = m_content != nullptr
-        ? (m_orientation == ScrollOrientation::Horizontal ? m_content->width() : m_content->height())
+        ? (m_orientation == ScrollOrientation::Horizontal ? m_content->width()
+                                                          : m_content->height())
         : 0.0F;
     m_scrollbar->update(viewportExtent, contentExtent, m_scrollOffset);
   }
 }
 
-float ScrollView::clampOffset(float offset) const noexcept { return std::clamp(offset, 0.0F, m_maxScrollOffset); }
+float ScrollView::clampOffset(float offset) const noexcept {
+  return std::clamp(offset, 0.0F, m_maxScrollOffset);
+}

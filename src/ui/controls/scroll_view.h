@@ -31,9 +31,12 @@ public:
   [[nodiscard]] const Flex* content() const noexcept { return m_content; }
 
   void setScrollOffset(float offset);
-  // Keep the view pinned to the bottom while content grows, as long as the user has not scrolled away from the bottom.
+  // Keep the view pinned to the bottom while content grows, as long as the user has not scrolled
+  // away from the bottom.
   void setStickToBottom(bool enabled);
-  void setMapVerticalWheelToHorizontal(bool enabled) noexcept { m_mapVerticalWheelToHorizontal = enabled; }
+  void setMapVerticalWheelToHorizontal(bool enabled) noexcept {
+    m_mapVerticalWheelToHorizontal = enabled;
+  }
   // One-shot absolute jump deferred until the next layout pass, after the
   // content extent and maxScrollOffset() have been computed.
   void requestScrollToOffset(float offset);
@@ -64,7 +67,11 @@ public:
   void setSoftness(float softness);
   // Section card background. The outline follows the [shell].card_borders
   // toggle unless a caller passes an explicit showBorder.
-  void setCardStyle(float scale = 1.0F, float fillOpacity = 1.0F, bool showBorder = Style::cardBordersEnabled());
+  void setCardStyle(
+      float scale = 1.0F,
+      float fillOpacity = 1.0F,
+      bool showBorder = Style::cardBordersEnabled()
+  );
   void bindState(ScrollViewState* state);
   void setOnScrollChanged(std::function<void(float)> callback);
 

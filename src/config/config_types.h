@@ -24,7 +24,8 @@ struct WaylandOutput;
 
 // Custom preserves the existing numeric bar opacity; presets match native panel modes.
 enum class BarTransparencyMode : std::uint8_t { Custom, Solid, Soft, Glass };
-[[nodiscard]] float barBackgroundOpacityForTransparencyMode(BarTransparencyMode mode, float customOpacity) noexcept;
+[[nodiscard]] float
+barBackgroundOpacityForTransparencyMode(BarTransparencyMode mode, float customOpacity) noexcept;
 
 // Direction hidden accordion members unfold along the bar lane's main axis.
 enum class BarAccordionDirection : std::uint8_t { End = 0, Start = 1 };
@@ -41,7 +42,8 @@ struct BarCapsuleGroupStyle {
   std::vector<std::string> members; // ordered member widget references
   bool enabled = true;
   ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);
-  // True when `border` is explicitly present (empty value = no outline); mirrors bar/widget border semantics.
+  // True when `border` is explicitly present (empty value = no outline); mirrors bar/widget border
+  // semantics.
   bool borderSpecified = false;
   std::optional<ColorSpec> border;
   // Outline thickness in logical pixels before content-scale; only drawn when `border` is set.
@@ -55,9 +57,11 @@ struct BarCapsuleGroupStyle {
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
   // Unfold animation time in milliseconds; unset means kBarRevealDurationMs.
   std::optional<std::int32_t> accordionDurationMs;
-  // Hover time in milliseconds before unfolding starts; unset means kBarRevealDelayMs, 0 reacts at once.
+  // Hover time in milliseconds before unfolding starts; unset means kBarRevealDelayMs, 0 reacts at
+  // once.
   std::optional<std::int32_t> accordionDelayMs;
-  // Gap between members inside the capsule, in logical pixels; unset inherits the bar's widget_spacing.
+  // Gap between members inside the capsule, in logical pixels; unset inherits the bar's
+  // widget_spacing.
   std::optional<std::int32_t> widgetSpacing;
 
   bool operator==(const BarCapsuleGroupStyle&) const = default;
@@ -79,10 +83,13 @@ struct LengthSpec {
 
   constexpr LengthSpec() = default;
   constexpr LengthSpec(std::int32_t pixels) noexcept : value(pixels) {}
-  constexpr LengthSpec(std::int32_t length, Unit lengthUnit) noexcept : value(length), unit(lengthUnit) {}
+  constexpr LengthSpec(std::int32_t length, Unit lengthUnit) noexcept
+      : value(length), unit(lengthUnit) {}
 
   static constexpr LengthSpec fromPixels(std::int32_t px) noexcept { return {px, Unit::Pixels}; }
-  static constexpr LengthSpec fromPercent(std::int32_t pct) noexcept { return {pct, Unit::Percent}; }
+  static constexpr LengthSpec fromPercent(std::int32_t pct) noexcept {
+    return {pct, Unit::Percent};
+  }
 
   // Logical pixels for an axis `axisLength` logical pixels long.
   constexpr std::int32_t resolve(std::int32_t axisLength) const noexcept {
@@ -153,16 +160,19 @@ struct BarMonitorOverride {
   std::optional<std::int32_t> radiusBottomLeft;
   std::optional<std::int32_t> radiusBottomRight;
   std::optional<bool> concaveEdgeCorners;
-  std::optional<LengthSpec> marginEnds;           // inset from each end of the bar along its main axis
-  std::optional<std::int32_t> marginEdge;         // distance from the nearest screen edge (floats the bar when > 0)
-  std::optional<std::int32_t> marginOppositeEdge; // extra reserved space on the inward side of the bar
-  std::optional<std::int32_t> padding;            // main-axis padding from bar edges to start/end sections
-  std::optional<std::int32_t> widgetSpacing;      // gap between widgets within a section
-  std::optional<bool> shadow;                     // use the global shell shadow on this bar
-  std::optional<bool> contactShadow;              // dark gradient between attached panel and bar
-  std::optional<std::int32_t> panelOverlap;       // logical px the attached panel overlaps the bar edge (seam tuning)
-  std::optional<float> capsuleThickness;          // capsule cross-size as a fraction of bar thickness
-  std::optional<std::string> fontFamily;          // unset = inherit shell.font_family
+  std::optional<LengthSpec> marginEnds; // inset from each end of the bar along its main axis
+  std::optional<std::int32_t>
+      marginEdge; // distance from the nearest screen edge (floats the bar when > 0)
+  std::optional<std::int32_t>
+      marginOppositeEdge;              // extra reserved space on the inward side of the bar
+  std::optional<std::int32_t> padding; // main-axis padding from bar edges to start/end sections
+  std::optional<std::int32_t> widgetSpacing; // gap between widgets within a section
+  std::optional<bool> shadow;                // use the global shell shadow on this bar
+  std::optional<bool> contactShadow;         // dark gradient between attached panel and bar
+  std::optional<std::int32_t>
+      panelOverlap; // logical px the attached panel overlaps the bar edge (seam tuning)
+  std::optional<float> capsuleThickness; // capsule cross-size as a fraction of bar thickness
+  std::optional<std::string> fontFamily; // unset = inherit shell.font_family
   std::optional<float> scale;
   std::optional<float> fontScale;
   std::optional<std::vector<std::string>> startWidgets;
@@ -209,11 +219,13 @@ struct BarConfig {
   std::string name = "default";
   std::string position = "top";
   bool enabled = true;
-  bool autoHide = false;             // slide out when the pointer leaves; reveal on edge approach
-  std::int32_t autoHideDelayMs = 0;  // wait after pointer leaves before hiding; 0 hides immediately
-  bool smartAutoHide = false;        // hide while the active workspace has windows; show when it is empty
-  bool autoHideReserveSpace = false; // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
-  bool showOnWorkspaceSwitch = true; // with auto_hide: briefly reveal when the active workspace changes
+  bool autoHide = false;            // slide out when the pointer leaves; reveal on edge approach
+  std::int32_t autoHideDelayMs = 0; // wait after pointer leaves before hiding; 0 hides immediately
+  bool smartAutoHide = false; // hide while the active workspace has windows; show when it is empty
+  bool autoHideReserveSpace =
+      false; // with auto_hide/smart_auto_hide: reserve layout only while the bar is visible
+  bool showOnWorkspaceSwitch =
+      true; // with auto_hide: briefly reveal when the active workspace changes
 
   constexpr bool isAutoHideEnabled() const noexcept { return autoHide || smartAutoHide; }
   bool reserveSpace = true;  // reserve compositor exclusive zone; applies with or without auto_hide
@@ -251,7 +263,8 @@ struct BarConfig {
   bool dynamicBrightness = true;
   bool dynamicHoverExpand = true;
   std::int32_t dynamicDwellMs = 3500;
-  std::int32_t dynamicWidth = 360; // Legacy profile compatibility; native tools use control_center.width.
+  std::int32_t dynamicWidth =
+      360; // Legacy profile compatibility; native tools use control_center.width.
   std::string dynamicClockFormat = "%H:%M";
   bool dynamicCenter = false;
   bool compositorBlur = true;
@@ -264,56 +277,74 @@ struct BarConfig {
   std::int32_t radiusBottomLeft = static_cast<std::int32_t>(Style::radiusXl);
   std::int32_t radiusBottomRight = static_cast<std::int32_t>(Style::radiusXl);
   bool concaveEdgeCorners = true;
-  // Inset from each end of the bar along its main axis. ConfigService::resolveForOutput turns a percentage
-  // into pixels of the output's main axis, so per-output configs always hold pixels.
+  // Inset from each end of the bar along its main axis. ConfigService::resolveForOutput turns a
+  // percentage into pixels of the output's main axis, so per-output configs always hold pixels.
   LengthSpec marginEnds = LengthSpec::fromPixels(100);
-  std::int32_t marginEdge = 0;         // distance from the nearest screen edge (floats the bar when > 0)
+  std::int32_t marginEdge = 0; // distance from the nearest screen edge (floats the bar when > 0)
   std::int32_t marginOppositeEdge = 0; // extra reserved space on the inward side of the bar
   std::int32_t padding = 14;           // main-axis padding from bar edges to start/end sections
   std::int32_t widgetSpacing = 6;      // gap between widgets within a section
   bool shadow = true;                  // use the global shell shadow
   bool contactShadow = false;          // dark gradient between attached panel and bar
-  // Logical px the attached panel overlaps the bar edge so their seam is hidden. The ideal value depends on the
-  // compositor and the output's fractional scale (physical-pixel rounding), so it is exposed for per-bar/per-monitor
-  // tuning. Negative values pull the panel away from the bar.
+  // Logical px the attached panel overlaps the bar edge so their seam is hidden. The ideal value
+  // depends on the compositor and the output's fractional scale (physical-pixel rounding), so it is
+  // exposed for per-bar/per-monitor tuning. Negative values pull the panel away from the bar.
   std::int32_t panelOverlap = 1;
   float capsuleThickness = 0.76F; // capsule cross-size as a fraction of bar thickness
   float scale = 1.0F;             // content scale multiplier for glyphs and text
   float fontScale = 1.0F;         // font scale multiplier, independent of content scale
   int fontWeight = 500;           // primary label weight for bar widgets
-  // Typeface for this bar's widgets; unset inherits shell.font_family. Per-widget `font_family` overrides.
+  // Typeface for this bar's widgets; unset inherits shell.font_family. Per-widget `font_family`
+  // overrides.
   std::optional<std::string> fontFamily;
   std::vector<std::string> startWidgets = {"launcher", "wallpaper", "workspaces"};
   std::vector<std::string> centerWidgets = {"clock"};
-  std::vector<std::string> endWidgets = {"media",   "tray",           "notifications", "clipboard",
-                                         "network", "bluetooth",      "volume",        "brightness",
-                                         "battery", "control-center", "session"};
+  std::vector<std::string> endWidgets = {
+      "media",
+      "tray",
+      "notifications",
+      "clipboard",
+      "network",
+      "bluetooth",
+      "volume",
+      "brightness",
+      "battery",
+      "control-center",
+      "session"
+  };
   // When true, widgets on this bar use a capsule unless `[widget.*] capsule = false`.
   bool widgetCapsuleDefault = false;
   ColorSpec widgetCapsuleFill = colorSpecFromRole(ColorRole::SurfaceContainer);
-  // When set, bar widgets with capsules use this for icon + primary label color unless overridden per widget.
+  // When set, bar widgets with capsules use this for icon + primary label color unless overridden
+  // per widget.
   std::optional<ColorSpec> widgetCapsuleForeground;
-  // Default primary label color for all widgets on this bar (same as per-widget `color`); per-widget `color`
-  // overrides.
+  // Default primary label color for all widgets on this bar (same as per-widget `color`);
+  // per-widget `color` overrides.
   std::optional<ColorSpec> widgetColor;
   // Default icon color for all widgets on this bar (same as per-widget `color`); per-widget `color`
   // overrides.
   std::optional<ColorSpec> widgetIconColor;
   std::vector<BarCapsuleGroupStyle> widgetCapsuleGroups;
-  // Inner padding between capsule edge and widget content (logical px), multiplied by widget content scale on the bar.
+  // Inner padding between capsule edge and widget content (logical px), multiplied by widget
+  // content scale on the bar.
   float widgetCapsulePadding = Style::barCapsulePadding;
-  // Capsule corner radius in logical pixels before content-scale; unset means automatic pill radius.
+  // Capsule corner radius in logical pixels before content-scale; unset means automatic pill
+  // radius.
   std::optional<double> widgetCapsuleRadius;
   // Capsule background opacity multiplier (0.0–1.0).
   float widgetCapsuleOpacity = 1.0F;
-  // True when `capsule_border` appears under `[bar.*]` (empty value = no outline for widgets that inherit border).
+  // True when `capsule_border` appears under `[bar.*]` (empty value = no outline for widgets that
+  // inherit border).
   bool widgetCapsuleBorderSpecified = false;
   std::optional<ColorSpec> widgetCapsuleBorder;
-  // Capsule outline thickness in logical pixels before content-scale; only drawn when a border color is set.
+  // Capsule outline thickness in logical pixels before content-scale; only drawn when a border
+  // color is set.
   float widgetCapsuleBorderWidth = Style::borderWidth;
-  // Soft tint of a widget's foreground color over the widget under the pointer (per member in capsule groups).
+  // Soft tint of a widget's foreground color over the widget under the pointer (per member in
+  // capsule groups).
   bool hoverHighlight = true;
-  // Default for the per-widget `show_tooltip`; widgets on this bar show hover tooltips unless overridden.
+  // Default for the per-widget `show_tooltip`; widgets on this bar show hover tooltips unless
+  // overridden.
   bool showTooltip = true;
   BarDeadZoneConfig deadZone;
   std::vector<BarMonitorOverride> monitorOverrides;
@@ -336,7 +367,8 @@ enum class SessionActionButtonVariant : std::uint8_t {
 };
 
 struct SessionPanelActionConfig {
-  // "lock" | "logout" | "suspend" | "lock_and_suspend" | "reboot" | "reboot_uefi" | "shutdown" | "command"
+  // "lock" | "logout" | "suspend" | "lock_and_suspend" | "reboot" | "reboot_uefi" | "shutdown" |
+  // "command"
   std::string action;
   bool enabled = true;
   // When set, runs via `process::runAsync` (shell string) instead of the built-in handler.
@@ -347,7 +379,8 @@ struct SessionPanelActionConfig {
   std::optional<KeyChord> shortcut = std::nullopt;
   // Lock-screen trigger. Never a text-producing key: the password field owns those.
   std::optional<KeyChord> lockscreenShortcut = std::nullopt;
-  /// When > 0, the action arms a countdown (seconds) before running; activate again to confirm immediately.
+  /// When > 0, the action arms a countdown (seconds) before running; activate again to confirm
+  /// immediately.
   double countdownSeconds = 0.0;
 
   bool operator==(const SessionPanelActionConfig&) const = default;
@@ -393,9 +426,11 @@ struct IdleBehaviorConfig {
   std::string action;
   std::string command;
   std::string resumeCommand;
-  /// When `action` is `suspend`, lock the session before running suspend so lock surfaces are ready (recommended).
+  /// When `action` is `suspend`, lock the session before running suspend so lock surfaces are ready
+  /// (recommended).
   bool lockBeforeSuspend = true;
-  /// Shorter timeout (seconds) applied only while the session is locked; 0 = always use timeoutSeconds.
+  /// Shorter timeout (seconds) applied only while the session is locked; 0 = always use
+  /// timeoutSeconds.
   double lockedTimeoutSeconds = 0.0;
 
   bool operator==(const IdleBehaviorConfig&) const = default;
@@ -422,9 +457,9 @@ struct NotificationFilterConfig {
 
 struct IdleConfig {
   std::vector<IdleBehaviorConfig> behaviors;
-  /// When > 0, after the compositor reports idle the shell fades a fullscreen overlay (surface color)
-  /// from transparent to opaque over this many seconds, then runs `command`. Compositor activity during
-  /// the fade cancels. When 0, the idle command runs immediately with no overlay.
+  /// When > 0, after the compositor reports idle the shell fades a fullscreen overlay (surface
+  /// color) from transparent to opaque over this many seconds, then runs `command`. Compositor
+  /// activity during the fade cancels. When 0, the idle command runs immediately with no overlay.
   float preActionFadeSeconds = 2.0F;
 
   bool operator==(const IdleConfig&) const = default;
@@ -466,21 +501,31 @@ ResolvedIdleBehavior resolveIdleBehaviorActions(const IdleBehaviorConfig& behavi
 std::vector<KeyChord> defaultKeybindSet(KeybindAction action);
 
 using ConfigOverrideValue = std::variant<
-    bool, std::int64_t, double, std::string, std::vector<std::string>, std::vector<ShortcutConfig>,
-    std::vector<SessionPanelActionConfig>, std::vector<IdleBehaviorConfig>, std::vector<NotificationFilterConfig>,
-    std::vector<KeyChord>, std::vector<BarCapsuleGroupStyle>>;
+    bool,
+    std::int64_t,
+    double,
+    std::string,
+    std::vector<std::string>,
+    std::vector<ShortcutConfig>,
+    std::vector<SessionPanelActionConfig>,
+    std::vector<IdleBehaviorConfig>,
+    std::vector<NotificationFilterConfig>,
+    std::vector<KeyChord>,
+    std::vector<BarCapsuleGroupStyle>>;
 
 // Optional rounded “capsule” behind a bar widget (see `[widget.*] capsule_*` in CONFIG.md).
-// Corner shape and edge softness are fixed in the shell code; padding, radius, and border width are configurable.
+// Corner shape and edge softness are fixed in the shell code; padding, radius, and border width are
+// configurable.
 struct WidgetBarCapsuleSpec {
   bool enabled = false;
   ColorSpec fill = colorSpecFromRole(ColorRole::SurfaceContainer);
-  // Opaque group ID (auto-generated). Adjacent widgets in the same section with the same non-empty ID share one
-  // shell and inherit the group's `BarCapsuleGroupStyle`.
+  // Opaque group ID (auto-generated). Adjacent widgets in the same section with the same non-empty
+  // ID share one shell and inherit the group's `BarCapsuleGroupStyle`.
   std::string group;
   // Set only when `capsule_border` is present and non-empty in config; otherwise no outline.
   std::optional<ColorSpec> border;
-  // Outline thickness in logical pixels before content-scale (see `capsule_border_width` / bar default).
+  // Outline thickness in logical pixels before content-scale (see `capsule_border_width` / bar
+  // default).
   float borderWidth = Style::borderWidth;
   // Icon + primary label color when the capsule is visible; unset = widget defaults.
   std::optional<ColorSpec> foreground;
@@ -496,9 +541,11 @@ struct WidgetBarCapsuleSpec {
   BarAccordionDirection accordionDirection = BarAccordionDirection::End;
   // Accordion unfold animation time in milliseconds; unset means kBarRevealDurationMs.
   std::optional<float> accordionDurationMs;
-  // Accordion hover time in milliseconds before unfolding starts; unset means kBarRevealDelayMs, 0 reacts at once.
+  // Accordion hover time in milliseconds before unfolding starts; unset means kBarRevealDelayMs, 0
+  // reacts at once.
   std::optional<float> accordionDelayMs;
-  // Gap between group members; unset inherits the bar's widget_spacing. Meaningless for single widgets.
+  // Gap between group members; unset inherits the bar's widget_spacing. Meaningless for single
+  // widgets.
   std::optional<float> widgetSpacing;
 
   bool operator==(const WidgetBarCapsuleSpec&) const = default;
@@ -534,20 +581,31 @@ struct WidgetConfig {
   [[nodiscard]] std::int64_t getInt(const std::string& key, std::int64_t fallback = 0) const;
   double getDouble(const std::string& key, double fallback = 0.0) const;
   bool getBool(const std::string& key, bool fallback = false) const;
-  ColorSpec getColorSpec(const std::string& key, const ColorSpec& fallback, std::string_view context = {}) const;
-  std::optional<ColorSpec> getOptionalColorSpec(const std::string& key, std::string_view context = {}) const;
-  [[nodiscard]] std::unordered_map<std::string, std::string>
-  getStringMap(const std::string& key, const std::unordered_map<std::string, std::string>& fallback = {}) const;
+  ColorSpec getColorSpec(
+      const std::string& key,
+      const ColorSpec& fallback,
+      std::string_view context = {}
+  ) const;
+  std::optional<ColorSpec>
+  getOptionalColorSpec(const std::string& key, std::string_view context = {}) const;
+  [[nodiscard]] std::unordered_map<std::string, std::string> getStringMap(
+      const std::string& key,
+      const std::unordered_map<std::string, std::string>& fallback = {}
+  ) const;
   [[nodiscard]] bool hasSetting(const std::string& key) const;
 
   bool operator==(const WidgetConfig&) const = default;
 };
 
-// Merges `[bar.*]` capsule defaults with `[widget.*]` overrides (see CONFIG.md). Size/style fields such as
-// `radius` are populated even when `enabled` is false so widgets can reuse capsule styling internally.
+// Merges `[bar.*]` capsule defaults with `[widget.*]` overrides (see CONFIG.md). Size/style fields
+// such as `radius` are populated even when `enabled` is false so widgets can reuse capsule styling
+// internally.
 WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const WidgetConfig* widget);
 CommonWidgetOptions resolveCommonWidgetOptions(
-    const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale
+    const BarConfig& bar,
+    const WidgetConfig* widget,
+    std::string_view widgetType,
+    float barScale
 );
 
 // Returns the group for `id` on this bar, or nullptr if `id` is empty or unregistered.
@@ -559,17 +617,28 @@ WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsule
 // Group ids the scope's lanes reference. A monitor override with no capsule_group of its own reads
 // the bar's array, so its lanes belong to the bar scope's reference set.
 std::set<std::string> capsuleGroupRefsForBarScope(const BarConfig& bar);
-std::set<std::string> capsuleGroupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride);
+std::set<std::string>
+capsuleGroupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride);
 
 // Rebuilds an overriding capsule_group array against the config-file array, in file order: an
 // overridden group keeps its edited style, a file group the lanes reference again comes back, and a
-// GUI-created group survives only while a lane still references it (nothing can reach it otherwise).
+// GUI-created group survives only while a lane still references it (nothing can reach it
+// otherwise).
 std::vector<BarCapsuleGroupStyle> reconcileCapsuleGroups(
-    const std::vector<BarCapsuleGroupStyle>& current, const std::vector<BarCapsuleGroupStyle>& base,
+    const std::vector<BarCapsuleGroupStyle>& current,
+    const std::vector<BarCapsuleGroupStyle>& base,
     const std::set<std::string>& referenced
 );
-float resolveWidgetContentScale(float barScale, const WidgetConfig* widget, std::string_view context = "widget.scale");
-float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std::string_view context = "widget");
+float resolveWidgetContentScale(
+    float barScale,
+    const WidgetConfig* widget,
+    std::string_view context = "widget.scale"
+);
+float resolveWidgetFontScale(
+    float barFontScale,
+    const WidgetConfig* widget,
+    std::string_view context = "widget"
+);
 
 // Shared output selector matching used by monitor-scoped config and IPC selectors.
 // Matches connector name exactly, or a word-boundary token within output description.
@@ -644,12 +713,20 @@ struct WallpaperConfig {
   bool enabled = true;
   WallpaperFillMode fillMode = WallpaperFillMode::Crop;
   std::optional<ColorSpec> fillColor;
-  std::vector<WallpaperTransition> transitions = {WallpaperTransition::Fade,    WallpaperTransition::Wipe,
-                                                  WallpaperTransition::Disc,    WallpaperTransition::Stripes,
-                                                  WallpaperTransition::Zoom,    WallpaperTransition::Honeycomb,
-                                                  WallpaperTransition::Vortex,  WallpaperTransition::Pixel,
-                                                  WallpaperTransition::Diamond, WallpaperTransition::Golden,
-                                                  WallpaperTransition::Melt,    WallpaperTransition::Crt};
+  std::vector<WallpaperTransition> transitions = {
+      WallpaperTransition::Fade,
+      WallpaperTransition::Wipe,
+      WallpaperTransition::Disc,
+      WallpaperTransition::Stripes,
+      WallpaperTransition::Zoom,
+      WallpaperTransition::Honeycomb,
+      WallpaperTransition::Vortex,
+      WallpaperTransition::Pixel,
+      WallpaperTransition::Diamond,
+      WallpaperTransition::Golden,
+      WallpaperTransition::Melt,
+      WallpaperTransition::Crt
+  };
   float transitionDurationMs = 1500.0F;
   float edgeSmoothness = 0.3F;
   bool transitionOnStartup = false;
@@ -687,12 +764,20 @@ struct LockscreenConfig {
   bool fingerprint = true;
   bool allowEmptyPassword = false;
   bool blurredDesktop = false;
-  std::vector<LockscreenTransition> transitions = {LockscreenTransition::Fade,    LockscreenTransition::Wipe,
-                                                   LockscreenTransition::Disc,    LockscreenTransition::Stripes,
-                                                   LockscreenTransition::Zoom,    LockscreenTransition::Honeycomb,
-                                                   LockscreenTransition::Vortex,  LockscreenTransition::Pixel,
-                                                   LockscreenTransition::Diamond, LockscreenTransition::Golden,
-                                                   LockscreenTransition::Melt,    LockscreenTransition::Crt};
+  std::vector<LockscreenTransition> transitions = {
+      LockscreenTransition::Fade,
+      LockscreenTransition::Wipe,
+      LockscreenTransition::Disc,
+      LockscreenTransition::Stripes,
+      LockscreenTransition::Zoom,
+      LockscreenTransition::Honeycomb,
+      LockscreenTransition::Vortex,
+      LockscreenTransition::Pixel,
+      LockscreenTransition::Diamond,
+      LockscreenTransition::Golden,
+      LockscreenTransition::Melt,
+      LockscreenTransition::Crt
+  };
   float transitionDurationMs = 1500.0F;
   float edgeSmoothness = 0.3F;
   float blurIntensity = 0.5F;
@@ -704,7 +789,9 @@ struct LockscreenConfig {
   bool operator==(const LockscreenConfig&) const = default;
 };
 
-inline bool isLockScreenEnabled(const LockscreenConfig& lockscreen) noexcept { return lockscreen.enabled; }
+inline bool isLockScreenEnabled(const LockscreenConfig& lockscreen) noexcept {
+  return lockscreen.enabled;
+}
 
 inline bool shouldLockBeforeSuspend(const LockscreenConfig& lockscreen) noexcept {
   return lockscreen.enabled && lockscreen.lockBeforeSuspend;
@@ -733,7 +820,8 @@ constexpr std::optional<T> enumFromKey(const EnumOption<T> (&options)[N], std::s
   return std::nullopt;
 }
 
-template <typename T, std::size_t N> constexpr std::string_view enumToKey(const EnumOption<T> (&options)[N], T value) {
+template <typename T, std::size_t N>
+constexpr std::string_view enumToKey(const EnumOption<T> (&options)[N], T value) {
   for (const auto& opt : options) {
     if (opt.value == value) {
       return opt.key;
@@ -837,24 +925,25 @@ struct DockConfig {
   // Inside outline for the dock background.
   ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
   float borderWidth = 0.0F;
-  std::int32_t radius = 16;                 // dock background corner radius
-  std::int32_t radiusTopLeft = 16;          // dock background top-left corner radius
-  std::int32_t radiusTopRight = 16;         // dock background top-right corner radius
-  std::int32_t radiusBottomLeft = 16;       // dock background bottom-left corner radius
-  std::int32_t radiusBottomRight = 16;      // dock background bottom-right corner radius
-  bool concaveEdgeCorners = true;           // carve concave corners on the side that touches the screen edge
-  std::int32_t marginEnds = 0;              // inset from each end of the dock along its main axis
-  std::int32_t marginEdge = 0;              // distance from the nearest screen edge (floats the dock when > 0)
-  bool shadow = true;                       // use the global shell shadow
-  bool showRunning = true;                  // also show running apps not in pinned list
-  bool autoHide = false;                    // slide out when not hovered (overlay mode)
-  bool smartAutoHide = false;               // hide while the active workspace has windows; show when it is empty
-  std::int32_t autoHideRevealDelayMs = 250; // pointer dwell on the edge strip before revealing; 0 reveals immediately
-  std::string layer = "top";                // top | overlay
+  std::int32_t radius = 16;            // dock background corner radius
+  std::int32_t radiusTopLeft = 16;     // dock background top-left corner radius
+  std::int32_t radiusTopRight = 16;    // dock background top-right corner radius
+  std::int32_t radiusBottomLeft = 16;  // dock background bottom-left corner radius
+  std::int32_t radiusBottomRight = 16; // dock background bottom-right corner radius
+  bool concaveEdgeCorners = true; // carve concave corners on the side that touches the screen edge
+  std::int32_t marginEnds = 0;    // inset from each end of the dock along its main axis
+  std::int32_t marginEdge = 0; // distance from the nearest screen edge (floats the dock when > 0)
+  bool shadow = true;          // use the global shell shadow
+  bool showRunning = true;     // also show running apps not in pinned list
+  bool autoHide = false;       // slide out when not hovered (overlay mode)
+  bool smartAutoHide = false;  // hide while the active workspace has windows; show when it is empty
+  std::int32_t autoHideRevealDelayMs =
+      250; // pointer dwell on the edge strip before revealing; 0 reveals immediately
+  std::string layer = "top"; // top | overlay
 
   constexpr bool isAutoHideEnabled() const noexcept { return autoHide || smartAutoHide; }
-  bool reserveSpace = true;         // reserve compositor exclusive zone; applies with or without auto_hide
-  float activeScale = 1.0F;         // focused app icon scale
+  bool reserveSpace = true; // reserve compositor exclusive zone; applies with or without auto_hide
+  float activeScale = 1.0F; // focused app icon scale
   float inactiveScale = 0.85F;      // non-focused app icon scale
   bool magnification = true;        // magnify icons near the pointer (macOS-style)
   float magnificationScale = 1.45F; // max icon scale multiplier at the pointer center
@@ -1000,8 +1089,12 @@ struct NotificationConfig {
 constexpr EnumOption<SessionActionButtonVariant> kSessionActionButtonVariants[] = {
     {SessionActionButtonVariant::Default, "default", "settings.session-actions.variant.default"},
     {SessionActionButtonVariant::Primary, "primary", "settings.session-actions.variant.primary"},
-    {SessionActionButtonVariant::Secondary, "secondary", "settings.session-actions.variant.secondary"},
-    {SessionActionButtonVariant::Destructive, "destructive", "settings.session-actions.variant.destructive"},
+    {SessionActionButtonVariant::Secondary,
+     "secondary",
+     "settings.session-actions.variant.secondary"},
+    {SessionActionButtonVariant::Destructive,
+     "destructive",
+     "settings.session-actions.variant.destructive"},
     {SessionActionButtonVariant::Outline, "outline", "settings.session-actions.variant.outline"},
     {SessionActionButtonVariant::Ghost, "ghost", "settings.session-actions.variant.ghost"},
 };
@@ -1018,8 +1111,12 @@ constexpr EnumOption<ClipboardAutoPasteMode> kClipboardAutoPasteModes[] = {
     {ClipboardAutoPasteMode::Off, "off", "common.states.off"},
     {ClipboardAutoPasteMode::Auto, "auto", "common.states.auto"},
     {ClipboardAutoPasteMode::CtrlV, "ctrl_v", "settings.options.clipboard.auto-paste.ctrl-v"},
-    {ClipboardAutoPasteMode::CtrlShiftV, "ctrl_shift_v", "settings.options.clipboard.auto-paste.ctrl-shift-v"},
-    {ClipboardAutoPasteMode::ShiftInsert, "shift_insert", "settings.options.clipboard.auto-paste.shift-insert"},
+    {ClipboardAutoPasteMode::CtrlShiftV,
+     "ctrl_shift_v",
+     "settings.options.clipboard.auto-paste.ctrl-shift-v"},
+    {ClipboardAutoPasteMode::ShiftInsert,
+     "shift_insert",
+     "settings.options.clipboard.auto-paste.shift-insert"},
 };
 
 enum class StorageKeySource : std::uint8_t {
@@ -1033,8 +1130,12 @@ enum class PasswordMaskStyle : std::uint8_t {
 };
 
 constexpr EnumOption<PasswordMaskStyle> kPasswordMaskStyles[] = {
-    {PasswordMaskStyle::CircleFilled, "default", "settings.options.shell.password-style.filled-circles"},
-    {PasswordMaskStyle::RandomIcons, "random", "settings.options.shell.password-style.random-icons"},
+    {PasswordMaskStyle::CircleFilled,
+     "default",
+     "settings.options.shell.password-style.filled-circles"},
+    {PasswordMaskStyle::RandomIcons,
+     "random",
+     "settings.options.shell.password-style.random-icons"},
 };
 
 enum class ShadowDirection : std::uint8_t {
@@ -1056,7 +1157,9 @@ constexpr EnumOption<ShadowDirection> kShadowDirections[] = {
     {ShadowDirection::Left, "left", "settings.options.shell.shadow-direction.left"},
     {ShadowDirection::Right, "right", "settings.options.shell.shadow-direction.right"},
     {ShadowDirection::DownLeft, "down_left", "settings.options.shell.shadow-direction.down-left"},
-    {ShadowDirection::DownRight, "down_right", "settings.options.shell.shadow-direction.down-right"},
+    {ShadowDirection::DownRight,
+     "down_right",
+     "settings.options.shell.shadow-direction.down-right"},
     {ShadowDirection::UpLeft, "up_left", "settings.options.shell.shadow-direction.up-left"},
     {ShadowDirection::UpRight, "up_right", "settings.options.shell.shadow-direction.up-right"},
 };
@@ -1102,7 +1205,10 @@ constexpr EnumOption<PanelTransparencyMode> kPanelTransparencyModes[] = {
     {PanelTransparencyMode::Glass, "glass", "settings.options.shell.panel-transparency.glass"},
 };
 
-float panelCardOpacityForTransparencyMode(PanelTransparencyMode mode, float panelBackgroundOpacity) noexcept;
+float panelCardOpacityForTransparencyMode(
+    PanelTransparencyMode mode,
+    float panelBackgroundOpacity
+) noexcept;
 float detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode mode) noexcept;
 
 enum class PanelPlacement : std::uint8_t {
@@ -1125,9 +1231,18 @@ constexpr EnumOption<PanelPlacement> kPanelPlacements[] = {
 // panel bar-relative (the historical floating behavior); "center" reserves the
 // screen center; the rest anchor to a screen edge/corner. Same vocabulary as the
 // OSD/notification `position`.
-constexpr std::string_view kPanelPositions[] = {"auto",          "center",      "top_left",     "top_center",
-                                                "top_right",     "center_left", "center_right", "bottom_left",
-                                                "bottom_center", "bottom_right"};
+constexpr std::string_view kPanelPositions[] = {
+    "auto",
+    "center",
+    "top_left",
+    "top_center",
+    "top_right",
+    "center_left",
+    "center_right",
+    "bottom_left",
+    "bottom_center",
+    "bottom_right"
+};
 
 constexpr EnumOption<WallpaperFillMode> kWallpaperFillModes[] = {
     {WallpaperFillMode::Center, "center", "settings.options.wallpaper.fill.center"},
@@ -1140,7 +1255,9 @@ constexpr EnumOption<WallpaperFillMode> kWallpaperFillModes[] = {
 
 constexpr EnumOption<WallpaperAutomationConfig::Order> kWallpaperAutomationOrders[] = {
     {WallpaperAutomationConfig::Order::Random, "random", "settings.options.wallpaper.order.random"},
-    {WallpaperAutomationConfig::Order::Alphabetical, "alphabetical", "settings.options.wallpaper.order.alphabetical"},
+    {WallpaperAutomationConfig::Order::Alphabetical,
+     "alphabetical",
+     "settings.options.wallpaper.order.alphabetical"},
 };
 
 constexpr EnumOption<WallpaperTransition> kWallpaperTransitions[] = {
@@ -1149,7 +1266,9 @@ constexpr EnumOption<WallpaperTransition> kWallpaperTransitions[] = {
     {WallpaperTransition::Disc, "disc", "settings.options.wallpaper.transition.disc"},
     {WallpaperTransition::Fade, "fade", "settings.options.wallpaper.transition.fade"},
     {WallpaperTransition::Golden, "golden", "settings.options.wallpaper.transition.golden"},
-    {WallpaperTransition::Honeycomb, "honeycomb", "settings.options.wallpaper.transition.honeycomb"},
+    {WallpaperTransition::Honeycomb,
+     "honeycomb",
+     "settings.options.wallpaper.transition.honeycomb"},
     {WallpaperTransition::Melt, "melt", "settings.options.wallpaper.transition.melt"},
     {WallpaperTransition::Pixel, "pixel", "settings.options.wallpaper.transition.pixel"},
     {WallpaperTransition::Stripes, "stripes", "settings.options.wallpaper.transition.stripes"},
@@ -1164,7 +1283,9 @@ constexpr EnumOption<LockscreenTransition> kLockscreenTransitions[] = {
     {LockscreenTransition::Disc, "disc", "settings.options.lockscreen.transition.disc"},
     {LockscreenTransition::Fade, "fade", "settings.options.lockscreen.transition.fade"},
     {LockscreenTransition::Golden, "golden", "settings.options.lockscreen.transition.golden"},
-    {LockscreenTransition::Honeycomb, "honeycomb", "settings.options.lockscreen.transition.honeycomb"},
+    {LockscreenTransition::Honeycomb,
+     "honeycomb",
+     "settings.options.lockscreen.transition.honeycomb"},
     {LockscreenTransition::Melt, "melt", "settings.options.lockscreen.transition.melt"},
     {LockscreenTransition::Pixel, "pixel", "settings.options.lockscreen.transition.pixel"},
     {LockscreenTransition::Stripes, "stripes", "settings.options.lockscreen.transition.stripes"},
@@ -1285,8 +1406,12 @@ constexpr EnumOption<RecorderVideoQuality> kRecorderVideoQualityOptions[] = {
 
 enum class RecorderAudioSource : std::uint8_t { DefaultOutput, DefaultInput, Both, Custom, None };
 constexpr EnumOption<RecorderAudioSource> kRecorderAudioSourceOptions[] = {
-    {RecorderAudioSource::DefaultOutput, "default_output", "screen-recorder.audio_source.default_output"},
-    {RecorderAudioSource::DefaultInput, "default_input", "screen-recorder.audio_source.default_input"},
+    {RecorderAudioSource::DefaultOutput,
+     "default_output",
+     "screen-recorder.audio_source.default_output"},
+    {RecorderAudioSource::DefaultInput,
+     "default_input",
+     "screen-recorder.audio_source.default_input"},
     {RecorderAudioSource::Both, "both", "screen-recorder.audio_source.both"},
     {RecorderAudioSource::Custom, "custom", "screen-recorder.audio_source.custom"},
     {RecorderAudioSource::None, "none", "screen-recorder.audio_source.none"},
@@ -1353,7 +1478,8 @@ struct ScreenWrapConfig {
   bool wallpaperBacking = false;
   bool barChamfer = false;
   std::int32_t chamferUpper = 12, chamferLower = 36;
-  std::int32_t width = 6, clearance = 0, radius = 20, joinDistance = 80, joinedCornerGap = 12, freeCornerGap = 12;
+  std::int32_t width = 6, clearance = 0, radius = 20, joinDistance = 80, joinedCornerGap = 12,
+               freeCornerGap = 12;
   bool operator==(const ScreenWrapConfig&) const = default;
 };
 
@@ -1382,9 +1508,10 @@ struct ShellConfig {
     bool borders = true; // outline on floating panel surfaces
     ColorSpec borderColor = colorSpecFromRole(ColorRole::OutlineVariant);
     float borderWidth = Style::borderWidth;
-    bool shadow = true;                    // cast the global [shell.shadow] from panel surfaces
-    bool listItemBackground = false;       // filled rounded background behind launcher/clipboard list items
-    bool wallpaperShowNames = true;        // caption wallpaper picker thumbnails with their file name
+    bool shadow = true; // cast the global [shell.shadow] from panel surfaces
+    bool listItemBackground =
+        false; // filled rounded background behind launcher/clipboard list items
+    bool wallpaperShowNames = true; // caption wallpaper picker thumbnails with their file name
     std::string floatingLayer = "overlay"; // top | overlay; attached panels follow their bar
     PanelPlacement launcherPlacement = PanelPlacement::Floating;
     PanelPlacement clipboardPlacement = PanelPlacement::Floating;
@@ -1405,7 +1532,8 @@ struct ShellConfig {
     std::string wallpaperPosition = "auto";
     std::string sessionPosition = "auto";
     std::string polkitPosition = "center";
-    std::int32_t floatingOffset = 8; // logical px gap between a floating/detached panel and the bar edge
+    std::int32_t floatingOffset =
+        8; // logical px gap between a floating/detached panel and the bar edge
     bool openNearClickControlCenter = false;
     bool openNearClickWorkspaceMap = true;
     bool openNearClickLauncher = false;
@@ -1427,7 +1555,9 @@ struct ShellConfig {
 
   static constexpr EnumOption<LauncherSearchPosition> kLauncherSearchPositions[] = {
       {LauncherSearchPosition::Top, "top", "settings.options.shell.launcher-search-position.top"},
-      {LauncherSearchPosition::Bottom, "bottom", "settings.options.shell.launcher-search-position.bottom"},
+      {LauncherSearchPosition::Bottom,
+       "bottom",
+       "settings.options.shell.launcher-search-position.bottom"},
   };
 
   enum class LauncherLayout : std::uint8_t {
@@ -1452,14 +1582,22 @@ struct ShellConfig {
   static constexpr EnumOption<LauncherBranding> kLauncherBrandings[] = {
       {LauncherBranding::Off, "off", "settings.options.shell.launcher-branding.off"},
       {LauncherBranding::Glyph, "glyph", "settings.options.shell.launcher-branding.glyph"},
-      {LauncherBranding::GlyphAndWordmark, "glyph_wordmark", "settings.options.shell.launcher-branding.glyph-wordmark"},
+      {LauncherBranding::GlyphAndWordmark,
+       "glyph_wordmark",
+       "settings.options.shell.launcher-branding.glyph-wordmark"},
   };
 
   static constexpr EnumOption<LauncherDefaultView> kLauncherDefaultViews[] = {
-      {LauncherDefaultView::Recent, "recent", "settings.options.shell.launcher-default-view.recent"},
-      {LauncherDefaultView::Pinned, "pinned", "settings.options.shell.launcher-default-view.pinned"},
+      {LauncherDefaultView::Recent,
+       "recent",
+       "settings.options.shell.launcher-default-view.recent"},
+      {LauncherDefaultView::Pinned,
+       "pinned",
+       "settings.options.shell.launcher-default-view.pinned"},
       {LauncherDefaultView::All, "all", "settings.options.shell.launcher-default-view.all"},
-      {LauncherDefaultView::Categories, "categories", "settings.options.shell.launcher-default-view.categories"},
+      {LauncherDefaultView::Categories,
+       "categories",
+       "settings.options.shell.launcher-default-view.categories"},
   };
 
   struct LauncherConfig {
@@ -1577,8 +1715,12 @@ struct ShellConfig {
   };
 
   static constexpr EnumOption<WindowSwitcherStyle> kWindowSwitcherStyles[] = {
-      {WindowSwitcherStyle::Carousel, "carousel", "settings.options.shell.window-switcher-style.carousel"},
-      {WindowSwitcherStyle::Compact, "compact", "settings.options.shell.window-switcher-style.compact"},
+      {WindowSwitcherStyle::Carousel,
+       "carousel",
+       "settings.options.shell.window-switcher-style.carousel"},
+      {WindowSwitcherStyle::Compact,
+       "compact",
+       "settings.options.shell.window-switcher-style.compact"},
       {WindowSwitcherStyle::Icons, "icons", "settings.options.shell.window-switcher-style.icons"},
       {WindowSwitcherStyle::Grid, "grid", "settings.options.shell.window-switcher-style.grid"},
   };
@@ -1623,7 +1765,8 @@ struct ShellConfig {
   bool polkitAgent = false;
   bool polkitColorizeIcons = false;
   PasswordMaskStyle passwordMaskStyle = PasswordMaskStyle::CircleFilled;
-  /// Readline-style editing shortcuts in every text input (Ctrl+A moves to the start instead of selecting all).
+  /// Readline-style editing shortcuts in every text input (Ctrl+A moves to the start instead of
+  /// selecting all).
   bool readlineShortcuts = false;
   AnimationConfig animation;
   std::string avatarPath;
@@ -1636,14 +1779,18 @@ struct ShellConfig {
   std::optional<ColorSpec> appIconColor;
   bool launchAppsAsSystemdServices = false;
   std::string launchAppsCustomCommand;
-  /// When false, disables Wayland clipboard integration (history panel, data-control binding, Input paste/copy hooks).
+  /// When false, disables Wayland clipboard integration (history panel, data-control binding, Input
+  /// paste/copy hooks).
   bool clipboardEnabled = true;
-  /// When true, the shell takes over the selection once the application that copied it exits, so the last copied item
-  /// stays pasteable. Independent of history retention: this keeps the live clipboard, not the stored history.
+  /// When true, the shell takes over the selection once the application that copied it exits, so
+  /// the last copied item stays pasteable. Independent of history retention: this keeps the live
+  /// clipboard, not the stored history.
   bool clipboardKeepFromClosedApps = true;
   /// Maximum unpinned clipboard history entries retained (pinned entries are exempt).
-  int clipboardHistoryMaxEntries = static_cast<int>(nythera::config::kClipboardHistoryDefaultEntries);
-  /// When true, clearing clipboard history or deleting unpinned entries from the panel asks for confirmation first.
+  int clipboardHistoryMaxEntries =
+      static_cast<int>(nythera::config::kClipboardHistoryDefaultEntries);
+  /// When true, clearing clipboard history or deleting unpinned entries from the panel asks for
+  /// confirmation first.
   bool clipboardConfirmClearHistory = true;
   /// Disables per-app tracking and Control Center usage UI.
   bool screenTimeEnabled = false;
@@ -1696,13 +1843,14 @@ struct CalendarConfig {
     std::string id;
     std::string type; // "google" | "caldav" | "ics" | "vdir"
     std::string displayName;
-    std::string color;                  // optional "#rrggbb" override
-    std::string provider;               // "icloud" | "custom" (caldav only)
-    std::string serverUrl;              // CalDAV discovery root (custom only; provider presets own theirs)
-    std::string username;               // CalDAV login (caldav only)
+    std::string color;     // optional "#rrggbb" override
+    std::string provider;  // "icloud" | "custom" (caldav only)
+    std::string serverUrl; // CalDAV discovery root (custom only; provider presets own theirs)
+    std::string username;  // CalDAV login (caldav only)
     std::vector<std::string> calendars; // discovered collection ids; empty = all
-    CalendarCredentialSource credentialSource = CalendarCredentialSource::SecretService; // CalDAV only
-    std::string passwordFile;   // required for file-backed CalDAV credentials
+    CalendarCredentialSource credentialSource =
+        CalendarCredentialSource::SecretService; // CalDAV only
+    std::string passwordFile;                    // required for file-backed CalDAV credentials
     std::string clientCertFile; // optional mTLS client certificate, PEM (caldav only)
     std::string clientKeyFile;  // optional mTLS client key, PEM (caldav only)
     std::string path;           // directory path for vdir/local accounts
@@ -1725,8 +1873,10 @@ struct CalendarConfig {
   };
 
   bool enabled = false;
-  bool dedupeEvents = false; // collapse an occurrence that appears in more than one calendar, across accounts too
-  std::vector<std::string> dedupeIgnorePatterns; // regexes stripped from a title before two events are compared
+  bool dedupeEvents =
+      false; // collapse an occurrence that appears in more than one calendar, across accounts too
+  std::vector<std::string>
+      dedupeIgnorePatterns; // regexes stripped from a title before two events are compared
   std::int32_t refreshMinutes = 15;
   std::string eventDateFormat = "%A %e %B";
   std::string eventTimeFormat = "%H:%M";
@@ -1757,22 +1907,34 @@ struct SystemConfig {
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuUsage).activityDefault;
     double cpuUsageCriticalThreshold =
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuUsage).criticalDefault;
-    double cpuTempActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuTemp).activityDefault;
-    double cpuTempCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuTemp).criticalDefault;
-    double cpuFreqActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuFreq).activityDefault;
-    double cpuFreqCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuFreq).criticalDefault;
-    double gpuTempActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuTemp).activityDefault;
-    double gpuTempCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuTemp).criticalDefault;
+    double cpuTempActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuTemp).activityDefault;
+    double cpuTempCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuTemp).criticalDefault;
+    double cpuFreqActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuFreq).activityDefault;
+    double cpuFreqCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::CpuFreq).criticalDefault;
+    double gpuTempActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuTemp).activityDefault;
+    double gpuTempCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuTemp).criticalDefault;
     double gpuUsageActivityThreshold =
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuUsage).activityDefault;
     double gpuUsageCriticalThreshold =
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuUsage).criticalDefault;
-    double gpuVramActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuVram).activityDefault;
-    double gpuVramCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuVram).criticalDefault;
-    double ramPctActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::RamPct).activityDefault;
-    double ramPctCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::RamPct).criticalDefault;
-    double swapPctActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::SwapPct).activityDefault;
-    double swapPctCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::SwapPct).criticalDefault;
+    double gpuVramActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuVram).activityDefault;
+    double gpuVramCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::GpuVram).criticalDefault;
+    double ramPctActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::RamPct).activityDefault;
+    double ramPctCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::RamPct).criticalDefault;
+    double swapPctActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::SwapPct).activityDefault;
+    double swapPctCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::SwapPct).criticalDefault;
     double diskUsedPctActivityThreshold =
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::DiskUsedPct).activityDefault;
     double diskUsedPctCriticalThreshold =
@@ -1789,10 +1951,14 @@ struct SystemConfig {
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::DiskFree).activityDefault;
     double diskFreeCriticalThreshold =
         nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::DiskFree).criticalDefault;
-    double netRxActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetRx).activityDefault;
-    double netRxCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetRx).criticalDefault;
-    double netTxActivityThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetTx).activityDefault;
-    double netTxCriticalThreshold = nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetTx).criticalDefault;
+    double netRxActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetRx).activityDefault;
+    double netRxCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetRx).criticalDefault;
+    double netTxActivityThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetTx).activityDefault;
+    double netTxCriticalThreshold =
+        nythera::sysmon::thresholdProfile(nythera::sysmon::Stat::NetTx).criticalDefault;
 
     bool operator==(const MonitorConfig&) const = default;
   };
@@ -1818,7 +1984,9 @@ struct AudioConfig {
 };
 
 // Normalized volume ceiling: overdrive raises it to 150%.
-inline float maxAudioVolume(const AudioConfig& audio) noexcept { return audio.enableOverdrive ? 1.5F : 1.0F; }
+inline float maxAudioVolume(const AudioConfig& audio) noexcept {
+  return audio.enableOverdrive ? 1.5F : 1.0F;
+}
 
 enum class BrightnessBackendPreference : std::uint8_t {
   Auto = 0,
@@ -1837,9 +2005,9 @@ constexpr EnumOption<BrightnessBackendPreference> kBrightnessBackendPreferences[
 struct BrightnessMonitorOverride {
   std::string match;
   std::optional<BrightnessBackendPreference> backend;
-  std::optional<std::string> backlightDevice;    // sysfs device name or path, e.g. "intel_backlight"
-  std::optional<std::int32_t> ddcBus;            // DDC bus number, e.g. 6 for i2c-6
-  std::optional<float> scheduledDayBrightness;   // overrides the global day target (0.0 to 1.0)
+  std::optional<std::string> backlightDevice;  // sysfs device name or path, e.g. "intel_backlight"
+  std::optional<std::int32_t> ddcBus;          // DDC bus number, e.g. 6 for i2c-6
+  std::optional<float> scheduledDayBrightness; // overrides the global day target (0.0 to 1.0)
   std::optional<float> scheduledNightBrightness; // overrides the global night target (0.0 to 1.0)
   bool operator==(const BrightnessMonitorOverride&) const = default;
 };
@@ -1975,7 +2143,9 @@ constexpr EnumOption<HookKind> kHookKinds[] = {
     {HookKind::PowerProfileChanged, "power_profile_changed", ""},
 };
 
-static_assert(sizeof(kHookKinds) / sizeof(kHookKinds[0]) == static_cast<std::size_t>(HookKind::Count));
+static_assert(
+    sizeof(kHookKinds) / sizeof(kHookKinds[0]) == static_cast<std::size_t>(HookKind::Count)
+);
 
 struct HooksConfig {
   std::array<std::vector<std::string>, static_cast<std::size_t>(HookKind::Count)> commands{};
@@ -2042,8 +2212,8 @@ constexpr EnumOption<TerminalColors> kTerminalColorsOptions[] = {
 
 struct WallpaperFavorite {
   std::string path; // Expanded and normalized; the identity used for matching.
-  // Path as written in config (may contain ~ or $VAR), written back on save so favorites stay portable.
-  // Empty for favorites added at runtime.
+  // Path as written in config (may contain ~ or $VAR), written back on save so favorites stay
+  // portable. Empty for favorites added at runtime.
   std::string configuredPath;
   std::optional<ThemeMode> themeMode;
   std::optional<PaletteSource> paletteSource;
@@ -2063,7 +2233,9 @@ enum class ControlCenterSidebarMode : std::uint8_t {
 
 constexpr EnumOption<ControlCenterSidebarMode> kControlCenterSidebarModes[] = {
     {ControlCenterSidebarMode::Full, "full", "settings.options.control-center.sidebar.full"},
-    {ControlCenterSidebarMode::Compact, "compact", "settings.options.control-center.sidebar.compact"},
+    {ControlCenterSidebarMode::Compact,
+     "compact",
+     "settings.options.control-center.sidebar.compact"},
     {ControlCenterSidebarMode::None, "none", "settings.options.control-center.sidebar.none"},
 };
 
@@ -2162,7 +2334,8 @@ struct ControlCenterConfig {
     bool showWeekNumbers = false;
     bool showEventsLocation = false;
     bool hidePastEvents = false; // false keeps every finished event in today's list
-    // With hidePastEvents, hide today's events that ended more than this many minutes ago. 0 = as soon as they end.
+    // With hidePastEvents, hide today's events that ended more than this many minutes ago. 0 = as
+    // soon as they end.
     std::int32_t pastEventsThresholdMinutes = 30;
     bool operator==(const CalendarTabConfig&) const = default;
   };
@@ -2173,10 +2346,12 @@ struct ControlCenterConfig {
   };
 
   std::vector<ShortcutConfig> shortcuts;
-  std::vector<std::string> hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
+  std::vector<std::string>
+      hiddenTabs; // tab keys (see kTabs) the user has hidden; empty = all available shown
   ControlCenterSidebarMode sidebarMode = ControlCenterSidebarMode::Compact;
   ControlCenterSidebarMode sidebarSectionMode = ControlCenterSidebarMode::Compact;
-  std::int32_t width = kDefaultWidth; // full-sidebar logical width; compact/none modes scale down from this
+  std::int32_t width =
+      kDefaultWidth; // full-sidebar logical width; compact/none modes scale down from this
   bool showShortcutLabels = true;
   bool showSessionButton = true;
   bool circularAvatar = true;
@@ -2226,12 +2401,14 @@ struct PluginSourceConfig {
 struct PluginsConfig {
   std::vector<PluginSourceConfig> sources;
   std::vector<std::string> enabled; // active plugin ids ("author/plugin"); opt-in for every source
-  PluginAutoUpdateMode autoUpdate = PluginAutoUpdateMode::All; // background auto-update scope (startup + every 6h)
+  PluginAutoUpdateMode autoUpdate =
+      PluginAutoUpdateMode::All; // background auto-update scope (startup + every 6h)
   // Plugin-level setting overrides, keyed by plugin id then setting key. Seeded
   // into every entry runtime of the plugin (widget/shortcut/service). Open-ended
   // (validated against the manifest schema), so compared via configEqual rather
   // than the defaulted operator== (which lacks int/double coercion).
-  std::unordered_map<std::string, std::unordered_map<std::string, WidgetSettingValue>> pluginSettings;
+  std::unordered_map<std::string, std::unordered_map<std::string, WidgetSettingValue>>
+      pluginSettings;
   bool operator==(const PluginsConfig&) const = default;
 };
 

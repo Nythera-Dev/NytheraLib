@@ -41,8 +41,11 @@ struct FileEntry {
 class DirectoryScanner {
 public:
   [[nodiscard]] std::vector<FileEntry> scan(
-      const std::filesystem::path& dir, const std::vector<std::string>& extensions, bool showHiddenFiles,
-      FileDialogSortField sortField, FileDialogSortOrder sortOrder
+      const std::filesystem::path& dir,
+      const std::vector<std::string>& extensions,
+      bool showHiddenFiles,
+      FileDialogSortField sortField,
+      FileDialogSortOrder sortOrder
   ) const;
 
   [[nodiscard]] static bool isImagePath(const std::filesystem::path& path);

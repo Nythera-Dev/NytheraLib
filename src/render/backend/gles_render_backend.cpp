@@ -85,7 +85,8 @@ void main() {
         ++pos;
       }
       const std::size_t end = list.find(' ', pos);
-      const std::string_view token = list.substr(pos, end == std::string_view::npos ? list.size() - pos : end - pos);
+      const std::string_view token =
+          list.substr(pos, end == std::string_view::npos ? list.size() - pos : end - pos);
       if (token == name) {
         return true;
       }
@@ -110,7 +111,8 @@ void main() {
       return 0;
     }
     int major = 0;
-    const auto parsed = std::from_chars(text.data() + start + kPrefix.size(), text.data() + text.size(), major);
+    const auto parsed =
+        std::from_chars(text.data() + start + kPrefix.size(), text.data() + text.size(), major);
     return parsed.ec == std::errc{} ? major : 0;
   }
 
@@ -143,12 +145,19 @@ void main() {
       }
       missing += feature;
     };
-    require(hasGlExtension("GL_OES_standard_derivatives"), "GL_OES_standard_derivatives (rounded-rect antialiasing)");
-    require(hasFragmentHighPrecision(), "highp float in fragment shaders (declared by every shader)");
+    require(
+        hasGlExtension("GL_OES_standard_derivatives"),
+        "GL_OES_standard_derivatives (rounded-rect antialiasing)"
+    );
+    require(
+        hasFragmentHighPrecision(),
+        "highp float in fragment shaders (declared by every shader)"
+    );
     if (!missing.empty()) {
       throw std::runtime_error(
           std::format(
-              R"(GPU driver is missing OpenGL ES features Nythera requires: {} [renderer="{}" version="{}"])", missing,
+              R"(GPU driver is missing OpenGL ES features Nythera requires: {} [renderer="{}" version="{}"])",
+              missing,
               safeCString(reinterpret_cast<const char*>(glGetString(GL_RENDERER))),
               safeCString(reinterpret_cast<const char*>(glGetString(GL_VERSION)))
           )
@@ -159,14 +168,17 @@ void main() {
     // this extension: the texture is incomplete and renders black.
     if (TextureManager::globalMipmapsEnabled() && !hasGlExtension("GL_OES_texture_npot")) {
       kLog.warn(
-          "GPU driver lacks GL_OES_texture_npot; mipmapped non-power-of-two textures will not render. "
+          "GPU driver lacks GL_OES_texture_npot; mipmapped non-power-of-two textures will not "
+          "render. "
           "Set disable_mipmaps = true under [shell]"
       );
     }
   }
 
   bool isCurrentEglSurface(EGLDisplay display, EGLSurface surface) {
-    if (display == EGL_NO_DISPLAY || surface == EGL_NO_SURFACE || eglGetCurrentDisplay() != display) {
+    if (display == EGL_NO_DISPLAY
+        || surface == EGL_NO_SURFACE
+        || eglGetCurrentDisplay() != display) {
       return false;
     }
     return eglGetCurrentSurface(EGL_DRAW) == surface || eglGetCurrentSurface(EGL_READ) == surface;
@@ -191,22 +203,39 @@ void main() {
       }
 
       if (m_window == nullptr) {
-        m_window = wl_egl_window_create(m_wlSurface, static_cast<int>(bufferWidth), static_cast<int>(bufferHeight));
+        m_window = wl_egl_window_create(
+            m_wlSurface,
+            static_cast<int>(bufferWidth),
+            static_cast<int>(bufferHeight)
+        );
         if (m_window == nullptr) {
           return;
         }
       } else {
-        wl_egl_window_resize(m_window, static_cast<int>(bufferWidth), static_cast<int>(bufferHeight), 0, 0);
+        wl_egl_window_resize(
+            m_window,
+            static_cast<int>(bufferWidth),
+            static_cast<int>(bufferHeight),
+            0,
+            0
+        );
         m_pendingResizeWidth = static_cast<int>(bufferWidth);
         m_pendingResizeHeight = static_cast<int>(bufferHeight);
       }
 
       if (m_surface == EGL_NO_SURFACE) {
-        m_surface =
-            eglCreateWindowSurface(m_display, m_config, reinterpret_cast<EGLNativeWindowType>(m_window), nullptr);
+        m_surface = eglCreateWindowSurface(
+            m_display,
+            m_config,
+            reinterpret_cast<EGLNativeWindowType>(m_window),
+            nullptr
+        );
         if (m_surface == EGL_NO_SURFACE && !m_createFailureLogged) {
           const EGLint error = eglGetError();
-          kLog.warn("eglCreateWindowSurface failed ({}); will retry before rendering", eglErrorDetail(error));
+          kLog.warn(
+              "eglCreateWindowSurface failed ({}); will retry before rendering",
+              eglErrorDetail(error)
+          );
           m_createFailureLogged = true;
         } else if (m_surface != EGL_NO_SURFACE) {
           m_createFailureLogged = false;
@@ -219,13 +248,19 @@ void main() {
         if (isCurrentEglSurface(m_display, m_surface)) {
           const EGLContext currentContext = eglGetCurrentContext();
           if (currentContext != EGL_NO_CONTEXT
-              && eglMakeCurrent(m_display, EGL_NO_SURFACE, EGL_NO_SURFACE, currentContext) != EGL_TRUE) {
+              && eglMakeCurrent(m_display, EGL_NO_SURFACE, EGL_NO_SURFACE, currentContext)
+                  != EGL_TRUE) {
             const EGLint error = eglGetError();
-            kLog.warn("eglMakeCurrent(EGL_NO_SURFACE) before surface destroy failed ({})", eglErrorDetail(error));
-            if (eglMakeCurrent(m_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT) != EGL_TRUE) {
+            kLog.warn(
+                "eglMakeCurrent(EGL_NO_SURFACE) before surface destroy failed ({})",
+                eglErrorDetail(error)
+            );
+            if (eglMakeCurrent(m_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
+                != EGL_TRUE) {
               const EGLint releaseError = eglGetError();
               kLog.warn(
-                  "eglMakeCurrent(EGL_NO_CONTEXT) before surface destroy failed ({})", eglErrorDetail(releaseError)
+                  "eglMakeCurrent(EGL_NO_CONTEXT) before surface destroy failed ({})",
+                  eglErrorDetail(releaseError)
               );
             }
           }
@@ -273,10 +308,12 @@ void main() {
   }
 
   float elapsedSince(std::chrono::steady_clock::time_point start) {
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
   }
 
-  template <typename... Args> void logSlowRenderOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
+  template <typename... Args>
+  void logSlowRenderOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
     if (ms >= kSlowRenderOperationWarnMs) {
       kLog.warn(fmt, std::forward<Args>(args)...);
     } else if (ms >= kSlowRenderOperationDebugMs) {
@@ -295,7 +332,10 @@ void GlesRenderBackend::initialize(GlSharedContext& shared) {
   m_context = shared.createContext(shared.rootContext(), "render");
   if (m_context == EGL_NO_CONTEXT) {
     throw std::runtime_error(
-        std::format("eglCreateContext failed (EGL error 0x{:04x})", static_cast<unsigned>(eglGetError()))
+        std::format(
+            "eglCreateContext failed (EGL error 0x{:04x})",
+            static_cast<unsigned>(eglGetError())
+        )
     );
   }
 
@@ -306,8 +346,10 @@ void GlesRenderBackend::initialize(GlSharedContext& shared) {
 
   if (!g_backendInfoLogged) {
     kLog.info(
-        R"(EGL vendor="{}" version="{}" APIs="{}")", safeCString(eglQueryString(m_display, EGL_VENDOR)),
-        safeCString(eglQueryString(m_display, EGL_VERSION)), safeCString(eglQueryString(m_display, EGL_CLIENT_APIS))
+        R"(EGL vendor="{}" version="{}" APIs="{}")",
+        safeCString(eglQueryString(m_display, EGL_VENDOR)),
+        safeCString(eglQueryString(m_display, EGL_VERSION)),
+        safeCString(eglQueryString(m_display, EGL_CLIENT_APIS))
     );
     kLog.info(
         R"(OpenGL ES vendor="{}" renderer="{}" version="{}")",
@@ -341,7 +383,10 @@ bool GlesRenderBackend::makeCurrentNoSurface() {
   if (eglMakeCurrent(m_display, EGL_NO_SURFACE, EGL_NO_SURFACE, m_context) != EGL_TRUE) {
     // Genuine context loss (e.g. NVIDIA video-memory purge on resume) makes this fail. Skip the
     // GPU work rather than throwing across the C ABI; graphicsResetStatus() drives the rebuild.
-    kLog.warn("eglMakeCurrent(EGL_NO_SURFACE) failed ({}); skipping GPU work", eglErrorDetail(eglGetError()));
+    kLog.warn(
+        "eglMakeCurrent(EGL_NO_SURFACE) failed ({}); skipping GPU work",
+        eglErrorDetail(eglGetError())
+    );
     return false;
   }
   return true;
@@ -358,7 +403,8 @@ bool GlesRenderBackend::makeCurrent(RenderTarget& target) {
   }
 
   const auto start = std::chrono::steady_clock::now();
-  if (eglMakeCurrent(m_display, surface.eglSurface(), surface.eglSurface(), m_context) != EGL_TRUE) {
+  if (eglMakeCurrent(m_display, surface.eglSurface(), surface.eglSurface(), m_context)
+      != EGL_TRUE) {
     // Same teardown hazard as endFrame's swap: the surface can be invalidated by
     // the compositor and eglMakeCurrent returns EGL_FALSE. Skip the frame rather
     // than killing the shell; genuine context loss is caught via graphicsResetStatus().
@@ -418,18 +464,26 @@ void GlesRenderBackend::endFrame(RenderTarget& target) {
   }
   const float ms = elapsedSince(swapStart);
   logSlowRenderOperation(
-      ms, "eglSwapBuffers took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, target.logicalWidth(),
-      target.logicalHeight(), target.bufferWidth(), target.bufferHeight()
+      ms,
+      "eglSwapBuffers took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+      ms,
+      target.logicalWidth(),
+      target.logicalHeight(),
+      target.bufferWidth(),
+      target.bufferHeight()
   );
 }
 
-RenderGraphicsResetStatus GlesRenderBackend::graphicsResetStatus() { return currentGlContextResetStatus(); }
+RenderGraphicsResetStatus GlesRenderBackend::graphicsResetStatus() {
+  return currentGlContextResetStatus();
+}
 
 void GlesRenderBackend::invalidateGpuResources() {
   if (m_display == EGL_NO_DISPLAY || m_context == EGL_NO_CONTEXT) {
     return;
   }
-  if ((eglGetCurrentDisplay() != m_display || eglGetCurrentContext() != m_context) && !makeCurrentNoSurface()) {
+  if ((eglGetCurrentDisplay() != m_display || eglGetCurrentContext() != m_context)
+      && !makeCurrentNoSurface()) {
     kLog.warn("skipping GPU resource invalidation: could not make context current");
     return;
   }
@@ -461,7 +515,8 @@ std::unique_ptr<RenderSurfaceTarget> GlesRenderBackend::createSurfaceTarget(wl_s
   return std::make_unique<GlesSurfaceTarget>(m_display, m_config, surface);
 }
 
-std::unique_ptr<RenderFramebuffer> GlesRenderBackend::createFramebuffer(std::uint32_t width, std::uint32_t height) {
+std::unique_ptr<RenderFramebuffer>
+GlesRenderBackend::createFramebuffer(std::uint32_t width, std::uint32_t height) {
   auto framebuffer = std::make_unique<GlesFramebuffer>();
   if (!framebuffer->create(m_textureManager, width, height)) {
     return nullptr;
@@ -535,7 +590,18 @@ void GlesRenderBackend::drawFullscreenQuad(const ShaderProgram& program) {
   }
 
   static constexpr float kQuad[] = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
   glVertexAttribPointer(static_cast<GLuint>(posAttr), 2, GL_FLOAT, GL_FALSE, 0, kQuad);
   glEnableVertexAttribArray(static_cast<GLuint>(posAttr));
@@ -554,7 +620,9 @@ void GlesRenderBackend::setScissor(RenderScissor scissor) {
       || m_scissor.width != scissor.width
       || m_scissor.height != scissor.height) {
     glScissor(
-        static_cast<GLint>(scissor.x), static_cast<GLint>(scissor.y), static_cast<GLsizei>(scissor.width),
+        static_cast<GLint>(scissor.x),
+        static_cast<GLint>(scissor.y),
+        static_cast<GLsizei>(scissor.width),
         static_cast<GLsizei>(scissor.height)
     );
     m_scissor = scissor;
@@ -571,7 +639,11 @@ void GlesRenderBackend::disableScissor() {
 }
 
 void GlesRenderBackend::drawRect(
-    float surfaceWidth, float surfaceHeight, float width, float height, const RoundedRectStyle& style,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const RoundedRectStyle& style,
     const Mat3& transform
 ) {
   m_rectProgram.ensureInitialized();
@@ -581,9 +653,24 @@ void GlesRenderBackend::drawRect(
 void GlesRenderBackend::drawImage(const RenderImageDraw& draw) {
   m_imageProgram.ensureInitialized();
   m_imageProgram.draw(
-      draw.texture, draw.surfaceWidth, draw.surfaceHeight, draw.width, draw.height, draw.tint, draw.monochromeTint,
-      draw.alphaMaskTint, draw.opacity, draw.radius, draw.borderColor, draw.borderWidth, static_cast<int>(draw.fitMode),
-      draw.textureWidth, draw.textureHeight, draw.transform, draw.scrim, draw.saturation
+      draw.texture,
+      draw.surfaceWidth,
+      draw.surfaceHeight,
+      draw.width,
+      draw.height,
+      draw.tint,
+      draw.monochromeTint,
+      draw.alphaMaskTint,
+      draw.opacity,
+      draw.radius,
+      draw.borderColor,
+      draw.borderWidth,
+      static_cast<int>(draw.fitMode),
+      draw.textureWidth,
+      draw.textureHeight,
+      draw.transform,
+      draw.scrim,
+      draw.saturation
   );
 }
 
@@ -595,27 +682,55 @@ void GlesRenderBackend::drawGlyph(const RenderGlyphDraw& draw) {
   m_glyphProgram.ensureInitialized();
   if (draw.tinted) {
     m_glyphProgram.drawTinted(
-        draw.texture, draw.surfaceWidth, draw.surfaceHeight, draw.width, draw.height, draw.u0, draw.v0, draw.u1,
-        draw.v1, draw.opacity, draw.tint, draw.transform
+        draw.texture,
+        draw.surfaceWidth,
+        draw.surfaceHeight,
+        draw.width,
+        draw.height,
+        draw.u0,
+        draw.v0,
+        draw.u1,
+        draw.v1,
+        draw.opacity,
+        draw.tint,
+        draw.transform
     );
     return;
   }
 
   m_glyphProgram.draw(
-      draw.texture, draw.surfaceWidth, draw.surfaceHeight, draw.width, draw.height, draw.u0, draw.v0, draw.u1, draw.v1,
-      draw.opacity, draw.transform
+      draw.texture,
+      draw.surfaceWidth,
+      draw.surfaceHeight,
+      draw.width,
+      draw.height,
+      draw.u0,
+      draw.v0,
+      draw.u1,
+      draw.v1,
+      draw.opacity,
+      draw.transform
   );
 }
 
 void GlesRenderBackend::drawSpinner(
-    float surfaceWidth, float surfaceHeight, float width, float height, const SpinnerStyle& style, const Mat3& transform
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const SpinnerStyle& style,
+    const Mat3& transform
 ) {
   m_spinnerProgram.ensureInitialized();
   m_spinnerProgram.draw(surfaceWidth, surfaceHeight, width, height, style, transform);
 }
 
 void GlesRenderBackend::drawCountdownRing(
-    float surfaceWidth, float surfaceHeight, float width, float height, const CountdownRingStyle& style,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const CountdownRingStyle& style,
     const Mat3& transform
 ) {
   m_countdownRingProgram.ensureInitialized();
@@ -623,7 +738,11 @@ void GlesRenderBackend::drawCountdownRing(
 }
 
 void GlesRenderBackend::drawScreenCorner(
-    float surfaceWidth, float surfaceHeight, float width, float height, const ScreenCornerStyle& style,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const ScreenCornerStyle& style,
     const Mat3& transform
 ) {
   m_screenCornerProgram.ensureInitialized();
@@ -631,44 +750,91 @@ void GlesRenderBackend::drawScreenCorner(
 }
 
 void GlesRenderBackend::drawScreenFrame(
-    float sw, float sh, float width, float height, const ScreenFrameStyle& style, const Mat3& transform
+    float sw,
+    float sh,
+    float width,
+    float height,
+    const ScreenFrameStyle& style,
+    const Mat3& transform
 ) {
   m_screenFrameProgram.ensureInitialized();
   m_screenFrameProgram.draw(sw, sh, width, height, style, transform);
 }
 
 void GlesRenderBackend::drawAudioSpectrum(
-    float surfaceWidth, float surfaceHeight, float pixelScaleX, float pixelScaleY, float width, float height,
-    const AudioSpectrumStyle& style, std::span<const float> values, const Mat3& transform
+    float surfaceWidth,
+    float surfaceHeight,
+    float pixelScaleX,
+    float pixelScaleY,
+    float width,
+    float height,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values,
+    const Mat3& transform
 ) {
   m_audioSpectrumProgram.ensureInitialized();
   m_audioSpectrumProgram.draw(
-      surfaceWidth, surfaceHeight, pixelScaleX, pixelScaleY, width, height, style, values, transform
+      surfaceWidth,
+      surfaceHeight,
+      pixelScaleX,
+      pixelScaleY,
+      width,
+      height,
+      style,
+      values,
+      transform
   );
 }
 
 void GlesRenderBackend::drawFancyAudioVisualizer(
-    TextureId audioTexture, int textureWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-    const FancyAudioVisualizerStyle& style, const Mat3& transform
+    TextureId audioTexture,
+    int textureWidth,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const FancyAudioVisualizerStyle& style,
+    const Mat3& transform
 ) {
   (void)textureWidth;
   m_fancyAudioVisualizerProgram.ensureInitialized();
-  m_fancyAudioVisualizerProgram.draw(audioTexture, surfaceWidth, surfaceHeight, width, height, style, transform);
+  m_fancyAudioVisualizerProgram
+      .draw(audioTexture, surfaceWidth, surfaceHeight, width, height, style, transform);
 }
 
 void GlesRenderBackend::drawEffect(
-    float surfaceWidth, float surfaceHeight, float width, float height, const EffectStyle& style, const Mat3& transform
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const EffectStyle& style,
+    const Mat3& transform
 ) {
   m_effectProgram.ensureInitialized();
   m_effectProgram.draw(surfaceWidth, surfaceHeight, width, height, style, transform);
 }
 
 void GlesRenderBackend::drawGraph(
-    TextureId dataTexture, int textureWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-    const GraphStyle& style, const Mat3& transform
+    TextureId dataTexture,
+    int textureWidth,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const GraphStyle& style,
+    const Mat3& transform
 ) {
   m_graphProgram.ensureInitialized();
-  m_graphProgram.draw(dataTexture, textureWidth, surfaceWidth, surfaceHeight, width, height, style, transform);
+  m_graphProgram.draw(
+      dataTexture,
+      textureWidth,
+      surfaceWidth,
+      surfaceHeight,
+      width,
+      height,
+      style,
+      transform
+  );
 }
 
 void GlesRenderBackend::drawWallpaper(const WallpaperDrawParams& params) {
@@ -712,7 +878,12 @@ void GlesRenderBackend::drawFullscreenTint(Color color) {
 }
 
 void GlesRenderBackend::drawFramebufferBlur(
-    TextureId sourceTexture, std::uint32_t width, std::uint32_t height, float directionX, float directionY, float radius
+    TextureId sourceTexture,
+    std::uint32_t width,
+    std::uint32_t height,
+    float directionX,
+    float directionY,
+    float radius
 ) {
   if (sourceTexture == 0) {
     return;

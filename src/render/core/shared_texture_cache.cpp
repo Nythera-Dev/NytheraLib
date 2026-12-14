@@ -18,7 +18,8 @@ namespace {
 
   // Keeps the first channel of each RGBA pixel, packed tightly.
   void packFirstChannel(std::vector<std::uint8_t>& rgba, int width, int height) {
-    const std::size_t pixelCount = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    const std::size_t pixelCount =
+        static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
     for (std::size_t pixel = 0; pixel < pixelCount; ++pixel) {
       rgba[pixel] = rgba[pixel * 4U];
     }
@@ -46,9 +47,10 @@ namespace {
     return level;
   }
 
-  // One mip step: each output pixel averages a 2x2 block, the box filter glGenerateMipmap uses. An odd last row or
-  // column is dropped, matching the floor(size / 2) level dimensions. Runs in place: every write lands at or before
-  // the block being read, and only on bytes no later block reads.
+  // One mip step: each output pixel averages a 2x2 block, the box filter glGenerateMipmap uses. An
+  // odd last row or column is dropped, matching the floor(size / 2) level dimensions. Runs in
+  // place: every write lands at or before the block being read, and only on bytes no later block
+  // reads.
   void halveInPlace(std::vector<std::uint8_t>& pixels, int& width, int& height, int channels) {
     const int halfWidth = width / 2;
     const int halfHeight = height / 2;
@@ -58,31 +60,41 @@ namespace {
     for (int y = 0; y < halfHeight; ++y) {
       const std::uint8_t* top = data + (static_cast<std::size_t>(y) * 2U * stride);
       const std::uint8_t* bottom = top + stride;
-      std::uint8_t* out = data + (static_cast<std::size_t>(y) * static_cast<std::size_t>(halfWidth) * channelCount);
+      std::uint8_t* out =
+          data + (static_cast<std::size_t>(y) * static_cast<std::size_t>(halfWidth) * channelCount);
       for (int x = 0; x < halfWidth; ++x) {
         const std::size_t left = static_cast<std::size_t>(x) * 2U * channelCount;
         for (std::size_t c = 0; c < channelCount; ++c) {
           const std::size_t s = left + c;
-          const unsigned sum = top[s] + top[s + channelCount] + bottom[s] + bottom[s + channelCount] + 2U;
-          out[(static_cast<std::size_t>(x) * channelCount) + c] = static_cast<std::uint8_t>(sum >> 2U);
+          const unsigned sum =
+              top[s] + top[s + channelCount] + bottom[s] + bottom[s + channelCount] + 2U;
+          out[(static_cast<std::size_t>(x) * channelCount) + c] =
+              static_cast<std::uint8_t>(sum >> 2U);
         }
       }
     }
     width = halfWidth;
     height = halfHeight;
-    pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * channelCount);
+    pixels.resize(
+        static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * channelCount
+    );
   }
 } // namespace
 
 // ── Lease ────────────────────────────────────────────────────────────────────
 
-SharedTextureCache::Lease::Lease(SharedTextureCache* cache, std::weak_ptr<void> lifetimeToken, std::uint64_t id)
+SharedTextureCache::Lease::Lease(
+    SharedTextureCache* cache,
+    std::weak_ptr<void> lifetimeToken,
+    std::uint64_t id
+)
     : m_cache(cache), m_lifetimeToken(std::move(lifetimeToken)), m_id(id) {}
 
 SharedTextureCache::Lease::~Lease() { reset(); }
 
 SharedTextureCache::Lease::Lease(Lease&& other) noexcept
-    : m_cache(std::exchange(other.m_cache, nullptr)), m_lifetimeToken(std::move(other.m_lifetimeToken)),
+    : m_cache(std::exchange(other.m_cache, nullptr)),
+      m_lifetimeToken(std::move(other.m_lifetimeToken)),
       m_id(std::exchange(other.m_id, 0)) {}
 
 SharedTextureCache::Lease& SharedTextureCache::Lease::operator=(Lease&& other) noexcept {
@@ -133,7 +145,8 @@ SharedTextureCache::SharedTextureCache() {
   if (m_eventFd < 0) {
     kLog.warn("failed to create eventfd; wallpaper textures will never finish loading");
   }
-  // One worker: wallpapers decode to hundreds of MB each, and they are requested one at a time anyway.
+  // One worker: wallpapers decode to hundreds of MB each, and they are requested one at a time
+  // anyway.
   m_worker = std::thread([this] { workerLoop(); });
 }
 
@@ -150,8 +163,8 @@ SharedTextureCache::~SharedTextureCache() {
     m_worker.join();
   }
 
-  // Textures uploaded into consumer backends die with those backends' contexts. Best-effort for the shared ones: if
-  // the context can't be bound (lost on resume), the GL textures are already gone.
+  // Textures uploaded into consumer backends die with those backends' contexts. Best-effort for the
+  // shared ones: if the context can't be bound (lost on resume), the GL textures are already gone.
   if (m_textureManager != nullptr && makeCurrentFor(EntryKey{})) {
     m_textureManager->cleanup();
   }
@@ -169,13 +182,19 @@ void SharedTextureCache::initialize(GlSharedContext* sharedGl) {
   }
 }
 
-SharedTextureCache::Lease
-SharedTextureCache::acquire(SharedTextureRequest request, RenderBackend* backend, std::function<void()> onChange) {
+SharedTextureCache::Lease SharedTextureCache::acquire(
+    SharedTextureRequest request,
+    RenderBackend* backend,
+    std::function<void()> onChange
+) {
   if (request.path.empty()) {
     return {};
   }
   request.coverage = effectiveCoverage(request.coverage);
-  EntryKey key{.request = std::move(request), .backend = m_textureManager != nullptr ? nullptr : backend};
+  EntryKey key{
+      .request = std::move(request),
+      .backend = m_textureManager != nullptr ? nullptr : backend
+  };
   if (m_textureManager == nullptr && key.backend == nullptr) {
     return {};
   }
@@ -258,10 +277,14 @@ void SharedTextureCache::dispatch(const std::vector<pollfd>& fds, std::size_t st
       notify.push_back(id);
     }
   }
-  // Coverage changes whose target was already resident switch here, so onChange stays the only way texture() changes.
+  // Coverage changes whose target was already resident switch here, so onChange stays the only way
+  // texture() changes.
   for (const std::uint64_t id : std::exchange(m_deferredSwitches, {})) {
     const auto it = m_leases.find(id);
-    if (it != m_leases.end() && it->second.pending.has_value() && resolvePending(it->second) && it->second.onChange) {
+    if (it != m_leases.end()
+        && it->second.pending.has_value()
+        && resolvePending(it->second)
+        && it->second.onChange) {
       notify.push_back(id);
     }
   }
@@ -405,7 +428,8 @@ void SharedTextureCache::cancelDecodeIfUnused(const SharedTextureRequest& reques
   if (!m_pendingDecodes.contains(request) || hasLoadingEntry(request)) {
     return;
   }
-  // A decode already running finishes and its result is dropped in dispatch(); only queued work can be skipped.
+  // A decode already running finishes and its result is dropped in dispatch(); only queued work can
+  // be skipped.
   bool removed = false;
   {
     std::scoped_lock lock(m_queueMutex);
@@ -431,10 +455,16 @@ void SharedTextureCache::upload(const EntryKey& key, Entry& entry, const Decoded
   }
   TextureManager* manager = textureManagerFor(key);
   const auto& coverage = key.request.coverage;
-  const bool mipmap = coverage.empty() || image.width > coverage.width || image.height > coverage.height;
+  const bool mipmap =
+      coverage.empty() || image.width > coverage.width || image.height > coverage.height;
   TextureHandle handle = key.request.kind == SharedTextureKind::AlphaMask
       ? manager->loadFromPixels(
-            image.pixels.data(), image.width, image.height, TextureDataFormat::Alpha, TextureFilter::Linear, mipmap
+            image.pixels.data(),
+            image.width,
+            image.height,
+            TextureDataFormat::Alpha,
+            TextureFilter::Linear,
+            mipmap
         )
       : manager->loadFromRgba(image.pixels.data(), image.width, image.height, mipmap);
   if (!handle.valid()) {
@@ -448,7 +478,11 @@ void SharedTextureCache::upload(const EntryKey& key, Entry& entry, const Decoded
   entry.handle = handle;
   entry.state = EntryState::Ready;
   kLog.info(
-      "uploaded {} ({}x{} from {}x{})", key.request.path, image.width, image.height, image.sourceWidth,
+      "uploaded {} ({}x{} from {}x{})",
+      key.request.path,
+      image.width,
+      image.height,
+      image.sourceWidth,
       image.sourceHeight
   );
 }
@@ -475,9 +509,9 @@ bool SharedTextureCache::makeCurrentFor(const EntryKey& key) {
   if (m_sharedGl == nullptr) {
     return false;
   }
-  // Backend contexts share the root context's share-list, so uploads/deletes work on whichever context is bound. If
-  // a backend already owns the thread's context (mid-frame), switching away would drop its draw surface and break its
-  // trailing eglSwapBuffers.
+  // Backend contexts share the root context's share-list, so uploads/deletes work on whichever
+  // context is bound. If a backend already owns the thread's context (mid-frame), switching away
+  // would drop its draw surface and break its trailing eglSwapBuffers.
   if (eglGetCurrentContext() != EGL_NO_CONTEXT) {
     return true;
   }
@@ -486,7 +520,8 @@ bool SharedTextureCache::makeCurrentFor(const EntryKey& key) {
 
 void SharedTextureCache::workerLoop() {
   while (true) {
-    // Every queued request for the same file shares one decode; each coverage gets its own reduction.
+    // Every queued request for the same file shares one decode; each coverage gets its own
+    // reduction.
     std::vector<SharedTextureRequest> batch;
     {
       std::unique_lock lock(m_queueMutex);
@@ -522,7 +557,8 @@ void SharedTextureCache::workerLoop() {
     if (alphaMask) {
       packFirstChannel(loaded->rgba, sourceWidth, sourceHeight);
     }
-    // Averaging fully opaque pixels stays fully opaque, so the source answer holds for every reduction.
+    // Averaging fully opaque pixels stays fully opaque, so the source answer holds for every
+    // reduction.
     const bool opaque = !alphaMask && allOpaque(loaded->rgba);
 
     // Smallest reduction first, so each result is copied out before the buffer is halved further.
@@ -576,7 +612,8 @@ void SharedTextureCache::signalMain() {
   }
 }
 
-std::size_t SharedTextureCache::RequestHash::operator()(const SharedTextureRequest& request) const noexcept {
+std::size_t
+SharedTextureCache::RequestHash::operator()(const SharedTextureRequest& request) const noexcept {
   return std::hash<std::string>{}(request.path) ^ (static_cast<std::size_t>(request.kind) << 1U);
 }
 

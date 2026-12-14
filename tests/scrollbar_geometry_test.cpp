@@ -22,7 +22,13 @@ namespace {
 
   void expectNear(float actual, float expected, std::string_view what) {
     if (std::abs(actual - expected) >= 0.01F) {
-      std::println(stderr, "scrollbar_geometry_test: {} is {}, expected {}", what, actual, expected);
+      std::println(
+          stderr,
+          "scrollbar_geometry_test: {} is {}, expected {}",
+          what,
+          actual,
+          expected
+      );
       ++gFailures;
     }
   }
@@ -30,19 +36,37 @@ namespace {
   class StubRenderer final : public Renderer {
   public:
     TextMetrics measureText(
-        std::string_view, float fontSize, const TextFont&, float, int, TextAlign, TextEllipsize, bool
+        std::string_view,
+        float fontSize,
+        const TextFont&,
+        float,
+        int,
+        TextAlign,
+        TextEllipsize,
+        bool
     ) override {
       return TextMetrics{.bottom = fontSize};
     }
 
-    TextMetrics measureFont(float fontSize, const TextFont&) override { return TextMetrics{.bottom = fontSize}; }
+    TextMetrics measureFont(float fontSize, const TextFont&) override {
+      return TextMetrics{.bottom = fontSize};
+    }
 
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        std::vector<float>&,
+        const TextFont&
     ) override {}
 
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        float,
+        std::vector<TextCursorStop>&,
+        const TextFont&
     ) override {}
 
     TextMetrics measureGlyph(char32_t, float) override { return TextMetrics{}; }
@@ -69,8 +93,13 @@ namespace {
   };
 
   Harness layoutScrollView(
-      Renderer& renderer, AnimationManager& animations, float contentScale, float viewportHeight, float contentHeight,
-      float padH = 0.0F, float padV = 0.0F
+      Renderer& renderer,
+      AnimationManager& animations,
+      float contentScale,
+      float viewportHeight,
+      float contentHeight,
+      float padH = 0.0F,
+      float padV = 0.0F
   ) {
     Harness harness;
     harness.view = std::make_unique<ScrollView>();
@@ -140,8 +169,16 @@ int main() {
     for (const float contentHeight : {80.0F, 1000.0F, 20.0F, 0.0F, 80.0F}) {
       view.arrange(renderer, LayoutRect{.width = kViewWidth, .height = 30.0F});
       item->setSize(10.0F, contentHeight);
-      expectNear(view.measure(renderer, constraints).height, contentHeight, "natural height after allocation");
-      expectNear(view.measure(renderer, constraints).height, contentHeight, "repeated natural height");
+      expectNear(
+          view.measure(renderer, constraints).height,
+          contentHeight,
+          "natural height after allocation"
+      );
+      expectNear(
+          view.measure(renderer, constraints).height,
+          contentHeight,
+          "repeated natural height"
+      );
       view.arrange(renderer, LayoutRect{.width = kViewWidth, .height = 30.0F});
       if (orientation == ScrollOrientation::Vertical) {
         const float overflow = contentHeight > 30.0F ? contentHeight - 30.0F : 0.0F;
@@ -161,21 +198,38 @@ int main() {
 
     // Caller-pinned sizes still win over natural content height.
     view.setSize(kViewWidth, 30.0F);
-    expectNear(view.measure(renderer, constraints).height, 30.0F, "explicit height wins over content");
+    expectNear(
+        view.measure(renderer, constraints).height,
+        30.0F,
+        "explicit height wins over content"
+    );
   }
 
   // Base scale: the reserved gutter and bar thickness are the historical logical sizes.
   {
     auto harness = layoutScrollView(renderer, animations, 1.0F, 100.0F, 400.0F);
-    expectNear(harness.view->scrollbarGutter(), Style::scrollbarWidth + Style::scrollbarGap, "gutter at scale 1");
+    expectNear(
+        harness.view->scrollbarGutter(),
+        Style::scrollbarWidth + Style::scrollbarGap,
+        "gutter at scale 1"
+    );
     expectNear(harness.track->width(), Style::scrollbarWidth, "track thickness at scale 1");
     expectNear(harness.track->x(), 0.0F, "track offset at rest");
     expectNear(
-        harness.view->contentViewportWidth(), kViewWidth - (Style::scrollbarWidth + Style::scrollbarGap),
+        harness.view->contentViewportWidth(),
+        kViewWidth - (Style::scrollbarWidth + Style::scrollbarGap),
         "content width at scale 1"
     );
-    expectNear(harness.trackArea->hitTestOutset().left, Style::scrollbarHitSlop, "track hit slop toward content");
-    expectNear(harness.thumbArea->hitTestOutset().left, Style::scrollbarHitSlop, "thumb hit slop toward content");
+    expectNear(
+        harness.trackArea->hitTestOutset().left,
+        Style::scrollbarHitSlop,
+        "track hit slop toward content"
+    );
+    expectNear(
+        harness.thumbArea->hitTestOutset().left,
+        Style::scrollbarHitSlop,
+        "thumb hit slop toward content"
+    );
     expectNear(harness.thumbArea->hitTestOutset().right, 0.0F, "no hit slop past the outer edge");
   }
 
@@ -183,11 +237,21 @@ int main() {
   {
     auto harness = layoutScrollView(renderer, animations, 2.0F, 100.0F, 400.0F);
     expectNear(
-        harness.view->scrollbarGutter(), (Style::scrollbarWidth + Style::scrollbarGap) * 2.0F, "gutter at scale 2"
+        harness.view->scrollbarGutter(),
+        (Style::scrollbarWidth + Style::scrollbarGap) * 2.0F,
+        "gutter at scale 2"
     );
     expectNear(harness.track->width(), Style::scrollbarWidth * 2.0F, "track thickness at scale 2");
-    expectNear(harness.thumb->height(), Style::scrollbarMinThumbHeight * 2.0F, "thumb floor at scale 2");
-    expectNear(harness.trackArea->hitTestOutset().left, Style::scrollbarHitSlop * 2.0F, "hit slop at scale 2");
+    expectNear(
+        harness.thumb->height(),
+        Style::scrollbarMinThumbHeight * 2.0F,
+        "thumb floor at scale 2"
+    );
+    expectNear(
+        harness.trackArea->hitTestOutset().left,
+        Style::scrollbarHitSlop * 2.0F,
+        "hit slop at scale 2"
+    );
   }
 
   // Content clips at the border stroke's inner edge, the padding gutter stays inside the clip.
@@ -262,7 +326,11 @@ int main() {
   // A thumb thinner than the bar is thick would render as a blob.
   {
     auto harness = layoutScrollView(renderer, animations, 1.0F, 100.0F, 100000.0F);
-    expectNear(harness.thumb->height(), Style::scrollbarMinThumbHeight, "thumb floor with tiny ratio");
+    expectNear(
+        harness.thumb->height(),
+        Style::scrollbarMinThumbHeight,
+        "thumb floor with tiny ratio"
+    );
     harness.thumbArea->dispatchEnter(1.0F, 1.0F);
     settle(animations);
     const bool floorHoldsHovered = harness.thumb->height() >= Style::scrollbarHoverWidth;

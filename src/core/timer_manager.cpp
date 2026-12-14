@@ -50,7 +50,8 @@ namespace {
   std::string demangleTypeName(const char* name) {
     int status = 0;
     std::unique_ptr<char, decltype(&std::free)> demangled{
-        abi::__cxa_demangle(name, nullptr, nullptr, &status), &std::free
+        abi::__cxa_demangle(name, nullptr, nullptr, &status),
+        &std::free
     };
     if (status == 0 && demangled != nullptr) {
       return demangled.get();
@@ -66,7 +67,10 @@ TimerManager& TimerManager::instance() {
 }
 
 TimerManager::TimerId TimerManager::start(
-    TimerId existingId, std::chrono::milliseconds delay, std::function<void()> callback, bool repeating
+    TimerId existingId,
+    std::chrono::milliseconds delay,
+    std::function<void()> callback,
+    bool repeating
 ) {
   if (existingId != 0) {
     cancel(existingId);
@@ -162,7 +166,8 @@ void TimerManager::tick() {
       const auto callbackStart = std::chrono::steady_clock::now();
       entry.callback();
       const float callbackMs =
-          std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - callbackStart).count();
+          std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - callbackStart)
+              .count();
       if (callbackMs >= kSlowTimerCallbackWarnMs) {
         const auto callbackType = demangleTypeName(entry.callback.target_type().name());
         kLog.warn("timer callback {} id={} took {:.1F}ms", callbackType, entry.id, callbackMs);

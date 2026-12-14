@@ -125,7 +125,9 @@ std::optional<ColorRole> colorRoleFromPluginToken(std::string_view token) {
   }
   if (normalized == "outline") {
     static std::once_flag warned;
-    std::call_once(warned, [] { kLog.warn(R"(plugin color role "outline" is deprecated; use "outline_variant")"); });
+    std::call_once(warned, [] {
+      kLog.warn(R"(plugin color role "outline" is deprecated; use "outline_variant")");
+    });
     return ColorRole::OutlineVariant;
   }
   return std::nullopt;

@@ -29,7 +29,9 @@ bool Subsurface::initialize() {
 }
 
 bool Subsurface::initialize(wl_surface* parentSurface, wl_output* output) {
-  if (m_connection.compositor() == nullptr || m_connection.shm() == nullptr || !m_connection.hasSubcompositor()) {
+  if (m_connection.compositor() == nullptr
+      || m_connection.shm() == nullptr
+      || !m_connection.hasSubcompositor()) {
     kLog.warn("subsurface skipped: missing compositor/shm/subcompositor globals");
     return false;
   }
@@ -56,7 +58,8 @@ bool Subsurface::initialize(wl_surface* parentSurface, wl_output* output) {
   m_connection.registerSurfaceOutput(m_surface, output);
   setBufferScale(bufferScale);
 
-  m_subsurface = wl_subcompositor_get_subsurface(m_connection.subcompositor(), m_surface, m_parentSurface);
+  m_subsurface =
+      wl_subcompositor_get_subsurface(m_connection.subcompositor(), m_surface, m_parentSurface);
   if (m_subsurface == nullptr) {
     throw std::runtime_error("failed to create subsurface");
   }

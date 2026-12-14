@@ -23,7 +23,9 @@ namespace {
   }
 
   [[nodiscard]] ColorSpec defaultAppIconColorizationTint() noexcept {
-    return colorSpecFromRole(isResolvedLightTheme() ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant);
+    return colorSpecFromRole(
+        isResolvedLightTheme() ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant
+    );
   }
 
   [[nodiscard]] float pixelLuminance(float red, float green, float blue) noexcept {
@@ -36,8 +38,12 @@ namespace {
 
 } // namespace
 
-ShellAppIconColorizationSettings shellAppIconColorizationSettings(const ShellConfig& shell) noexcept {
-  return ShellAppIconColorizationSettings{.enabled = shell.appIconColorize, .color = shell.appIconColor};
+ShellAppIconColorizationSettings
+shellAppIconColorizationSettings(const ShellConfig& shell) noexcept {
+  return ShellAppIconColorizationSettings{
+      .enabled = shell.appIconColorize,
+      .color = shell.appIconColor
+  };
 }
 
 Signal<>& shellAppIconColorizationChanged() noexcept {
@@ -51,7 +57,8 @@ std::optional<ColorSpec> effectiveShellAppIconColorizationTint(const ShellConfig
   return effectiveShellAppIconColorizationTint(shell, shell.appIconColorize);
 }
 
-std::optional<ColorSpec> effectiveShellAppIconColorizationTint(const ShellConfig& shell, bool enabled) noexcept {
+std::optional<ColorSpec>
+effectiveShellAppIconColorizationTint(const ShellConfig& shell, bool enabled) noexcept {
   if (!enabled) {
     return std::nullopt;
   }
@@ -65,7 +72,12 @@ AppIconColorizationStyle resolveAppIconColorization(const ColorSpec& tint) noexc
   return AppIconColorizationStyle{.tint = resolveColorSpec(tint), .monochrome = false};
 }
 
-void bakeAppIconForColorization(std::uint8_t* rgba, int width, int height, const Color& tint) noexcept {
+void bakeAppIconForColorization(
+    std::uint8_t* rgba,
+    int width,
+    int height,
+    const Color& tint
+) noexcept {
   if (rgba == nullptr || width <= 0 || height <= 0) {
     return;
   }
@@ -104,7 +116,8 @@ void bakeAppIconForColorization(std::uint8_t* rgba, int width, int height, const
   }
 
   const float meanInk = inkWeight > 0.0F ? inkSum / inkWeight : 0.5F;
-  const bool invertInk = (tintLum < 0.45F && meanInk > 0.55F) || (tintLum > 0.55F && meanInk < 0.45F);
+  const bool invertInk =
+      (tintLum < 0.45F && meanInk > 0.55F) || (tintLum > 0.55F && meanInk < 0.45F);
 
   const float rawSpan = maxLum - minLum;
   const bool stretch = rawSpan >= tuning.minContrastSpan;

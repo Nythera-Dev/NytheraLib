@@ -8,9 +8,13 @@ namespace ui {
 
   namespace {
 
-    template <typename Control, typename Props> void applyNodeProps(Control& control, const Props& props) {
+    template <typename Control, typename Props>
+    void applyNodeProps(Control& control, const Props& props) {
       if (props.width.has_value() || props.height.has_value()) {
-        control.setSize(props.width.value_or(control.width()), props.height.value_or(control.height()));
+        control.setSize(
+            props.width.value_or(control.width()),
+            props.height.value_or(control.height())
+        );
       }
       if (props.flexGrow.has_value()) {
         control.setFlexGrow(*props.flexGrow);
@@ -26,7 +30,8 @@ namespace ui {
       }
     }
 
-    template <typename Props> void applyFlexProps(Flex& flex, FlexDirection direction, const Props& props) {
+    template <typename Props>
+    void applyFlexProps(Flex& flex, FlexDirection direction, const Props& props) {
       flex.setDirection(direction);
       if (props.align.has_value()) {
         flex.setAlign(*props.align);
@@ -85,12 +90,16 @@ namespace ui {
       applyNodeProps(flex, props);
     }
 
-    template <typename Control, typename Props> void applySceneNodeProps(Control& control, const Props& props) {
+    template <typename Control, typename Props>
+    void applySceneNodeProps(Control& control, const Props& props) {
       if (props.x.has_value() || props.y.has_value()) {
         control.setPosition(props.x.value_or(control.x()), props.y.value_or(control.y()));
       }
       if (props.frameWidth.has_value() || props.frameHeight.has_value()) {
-        control.setFrameSize(props.frameWidth.value_or(control.width()), props.frameHeight.value_or(control.height()));
+        control.setFrameSize(
+            props.frameWidth.value_or(control.width()),
+            props.frameHeight.value_or(control.height())
+        );
       }
       if (props.zIndex.has_value()) {
         control.setZIndex(*props.zIndex);
@@ -166,7 +175,8 @@ namespace ui {
     }
     if (props.tooltipProvider) {
       control->setTooltipProvider(
-          std::move(props.tooltipProvider), props.tooltipRefreshInterval.value_or(std::chrono::milliseconds{})
+          std::move(props.tooltipProvider),
+          props.tooltipRefreshInterval.value_or(std::chrono::milliseconds{})
       );
     }
     if (props.tooltipPlacement.has_value()) {
@@ -385,8 +395,10 @@ namespace ui {
       const float verticalPadding = props.paddingV.value_or(allPadding);
       const float horizontalPadding = props.paddingH.value_or(allPadding);
       control->setPadding(
-          props.paddingTop.value_or(verticalPadding), props.paddingRight.value_or(horizontalPadding),
-          props.paddingBottom.value_or(verticalPadding), props.paddingLeft.value_or(horizontalPadding)
+          props.paddingTop.value_or(verticalPadding),
+          props.paddingRight.value_or(horizontalPadding),
+          props.paddingBottom.value_or(verticalPadding),
+          props.paddingLeft.value_or(horizontalPadding)
       );
     }
     if (props.gap.has_value()) {
@@ -625,7 +637,10 @@ namespace ui {
   std::unique_ptr<Slider> slider(SliderProps props) {
     auto control = std::make_unique<Slider>();
     if (props.minValue.has_value() || props.maxValue.has_value()) {
-      control->setRange(props.minValue.value_or(control->minValue()), props.maxValue.value_or(control->maxValue()));
+      control->setRange(
+          props.minValue.value_or(control->minValue()),
+          props.maxValue.value_or(control->maxValue())
+      );
     }
     if (props.step.has_value()) {
       control->setStep(*props.step);
@@ -667,13 +682,19 @@ namespace ui {
   std::unique_ptr<RangeSlider> rangeSlider(RangeSliderProps props) {
     auto control = std::make_unique<RangeSlider>();
     if (props.minValue.has_value() || props.maxValue.has_value()) {
-      control->setRange(props.minValue.value_or(control->minValue()), props.maxValue.value_or(control->maxValue()));
+      control->setRange(
+          props.minValue.value_or(control->minValue()),
+          props.maxValue.value_or(control->maxValue())
+      );
     }
     if (props.step.has_value()) {
       control->setStep(*props.step);
     }
     if (props.lowValue.has_value() || props.highValue.has_value()) {
-      control->setValues(props.lowValue.value_or(control->lowValue()), props.highValue.value_or(control->highValue()));
+      control->setValues(
+          props.lowValue.value_or(control->lowValue()),
+          props.highValue.value_or(control->highValue())
+      );
     }
     if (props.enabled.has_value()) {
       control->setEnabled(*props.enabled);
@@ -965,7 +986,9 @@ namespace ui {
     if (props.scale.has_value()) {
       control->setScale(*props.scale);
     }
-    if (props.checkedFill.has_value() || props.checkedBorder.has_value() || props.checkedGlyph.has_value()) {
+    if (props.checkedFill.has_value()
+        || props.checkedBorder.has_value()
+        || props.checkedGlyph.has_value()) {
       control->setCheckedColors(props.checkedFill, props.checkedBorder, props.checkedGlyph);
     }
     if (props.onChange) {
@@ -1011,7 +1034,10 @@ namespace ui {
       control->setScale(*props.scale);
     }
     if (props.minValue.has_value() || props.maxValue.has_value()) {
-      control->setRange(props.minValue.value_or(control->minValue()), props.maxValue.value_or(control->maxValue()));
+      control->setRange(
+          props.minValue.value_or(control->minValue()),
+          props.maxValue.value_or(control->maxValue())
+      );
     }
     if (props.step.has_value()) {
       control->setStep(*props.step);

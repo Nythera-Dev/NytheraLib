@@ -82,7 +82,8 @@ Slider::Slider() {
     // Frame direction comes from the raw delta: detent-less streams (touchpads) quantize to a
     // whole step only every ~80 ms, and the frames between must stay owned by the slider or an
     // ancestor ScrollView scrolls the page while the wheel is still adjusting this slider.
-    const float frameDelta = data.axisLines != 0.0F ? data.axisLines : static_cast<float>(data.axisValue);
+    const float frameDelta =
+        data.axisLines != 0.0F ? data.axisLines : static_cast<float>(data.axisValue);
     if (frameDelta == 0.0F) {
       return false;
     }
@@ -93,7 +94,8 @@ Slider::Slider() {
     }
     // Wayland convention: positive frameDelta = scroll down. Scroll up should increase.
     const bool increase = frameDelta < 0.0F;
-    if ((increase && m_value >= m_max - kValueEpsilon) || (!increase && m_value <= m_min + kValueEpsilon)) {
+    if ((increase && m_value >= m_max - kValueEpsilon)
+        || (!increase && m_value <= m_min + kValueEpsilon)) {
       return false;
     }
     const float steps = data.scrollSteps();
@@ -233,7 +235,9 @@ void Slider::setControlHeight(float height) {
 
 void Slider::setWheelAdjustEnabled(bool enabled) { m_wheelAdjustEnabled = enabled; }
 
-void Slider::setOnValueChanged(std::function<void(double)> callback) { m_onValueChanged = std::move(callback); }
+void Slider::setOnValueChanged(std::function<void(double)> callback) {
+  m_onValueChanged = std::move(callback);
+}
 
 void Slider::setOnDragEnd(std::function<void()> callback) { m_onDragEnd = std::move(callback); }
 
@@ -248,7 +252,9 @@ LayoutSize Slider::doMeasure(Renderer& renderer, const LayoutConstraints& constr
   return measureByLayout(renderer, constraints);
 }
 
-void Slider::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void Slider::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void Slider::updateGeometry() {
   const float widthPx = width() > 0.0F ? width() : Style::sliderDefaultWidth;
@@ -272,7 +278,8 @@ void Slider::updateGeometry() {
   m_fill->setFrameSize(std::max(0.0F, fillWidth), m_trackHeight);
 
   m_thumb->setPosition(
-      util::clampOrdered(thumbX - m_thumbSizePx * 0.5F, trackX, trackX + trackW - m_thumbSizePx), thumbY
+      util::clampOrdered(thumbX - m_thumbSizePx * 0.5F, trackX, trackX + trackW - m_thumbSizePx),
+      thumbY
   );
   m_thumb->setFrameSize(m_thumbSizePx, m_thumbSizePx);
 

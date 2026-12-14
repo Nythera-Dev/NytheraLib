@@ -14,9 +14,15 @@ namespace i18n {
   // allocating a temporary std::string.
   struct StringHash {
     using is_transparent = void;
-    std::size_t operator()(std::string_view s) const noexcept { return std::hash<std::string_view>{}(s); }
-    std::size_t operator()(const std::string& s) const noexcept { return std::hash<std::string_view>{}(s); }
-    std::size_t operator()(const char* s) const noexcept { return std::hash<std::string_view>{}(s); }
+    std::size_t operator()(std::string_view s) const noexcept {
+      return std::hash<std::string_view>{}(s);
+    }
+    std::size_t operator()(const std::string& s) const noexcept {
+      return std::hash<std::string_view>{}(s);
+    }
+    std::size_t operator()(const char* s) const noexcept {
+      return std::hash<std::string_view>{}(s);
+    }
   };
 
   struct StringEq {
@@ -76,13 +82,16 @@ namespace i18n {
     // English, both slots end up pointing at the same catalog contents.
     void init(std::string_view preferredLang = {});
     void init(
-        std::string_view preferredLang, const std::filesystem::path& sharedTranslationsDir,
+        std::string_view preferredLang,
+        const std::filesystem::path& sharedTranslationsDir,
         const std::filesystem::path& appTranslationsDir
     );
 
     void setLanguage(std::string_view lang);
     [[nodiscard]] std::string_view language() const noexcept { return m_language; }
-    [[nodiscard]] std::string_view requestedLanguage() const noexcept { return m_requestedLanguage; }
+    [[nodiscard]] std::string_view requestedLanguage() const noexcept {
+      return m_requestedLanguage;
+    }
     [[nodiscard]] bool rtl() const noexcept { return m_rtl; }
 
     // Returns a view into the active or fallback catalog, or {} if the key
@@ -91,7 +100,10 @@ namespace i18n {
 
   private:
     bool loadCatalog(
-        std::string_view lang, const std::filesystem::path& sharedDir, const std::filesystem::path& appDir, Catalog& out
+        std::string_view lang,
+        const std::filesystem::path& sharedDir,
+        const std::filesystem::path& appDir,
+        Catalog& out
     ) const;
 
     Catalog m_active;

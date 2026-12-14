@@ -44,9 +44,9 @@ public:
   void setOnClear(std::function<void()> callback);
   void setTrailingLabel(std::unique_ptr<Label> label);
   void setPasswordMode(bool enabled);
-  /// Shows a password-mode value as plain text. Display only: the field keeps password semantics (no
-  /// clipboard export, no undo history, sensitive text-input hints). Ignored outside password mode;
-  /// entering or leaving password mode conceals the value again.
+  /// Shows a password-mode value as plain text. Display only: the field keeps password semantics
+  /// (no clipboard export, no undo history, sensitive text-input hints). Ignored outside password
+  /// mode; entering or leaving password mode conceals the value again.
   void setPasswordRevealed(bool revealed);
   /// Multi-line editing: Enter inserts '\n' (Ctrl+Enter submits), the text wraps
   /// at the viewport width and scrolls vertically. The control keeps whatever
@@ -55,7 +55,8 @@ public:
   void setMultiline(bool enabled);
   void setInvalid(bool invalid);
   void setFrameVisible(bool visible);
-  /// When the frame is hidden, treat the field as sitting on a solid Primary fill (e.g. segmented control center).
+  /// When the frame is hidden, treat the field as sitting on a solid Primary fill (e.g. segmented
+  /// control center).
   void setEmbeddedOnSolidPrimary(bool embedded);
   void setFontWeight(FontWeight fontWeight);
   void setMinLayoutWidth(float width);
@@ -75,8 +76,8 @@ public:
   void setOnCopyText(std::function<void(std::string)> callback);
   [[nodiscard]] bool readOnly() const noexcept { return m_readOnly; }
   void setSurfaceOpacity(float opacity);
-  /// Unfocused frame fill. Fields on a SurfaceContainer card use Surface so they stand out; focus always fills with
-  /// Surface.
+  /// Unfocused frame fill. Fields on a SurfaceContainer card use Surface so they stand out; focus
+  /// always fills with Surface.
   void setSurfaceRole(ColorRole role);
   void setFrameRadius(float radius);
   [[nodiscard]] bool enabled() const noexcept { return m_enabled; }
@@ -93,10 +94,14 @@ public:
   // Set once at application startup; all Input instances use this for Ctrl+C/X/V.
   static void setTextClipboard(TextClipboard* clipboard) noexcept;
   [[nodiscard]] static TextClipboard* textClipboard() noexcept;
-  /// Submit invokes onSubmit only when this matcher returns true (Application wires ConfigService validate keybinds).
-  static void setValidateKeyMatcher(std::function<bool(std::uint32_t sym, std::uint32_t modifiers)> matcher) noexcept;
+  /// Submit invokes onSubmit only when this matcher returns true (Application wires ConfigService
+  /// validate keybinds).
+  static void setValidateKeyMatcher(
+      std::function<bool(std::uint32_t sym, std::uint32_t modifiers)> matcher
+  ) noexcept;
   static void setPasswordMaskStyle(PasswordMaskStyle style) noexcept;
-  /// Readline-style editing shortcuts for every Input (Ctrl+A moves to the start instead of selecting all).
+  /// Readline-style editing shortcuts for every Input (Ctrl+A moves to the start instead of
+  /// selecting all).
   static void setReadlineShortcutsEnabled(bool enabled) noexcept;
   void clearSelection();
 
@@ -127,8 +132,13 @@ private:
 
   void doLayout(Renderer& renderer) override;
   LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
-  void
-  handleKey(std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool preedit = false, bool repeat = false);
+  void handleKey(
+      std::uint32_t sym,
+      std::uint32_t utf32,
+      std::uint32_t modifiers,
+      bool preedit = false,
+      bool repeat = false
+  );
   void notifyTextInputStateChanged(TextInputChangeCause cause);
   void stashSelectionForPreedit();
   bool removePreeditText();
@@ -161,7 +171,9 @@ private:
   [[nodiscard]] std::size_t selectionStart() const noexcept;
   [[nodiscard]] std::size_t selectionEnd() const noexcept;
   [[nodiscard]] bool isReadOnlyVisual() const noexcept;
-  [[nodiscard]] bool passwordMasked() const noexcept { return m_passwordMode && !m_passwordRevealed; }
+  [[nodiscard]] bool passwordMasked() const noexcept {
+    return m_passwordMode && !m_passwordRevealed;
+  }
   [[nodiscard]] EditSnapshot currentEditSnapshot() const;
   void deleteSelection();
   void clearEditHistory();
@@ -174,7 +186,8 @@ private:
   void restoreEditSnapshot(const EditSnapshot& snapshot);
   [[nodiscard]] std::size_t xToByteOffset(float localX) const;
   [[nodiscard]] float stopXForByte(std::size_t bytePos) const;
-  [[nodiscard]] std::size_t visuallyAdjacentByte(std::size_t bytePos, bool left, bool wordStart) const;
+  [[nodiscard]] std::size_t
+  visuallyAdjacentByte(std::size_t bytePos, bool left, bool wordStart) const;
   [[nodiscard]] bool valueLaidOutRtl() const noexcept;
   [[nodiscard]] bool labelSlicingEnabled() const noexcept;
   [[nodiscard]] float restingScrollOffset() const;

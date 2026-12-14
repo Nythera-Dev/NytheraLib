@@ -67,12 +67,22 @@ namespace nythera::files {
     [[nodiscard]] std::size_t maxWorkers() const noexcept;
     [[nodiscard]] Stats stats() const;
 
-    Token submit(WorkPriority priority, std::vector<std::string> drives, std::function<void(Lease&)> work);
+    Token submit(
+        WorkPriority priority,
+        std::vector<std::string> drives,
+        std::function<void(Lease&)> work
+    );
 
-    Token acquireAsync(WorkPriority priority, std::vector<std::string> drives, std::function<void(Lease)> onGranted);
+    Token acquireAsync(
+        WorkPriority priority,
+        std::vector<std::string> drives,
+        std::function<void(Lease)> onGranted
+    );
 
     [[nodiscard]] Lease acquireBlocking(
-        WorkPriority priority, std::vector<std::string> drives, const std::function<bool()>& isCancelled = {}
+        WorkPriority priority,
+        std::vector<std::string> drives,
+        const std::function<bool()>& isCancelled = {}
     );
 
     void notifyWaiters();

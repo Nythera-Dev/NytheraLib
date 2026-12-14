@@ -48,7 +48,11 @@ int main() {
     composition.preeditText = "temporary";
     input.textInputApplyEdit(composition);
     ok = expect(input.value() == "temporary", "preedit overlays selected text") && ok;
-    ok = expect(input.textInputState().surroundingText == "original", "IME sees committed surrounding text") && ok;
+    ok = expect(
+             input.textInputState().surroundingText == "original",
+             "IME sees committed surrounding text"
+         )
+        && ok;
     input.textInputResetPreedit();
     ok = expect(input.value() == "original", "cancelling preedit restores selected text") && ok;
     input.textInputApplyEdit(composition);
@@ -58,7 +62,8 @@ int main() {
     input.textInputApplyEdit(commit);
     ok = expect(input.value() == "replacement", "commit replaces the preedit selection") && ok;
     sendKey(input, 'z', 0, KeyMod::Ctrl);
-    ok = expect(input.value() == "original", "undo restores the text replaced by composition") && ok;
+    ok =
+        expect(input.value() == "original", "undo restores the text replaced by composition") && ok;
   }
 
   // Ctrl+A: move the caret to the start of the field.
@@ -168,7 +173,8 @@ int main() {
     setup(input, "foo bar", false);
     ctrlA(input);
     type(input, 'x');
-    ok = expect(input.value() == "x", "without readline shortcuts Ctrl+A stays \"select all\"") && ok;
+    ok = expect(input.value() == "x", "without readline shortcuts Ctrl+A stays \"select all\"")
+        && ok;
   }
 
   // With readline shortcuts off, Ctrl+W does not delete words.

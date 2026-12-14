@@ -11,8 +11,16 @@ void SurfaceHaze::registerProfile(std::string_view id) {
   if (!id.empty())
     m_profiles.try_emplace(std::string(id), true);
 }
-void SurfaceHaze::configure(bool enabled, bool animated, std::map<std::string, bool> surfaces, bool defaultAllow) {
-  if (m_enabled == enabled && m_animated == animated && m_defaultAllow == defaultAllow && m_surfaces == surfaces)
+void SurfaceHaze::configure(
+    bool enabled,
+    bool animated,
+    std::map<std::string, bool> surfaces,
+    bool defaultAllow
+) {
+  if (m_enabled == enabled
+      && m_animated == animated
+      && m_defaultAllow == defaultAllow
+      && m_surfaces == surfaces)
     return;
   m_enabled = enabled;
   m_animated = animated;
@@ -37,13 +45,19 @@ SurfaceHazeStyle SurfaceHaze::style(std::string_view id, float time, float seed)
   const bool surfaceAllowed = (it != m_surfaces.end()) ? it->second : m_defaultAllow;
   return {.enabled = m_enabled && !id.empty() && surfaceAllowed, .time = time, .seed = seed};
 }
-bool SurfaceHaze::animated(std::string_view id) const { return m_animated && style(id, 0, 0).enabled; }
+bool SurfaceHaze::animated(std::string_view id) const {
+  return m_animated && style(id, 0, 0).enabled;
+}
 void SurfaceHaze::attach(
-    const void* owner, std::string id, std::function<void(float)> tickCallback, std::function<void()> changed
+    const void* owner,
+    std::string id,
+    std::function<void(float)> tickCallback,
+    std::function<void()> changed
 ) {
   registerProfile(id);
   m_participants.insert_or_assign(
-      owner, Participant{std::move(id), std::move(tickCallback), std::move(changed), false}
+      owner,
+      Participant{std::move(id), std::move(tickCallback), std::move(changed), false}
   );
   schedule();
 }
@@ -76,7 +90,8 @@ void SurfaceHaze::schedule() {
 void SurfaceHaze::tick() {
   m_timer.stop();
   const auto now = std::chrono::steady_clock::now();
-  const float seconds = std::clamp(std::chrono::duration<float>(now - m_lastTick).count(), 0.0F, 0.05F);
+  const float seconds =
+      std::clamp(std::chrono::duration<float>(now - m_lastTick).count(), 0.0F, 0.05F);
   m_lastTick = now;
   m_tickOwners.clear();
   for (const auto& [owner, participant] : m_participants)

@@ -17,9 +17,11 @@ namespace net::discovery::wsd {
       std::size_t headers = 0;
     };
 
-    std::size_t bodyCallback(char* bytes, std::size_t size, std::size_t count, void* data) noexcept {
+    std::size_t
+    bodyCallback(char* bytes, std::size_t size, std::size_t count, void* data) noexcept {
       auto& response = *static_cast<Response*>(data);
-      if (response.cancel.load(std::memory_order_relaxed) || (size != 0 && count > kMetadataLimit / size))
+      if (response.cancel.load(std::memory_order_relaxed)
+          || (size != 0 && count > kMetadataLimit / size))
         return 0;
       const auto length = size * count;
       if (length > kMetadataLimit - response.body.size())
@@ -34,7 +36,8 @@ namespace net::discovery::wsd {
 
     std::size_t headersCallback(char*, std::size_t size, std::size_t count, void* data) noexcept {
       auto& response = *static_cast<Response*>(data);
-      if (response.cancel.load(std::memory_order_relaxed) || (size != 0 && count > kHeaderLimit / size))
+      if (response.cancel.load(std::memory_order_relaxed)
+          || (size != 0 && count > kHeaderLimit / size))
         return 0;
       const auto length = size * count;
       if (length > kHeaderLimit - response.headers)
@@ -52,7 +55,10 @@ namespace net::discovery::wsd {
   } // namespace
 
   std::string fetchMetadataName(
-      const MetadataTarget& target, const std::string& endpoint, bool modern, const std::atomic<bool>& cancel
+      const MetadataTarget& target,
+      const std::string& endpoint,
+      bool modern,
+      const std::atomic<bool>& cancel
   ) {
     if (cancel.load(std::memory_order_relaxed))
       return {};
@@ -61,22 +67,32 @@ namespace net::discovery::wsd {
       return {};
 
     gchar* rawId = g_uuid_string_random();
-    const std::string request = metadataRequest("urn:uuid:" + std::string(rawId ? rawId : ""), endpoint, modern);
+    const std::string request =
+        metadataRequest("urn:uuid:" + std::string(rawId ? rawId : ""), endpoint, modern);
     g_free(rawId);
 
     const std::string hostHeader = "Host: " + target.host;
     curl_slist* rawHeaders = curl_slist_append(nullptr, hostHeader.c_str());
     if (!rawHeaders)
       return {};
-    const std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> ownedHeaders(rawHeaders, curl_slist_free_all);
+    const std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> ownedHeaders(
+        rawHeaders,
+        curl_slist_free_all
+    );
     if (!curl_slist_append(rawHeaders, "Content-Type: application/soap+xml; charset=utf-8")
         || !curl_slist_append(rawHeaders, "Expect:")) {
       return {};
     }
 
     Response response{.cancel = cancel, .body = {}};
-    const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> easy(curl_easy_init(), curl_easy_cleanup);
-    const std::unique_ptr<CURLM, decltype(&curl_multi_cleanup)> multi(curl_multi_init(), curl_multi_cleanup);
+    const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> easy(
+        curl_easy_init(),
+        curl_easy_cleanup
+    );
+    const std::unique_ptr<CURLM, decltype(&curl_multi_cleanup)> multi(
+        curl_multi_init(),
+        curl_multi_cleanup
+    );
     if (!easy || !multi)
       return {};
 

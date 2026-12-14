@@ -53,7 +53,8 @@ int main() {
       ok &= check(msgs[0].computer, "computer type detected");
       ok &= check(msgs[0].relatesTo == "urn:uuid:req-1", "RelatesTo extracted");
       ok &= check(
-          msgs[0].addresses.size() == 1 && msgs[0].addresses[0] == "http://192.168.50.10:5357/wsd", "XAddrs extracted"
+          msgs[0].addresses.size() == 1 && msgs[0].addresses[0] == "http://192.168.50.10:5357/wsd",
+          "XAddrs extracted"
       );
       ok &= check(msgs[0].instance == 42 && msgs[0].sequence == 7, "AppSequence extracted");
     }
@@ -84,7 +85,10 @@ int main() {
   {
     const Peer peer{.address = "192.168.50.10", .scope = 0};
     const auto valid = metadataTarget("http://192.168.50.10:5357/wsd", peer);
-    ok &= check(valid.has_value() && valid->uri == "http://192.168.50.10:5357/wsd", "matching IPv4 target accepted");
+    ok &= check(
+        valid.has_value() && valid->uri == "http://192.168.50.10:5357/wsd",
+        "matching IPv4 target accepted"
+    );
 
     const auto mismatch = metadataTarget("http://192.168.50.99:5357/wsd", peer);
     ok &= check(!mismatch.has_value(), "mismatched IPv4 target rejected");
@@ -98,7 +102,10 @@ int main() {
 
   // 6. smbUri IPv4 & IPv6
   ok &= check(smbUri(Peer{.address = "192.168.50.10"}) == "smb://192.168.50.10/", "IPv4 smbUri");
-  ok &= check(smbUri(Peer{.address = "fe80::1", .scope = 2}) == "smb://[fe80::1%252]/", "IPv6 scoped smbUri");
+  ok &= check(
+      smbUri(Peer{.address = "fe80::1", .scope = 2}) == "smb://[fe80::1%252]/",
+      "IPv6 scoped smbUri"
+  );
 
   return ok ? 0 : 1;
 }

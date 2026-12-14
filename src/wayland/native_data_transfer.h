@@ -60,19 +60,30 @@ public:
   void setDragIconResources(wl_compositor* compositor, wl_shm* shm);
   // An external icon is borrowed; its host retains it until physical drop or cancellation.
   bool startDrag(
-      Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon = nullptr,
+      Payload payload,
+      wl_surface* origin,
+      std::uint32_t pressSerial,
+      const DragIconImage* icon = nullptr,
       wl_surface* externalIcon = nullptr
   );
   // Starts a copy-only file drag. The provider may reply asynchronously on
   // the Wayland event-loop thread once the referenced files are readable.
-  bool startFileDrag(ReadFileUris reader, wl_surface* origin, std::uint32_t pressSerial, wl_surface* externalIcon);
+  bool startFileDrag(
+      ReadFileUris reader,
+      wl_surface* origin,
+      std::uint32_t pressSerial,
+      wl_surface* externalIcon
+  );
   void cancelDrag();
   [[nodiscard]] bool dragging() const;
   [[nodiscard]] bool dragDropped() const;
   [[nodiscard]] bool dragIconVisible() const;
   [[nodiscard]] std::uint32_t dragAction() const;
   void setDragHandlers(
-      DragMotion motion, std::function<void()> leave, DropHandler drop, std::function<void(bool)> finished,
+      DragMotion motion,
+      std::function<void()> leave,
+      DropHandler drop,
+      std::function<void(bool)> finished,
       std::function<void()> sourceChanged = {}
   );
   void updateDragTarget();
@@ -81,8 +92,12 @@ public:
 
 private:
   bool startDragSource(
-      Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon,
-      wl_surface* externalIcon, ReadFileUris reader
+      Payload payload,
+      wl_surface* origin,
+      std::uint32_t pressSerial,
+      const DragIconImage* icon,
+      wl_surface* externalIcon,
+      ReadFileUris reader
   );
   void doAddPollFds(std::vector<pollfd>& fds) override;
   struct Impl;

@@ -72,7 +72,9 @@ KeybindRecorder::KeybindRecorder() {
     if (data.preedit) {
       return;
     }
-    if (!m_recording && data.pressed && KeybindMatcher::matches(KeybindAction::Validate, data.sym, data.modifiers)) {
+    if (!m_recording
+        && data.pressed
+        && KeybindMatcher::matches(KeybindAction::Validate, data.sym, data.modifiers)) {
       enterRecording();
       return;
     }
@@ -143,9 +145,13 @@ void KeybindRecorder::setRecordingPlaceholder(std::string_view text) {
   refreshLabel();
 }
 
-void KeybindRecorder::setOnCommit(std::function<void(KeyChord)> callback) { m_onCommit = std::move(callback); }
+void KeybindRecorder::setOnCommit(std::function<void(KeyChord)> callback) {
+  m_onCommit = std::move(callback);
+}
 
-void KeybindRecorder::setOnReject(std::function<void(KeybindRejection)> callback) { m_onReject = std::move(callback); }
+void KeybindRecorder::setOnReject(std::function<void(KeybindRejection)> callback) {
+  m_onReject = std::move(callback);
+}
 
 void KeybindRecorder::reject(KeybindRejection reason) {
   exitRecording(false);
@@ -166,7 +172,9 @@ void KeybindRecorder::reject(KeybindRejection reason) {
     break;
   }
   notify::error(
-      i18n::tr("notifications.internal.keybind-app"), i18n::tr("notifications.internal.keybind-invalid-title"), detail
+      i18n::tr("notifications.internal.keybind-app"),
+      i18n::tr("notifications.internal.keybind-invalid-title"),
+      detail
   );
 }
 
@@ -196,7 +204,9 @@ LayoutSize KeybindRecorder::doMeasure(Renderer& renderer, const LayoutConstraint
   return measureByLayout(renderer, constraints);
 }
 
-void KeybindRecorder::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void KeybindRecorder::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) {
   if (!m_recording) {
@@ -312,12 +322,19 @@ void KeybindRecorder::applyVisualState(VisualState state) {
   m_visualState = state;
   if (!m_enabled) {
     setFill(colorSpecFromRole(ColorRole::SurfaceContainer, kDisabledRecorderFillOpacity));
-    setBorder(colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha), Style::borderWidth);
+    setBorder(
+        colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
+        Style::borderWidth
+    );
     if (m_label != nullptr) {
-      m_label->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant, Style::disabledForegroundAlpha));
+      m_label->setColor(
+          colorSpecFromRole(ColorRole::OnSurfaceVariant, Style::disabledForegroundAlpha)
+      );
     }
     if (m_glyph != nullptr) {
-      m_glyph->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant, Style::disabledForegroundAlpha));
+      m_glyph->setColor(
+          colorSpecFromRole(ColorRole::OnSurfaceVariant, Style::disabledForegroundAlpha)
+      );
     }
     return;
   }
@@ -329,7 +346,8 @@ void KeybindRecorder::applyVisualState(VisualState state) {
     if (m_label != nullptr) {
       const bool placeholder = !m_chord.has_value() || m_chord->sym == 0;
       m_label->setColor(
-          placeholder ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : colorSpecFromRole(ColorRole::OnSurface)
+          placeholder ? colorSpecFromRole(ColorRole::OnSurfaceVariant)
+                      : colorSpecFromRole(ColorRole::OnSurface)
       );
     }
     if (m_glyph != nullptr) {
@@ -342,7 +360,8 @@ void KeybindRecorder::applyVisualState(VisualState state) {
     if (m_label != nullptr) {
       const bool placeholder = !m_chord.has_value() || m_chord->sym == 0;
       m_label->setColor(
-          placeholder ? colorSpecFromRole(ColorRole::OnSurfaceVariant) : colorSpecFromRole(ColorRole::OnSurface)
+          placeholder ? colorSpecFromRole(ColorRole::OnSurfaceVariant)
+                      : colorSpecFromRole(ColorRole::OnSurface)
       );
     }
     if (m_glyph != nullptr) {

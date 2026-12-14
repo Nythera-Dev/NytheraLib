@@ -25,12 +25,23 @@ namespace FileUtils {
   }
 
   inline bool setPrivateFilePermissions(const std::filesystem::path& path, std::error_code& ec) {
-    std::filesystem::permissions(path, privateFileMode(), std::filesystem::perm_options::replace, ec);
+    std::filesystem::permissions(
+        path,
+        privateFileMode(),
+        std::filesystem::perm_options::replace,
+        ec
+    );
     return !ec;
   }
 
-  inline bool setPrivateDirectoryPermissions(const std::filesystem::path& path, std::error_code& ec) {
-    std::filesystem::permissions(path, privateDirectoryMode(), std::filesystem::perm_options::replace, ec);
+  inline bool
+  setPrivateDirectoryPermissions(const std::filesystem::path& path, std::error_code& ec) {
+    std::filesystem::permissions(
+        path,
+        privateDirectoryMode(),
+        std::filesystem::perm_options::replace,
+        ec
+    );
     return !ec;
   }
 
@@ -67,8 +78,12 @@ namespace FileUtils {
   [[nodiscard]] inline std::string expandEnvVars(std::string_view in) {
     std::string out;
     out.reserve(in.size());
-    const auto isNameStart = [](char c) { return (std::isalpha(static_cast<unsigned char>(c)) != 0) || c == '_'; };
-    const auto isNameChar = [](char c) { return (std::isalnum(static_cast<unsigned char>(c)) != 0) || c == '_'; };
+    const auto isNameStart = [](char c) {
+      return (std::isalpha(static_cast<unsigned char>(c)) != 0) || c == '_';
+    };
+    const auto isNameChar = [](char c) {
+      return (std::isalnum(static_cast<unsigned char>(c)) != 0) || c == '_';
+    };
 
     for (std::size_t i = 0; i < in.size();) {
       if (in[i] != '$') {
@@ -116,8 +131,12 @@ namespace FileUtils {
   // covers the normal xdg-user-dirs setup.
   [[nodiscard]] inline std::filesystem::path defaultPicturesDirectory() {
     const auto containsUndefinedVariable = [](std::string_view raw) {
-      const auto isNameStart = [](char c) { return (std::isalpha(static_cast<unsigned char>(c)) != 0) || c == '_'; };
-      const auto isNameChar = [](char c) { return (std::isalnum(static_cast<unsigned char>(c)) != 0) || c == '_'; };
+      const auto isNameStart = [](char c) {
+        return (std::isalpha(static_cast<unsigned char>(c)) != 0) || c == '_';
+      };
+      const auto isNameChar = [](char c) {
+        return (std::isalnum(static_cast<unsigned char>(c)) != 0) || c == '_';
+      };
 
       for (std::size_t i = 0; i < raw.size();) {
         if (raw[i] != '$') {
@@ -164,7 +183,8 @@ namespace FileUtils {
       return resolved.is_absolute() ? resolved : std::filesystem::path{};
     };
 
-    if (const char* xdgPictures = std::getenv("XDG_PICTURES_DIR"); xdgPictures != nullptr && xdgPictures[0] != '\0') {
+    if (const char* xdgPictures = std::getenv("XDG_PICTURES_DIR");
+        xdgPictures != nullptr && xdgPictures[0] != '\0') {
       if (const std::filesystem::path resolved = resolveExpanded(xdgPictures); !resolved.empty()) {
         return resolved;
       }
@@ -180,7 +200,8 @@ namespace FileUtils {
     }
 
     std::filesystem::path configHome = homePath / ".config";
-    if (const char* xdgConfig = std::getenv("XDG_CONFIG_HOME"); xdgConfig != nullptr && xdgConfig[0] != '\0') {
+    if (const char* xdgConfig = std::getenv("XDG_CONFIG_HOME");
+        xdgConfig != nullptr && xdgConfig[0] != '\0') {
       const std::filesystem::path candidate(xdgConfig);
       if (candidate.is_absolute()) {
         configHome = candidate;
@@ -250,7 +271,8 @@ namespace FileUtils {
       if (path.size() != b.token.size() && path[b.token.size()] != '/')
         continue;
       std::string base;
-      if (const char* env = std::getenv(std::string(b.envVar).c_str()); env != nullptr && env[0] != '\0') {
+      if (const char* env = std::getenv(std::string(b.envVar).c_str());
+          env != nullptr && env[0] != '\0') {
         base = env;
       } else if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
         base = std::string(home) + "/" + std::string(b.homeDefault);
@@ -341,7 +363,8 @@ namespace FileUtils {
       const char* home = std::getenv("HOME");
       if (home != nullptr && home[0] != '\0') {
         const std::string homeStr(home);
-        if (expanded.starts_with(homeStr) && (expanded.size() == homeStr.size() || expanded[homeStr.size()] == '/')) {
+        if (expanded.starts_with(homeStr)
+            && (expanded.size() == homeStr.size() || expanded[homeStr.size()] == '/')) {
           expanded = "~" + expanded.substr(homeStr.size());
         }
       }
@@ -354,7 +377,8 @@ namespace FileUtils {
     return std::ranges::contains(paths, path);
   }
 
-  [[nodiscard]] inline std::optional<std::string> readSmallTextFile(const std::filesystem::path& path) {
+  [[nodiscard]] inline std::optional<std::string>
+  readSmallTextFile(const std::filesystem::path& path) {
     std::ifstream file{path};
     if (!file.is_open()) {
       return std::nullopt;
@@ -366,17 +390,27 @@ namespace FileUtils {
       return std::nullopt;
     }
 
-    while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ' || text.back() == '\t')) {
+    while (!text.empty()
+           && (text.back() == '\n'
+               || text.back() == '\r'
+               || text.back() == ' '
+               || text.back() == '\t')) {
       text.pop_back();
     }
     return text;
   }
 
   namespace detail {
-    [[nodiscard]] inline std::string
-    nytheraDir(const char* overrideName, const char* xdgName, const char* homeSubdir, bool requireAbsolute = false) {
+    [[nodiscard]] inline std::string nytheraDir(
+        const char* overrideName,
+        const char* xdgName,
+        const char* homeSubdir,
+        bool requireAbsolute = false
+    ) {
       const auto valid = [requireAbsolute](const char* value) {
-        return value != nullptr && *value != '\0' && (!requireAbsolute || std::filesystem::path(value).is_absolute());
+        return value != nullptr
+            && *value != '\0'
+            && (!requireAbsolute || std::filesystem::path(value).is_absolute());
       };
       if (const char* value = std::getenv(overrideName); valid(value)) {
         return std::string(value) + "/nythera";
@@ -396,7 +430,12 @@ namespace FileUtils {
   }
 
   [[nodiscard]] inline std::string stateDir(bool requireAbsolute = false) {
-    return detail::nytheraDir("NYTHERA_STATE_HOME", "XDG_STATE_HOME", ".local/state", requireAbsolute);
+    return detail::nytheraDir(
+        "NYTHERA_STATE_HOME",
+        "XDG_STATE_HOME",
+        ".local/state",
+        requireAbsolute
+    );
   }
 
   [[nodiscard]] inline std::string cacheDir() {
@@ -477,13 +516,15 @@ namespace FileUtils {
     return (ec ? expanded : absolute).lexically_normal().string();
   }
 
-  // Walks `root` recursively, following directory symlinks. follow_directory_symlink has no cycle detection, so each
-  // real directory (by canonical path) is entered at most once: a link back up the tree or a second link to an
-  // already walked directory is skipped. `onDirectory(entry)` runs for each newly reached directory and returns
-  // whether to descend into it; `onFile(entry)` runs for every other entry. The root is claimed but not reported.
-  // Unreadable directories are skipped; any other iteration error ends the walk.
+  // Walks `root` recursively, following directory symlinks. follow_directory_symlink has no cycle
+  // detection, so each real directory (by canonical path) is entered at most once: a link back up
+  // the tree or a second link to an already walked directory is skipped. `onDirectory(entry)` runs
+  // for each newly reached directory and returns whether to descend into it; `onFile(entry)` runs
+  // for every other entry. The root is claimed but not reported. Unreadable directories are
+  // skipped; any other iteration error ends the walk.
   template <typename OnDirectory, typename OnFile>
-  void walkDirectoryTree(const std::filesystem::path& root, OnDirectory&& onDirectory, OnFile&& onFile) {
+  void
+  walkDirectoryTree(const std::filesystem::path& root, OnDirectory&& onDirectory, OnFile&& onFile) {
     std::unordered_set<std::string> claimed;
     const auto claim = [&claimed](const std::filesystem::path& dir) {
       std::error_code ec;
@@ -497,7 +538,8 @@ namespace FileUtils {
     constexpr auto options = std::filesystem::directory_options::skip_permission_denied
         | std::filesystem::directory_options::follow_directory_symlink;
     std::error_code ec;
-    for (std::filesystem::recursive_directory_iterator it(root, options, ec), end; !ec && it != end; it.increment(ec)) {
+    for (std::filesystem::recursive_directory_iterator it(root, options, ec), end; !ec && it != end;
+         it.increment(ec)) {
       std::error_code typeEc;
       if (it->is_directory(typeEc) && !typeEc) {
         if (!claim(it->path()) || !onDirectory(*it)) {

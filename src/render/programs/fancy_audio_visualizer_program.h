@@ -21,8 +21,13 @@ public:
   void abandon() noexcept;
 
   void draw(
-      TextureId audioTexture, float surfaceWidth, float surfaceHeight, float width, float height,
-      const FancyAudioVisualizerStyle& style, const Mat3& transform = Mat3::identity()
+      TextureId audioTexture,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const FancyAudioVisualizerStyle& style,
+      const Mat3& transform = Mat3::identity()
   ) const;
 
 private:

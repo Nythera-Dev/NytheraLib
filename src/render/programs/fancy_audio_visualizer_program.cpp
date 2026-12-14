@@ -424,7 +424,11 @@ void FancyAudioVisualizerProgram::ensureInitialized() {
   m_waveThicknessLoc = glGetUniformLocation(id, "u_wave_thickness");
   m_innerDiameterLoc = glGetUniformLocation(id, "u_inner_diameter");
 
-  if (m_positionLoc < 0 || m_surfaceSizeLoc < 0 || m_quadSizeLoc < 0 || m_transformLoc < 0 || m_audioSourceLoc < 0) {
+  if (m_positionLoc < 0
+      || m_surfaceSizeLoc < 0
+      || m_quadSizeLoc < 0
+      || m_transformLoc < 0
+      || m_audioSourceLoc < 0) {
     throw std::runtime_error("failed to query fancy audio visualizer shader locations");
   }
 }
@@ -455,15 +459,31 @@ void FancyAudioVisualizerProgram::destroy() {
 void FancyAudioVisualizerProgram::abandon() noexcept { m_program.abandon(); }
 
 void FancyAudioVisualizerProgram::draw(
-    TextureId audioTexture, float surfaceWidth, float surfaceHeight, float width, float height,
-    const FancyAudioVisualizerStyle& style, const Mat3& transform
+    TextureId audioTexture,
+    float surfaceWidth,
+    float surfaceHeight,
+    float width,
+    float height,
+    const FancyAudioVisualizerStyle& style,
+    const Mat3& transform
 ) const {
   if (!m_program.isValid() || width <= 0.0F || height <= 0.0F || audioTexture == 0) {
     return;
   }
 
   static constexpr std::array<GLfloat, 12> kQuad = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());
@@ -474,10 +494,17 @@ void FancyAudioVisualizerProgram::draw(
   glUniform1f(m_itemWidthLoc, width);
   glUniform1f(m_itemHeightLoc, height);
   glUniform4f(
-      m_primaryColorLoc, style.primaryColor.r, style.primaryColor.g, style.primaryColor.b, style.primaryColor.a
+      m_primaryColorLoc,
+      style.primaryColor.r,
+      style.primaryColor.g,
+      style.primaryColor.b,
+      style.primaryColor.a
   );
   glUniform4f(
-      m_secondaryColorLoc, style.secondaryColor.r, style.secondaryColor.g, style.secondaryColor.b,
+      m_secondaryColorLoc,
+      style.secondaryColor.r,
+      style.secondaryColor.g,
+      style.secondaryColor.b,
       style.secondaryColor.a
   );
   glUniform1f(m_sensitivityLoc, style.sensitivity);

@@ -20,7 +20,11 @@ public:
   void abandon() noexcept;
 
   void draw(
-      float surfaceWidth, float surfaceHeight, float width, float height, const RoundedRectStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const RoundedRectStyle& style,
       const Mat3& transform = Mat3::identity()
   ) const;
 

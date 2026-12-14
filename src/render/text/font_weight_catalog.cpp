@@ -18,9 +18,18 @@ namespace text {
     constexpr int kOpenTypeWeightMatchTolerance = 50;
 
     constexpr FontWeight kPresetLabelFontWeights[] = {
-        FontWeight::Thin, FontWeight::UltraLight, FontWeight::Light,  FontWeight::SemiLight,
-        FontWeight::Book, FontWeight::Normal,     FontWeight::Medium, FontWeight::SemiBold,
-        FontWeight::Bold, FontWeight::UltraBold,  FontWeight::Heavy,  FontWeight::UltraHeavy,
+        FontWeight::Thin,
+        FontWeight::UltraLight,
+        FontWeight::Light,
+        FontWeight::SemiLight,
+        FontWeight::Book,
+        FontWeight::Normal,
+        FontWeight::Medium,
+        FontWeight::SemiBold,
+        FontWeight::Bold,
+        FontWeight::UltraBold,
+        FontWeight::Heavy,
+        FontWeight::UltraHeavy,
     };
 
     struct CatalogEntry {
@@ -74,12 +83,14 @@ namespace text {
       return FcFontList(nullptr, pattern, objectSet);
     }
 
-    [[nodiscard]] FcFontSet* listFontsForFamilyName(const std::string& family, FcObjectSet* objectSet) {
+    [[nodiscard]] FcFontSet*
+    listFontsForFamilyName(const std::string& family, FcObjectSet* objectSet) {
       if (family.empty() || objectSet == nullptr) {
         return nullptr;
       }
 
-      FcPattern* pattern = FcPatternBuild(nullptr, FC_FAMILY, FcTypeString, family.c_str(), nullptr);
+      FcPattern* pattern =
+          FcPatternBuild(nullptr, FC_FAMILY, FcTypeString, family.c_str(), nullptr);
       if (pattern == nullptr) {
         return nullptr;
       }
@@ -104,8 +115,13 @@ namespace text {
         if (FcPatternGetString(matched, FC_FAMILY, 0, &resolvedFamily) == FcResultMatch
             && resolvedFamily != nullptr
             && resolvedFamily[0] != '\0') {
-          FcPattern* resolvedPattern =
-              FcPatternBuild(nullptr, FC_FAMILY, FcTypeString, reinterpret_cast<const char*>(resolvedFamily), nullptr);
+          FcPattern* resolvedPattern = FcPatternBuild(
+              nullptr,
+              FC_FAMILY,
+              FcTypeString,
+              reinterpret_cast<const char*>(resolvedFamily),
+              nullptr
+          );
           if (resolvedPattern != nullptr) {
             fonts = listFontsForFamilyPattern(resolvedPattern, objectSet);
             FcPatternDestroy(resolvedPattern);
@@ -143,7 +159,10 @@ namespace text {
         if (fonts != nullptr) {
           FcFontSetDestroy(fonts);
         }
-        kLog.debug("no fontconfig faces for family '{}'; exposing regular weight only", queryFamily);
+        kLog.debug(
+            "no fontconfig faces for family '{}'; exposing regular weight only",
+            queryFamily
+        );
         entry.weights = {FontWeight::Normal};
         return entry;
       }
@@ -180,7 +199,8 @@ namespace text {
       matched.reserve(std::size(kPresetLabelFontWeights));
 
       for (int openTypeWeight : openTypeWeights) {
-        if (const auto preset = nearestPresetForOpenTypeWeight(openTypeWeight); preset.has_value()) {
+        if (const auto preset = nearestPresetForOpenTypeWeight(openTypeWeight);
+            preset.has_value()) {
           const int presetValue = static_cast<int>(*preset);
           if (seenPresetWeights.insert(presetValue).second) {
             matched.push_back(*preset);
@@ -188,7 +208,9 @@ namespace text {
         }
       }
 
-      std::ranges::sort(matched, [](FontWeight a, FontWeight b) { return static_cast<int>(a) < static_cast<int>(b); });
+      std::ranges::sort(matched, [](FontWeight a, FontWeight b) {
+        return static_cast<int>(a) < static_cast<int>(b);
+      });
 
       if (matched.empty()) {
         matched.push_back(FontWeight::Normal);

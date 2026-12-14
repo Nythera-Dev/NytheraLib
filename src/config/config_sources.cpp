@@ -33,13 +33,20 @@ namespace nythera::config {
     overlay(source);
   }
 
-  void ConfigSourceMap::recordNode(ConfigKeyPath& path, const toml::node& node, const std::string& file) {
+  void ConfigSourceMap::recordNode(
+      ConfigKeyPath& path,
+      const toml::node& node,
+      const std::string& file
+  ) {
     const auto& position = node.source().begin;
     const auto* table = node.as_table();
     const auto kind = table != nullptr ? ConfigDefinitionKind::Table
         : node.is_array()              ? ConfigDefinitionKind::Array
                                        : ConfigDefinitionKind::Value;
-    m_entries.emplace(path, Entry{{ConfigDefinition{{file, position.line, position.column}, kind}}, 0});
+    m_entries.emplace(
+        path,
+        Entry{{ConfigDefinition{{file, position.line, position.column}, kind}}, 0}
+    );
     if (table != nullptr) {
       for (const auto& [key, child] : *table) {
         path.emplace_back(key.str());
@@ -87,7 +94,8 @@ namespace nythera::config {
         // A scalar or array replaces a whole table. Keep its old definitions
         // for reset/deletion, while removing their status as effective sources.
         for (auto child = m_entries.upper_bound(path);
-             child != m_entries.end() && std::ranges::starts_with(child->first, path); ++child) {
+             child != m_entries.end() && std::ranges::starts_with(child->first, path);
+             ++child) {
           child->second.winner.reset();
         }
       }

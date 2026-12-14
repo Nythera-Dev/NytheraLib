@@ -15,7 +15,11 @@ public:
   BlurCache& operator=(const BlurCache&) = delete;
 
   TextureHandle
-  get(RenderBackend& backend, TextureHandle source, std::uint32_t width, std::uint32_t height, float radius = 20.0F,
+  get(RenderBackend& backend,
+      TextureHandle source,
+      std::uint32_t width,
+      std::uint32_t height,
+      float radius = 20.0F,
       int rounds = 3);
 
   void invalidate() { m_layer.invalidate(); }

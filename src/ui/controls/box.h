@@ -41,7 +41,11 @@ public:
   void setFlatStyle();
   // Section card background. The outline follows the [shell].card_borders
   // toggle unless a caller passes an explicit showBorder.
-  void setCardStyle(float scale = 1.0F, float fillOpacity = 1.0F, bool showBorder = Style::cardBordersEnabled());
+  void setCardStyle(
+      float scale = 1.0F,
+      float fillOpacity = 1.0F,
+      bool showBorder = Style::cardBordersEnabled()
+  );
   void setPanelStyle(bool showBorder = true);
   // Dialog background. Dialogs always use an outline to separate them from
   // the same-colored parent surface beneath them.

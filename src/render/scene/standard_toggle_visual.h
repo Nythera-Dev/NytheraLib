@@ -16,7 +16,8 @@ public:
 
 private:
   void doInvalidateGpuResources(Renderer& renderer) override;
-  [[nodiscard]] LayoutSize doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
+  [[nodiscard]] LayoutSize
+  doMeasure(Renderer& renderer, const LayoutConstraints& constraints) override;
   [[nodiscard]] bool rasterize(int width, int height) const;
 
   const bool m_horizontal;

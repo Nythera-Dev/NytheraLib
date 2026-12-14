@@ -36,7 +36,9 @@ struct ContextMenuControlEntry {
   [[nodiscard]] bool keepsMenuOpen() const {
     return checkmark && toggleState >= PersistentUnchecked && toggleState <= PersistentChecked;
   }
-  [[nodiscard]] bool checked() const { return toggleState == 1 || toggleState == PersistentChecked; }
+  [[nodiscard]] bool checked() const {
+    return toggleState == 1 || toggleState == PersistentChecked;
+  }
   // Explicit hierarchy depth; each level adds one medium spacing step before row content.
   std::uint8_t indentLevel = 0;
   // Optional leading visual (dropdown-style rows): a small color dot, or a palette swatch strip.
@@ -77,8 +79,11 @@ public:
   void setOpenSubmenuDirection(std::int32_t entryId, ContextSubmenuDirection direction);
   void clearOpenSubmenuDirection();
   void setOnActivate(std::function<void(const ContextMenuControlEntry&)> onActivate);
-  void setOnSubmenuOpen(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> onSubmenuOpen);
-  void setOnRowHover(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> callback);
+  void setOnSubmenuOpen(
+      std::function<void(const ContextMenuControlEntry&, float rowCenterY)> onSubmenuOpen
+  );
+  void
+  setOnRowHover(std::function<void(const ContextMenuControlEntry&, float rowCenterY)> callback);
   void setOnPointerHighlight(std::function<void(std::size_t index)> onPointerHighlight);
   void setRedrawCallback(std::function<void()> redrawCallback);
   void setPointerHoverEnabled(bool enabled) noexcept;
@@ -93,17 +98,24 @@ public:
   [[nodiscard]] bool activateHighlighted();
   [[nodiscard]] bool openHighlightedSubmenu();
   [[nodiscard]] std::size_t highlightedIndex() const noexcept { return m_highlightedIndex; }
-  [[nodiscard]] const std::vector<ContextMenuControlEntry>& entries() const noexcept { return m_entries; }
+  [[nodiscard]] const std::vector<ContextMenuControlEntry>& entries() const noexcept {
+    return m_entries;
+  }
   [[nodiscard]] std::size_t entryCount() const noexcept { return m_entries.size(); }
   [[nodiscard]] float rowTop(std::size_t index) const noexcept;
   [[nodiscard]] float rowBottom(std::size_t index) const noexcept;
 
   [[nodiscard]] float preferredHeight() const;
-  [[nodiscard]] static float
-  preferredHeight(const std::vector<ContextMenuControlEntry>& entries, std::size_t maxVisible, float scale = 1.0F);
+  [[nodiscard]] static float preferredHeight(
+      const std::vector<ContextMenuControlEntry>& entries,
+      std::size_t maxVisible,
+      float scale = 1.0F
+  );
   // Width that fits the widest entry without elision (label + toggle/submenu slots + padding).
   [[nodiscard]] static float preferredWidth(
-      Renderer& renderer, const std::vector<ContextMenuControlEntry>& entries, float scale = 1.0F,
+      Renderer& renderer,
+      const std::vector<ContextMenuControlEntry>& entries,
+      float scale = 1.0F,
       bool reserveToggleSpace = false
   );
 
@@ -121,7 +133,8 @@ private:
   void activateEntry(const ContextMenuControlEntry& entry, float rowCenterY);
   void handleRowPointerHover(std::size_t index);
   void applyHighlightVisuals();
-  [[nodiscard]] ContextSubmenuDirection chevronDirectionFor(const ContextMenuControlEntry& entry) const noexcept;
+  [[nodiscard]] ContextSubmenuDirection
+  chevronDirectionFor(const ContextMenuControlEntry& entry) const noexcept;
   [[nodiscard]] std::size_t firstInteractiveIndex() const noexcept;
 
   std::vector<ContextMenuControlEntry> m_entries;

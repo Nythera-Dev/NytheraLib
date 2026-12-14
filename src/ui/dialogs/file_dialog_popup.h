@@ -19,17 +19,23 @@ struct KeyboardEvent;
 struct PointerEvent;
 struct wl_surface;
 
-class FileDialogPopup final : public DialogPopupHost, public FileDialogHost, public FileDialogPresenter {
+class FileDialogPopup final : public DialogPopupHost,
+                              public FileDialogHost,
+                              public FileDialogPresenter {
 public:
   FileDialogPopup();
   ~FileDialogPopup() override;
 
   void initialize(
-      WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext,
-      LayerPopupHostRegistry& popupHosts, ThumbnailService& thumbnails
+      WaylandConnection& wayland,
+      ConfigService& config,
+      RenderContext& renderContext,
+      LayerPopupHostRegistry& popupHosts,
+      ThumbnailService& thumbnails
   );
 
-  [[nodiscard]] static bool shouldUseToplevelSurface(const std::optional<LayerPopupParentContext>& parent) noexcept;
+  [[nodiscard]] static bool
+  shouldUseToplevelSurface(const std::optional<LayerPopupParentContext>& parent) noexcept;
 
   [[nodiscard]] bool isOpen() const noexcept;
   [[nodiscard]] bool usesToplevelSurface() const noexcept { return m_toplevelSurface != nullptr; }
@@ -65,7 +71,8 @@ protected:
   void onSheetClose() override;
 
 private:
-  [[nodiscard]] bool openToplevel(const LayerPopupParentContext& parent, std::uint32_t width, std::uint32_t height);
+  [[nodiscard]] bool
+  openToplevel(const LayerPopupParentContext& parent, std::uint32_t width, std::uint32_t height);
   void destroyToplevel();
   void prepareToplevelFrame(bool needsUpdate, bool needsLayout);
   void buildToplevelScene(std::uint32_t width, std::uint32_t height);

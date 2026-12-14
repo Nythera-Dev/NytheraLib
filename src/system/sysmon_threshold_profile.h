@@ -35,7 +35,12 @@ namespace nythera::sysmon {
     case Stat::CpuTemp:
       return ThresholdProfile{.activityDefault = 60.0, .criticalDefault = 85.0};
     case Stat::CpuFreq:
-      return ThresholdProfile{.activityDefault = 2.5, .criticalDefault = 4.5, .maxValue = 8.0, .step = 0.1};
+      return ThresholdProfile{
+          .activityDefault = 2.5,
+          .criticalDefault = 4.5,
+          .maxValue = 8.0,
+          .step = 0.1
+      };
     case Stat::GpuTemp:
       return ThresholdProfile{.activityDefault = 60.0, .criticalDefault = 85.0};
     case Stat::GpuUsage:
@@ -55,7 +60,11 @@ namespace nythera::sysmon {
     case Stat::NetRx:
     case Stat::NetTx:
       return ThresholdProfile{
-          .activityDefault = 1.0, .criticalDefault = 50.0, .minValue = 0.0, .maxValue = 100.0, .step = 0.1
+          .activityDefault = 1.0,
+          .criticalDefault = 50.0,
+          .minValue = 0.0,
+          .maxValue = 100.0,
+          .step = 0.1
       };
     }
     return ThresholdProfile{};

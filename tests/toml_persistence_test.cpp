@@ -55,14 +55,20 @@ nested = { original = true }
              {{"monitors", "DP.1", "mask"}, "4781"}}
         },
         TomlFileEdits{
-            target, {{{"monitors", "DP.1", "nested", "new", "key"}, "true"}, {{"new", "section", "items"}, "[]"}}
+            target,
+            {{{"monitors", "DP.1", "nested", "new", "key"}, "true"},
+             {{"new", "section", "items"}, "[]"}}
         },
     };
     checkSuccess(persistTomlEdits(edits));
     TEST_CHECK(fs::read_symlink(link) == relativeTarget);
     TEST_CHECK(fs::status(target).permissions() == mode);
     const auto content = read(target);
-    TEST_CHECK(content.contains("# Header") && content.contains("# Resolution") && content.contains("# User scale"));
+    TEST_CHECK(
+        content.contains("# Header")
+        && content.contains("# Resolution")
+        && content.contains("# User scale")
+    );
     TEST_CHECK(
         content.contains("mask = 0x12_ad")
         && content.contains("name = 'updated'")
@@ -93,14 +99,20 @@ nested = { original = true }
     TEST_CHECK(implicitParsed["wallpaper"]["default"]["path"].value<std::string>() == "/a.png");
     TEST_CHECK(implicitParsed["wallpaper"]["shuffle"].value<bool>() == true);
     TEST_CHECK(implicitParsed["wallpaper"]["favorite"][0]["path"].value<std::string>() == "/b.png");
-    TEST_CHECK(implicitParsed["wallpaper"]["favorite"][0]["theme_mode"].value<std::string>() == "light");
+    TEST_CHECK(
+        implicitParsed["wallpaper"]["favorite"][0]["theme_mode"].value<std::string>() == "light"
+    );
 
     const auto dangling = env.config() / "user-theme.toml";
     fs::create_symlink("../work/new-theme.toml", dangling);
-    checkSuccess(persistTomlEdits(std::array{TomlFileEdits{dangling, {{{"theme", "mode"}, "'dark'"}}}}));
+    checkSuccess(
+        persistTomlEdits(std::array{TomlFileEdits{dangling, {{{"theme", "mode"}, "'dark'"}}}})
+    );
     TEST_CHECK(fs::is_symlink(dangling));
     TEST_CHECK(
-        toml::parse_file((env.work() / "new-theme.toml").string())["theme"]["mode"].value<std::string>() == "dark"
+        toml::parse_file((env.work() / "new-theme.toml").string())["theme"]["mode"]
+            .value<std::string>()
+        == "dark"
     );
   }
 

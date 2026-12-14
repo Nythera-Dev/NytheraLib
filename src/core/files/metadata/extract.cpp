@@ -27,7 +27,8 @@ namespace nythera::metadata {
         "unix::device,unix::inode,unix::mode,owner::user,owner::group,"
         "time::modified,time::modified-nsec,time::modified-usec,"
         "time::changed,time::changed-nsec,time::changed-usec,id::file,id::filesystem,"
-        "etag::value,trash::orig-path,trash::deletion-date,metadata::download-uri,xattr::xdg.origin.url";
+        "etag::value,trash::orig-path,trash::deletion-date,metadata::download-uri,xattr::xdg."
+        "origin.url";
     struct FileDescriptor {
       int value;
       ~FileDescriptor() {
@@ -51,7 +52,13 @@ namespace nythera::metadata {
       std::array<char, 65536> buffer{};
       std::size_t total = 0;
       for (;;) {
-        const auto bytes = g_input_stream_read(G_INPUT_STREAM(stream), buffer.data(), buffer.size(), cancel, nullptr);
+        const auto bytes = g_input_stream_read(
+            G_INPUT_STREAM(stream),
+            buffer.data(),
+            buffer.size(),
+            cancel,
+            nullptr
+        );
         if (bytes < 0 || g_cancellable_is_cancelled(cancel))
           return -1;
         if (bytes == 0)
@@ -60,7 +67,8 @@ namespace nythera::metadata {
         if (total > maxBytes)
           return -1;
         for (ssize_t offset = 0; offset < bytes;) {
-          const auto written = write(temp.value, buffer.data() + offset, static_cast<std::size_t>(bytes - offset));
+          const auto written =
+              write(temp.value, buffer.data() + offset, static_cast<std::size_t>(bytes - offset));
           if (written < 0 && errno == EINTR)
             continue;
           if (written <= 0)
@@ -76,8 +84,10 @@ namespace nythera::metadata {
   void putText(Values& values, Role role, std::string_view text) {
     if (text.empty() || text == "N/A")
       return;
-    g_autofree char* valid =
-        g_utf8_make_valid(text.data(), static_cast<gssize>(std::min<std::size_t>(text.size(), 2048)));
+    g_autofree char* valid = g_utf8_make_valid(
+        text.data(),
+        static_cast<gssize>(std::min<std::size_t>(text.size(), 2048))
+    );
     std::string result;
     unsigned count = 0;
     for (const char* p = valid; *p && count < 256; p = g_utf8_next_char(p), ++count) {
@@ -125,32 +135,44 @@ namespace nythera::metadata {
           return {};
       }
       if (path) {
-        g_autoptr(GFileInfo) fs = g_file_query_filesystem_info(file, "filesystem::remote", cancel, nullptr);
+        g_autoptr(GFileInfo) fs =
+            g_file_query_filesystem_info(file, "filesystem::remote", cancel, nullptr);
         if (fs && g_file_info_get_attribute_boolean(fs, "filesystem::remote"))
           return {};
       }
     }
-    g_autoptr(GFileInfo) info =
-        g_file_query_info(file, revisionAttributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancel, nullptr);
+    g_autoptr(GFileInfo) info = g_file_query_info(
+        file,
+        revisionAttributes,
+        G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+        cancel,
+        nullptr
+    );
     if (!info)
       return {};
     const auto string = [&](const char* name) {
       const char* value = g_file_info_get_attribute_string(info, name);
       return std::string_view(value ? value : "");
     };
-    const auto number = [&](const char* name) { return g_file_info_get_attribute_uint64(info, name); };
+    const auto number = [&](const char* name) {
+      return g_file_info_get_attribute_uint64(info, name);
+    };
     const auto nanos = [&](const char* ns, const char* us) {
-      return g_file_info_has_attribute(info, ns) ? g_file_info_get_attribute_uint32(info, ns)
-                                                 : g_file_info_get_attribute_uint32(info, us) * 1000U;
+      return g_file_info_has_attribute(info, ns)
+          ? g_file_info_get_attribute_uint32(info, ns)
+          : g_file_info_get_attribute_uint32(info, us) * 1000U;
     };
     const auto device = g_file_info_get_attribute_uint32(info, "unix::device");
     const auto id = string("id::file");
     const auto fs = string("id::filesystem");
     const auto etag = string("etag::value");
-    const bool identity = (device && g_file_info_has_attribute(info, "unix::inode")) || (!id.empty() && !fs.empty());
+    const bool identity =
+        (device && g_file_info_has_attribute(info, "unix::inode")) || (!id.empty() && !fs.empty());
     const bool revision = !etag.empty()
-        || (g_file_info_has_attribute(info, "time::modified") && g_file_info_has_attribute(info, "time::changed"));
-    auto drive = path && device ? nythera::files::identifyStorageForDevice(device).hddId : std::string{};
+        || (g_file_info_has_attribute(info, "time::modified")
+            && g_file_info_has_attribute(info, "time::changed"));
+    auto drive =
+        path && device ? nythera::files::identifyStorageForDevice(device).hddId : std::string{};
     if (drive.empty() && mount) {
       struct stat block{};
       const char* source = mountSource(mount.get());
@@ -161,14 +183,20 @@ namespace nythera::metadata {
         drive = nythera::files::identifyStorageForDevice(block.st_rdev).hddId;
     }
     return {
-        .revision = identity && revision
-            ? std::format(
-                  "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}", device, number("unix::inode"), id, fs, etag,
-                  number("standard::size"), number("time::modified"),
-                  nanos("time::modified-nsec", "time::modified-usec"), number("time::changed"),
-                  nanos("time::changed-nsec", "time::changed-usec")
-              )
-            : std::string{},
+        .revision = identity && revision ? std::format(
+                                               "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
+                                               device,
+                                               number("unix::inode"),
+                                               id,
+                                               fs,
+                                               etag,
+                                               number("standard::size"),
+                                               number("time::modified"),
+                                               nanos("time::modified-nsec", "time::modified-usec"),
+                                               number("time::changed"),
+                                               nanos("time::changed-nsec", "time::changed-usec")
+                                           )
+                                         : std::string{},
         .drive = std::move(drive),
         .allowed = true,
     };
@@ -190,8 +218,10 @@ namespace nythera::metadata {
       return out;
     g_autofree char* path = g_file_get_path(file);
     const char* content = g_file_info_get_content_type(info);
-    const std::string mime =
-        metadataMime(request.location, content && !g_content_type_is_unknown(content) ? content : request.mime);
+    const std::string mime = metadataMime(
+        request.location,
+        content && !g_content_type_is_unknown(content) ? content : request.mime
+    );
     const auto attribute = [&](Role role, const char* key) {
       g_autofree char* value = g_file_info_get_attribute_as_string(info, key);
       if (value)
@@ -221,14 +251,21 @@ namespace nythera::metadata {
       case Role::Origin:
         if (const auto* origin = g_file_info_get_attribute_byte_string(info, "trash::orig-path"))
           putPath(role, origin);
-        else if (const auto* download = g_file_info_get_attribute_string(info, "metadata::download-uri"))
+        else if (
+            const auto* download = g_file_info_get_attribute_string(info, "metadata::download-uri")
+        )
           putPath(role, download);
         else
           putPath(role, g_file_info_get_attribute_string(info, "xattr::xdg.origin.url"));
         break;
       case Role::Permissions:
         if (g_file_info_has_attribute(info, "unix::mode"))
-          out.emplace(role, static_cast<std::int64_t>(g_file_info_get_attribute_uint32(info, "unix::mode") & 07777));
+          out.emplace(
+              role,
+              static_cast<std::int64_t>(
+                  g_file_info_get_attribute_uint32(info, "unix::mode") & 07777
+              )
+          );
         break;
       case Role::Owner:
         attribute(role, "owner::user");
@@ -245,20 +282,27 @@ namespace nythera::metadata {
         break;
       }
     }
-    if (!contentRoles || g_file_info_get_file_type(info) != G_FILE_TYPE_REGULAR || g_cancellable_is_cancelled(cancel))
+    if (!contentRoles
+        || g_file_info_get_file_type(info) != G_FILE_TYPE_REGULAR
+        || g_cancellable_is_cancelled(cancel))
       return out;
 
     // Pin regular files so a replacement or symlink cannot redirect a decoder.
     if (!path && request.scope != Scope::All)
       return out;
-    FileDescriptor input{path ? open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW) : stageRemote(file, cancel)};
+    FileDescriptor input{
+        path ? open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW)
+             : stageRemote(file, cancel)
+    };
     struct stat status{};
     if (input.value < 0 || fstat(input.value, &status) < 0 || !S_ISREG(status.st_mode))
       return out;
     const auto source = std::format("/proc/self/fd/{}", input.value);
     extractDocument(source, mime, request.roles, cancel, out);
     extractMedia(source, mime, request.roles, cancel, out);
-    std::erase_if(out, [&](const auto& item) { return !std::ranges::contains(request.roles, item.first); });
+    std::erase_if(out, [&](const auto& item) {
+      return !std::ranges::contains(request.roles, item.first);
+    });
     return out;
   }
 } // namespace nythera::metadata

@@ -46,17 +46,33 @@ namespace popup_chrome {
   };
 
   [[nodiscard]] Geometry computeGeometry(
-      float contentWidth, float contentHeight, const ShellConfig::ShadowConfig& shadow, bool componentShadow = true
+      float contentWidth,
+      float contentHeight,
+      const ShellConfig::ShadowConfig& shadow,
+      bool componentShadow = true
   ) noexcept;
-  [[nodiscard]] std::int32_t
-  adjustedOffsetX(std::int32_t baseOffset, const Geometry& geometry, HorizontalAttachment attachment) noexcept;
-  [[nodiscard]] std::int32_t
-  adjustedOffsetY(std::int32_t baseOffset, const Geometry& geometry, VerticalAttachment attachment) noexcept;
+  [[nodiscard]] std::int32_t adjustedOffsetX(
+      std::int32_t baseOffset,
+      const Geometry& geometry,
+      HorizontalAttachment attachment
+  ) noexcept;
+  [[nodiscard]] std::int32_t adjustedOffsetY(
+      std::int32_t baseOffset,
+      const Geometry& geometry,
+      VerticalAttachment attachment
+  ) noexcept;
 
-  void applyToConfig(PopupSurfaceConfig& config, const Geometry& geometry, Attachment attachment) noexcept;
+  void applyToConfig(
+      PopupSurfaceConfig& config,
+      const Geometry& geometry,
+      Attachment attachment
+  ) noexcept;
   void setContentInputRegion(PopupSurface& surface, const Geometry& geometry);
   [[nodiscard]] RectNode* addShadow(
-      Node& parent, const Geometry& geometry, const ShellConfig::ShadowConfig& shadow, float radius,
+      Node& parent,
+      const Geometry& geometry,
+      const ShellConfig::ShadowConfig& shadow,
+      float radius,
       float backgroundOpacity = 1.0F
   );
   // Rounded popup card background at the fixed content rect. Hosts that scroll a

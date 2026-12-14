@@ -20,12 +20,23 @@ namespace nythera::metadata {
       return {result, sqlite3_finalize};
     }
     void bind(sqlite3_stmt* stmt, int column, const std::string& value) {
-      sqlite3_bind_blob(stmt, column, value.data(), static_cast<int>(value.size()), SQLITE_TRANSIENT);
+      sqlite3_bind_blob(
+          stmt,
+          column,
+          value.data(),
+          static_cast<int>(value.size()),
+          SQLITE_TRANSIENT
+      );
     }
     std::string encode(const Values& values) {
       auto data = Json::array();
       for (const auto& [role, value] : values)
-        std::visit([&](const auto& item) { data.push_back({static_cast<int>(role), value.index(), item}); }, value);
+        std::visit(
+            [&](const auto& item) {
+              data.push_back({static_cast<int>(role), value.index(), item});
+            },
+            value
+        );
       return data.dump();
     }
     std::optional<Values> decode(sqlite3_stmt* row) {
@@ -60,12 +71,15 @@ namespace nythera::metadata {
     }
     std::int64_t scalar(sqlite3* db, const char* sql) {
       auto stmt = prepare(db, sql);
-      return stmt && sqlite3_step(stmt.get()) == SQLITE_ROW ? sqlite3_column_int64(stmt.get(), 0) : 0;
+      return stmt && sqlite3_step(stmt.get()) == SQLITE_ROW ? sqlite3_column_int64(stmt.get(), 0)
+                                                            : 0;
     }
     void prune(sqlite3* db, std::int64_t limit) {
       execute(db, "DELETE FROM metadata WHERE seen < unixepoch('now')*1000-7776000000");
       const auto pageSize = scalar(db, "PRAGMA page_size");
-      const auto usedPages = [&] { return scalar(db, "PRAGMA page_count") - scalar(db, "PRAGMA freelist_count"); };
+      const auto usedPages = [&] {
+        return scalar(db, "PRAGMA page_count") - scalar(db, "PRAGMA freelist_count");
+      };
       for (auto pages = usedPages(); pages * pageSize > limit; pages = usedPages()) {
         // Delete the least recently used rows, estimating a bounded batch from the page overage.
         const auto rows = scalar(db, "SELECT count(*) FROM metadata");
@@ -87,7 +101,8 @@ namespace nythera::metadata {
     }
   } // namespace
 
-  Cache::Cache(std::filesystem::path path, std::int64_t byteLimit) : m_path(std::move(path)), m_byteLimit(byteLimit) {}
+  Cache::Cache(std::filesystem::path path, std::int64_t byteLimit)
+      : m_path(std::move(path)), m_byteLimit(byteLimit) {}
   Cache::~Cache() {
     {
       const std::scoped_lock lock(m_mutex);
@@ -120,7 +135,12 @@ namespace nythera::metadata {
           return;
       }
       sqlite3* opened = nullptr;
-      if (sqlite3_open_v2(m_path.c_str(), &opened, SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0), nullptr)
+      if (sqlite3_open_v2(
+              m_path.c_str(),
+              &opened,
+              SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0),
+              nullptr
+          )
           != SQLITE_OK) {
         sqlite3_close(opened);
         return;
@@ -158,8 +178,11 @@ namespace nythera::metadata {
         }
         task.run(db.get());
       }
-      const bool overLimit = scalar(db.get(), "PRAGMA page_count") * scalar(db.get(), "PRAGMA page_size") > m_byteLimit;
-      const bool maintain = overLimit || std::chrono::steady_clock::now() - maintenance >= std::chrono::seconds(15);
+      const bool overLimit =
+          scalar(db.get(), "PRAGMA page_count") * scalar(db.get(), "PRAGMA page_size")
+          > m_byteLimit;
+      const bool maintain =
+          overLimit || std::chrono::steady_clock::now() - maintenance >= std::chrono::seconds(15);
       if (maintain) {
         prune(db.get(), m_byteLimit);
         maintenance = std::chrono::steady_clock::now();
@@ -176,7 +199,9 @@ namespace nythera::metadata {
     auto result = reply->get_future();
     enqueue([reply, key, revision](sqlite3* db) {
       auto stmt = prepare(
-          db, "SELECT value FROM metadata WHERE key=?1 AND revision=?2 AND seen>=unixepoch('now')*1000-7776000000"
+          db,
+          "SELECT value FROM metadata WHERE key=?1 AND revision=?2 AND "
+          "seen>=unixepoch('now')*1000-7776000000"
       );
       if (!stmt) {
         reply->set_value(std::nullopt);
@@ -189,7 +214,8 @@ namespace nythera::metadata {
       if (value) {
         auto touch = prepare(
             db,
-            "UPDATE metadata SET seen=(unixepoch('now')*1000+CAST(substr(strftime('%f','now'),4) AS INTEGER)) WHERE "
+            "UPDATE metadata SET seen=(unixepoch('now')*1000+CAST(substr(strftime('%f','now'),4) "
+            "AS INTEGER)) WHERE "
             "key=?1 AND revision=?2"
         );
         if (touch) {
@@ -203,14 +229,23 @@ namespace nythera::metadata {
     return result.get();
   }
 
-  void Cache::write(std::string key, std::string revision, const Values& values, std::uint64_t generation) {
-    enqueue([this, key = std::move(key), revision = std::move(revision), value = encode(values),
+  void Cache::write(
+      std::string key,
+      std::string revision,
+      const Values& values,
+      std::uint64_t generation
+  ) {
+    enqueue([this,
+             key = std::move(key),
+             revision = std::move(revision),
+             value = encode(values),
              generation](sqlite3* db) {
       if (generation != m_generation)
         return;
       auto stmt = prepare(
           db,
-          "INSERT OR REPLACE INTO metadata VALUES(?1,?2,?3,(unixepoch('now')*1000+CAST(substr(strftime('%f','now'),4) "
+          "INSERT OR REPLACE INTO metadata "
+          "VALUES(?1,?2,?3,(unixepoch('now')*1000+CAST(substr(strftime('%f','now'),4) "
           "AS INTEGER)))"
       );
       if (stmt) {
@@ -251,8 +286,13 @@ namespace nythera::metadata {
             int logPages = 0;
             int checkpointedPages = 0;
             info.complete = db
-                && sqlite3_wal_checkpoint_v2(db, nullptr, SQLITE_CHECKPOINT_TRUNCATE, &logPages, &checkpointedPages)
-                    == SQLITE_OK
+                && sqlite3_wal_checkpoint_v2(
+                       db,
+                       nullptr,
+                       SQLITE_CHECKPOINT_TRUNCATE,
+                       &logPages,
+                       &checkpointedPages
+                   ) == SQLITE_OK
                 && info.complete;
           }
           for (const auto* suffix : {"", "-wal", "-shm", "-journal"}) {

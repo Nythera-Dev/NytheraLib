@@ -19,7 +19,8 @@ namespace {
   constexpr float kMinimumPostProcessAlpha = 0.001F;
 
   float elapsedSince(std::chrono::steady_clock::time_point start) {
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
   }
 
   template <typename... Args>
@@ -53,13 +54,19 @@ void WallpaperRenderer::bind(GlSharedContext& shared, wl_surface* surface) {
 }
 
 void WallpaperRenderer::makeCurrent() {
-  if (!m_graphicsResetPending && m_backend != nullptr && m_target != nullptr && m_target->isReady()) {
+  if (!m_graphicsResetPending
+      && m_backend != nullptr
+      && m_target != nullptr
+      && m_target->isReady()) {
     m_backend->makeCurrent(*m_target);
   }
 }
 
 void WallpaperRenderer::resize(
-    std::uint32_t bufferWidth, std::uint32_t bufferHeight, std::uint32_t logicalWidth, std::uint32_t logicalHeight
+    std::uint32_t bufferWidth,
+    std::uint32_t bufferHeight,
+    std::uint32_t logicalWidth,
+    std::uint32_t logicalHeight
 ) {
   if (bufferWidth == 0 || bufferHeight == 0) {
     return;
@@ -86,7 +93,11 @@ void WallpaperRenderer::resize(
 }
 
 void WallpaperRenderer::render() {
-  if (m_graphicsResetPending || m_backend == nullptr || m_target == nullptr || !m_target->isReady() || m_tex1 == 0) {
+  if (m_graphicsResetPending
+      || m_backend == nullptr
+      || m_target == nullptr
+      || !m_target->isReady()
+      || m_tex1 == 0) {
     return;
   }
 
@@ -108,8 +119,15 @@ void WallpaperRenderer::render() {
       WallpaperDrawParams{
           .transition = m_transition,
           .from =
-              {.kind = WallpaperSourceKind::Image, .texture = m_tex1, .imageWidth = m_imgW1, .imageHeight = m_imgH1},
-          .to = {.kind = WallpaperSourceKind::Image, .texture = tex2, .imageWidth = m_imgW2, .imageHeight = m_imgH2},
+              {.kind = WallpaperSourceKind::Image,
+               .texture = m_tex1,
+               .imageWidth = m_imgW1,
+               .imageHeight = m_imgH1},
+          .to =
+              {.kind = WallpaperSourceKind::Image,
+               .texture = tex2,
+               .imageWidth = m_imgW2,
+               .imageHeight = m_imgH2},
           .surfaceWidth = sw,
           .surfaceHeight = sh,
           .quadWidth = sw,
@@ -123,8 +141,13 @@ void WallpaperRenderer::render() {
 
   float ms = elapsedSince(drawStart);
   logSlowWallpaperRenderOperation(
-      ms, "wallpaper draw took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, m_logicalWidth, m_logicalHeight,
-      m_bufferWidth, m_bufferHeight
+      ms,
+      "wallpaper draw took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+      ms,
+      m_logicalWidth,
+      m_logicalHeight,
+      m_bufferWidth,
+      m_bufferHeight
   );
 
   if (m_backend != nullptr) {
@@ -133,8 +156,13 @@ void WallpaperRenderer::render() {
     checkGraphicsReset();
     ms = elapsedSince(swapStart);
     logSlowWallpaperRenderOperation(
-        ms, "wallpaper swap took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, m_logicalWidth, m_logicalHeight,
-        m_bufferWidth, m_bufferHeight
+        ms,
+        "wallpaper swap took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+        ms,
+        m_logicalWidth,
+        m_logicalHeight,
+        m_bufferWidth,
+        m_bufferHeight
     );
   }
   ms = elapsedSince(totalStart);
@@ -169,8 +197,15 @@ void WallpaperRenderer::renderToFramebuffer(const RenderFramebuffer& target) {
       WallpaperDrawParams{
           .transition = m_transition,
           .from =
-              {.kind = WallpaperSourceKind::Image, .texture = m_tex1, .imageWidth = m_imgW1, .imageHeight = m_imgH1},
-          .to = {.kind = WallpaperSourceKind::Image, .texture = tex2, .imageWidth = m_imgW2, .imageHeight = m_imgH2},
+              {.kind = WallpaperSourceKind::Image,
+               .texture = m_tex1,
+               .imageWidth = m_imgW1,
+               .imageHeight = m_imgH1},
+          .to =
+              {.kind = WallpaperSourceKind::Image,
+               .texture = tex2,
+               .imageWidth = m_imgW2,
+               .imageHeight = m_imgH2},
           .surfaceWidth = sw,
           .surfaceHeight = sh,
           .quadWidth = sw,
@@ -183,8 +218,13 @@ void WallpaperRenderer::renderToFramebuffer(const RenderFramebuffer& target) {
   );
   float ms = elapsedSince(drawStart);
   logSlowWallpaperRenderOperation(
-      ms, "wallpaper framebuffer draw took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, m_logicalWidth, m_logicalHeight,
-      m_bufferWidth, m_bufferHeight
+      ms,
+      "wallpaper framebuffer draw took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+      ms,
+      m_logicalWidth,
+      m_logicalHeight,
+      m_bufferWidth,
+      m_bufferHeight
   );
   ms = elapsedSince(totalStart);
   logSlowWallpaperRenderOperation(ms, "wallpaper framebuffer render took {:.1F}ms total", ms);
@@ -192,7 +232,9 @@ void WallpaperRenderer::renderToFramebuffer(const RenderFramebuffer& target) {
 }
 
 void WallpaperRenderer::renderBackdropFrame(
-    RenderFramebuffer& target, RenderFramebuffer& scratch, const BackdropPostProcessOptions& options
+    RenderFramebuffer& target,
+    RenderFramebuffer& scratch,
+    const BackdropPostProcessOptions& options
 ) {
   if (m_backend == nullptr || !target.valid()) {
     return;
@@ -203,7 +245,9 @@ void WallpaperRenderer::renderBackdropFrame(
 }
 
 void WallpaperRenderer::renderBackdropContent(
-    RenderFramebuffer& target, RenderFramebuffer& scratch, const BackdropPostProcessOptions& options
+    RenderFramebuffer& target,
+    RenderFramebuffer& scratch,
+    const BackdropPostProcessOptions& options
 ) {
   if (m_backend == nullptr || !target.valid()) {
     return;
@@ -223,7 +267,10 @@ void WallpaperRenderer::renderBackdropContent(
   }
 }
 
-void WallpaperRenderer::renderBackdropContent(RenderFramebuffer& target, const BackdropPostProcessOptions& options) {
+void WallpaperRenderer::renderBackdropContent(
+    RenderFramebuffer& target,
+    const BackdropPostProcessOptions& options
+) {
   if (m_backend == nullptr || !target.valid()) {
     return;
   }
@@ -280,7 +327,12 @@ void WallpaperRenderer::restoreAfterGraphicsReset(GlSharedContext& shared) {
   }
 }
 
-void WallpaperRenderer::blur(RenderFramebuffer& target, RenderFramebuffer& scratch, float radius, int rounds) {
+void WallpaperRenderer::blur(
+    RenderFramebuffer& target,
+    RenderFramebuffer& scratch,
+    float radius,
+    int rounds
+) {
   if (m_backend == nullptr || !target.valid() || !scratch.valid() || radius < 0.5F || rounds <= 0) {
     return;
   }
@@ -291,10 +343,24 @@ void WallpaperRenderer::blur(RenderFramebuffer& target, RenderFramebuffer& scrat
 
   for (int round = 0; round < rounds; ++round) {
     m_backend->bindFramebuffer(scratch);
-    m_backend->drawFramebufferBlur(target.colorTexture(), target.width(), target.height(), 1.0F, 0.0F, radius);
+    m_backend->drawFramebufferBlur(
+        target.colorTexture(),
+        target.width(),
+        target.height(),
+        1.0F,
+        0.0F,
+        radius
+    );
 
     m_backend->bindFramebuffer(target);
-    m_backend->drawFramebufferBlur(scratch.colorTexture(), scratch.width(), scratch.height(), 0.0F, 1.0F, radius);
+    m_backend->drawFramebufferBlur(
+        scratch.colorTexture(),
+        scratch.width(),
+        scratch.height(),
+        0.0F,
+        1.0F,
+        radius
+    );
   }
 }
 
@@ -335,8 +401,13 @@ void WallpaperRenderer::swapBuffers() {
   checkGraphicsReset();
   const float ms = elapsedSince(start);
   logSlowWallpaperRenderOperation(
-      ms, "wallpaper swap took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, m_logicalWidth, m_logicalHeight,
-      m_bufferWidth, m_bufferHeight
+      ms,
+      "wallpaper swap took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+      ms,
+      m_logicalWidth,
+      m_logicalHeight,
+      m_bufferWidth,
+      m_bufferHeight
   );
 }
 
@@ -347,7 +418,8 @@ void WallpaperRenderer::checkGraphicsReset() {
   }
 }
 
-std::unique_ptr<RenderFramebuffer> WallpaperRenderer::createFramebuffer(std::uint32_t width, std::uint32_t height) {
+std::unique_ptr<RenderFramebuffer>
+WallpaperRenderer::createFramebuffer(std::uint32_t width, std::uint32_t height) {
   if (m_graphicsResetPending || m_backend == nullptr || width == 0 || height == 0) {
     return nullptr;
   }
@@ -356,8 +428,16 @@ std::unique_ptr<RenderFramebuffer> WallpaperRenderer::createFramebuffer(std::uin
 }
 
 void WallpaperRenderer::setTransitionState(
-    TextureId tex1, TextureId tex2, float imgW1, float imgH1, float imgW2, float imgH2, float progress,
-    WallpaperTransition transition, WallpaperFillMode fillMode, const TransitionParams& params
+    TextureId tex1,
+    TextureId tex2,
+    float imgW1,
+    float imgH1,
+    float imgW2,
+    float imgH2,
+    float progress,
+    WallpaperTransition transition,
+    WallpaperFillMode fillMode,
+    const TransitionParams& params
 ) {
   m_tex1 = tex1;
   m_tex2 = tex2;

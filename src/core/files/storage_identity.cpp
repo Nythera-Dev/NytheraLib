@@ -57,9 +57,13 @@ namespace nythera::files {
       if (!filename)
         return {};
 #if GLIB_CHECK_VERSION(2, 84, 0)
-      return std::unique_ptr<GUnixMountEntry, MountEntryDeleter>(g_unix_mount_entry_for(filename, nullptr));
+      return std::unique_ptr<GUnixMountEntry, MountEntryDeleter>(
+          g_unix_mount_entry_for(filename, nullptr)
+      );
 #else
-      return std::unique_ptr<GUnixMountEntry, MountEntryDeleter>(g_unix_mount_for(filename, nullptr));
+      return std::unique_ptr<GUnixMountEntry, MountEntryDeleter>(
+          g_unix_mount_for(filename, nullptr)
+      );
 #endif
     }
 
@@ -81,7 +85,8 @@ namespace nythera::files {
       return {};
     std::error_code error;
     auto sys = std::filesystem::canonical(
-        sysfsRoot / "dev" / "block" / std::format("{}:{}", major(device), minor(device)), error
+        sysfsRoot / "dev" / "block" / std::format("{}:{}", major(device), minor(device)),
+        error
     );
     if (error)
       return {};
@@ -115,7 +120,8 @@ namespace nythera::files {
     return StorageKey{.hddId = sys.string()};
   }
 
-  StorageKey identifyStorageForPath(const std::string& location, const std::filesystem::path& sysfsRoot) {
+  StorageKey
+  identifyStorageForPath(const std::string& location, const std::filesystem::path& sysfsRoot) {
     if (location.empty())
       return {};
 
@@ -156,15 +162,19 @@ namespace nythera::files {
     if (mount) {
       const auto devicePath = mountDevicePath(mount.get());
       struct stat block{};
-      if (devicePath.starts_with("/dev/") && stat(devicePath.c_str(), &block) == 0 && S_ISBLK(block.st_mode))
+      if (devicePath.starts_with("/dev/")
+          && stat(devicePath.c_str(), &block) == 0
+          && S_ISBLK(block.st_mode))
         return identifyStorageForDevice(block.st_rdev, sysfsRoot);
     }
 
     return {};
   }
 
-  std::vector<std::string>
-  identifyContentionDrives(std::span<const std::string> locations, const std::filesystem::path& sysfsRoot) {
+  std::vector<std::string> identifyContentionDrives(
+      std::span<const std::string> locations,
+      const std::filesystem::path& sysfsRoot
+  ) {
     std::vector<std::string> drives;
     std::unordered_set<std::string> seenLocations;
     seenLocations.reserve(locations.size());

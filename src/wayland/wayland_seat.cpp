@@ -76,7 +76,9 @@ double WaylandSeat::userIdleSeconds() const noexcept {
   return std::max(0.0, dur.count());
 }
 
-void WaylandSeat::setCursorShapeManager(wp_cursor_shape_manager_v1* manager) { m_cursorShapeManager = manager; }
+void WaylandSeat::setCursorShapeManager(wp_cursor_shape_manager_v1* manager) {
+  m_cursorShapeManager = manager;
+}
 
 void WaylandSeat::setPointerEventCallback(PointerEventCallback callback) {
   m_pointerEventCallback = std::move(callback);
@@ -154,7 +156,9 @@ void WaylandSeat::forgetSurface(wl_surface* surface) noexcept {
   if (m_lastPointerSurface == surface) {
     if (m_cursorShapeDevice != nullptr && m_pointerEnterSerial != 0) {
       wp_cursor_shape_device_v1_set_shape(
-          m_cursorShapeDevice, m_pointerEnterSerial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
+          m_cursorShapeDevice,
+          m_pointerEnterSerial,
+          WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
       );
     }
     m_lastPointerSurface = nullptr;
@@ -170,12 +174,16 @@ void WaylandSeat::forgetSurface(wl_surface* surface) noexcept {
       xkb_compose_state_reset(m_composeState);
     }
   }
-  std::erase_if(m_pendingPointerEvents, [surface](const PointerEvent& event) { return event.surface == surface; });
+  std::erase_if(m_pendingPointerEvents, [surface](const PointerEvent& event) {
+    return event.surface == surface;
+  });
   if (m_touchSurface == surface) {
     m_touchSurface = nullptr;
     m_activeTouchId = -1;
   }
-  std::erase_if(m_pendingTouchEvents, [surface](const PointerEvent& event) { return event.surface == surface; });
+  std::erase_if(m_pendingTouchEvents, [surface](const PointerEvent& event) {
+    return event.surface == surface;
+  });
 }
 
 void WaylandSeat::cleanup() {
@@ -257,7 +265,8 @@ void WaylandSeat::handleSeatCapabilities(void* data, wl_seat* seat, std::uint32_
     kLog.info("pointer: bound");
 
     if (self->m_cursorShapeManager != nullptr) {
-      self->m_cursorShapeDevice = wp_cursor_shape_manager_v1_get_pointer(self->m_cursorShapeManager, self->m_pointer);
+      self->m_cursorShapeDevice =
+          wp_cursor_shape_manager_v1_get_pointer(self->m_cursorShapeManager, self->m_pointer);
       kLog.info("pointer: cursor-shape-v1 available");
     }
   } else if (!hasPointer && self->m_pointer != nullptr) {
@@ -289,7 +298,12 @@ void WaylandSeat::handleSeatCapabilities(void* data, wl_seat* seat, std::uint32_
 void WaylandSeat::handleSeatName(void* /*data*/, wl_seat* /*seat*/, const char* /*name*/) {}
 
 void WaylandSeat::handlePointerEnter(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t serial, wl_surface* surface, std::int32_t sx, std::int32_t sy
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t serial,
+    wl_surface* surface,
+    std::int32_t sx,
+    std::int32_t sy
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   self->m_lastSerial = serial;
@@ -310,13 +324,20 @@ void WaylandSeat::handlePointerEnter(
   );
 }
 
-void WaylandSeat::handlePointerLeave(void* data, wl_pointer* /*pointer*/, std::uint32_t serial, wl_surface* surface) {
+void WaylandSeat::handlePointerLeave(
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t serial,
+    wl_surface* surface
+) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (self->m_cursorShapeDevice != nullptr
       && self->m_pointerEnterSerial != 0
       && self->m_lastPointerSurface == surface) {
     wp_cursor_shape_device_v1_set_shape(
-        self->m_cursorShapeDevice, self->m_pointerEnterSerial, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
+        self->m_cursorShapeDevice,
+        self->m_pointerEnterSerial,
+        WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_DEFAULT
     );
   }
   self->m_lastSerial = serial;
@@ -336,7 +357,11 @@ void WaylandSeat::handlePointerLeave(void* data, wl_pointer* /*pointer*/, std::u
 }
 
 void WaylandSeat::handlePointerMotion(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t time, std::int32_t sx, std::int32_t sy
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t time,
+    std::int32_t sx,
+    std::int32_t sy
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   self->m_lastInputSource = InputSource::Pointer;
@@ -355,7 +380,11 @@ void WaylandSeat::handlePointerMotion(
 }
 
 void WaylandSeat::handlePointerButton(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t serial, std::uint32_t time, std::uint32_t button,
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t serial,
+    std::uint32_t time,
+    std::uint32_t button,
     std::uint32_t state
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
@@ -376,7 +405,11 @@ void WaylandSeat::handlePointerButton(
 }
 
 void WaylandSeat::handlePointerAxis(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t time, std::uint32_t axis, std::int32_t value
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t time,
+    std::uint32_t axis,
+    std::int32_t value
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   PointerEvent event{
@@ -388,7 +421,8 @@ void WaylandSeat::handlePointerAxis(
       .axis = axis,
       .axisSource = self->m_pendingAxisSource,
       .axisValue = wl_fixed_to_double(value),
-      .axisGestureSerial = axis < self->m_axisGestureSerial.size() ? self->m_axisGestureSerial[axis] : 0,
+      .axisGestureSerial =
+          axis < self->m_axisGestureSerial.size() ? self->m_axisGestureSerial[axis] : 0,
   };
 
   // axis_discrete/axis_value120 arrive before the axis event they describe, and
@@ -407,13 +441,20 @@ void WaylandSeat::handlePointerAxis(
   self->m_pendingPointerEvents.push_back(event);
 }
 
-void WaylandSeat::handlePointerAxisSource(void* data, wl_pointer* /*pointer*/, std::uint32_t axisSource) {
+void WaylandSeat::handlePointerAxisSource(
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t axisSource
+) {
   auto* self = static_cast<WaylandSeat*>(data);
   self->m_pendingAxisSource = axisSource;
 }
 
 void WaylandSeat::handlePointerAxisStop(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t /*time*/, std::uint32_t axis
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t /*time*/,
+    std::uint32_t axis
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (axis < self->m_axisGestureSerial.size()) {
@@ -422,7 +463,10 @@ void WaylandSeat::handlePointerAxisStop(
 }
 
 void WaylandSeat::handlePointerAxisDiscrete(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t axis, std::int32_t discrete
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t axis,
+    std::int32_t discrete
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (axis >= self->m_pendingAxisDetents.size()) {
@@ -437,7 +481,10 @@ void WaylandSeat::handlePointerAxisDiscrete(
 }
 
 void WaylandSeat::handlePointerAxisValue120(
-    void* data, wl_pointer* /*pointer*/, std::uint32_t axis, std::int32_t value120
+    void* data,
+    wl_pointer* /*pointer*/,
+    std::uint32_t axis,
+    std::int32_t value120
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (axis >= self->m_pendingAxisDetents.size()) {
@@ -464,7 +511,8 @@ void WaylandSeat::handlePointerFrame(void* data, wl_pointer* /*pointer*/) {
   for (auto& event : events) {
     if (event.type == PointerEvent::Type::Axis
         && event.axisLines == 0.0F
-        && (event.axisSource == WL_POINTER_AXIS_SOURCE_WHEEL || event.axisSource == WL_POINTER_AXIS_SOURCE_WHEEL_TILT)
+        && (event.axisSource == WL_POINTER_AXIS_SOURCE_WHEEL
+            || event.axisSource == WL_POINTER_AXIS_SOURCE_WHEEL_TILT)
         && event.axisValue != 0.0) {
       // Some compositors send wheel-source axis events without discrete/value120.
       // Normalize those legacy wheel deltas into logical wheel steps centrally.
@@ -487,8 +535,14 @@ void WaylandSeat::handlePointerFrame(void* data, wl_pointer* /*pointer*/) {
 }
 
 void WaylandSeat::handleTouchDown(
-    void* data, wl_touch* /*touch*/, std::uint32_t serial, std::uint32_t time, wl_surface* surface, std::int32_t id,
-    std::int32_t x, std::int32_t y
+    void* data,
+    wl_touch* /*touch*/,
+    std::uint32_t serial,
+    std::uint32_t time,
+    wl_surface* surface,
+    std::int32_t id,
+    std::int32_t x,
+    std::int32_t y
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (self->m_activeTouchId != -1) {
@@ -529,7 +583,11 @@ void WaylandSeat::handleTouchDown(
 }
 
 void WaylandSeat::handleTouchUp(
-    void* data, wl_touch* /*touch*/, std::uint32_t serial, std::uint32_t time, std::int32_t id
+    void* data,
+    wl_touch* /*touch*/,
+    std::uint32_t serial,
+    std::uint32_t time,
+    std::int32_t id
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (id != self->m_activeTouchId) {
@@ -565,7 +623,12 @@ void WaylandSeat::handleTouchUp(
 }
 
 void WaylandSeat::handleTouchMotion(
-    void* data, wl_touch* /*touch*/, std::uint32_t time, std::int32_t id, std::int32_t x, std::int32_t y
+    void* data,
+    wl_touch* /*touch*/,
+    std::uint32_t time,
+    std::int32_t id,
+    std::int32_t x,
+    std::int32_t y
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (id != self->m_activeTouchId) {
@@ -635,7 +698,11 @@ void WaylandSeat::handleTouchCancel(void* data, wl_touch* /*touch*/) {
 }
 
 void WaylandSeat::handleKeyboardKeymap(
-    void* data, wl_keyboard* /*keyboard*/, std::uint32_t format, int fd, std::uint32_t size
+    void* data,
+    wl_keyboard* /*keyboard*/,
+    std::uint32_t format,
+    int fd,
+    std::uint32_t size
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
 
@@ -651,7 +718,8 @@ void WaylandSeat::handleKeyboardKeymap(
     return;
   }
 
-  if (size == self->m_xkbKeymapData.size() && std::memcmp(buf, self->m_xkbKeymapData.data(), size) == 0) {
+  if (size == self->m_xkbKeymapData.size()
+      && std::memcmp(buf, self->m_xkbKeymapData.data(), size) == 0) {
     munmap(buf, size);
     return;
   }
@@ -664,7 +732,10 @@ void WaylandSeat::handleKeyboardKeymap(
   std::string keymapData(static_cast<const char*>(buf), size);
 
   auto* keymap = xkb_keymap_new_from_string(
-      self->m_xkbContext, static_cast<const char*>(buf), XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS
+      self->m_xkbContext,
+      static_cast<const char*>(buf),
+      XKB_KEYMAP_FORMAT_TEXT_V1,
+      XKB_KEYMAP_COMPILE_NO_FLAGS
   );
   munmap(buf, size);
 
@@ -699,8 +770,11 @@ void WaylandSeat::handleKeyboardKeymap(
     xkb_compose_table_unref(self->m_composeTable);
     self->m_composeTable = nullptr;
   }
-  self->m_composeTable =
-      xkb_compose_table_new_from_locale(self->m_xkbContext, setlocale(LC_CTYPE, nullptr), XKB_COMPOSE_COMPILE_NO_FLAGS);
+  self->m_composeTable = xkb_compose_table_new_from_locale(
+      self->m_xkbContext,
+      setlocale(LC_CTYPE, nullptr),
+      XKB_COMPOSE_COMPILE_NO_FLAGS
+  );
   if (self->m_composeTable != nullptr) {
     self->m_composeState = xkb_compose_state_new(self->m_composeTable, XKB_COMPOSE_STATE_NO_FLAGS);
   }
@@ -710,7 +784,11 @@ void WaylandSeat::handleKeyboardKeymap(
 }
 
 void WaylandSeat::handleKeyboardEnter(
-    void* data, wl_keyboard* /*keyboard*/, std::uint32_t /*serial*/, wl_surface* surface, wl_array* /*keys*/
+    void* data,
+    wl_keyboard* /*keyboard*/,
+    std::uint32_t /*serial*/,
+    wl_surface* surface,
+    wl_array* /*keys*/
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   self->m_repeatActive = false;
@@ -721,7 +799,10 @@ void WaylandSeat::handleKeyboardEnter(
 }
 
 void WaylandSeat::handleKeyboardLeave(
-    void* data, wl_keyboard* /*keyboard*/, std::uint32_t /*serial*/, wl_surface* surface
+    void* data,
+    wl_keyboard* /*keyboard*/,
+    std::uint32_t /*serial*/,
+    wl_surface* surface
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   self->m_repeatActive = false;
@@ -738,7 +819,11 @@ void WaylandSeat::handleKeyboardLeave(
 }
 
 void WaylandSeat::handleKeyboardKey(
-    void* data, wl_keyboard* /*keyboard*/, std::uint32_t serial, std::uint32_t /*time*/, std::uint32_t key,
+    void* data,
+    wl_keyboard* /*keyboard*/,
+    std::uint32_t serial,
+    std::uint32_t /*time*/,
+    std::uint32_t key,
     std::uint32_t state
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
@@ -807,7 +892,8 @@ void WaylandSeat::handleKeyboardKey(
 
   // Prefer Latin letter for Ctrl/Alt/Super shortcuts (active layout may be non-Latin).
   if ((mods & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) != 0) {
-    if (const auto latin = input::latinShortcutKeysym(self->m_xkbKeymap, xkbKeycode); latin.has_value()) {
+    if (const auto latin = input::latinShortcutKeysym(self->m_xkbKeymap, xkbKeycode);
+        latin.has_value()) {
       sym = *latin;
     }
   }
@@ -817,15 +903,22 @@ void WaylandSeat::handleKeyboardKey(
   // (e.g. lockscreen unlock) that makes the held key irrelevant.
   // Per Wayland wl_keyboard protocol, only keys marked repeatable in the XKB
   // keymap (not modifiers/locks) may arm key repeat or replace the held key.
-  const bool keyRepeats = self->m_xkbKeymap != nullptr && xkb_keymap_key_repeats(self->m_xkbKeymap, xkbKeycode) != 0;
+  const bool keyRepeats =
+      self->m_xkbKeymap != nullptr && xkb_keymap_key_repeats(self->m_xkbKeymap, xkbKeycode) != 0;
   if (pressed && self->m_repeatRate > 0 && keyRepeats) {
-    self->m_repeatKey =
-        KeyboardEvent{.sym = sym, .utf32 = utf32, .key = key, .modifiers = mods, .pressed = true, .repeat = true};
+    self->m_repeatKey = KeyboardEvent{
+        .sym = sym,
+        .utf32 = utf32,
+        .key = key,
+        .modifiers = mods,
+        .pressed = true,
+        .repeat = true
+    };
     self->m_repeatActive = true;
     self->m_repeatInDelay = true;
     self->m_repeatComposed = composed;
-    self->m_repeatNextFire =
-        SteadyClock::now() + std::chrono::milliseconds(std::max<std::int32_t>(0, self->m_repeatDelayMs));
+    self->m_repeatNextFire = SteadyClock::now()
+        + std::chrono::milliseconds(std::max<std::int32_t>(0, self->m_repeatDelayMs));
   } else if (!pressed && self->m_repeatKey.key == key) {
     self->m_repeatActive = false;
     self->m_repeatComposed = false;
@@ -844,8 +937,13 @@ void WaylandSeat::handleKeyboardKey(
 }
 
 void WaylandSeat::handleKeyboardModifiers(
-    void* data, wl_keyboard* /*keyboard*/, std::uint32_t /*serial*/, std::uint32_t modsDepressed,
-    std::uint32_t modsLatched, std::uint32_t modsLocked, std::uint32_t group
+    void* data,
+    wl_keyboard* /*keyboard*/,
+    std::uint32_t /*serial*/,
+    std::uint32_t modsDepressed,
+    std::uint32_t modsLatched,
+    std::uint32_t modsLocked,
+    std::uint32_t group
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   if (self->m_xkbState != nullptr) {
@@ -865,7 +963,10 @@ void WaylandSeat::handleKeyboardModifiers(
 }
 
 void WaylandSeat::handleKeyboardRepeatInfo(
-    void* data, wl_keyboard* /*keyboard*/, std::int32_t rate, std::int32_t delay
+    void* data,
+    wl_keyboard* /*keyboard*/,
+    std::int32_t rate,
+    std::int32_t delay
 ) {
   auto* self = static_cast<WaylandSeat*>(data);
   self->m_repeatDelayMs = std::max<std::int32_t>(0, delay);
@@ -912,7 +1013,8 @@ void WaylandSeat::repeatTick() {
     auto sym = static_cast<std::uint32_t>(xkb_state_key_get_one_sym(m_xkbState, xkbKeycode));
     const auto utf32 = static_cast<std::uint32_t>(xkb_state_key_get_utf32(m_xkbState, xkbKeycode));
     if ((mods & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) != 0) {
-      if (const auto latin = input::latinShortcutKeysym(m_xkbKeymap, xkbKeycode); latin.has_value()) {
+      if (const auto latin = input::latinShortcutKeysym(m_xkbKeymap, xkbKeycode);
+          latin.has_value()) {
         sym = *latin;
       }
     }
@@ -925,7 +1027,8 @@ void WaylandSeat::repeatTick() {
     return;
   }
   m_repeatInDelay = false;
-  const auto intervalUs = std::chrono::microseconds(std::max<std::int64_t>(1000, 1'000'000 / m_repeatRate));
+  const auto intervalUs =
+      std::chrono::microseconds(std::max<std::int64_t>(1000, 1'000'000 / m_repeatRate));
   m_repeatNextFire += intervalUs;
   if (m_repeatNextFire <= now) {
     m_repeatNextFire = now + intervalUs;
@@ -937,7 +1040,8 @@ std::string WaylandSeat::currentLayoutName() const {
     return {};
   }
 
-  const xkb_layout_index_t layout = xkb_state_serialize_layout(m_xkbState, XKB_STATE_LAYOUT_EFFECTIVE);
+  const xkb_layout_index_t layout =
+      xkb_state_serialize_layout(m_xkbState, XKB_STATE_LAYOUT_EFFECTIVE);
   if (layout == XKB_LAYOUT_INVALID) {
     return {};
   }

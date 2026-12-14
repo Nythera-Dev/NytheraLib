@@ -76,7 +76,12 @@ void LinearGradientProgram::destroy() {
 }
 
 void LinearGradientProgram::draw(
-    float surfaceWidth, float surfaceHeight, float x, float y, float width, float height,
+    float surfaceWidth,
+    float surfaceHeight,
+    float x,
+    float y,
+    float width,
+    float height,
     const LinearGradientStyle& style
 ) const {
   if (!m_program.isValid() || width <= 0.0F || height <= 0.0F) {
@@ -84,7 +89,18 @@ void LinearGradientProgram::draw(
   }
 
   const std::array<GLfloat, 12> vertices = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());

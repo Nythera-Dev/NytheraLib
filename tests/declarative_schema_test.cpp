@@ -32,14 +32,17 @@ namespace {
       TEST_CHECK(res.status == SchemaLoadStatus::Malformed);
     }
     {
-      const auto res =
-          DeclarativeConfigSchema::parseJson(R"({"schema_version": 99, "app_id":"sample", "sections":{}})");
+      const auto res = DeclarativeConfigSchema::parseJson(
+          R"({"schema_version": 99, "app_id":"sample", "sections":{}})"
+      );
       TEST_CHECK(!res.ok());
       TEST_CHECK(res.status == SchemaLoadStatus::UnsupportedVersion);
       TEST_CHECK(res.foundVersion == 99);
     }
     {
-      const auto res = DeclarativeConfigSchema::parseJson(R"({"schema_version": 0, "app_id":"sample", "sections":{}})");
+      const auto res = DeclarativeConfigSchema::parseJson(
+          R"({"schema_version": 0, "app_id":"sample", "sections":{}})"
+      );
       TEST_CHECK(!res.ok());
       TEST_CHECK(res.status == SchemaLoadStatus::UnsupportedVersion);
     }
@@ -194,7 +197,8 @@ namespace {
       writeFile(configDir / "config.toml", "[main]\nalpha = true\n");
     }
 
-    // 2. App IS installed + missing schema -> MUST report ConfigurationProblem (never silently disable).
+    // 2. App IS installed + missing schema -> MUST report ConfigurationProblem (never silently
+    // disable).
     {
       const auto validator = makeDeclarativeAppConfigValidator({
           .appId = "sample",
@@ -228,7 +232,8 @@ namespace {
     writeFile(configDir / "config.toml", "[main]\nalpha = true\nbeta = 42\n");
     TEST_CHECK(liveValidator(mergeConfigWithSources(configDir.string())).has_value());
 
-    // Update schema on disk; ensure mtime/size changes and liveValidator detects it without restart.
+    // Update schema on disk; ensure mtime/size changes and liveValidator detects it without
+    // restart.
     std::this_thread::sleep_for(std::chrono::milliseconds(15));
     writeFile(schemaPath, R"({
       "schema_version": 1,
@@ -277,11 +282,15 @@ namespace {
     TEST_CHECK(discoverAppConfigSchemaPath("demo", ctx) == exeDir / "config-schemas" / "demo.json");
 
     fs::remove(exeDir / "config-schemas" / "demo.json");
-    TEST_CHECK(discoverAppConfigSchemaPath("demo", ctx) == xdgDir / "nythera" / "config-schemas" / "demo.json");
+    TEST_CHECK(
+        discoverAppConfigSchemaPath("demo", ctx)
+        == xdgDir / "nythera" / "config-schemas" / "demo.json"
+    );
 
     fs::remove(xdgDir / "nythera" / "config-schemas" / "demo.json");
     TEST_CHECK(
-        discoverAppConfigSchemaPath("demo", ctx) == installDir / "share" / "nythera" / "config-schemas" / "demo.json"
+        discoverAppConfigSchemaPath("demo", ctx)
+        == installDir / "share" / "nythera" / "config-schemas" / "demo.json"
     );
   }
 

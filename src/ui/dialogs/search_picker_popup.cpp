@@ -36,7 +36,10 @@ namespace {
   SearchPickerPopup* s_dialogPopup = nullptr;
 
   PopupSurfaceConfig centeredPopupConfig(
-      std::uint32_t parentWidth, std::uint32_t parentHeight, std::uint32_t width, std::uint32_t height,
+      std::uint32_t parentWidth,
+      std::uint32_t parentHeight,
+      std::uint32_t width,
+      std::uint32_t height,
       std::uint32_t serial
   ) {
     return PopupSurfaceConfig{
@@ -48,8 +51,8 @@ namespace {
         .height = std::max<std::uint32_t>(1, height),
         .anchor = XDG_POSITIONER_ANCHOR_NONE,
         .gravity = XDG_POSITIONER_GRAVITY_NONE,
-        .constraintAdjustment =
-            XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y,
+        .constraintAdjustment = XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_X
+            | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_SLIDE_Y,
         .offsetX = 0,
         .offsetY = 0,
         .serial = serial,
@@ -65,13 +68,20 @@ SearchPickerPopup::~SearchPickerPopup() {
   destroyPopup();
 }
 
-void SearchPickerPopup::initialize(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext) {
+void SearchPickerPopup::initialize(
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext
+) {
   initializeBase(wayland, config, renderContext);
   setHazeProfile("search-picker");
 }
 
 void SearchPickerPopup::initialize(
-    WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, LayerPopupHostRegistry& popupHosts
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext,
+    LayerPopupHostRegistry& popupHosts
 ) {
   initializeBase(wayland, config, renderContext, popupHosts);
   setHazeProfile("search-picker");
@@ -83,7 +93,9 @@ void SearchPickerPopup::setOnSelectWithOption(SelectWithOptionCallback callback)
   m_onSelectWithOption = std::move(callback);
 }
 
-void SearchPickerPopup::setOnDismissed(std::function<void()> callback) { m_onDismissed = std::move(callback); }
+void SearchPickerPopup::setOnDismissed(std::function<void()> callback) {
+  m_onDismissed = std::move(callback);
+}
 
 void SearchPickerPopup::open(SearchPickerPopupRequest request) {
   if ((request.options.empty() && !request.showAllApplicationsToggle)
@@ -131,25 +143,37 @@ void SearchPickerPopup::open(SearchPickerPopupRequest request) {
         output = m_wayland->lastPointerOutput();
       if (const auto* geometry = m_wayland->findOutputByWl(output); geometry != nullptr) {
         availableWidth = static_cast<std::uint32_t>(std::max(0, geometry->effectiveLogicalWidth()));
-        availableHeight = static_cast<std::uint32_t>(std::max(0, geometry->effectiveLogicalHeight()));
+        availableHeight =
+            static_cast<std::uint32_t>(std::max(0, geometry->effectiveLogicalHeight()));
       }
     }
     constexpr float margin = 24.0F;
     if (availableWidth > 0)
-      widthLogical = std::min(widthLogical, std::max(1.0F, static_cast<float>(availableWidth) / m_scale - margin));
+      widthLogical = std::min(
+          widthLogical,
+          std::max(1.0F, static_cast<float>(availableWidth) / m_scale - margin)
+      );
     if (availableHeight > 0)
-      heightLogical = std::min(heightLogical, std::max(1.0F, static_cast<float>(availableHeight) / m_scale - margin));
+      heightLogical = std::min(
+          heightLogical,
+          std::max(1.0F, static_cast<float>(availableHeight) / m_scale - margin)
+      );
   }
   const auto width = static_cast<std::uint32_t>(std::max(1.0F, widthLogical * m_scale));
   const auto height = static_cast<std::uint32_t>(std::max(1.0F, heightLogical * m_scale));
 
   const bool opened = request.nativeWindow ? openNativeWindow(request, width, height)
-      : request.parent.has_value()
-      ? openPopupAsChild(
-            centeredPopupConfig(request.parent->width, request.parent->height, width, height, request.parent->serial),
-            *request.parent
-        )
-      : openPopup(width, height);
+      : request.parent.has_value()         ? openPopupAsChild(
+                                                 centeredPopupConfig(
+                                                     request.parent->width,
+                                                     request.parent->height,
+                                                     width,
+                                                     height,
+                                                     request.parent->serial
+                                                 ),
+                                                 *request.parent
+                                             )
+                                           : openPopup(width, height);
   if (!opened) {
     close();
   }
@@ -172,23 +196,30 @@ bool SearchPickerPopup::ownsSurface(wl_surface* surface) const noexcept {
 }
 
 bool SearchPickerPopup::openNativeWindow(
-    const SearchPickerPopupRequest& request, std::uint32_t width, std::uint32_t height
+    const SearchPickerPopupRequest& request,
+    std::uint32_t width,
+    std::uint32_t height
 ) {
   if (m_wayland == nullptr || m_renderContext == nullptr || request.nativeParentSurface == nullptr)
     return false;
 
   // Native toplevels use compositor framing, not popup shadow bleed.
-  const auto* output = m_wayland->findOutputByWl(m_wayland->outputForSurface(request.nativeParentSurface));
+  const auto* output =
+      m_wayland->findOutputByWl(m_wayland->outputForSurface(request.nativeParentSurface));
   if (output == nullptr && m_wayland->lastPointerOutput() != nullptr)
     output = m_wayland->findOutputByWl(m_wayland->lastPointerOutput());
   if (output == nullptr && !m_wayland->outputs().empty())
     output = &m_wayland->outputs().front();
-  const std::uint32_t outputWidth =
-      output != nullptr ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalWidth())) : width;
-  const std::uint32_t outputHeight =
-      output != nullptr ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalHeight())) : height;
-  const std::uint32_t minWidth = std::min(static_cast<std::uint32_t>(400.0F * m_scale), outputWidth);
-  const std::uint32_t minHeight = std::min(static_cast<std::uint32_t>(360.0F * m_scale), outputHeight);
+  const std::uint32_t outputWidth = output != nullptr
+      ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalWidth()))
+      : width;
+  const std::uint32_t outputHeight = output != nullptr
+      ? static_cast<std::uint32_t>(std::max(1, output->effectiveLogicalHeight()))
+      : height;
+  const std::uint32_t minWidth =
+      std::min(static_cast<std::uint32_t>(400.0F * m_scale), outputWidth);
+  const std::uint32_t minHeight =
+      std::min(static_cast<std::uint32_t>(360.0F * m_scale), outputHeight);
   const std::uint32_t windowWidth = std::clamp(width, minWidth, outputWidth);
   const std::uint32_t windowHeight = std::clamp(height, minHeight, outputHeight);
 
@@ -201,7 +232,9 @@ bool SearchPickerPopup::openNativeWindow(
     if (m_nativeWindow != nullptr)
       m_nativeWindow->requestLayout();
   });
-  m_nativeWindow->setPrepareFrameCallback([this](bool update, bool layout) { prepareNativeFrame(update, layout); });
+  m_nativeWindow->setPrepareFrameCallback([this](bool update, bool layout) {
+    prepareNativeFrame(update, layout);
+  });
   const std::weak_ptr<void> aliveGuard = m_aliveGuard;
   m_nativeWindow->setClosedCallback([this, aliveGuard] {
     DeferredCall::callLater([this, aliveGuard] {
@@ -292,15 +325,24 @@ void SearchPickerPopup::buildNativeScene(std::uint32_t width, std::uint32_t heig
   m_sceneRoot->addChild(std::move(content));
 
   constexpr std::array<std::uint32_t, 8> edges{
-      XDG_TOPLEVEL_RESIZE_EDGE_TOP,         XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM,      XDG_TOPLEVEL_RESIZE_EDGE_LEFT,
-      XDG_TOPLEVEL_RESIZE_EDGE_RIGHT,       XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT,    XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT,
-      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT, XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT
+      XDG_TOPLEVEL_RESIZE_EDGE_TOP,
+      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM,
+      XDG_TOPLEVEL_RESIZE_EDGE_LEFT,
+      XDG_TOPLEVEL_RESIZE_EDGE_RIGHT,
+      XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT,
+      XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT,
+      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT,
+      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT
   };
   constexpr std::array<std::uint32_t, 8> cursors{
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,   WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,   WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE,
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE
   };
   for (std::size_t i = 0; i < edges.size(); ++i) {
     auto edge = std::make_unique<InputArea>();
@@ -376,13 +418,15 @@ bool SearchPickerPopup::onPointerEvent(const PointerEvent& event) {
     return false;
   switch (event.type) {
   case PointerEvent::Type::Enter:
-    m_inputDispatcher.pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
+    m_inputDispatcher
+        .pointerEnter(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
     break;
   case PointerEvent::Type::Leave:
     m_inputDispatcher.pointerLeave();
     break;
   case PointerEvent::Type::Motion:
-    m_inputDispatcher.pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
+    m_inputDispatcher
+        .pointerMotion(static_cast<float>(event.sx), static_cast<float>(event.sy), event.serial);
     break;
   case PointerEvent::Type::Button: {
     const auto x = static_cast<float>(event.sx), y = static_cast<float>(event.sy);
@@ -406,13 +450,20 @@ bool SearchPickerPopup::onPointerEvent(const PointerEvent& event) {
         return true;
       }
     }
-    m_inputDispatcher.pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
+    m_inputDispatcher
+        .pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
     break;
   }
   case PointerEvent::Type::Axis:
     m_inputDispatcher.pointerAxis(
-        static_cast<float>(event.sx), static_cast<float>(event.sy), event.axis, event.axisSource, event.axisValue,
-        event.axisDiscrete, event.axisValue120, event.axisLines
+        static_cast<float>(event.sx),
+        static_cast<float>(event.sy),
+        event.axis,
+        event.axisSource,
+        event.axisValue,
+        event.axisDiscrete,
+        event.axisValue120,
+        event.axisLines
     );
     break;
   }
@@ -433,10 +484,18 @@ void SearchPickerPopup::onKeyboardEvent(const KeyboardEvent& event) {
     close();
     return;
   }
-  m_inputDispatcher.keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit, event.repeat);
+  m_inputDispatcher.keyEvent(
+      event.sym,
+      event.utf32,
+      event.modifiers,
+      event.pressed,
+      event.preedit,
+      event.repeat
+  );
 }
 
-void SearchPickerPopup::populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
+void SearchPickerPopup::
+    populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
   const float panelPadding = Style::spaceSm * m_scale;
   const float panelGap = Style::spaceSm * m_scale;
   const std::optional<std::string> placeholder =
@@ -565,7 +624,8 @@ void SearchPickerPopup::populateContent(Node* contentParent, std::uint32_t /*wid
           .gap = panelGap,
           .padding = panelPadding,
       },
-      std::move(header), std::move(picker)
+      std::move(header),
+      std::move(picker)
   );
   if (!m_optionToggleLabel.empty()) {
     auto optionRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * m_scale});
@@ -589,10 +649,15 @@ void SearchPickerPopup::populateContent(Node* contentParent, std::uint32_t /*wid
   if (m_showAllApplicationsToggle) {
     auto showAllRow = ui::row({.align = FlexAlign::Center, .gap = Style::spaceSm * m_scale});
     showAllRow->addChild(
-        ui::checkbox({.out = &m_showAllToggle, .checked = false, .scale = m_scale, .onChange = [this](bool checked) {
-                        if (m_searchPicker != nullptr)
-                          m_searchPicker->setShowAllApplications(checked);
-                      }})
+        ui::checkbox(
+            {.out = &m_showAllToggle,
+             .checked = false,
+             .scale = m_scale,
+             .onChange = [this](bool checked) {
+               if (m_searchPicker != nullptr)
+                 m_searchPicker->setShowAllApplications(checked);
+             }}
+        )
     );
     showAllRow->addChild(
         ui::label(
@@ -668,7 +733,9 @@ void SearchPickerPopup::layoutSheet(float contentWidth, float contentHeight) {
     return;
   }
   m_root->setSize(contentWidth, contentHeight);
-  m_root->layout(m_nativeWindow != nullptr ? m_nativeWindow->renderTarget().renderer() : renderer());
+  m_root->layout(
+      m_nativeWindow != nullptr ? m_nativeWindow->renderTarget().renderer() : renderer()
+  );
 }
 
 void SearchPickerPopup::cancelToFacade() {}
@@ -691,7 +758,10 @@ void SearchPickerPopup::onSheetClose() {
 
 void SearchPickerDialog::setPopup(SearchPickerPopup* popup) noexcept { s_dialogPopup = popup; }
 
-bool SearchPickerDialog::open(SearchPickerPopupRequest request, SearchPickerPopup::SelectCallback onSelect) {
+bool SearchPickerDialog::open(
+    SearchPickerPopupRequest request,
+    SearchPickerPopup::SelectCallback onSelect
+) {
   if (s_dialogPopup == nullptr || request.parent.has_value()) {
     return false;
   }

@@ -53,7 +53,11 @@ namespace nythera::config {
         return {};
       }
       if (!data.empty()) {
-        g_checksum_update(checksum, reinterpret_cast<const guchar*>(data.data()), static_cast<gssize>(data.size()));
+        g_checksum_update(
+            checksum,
+            reinterpret_cast<const guchar*>(data.data()),
+            static_cast<gssize>(data.size())
+        );
       }
       std::string digest;
       if (const gchar* hex = g_checksum_get_string(checksum); hex != nullptr) {
@@ -98,7 +102,11 @@ namespace nythera::config {
         in.read(buffer, sizeof(buffer));
         const std::streamsize count = in.gcount();
         if (count > 0) {
-          g_checksum_update(checksum, reinterpret_cast<const guchar*>(buffer), static_cast<gssize>(count));
+          g_checksum_update(
+              checksum,
+              reinterpret_cast<const guchar*>(buffer),
+              static_cast<gssize>(count)
+          );
         }
       }
       std::string digest;
@@ -112,7 +120,9 @@ namespace nythera::config {
     }
 
     std::int64_t currentEpochMs() {
-      return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+      return std::chrono::duration_cast<std::chrono::milliseconds>(
+                 std::chrono::system_clock::now().time_since_epoch()
+      )
           .count();
     }
 
@@ -166,7 +176,10 @@ namespace nythera::config {
       }
       const auto directory = json.find("validated_directory");
       const auto digest = json.find("validated_digest");
-      if (directory != json.end() && directory->is_string() && digest != json.end() && digest->is_string()) {
+      if (directory != json.end()
+          && directory->is_string()
+          && digest != json.end()
+          && digest->is_string()) {
         marker.validatedDirectory = directory->get<std::string>();
         marker.validatedDigest = digest->get<std::string>();
       }
@@ -227,8 +240,10 @@ namespace nythera::config {
     return concise;
   }
 
-  std::string
-  formatConfigurationProblemBody(const ConfigurationProblem& problem, const std::filesystem::path& configDirectory) {
+  std::string formatConfigurationProblemBody(
+      const ConfigurationProblem& problem,
+      const std::filesystem::path& configDirectory
+  ) {
     const fs::path file(problem.origin.file);
     const auto parent = file.empty() ? configDirectory : file.parent_path();
     std::string body = FileUtils::xdgPathForDisplay(parent.string());
@@ -251,8 +266,10 @@ namespace nythera::config {
     return body + "> " + displayConfigurationDiagnostic(problem.message);
   }
 
-  ConfigurationNotice
-  invalidConfigurationNotice(const ConfigurationProblem& problem, const std::filesystem::path& configDirectory) {
+  ConfigurationNotice invalidConfigurationNotice(
+      const ConfigurationProblem& problem,
+      const std::filesystem::path& configDirectory
+  ) {
     const std::string formatted = formatConfigurationProblemBody(problem, configDirectory);
     gchar* valid = g_utf8_make_valid(formatted.data(), static_cast<gssize>(formatted.size()));
     std::string body = valid != nullptr ? std::string(valid) : std::string{};
@@ -280,16 +297,20 @@ namespace nythera::config {
 
   std::filesystem::path applicationConfigWriteMarkerPath(std::string_view appId) {
     fs::path runtimeDir;
-    if (const char* xdgRuntime = std::getenv("XDG_RUNTIME_DIR"); xdgRuntime != nullptr && xdgRuntime[0] != '\0') {
+    if (const char* xdgRuntime = std::getenv("XDG_RUNTIME_DIR");
+        xdgRuntime != nullptr && xdgRuntime[0] != '\0') {
       runtimeDir = fs::path(xdgRuntime) / "nythera-config-writes";
     } else {
-      runtimeDir = fs::temp_directory_path() / ("nythera-config-writes-" + std::to_string(::geteuid()));
+      runtimeDir =
+          fs::temp_directory_path() / ("nythera-config-writes-" + std::to_string(::geteuid()));
     }
     return runtimeDir / (sanitizeAppId(appId) + ".json");
   }
 
   static bool recordWrites(
-      std::string_view appId, std::span<const RecordedConfigWrite> writes, const fs::path& configDir,
+      std::string_view appId,
+      std::span<const RecordedConfigWrite> writes,
+      const fs::path& configDir,
       const SourcedMergeResult* validated
   ) {
     if (writes.empty()) {
@@ -308,7 +329,8 @@ namespace nythera::config {
     static std::atomic<std::uint64_t> sequence{0};
     const auto tokenNum = sequence.fetch_add(1, std::memory_order_relaxed);
     const std::int64_t nowMs = currentEpochMs();
-    const std::string token = std::to_string(::getpid()) + "-" + std::to_string(tokenNum) + "-" + std::to_string(nowMs);
+    const std::string token =
+        std::to_string(::getpid()) + "-" + std::to_string(tokenNum) + "-" + std::to_string(nowMs);
 
     nlohmann::json files = nlohmann::json::object();
     for (const auto& entry : writes) {
@@ -335,12 +357,17 @@ namespace nythera::config {
     return writeTextFileAtomic(markerPath, root.dump(), FileUtils::privateFileMode());
   }
 
-  bool recordApplicationConfigWrites(std::string_view appId, std::span<const RecordedConfigWrite> writes) {
+  bool recordApplicationConfigWrites(
+      std::string_view appId,
+      std::span<const RecordedConfigWrite> writes
+  ) {
     return recordWrites(appId, writes, {}, nullptr);
   }
 
   bool recordValidatedApplicationConfigWrites(
-      std::string_view appId, std::span<const RecordedConfigWrite> writes, const fs::path& configDir,
+      std::string_view appId,
+      std::span<const RecordedConfigWrite> writes,
+      const fs::path& configDir,
       const SourcedMergeResult& validated
   ) {
     return !configDir.empty()
@@ -349,7 +376,9 @@ namespace nythera::config {
   }
 
   bool matchesValidatedApplicationConfigWrite(
-      std::string_view appId, const fs::path& configDir, const SourcedMergeResult& loaded
+      std::string_view appId,
+      const fs::path& configDir,
+      const SourcedMergeResult& loaded
   ) {
     if (configDir.empty() || !loaded.config.firstError.empty())
       return false;
@@ -370,7 +399,8 @@ namespace nythera::config {
   }
 
   ApplicationConfigMonitor::ApplicationConfigMonitor(Options options)
-      : m_appId(std::move(options.appId)), m_displayName(std::move(options.displayName)),
+      : m_appId(std::move(options.appId)),
+        m_displayName(std::move(options.displayName)),
         m_configDir(options.configDir.empty() ? fs::path{} : fs::absolute(options.configDir)),
         m_validator(std::move(options.validator)) {
     m_additionalWatchFiles.reserve(options.additionalWatchFiles.size());
@@ -389,9 +419,14 @@ namespace nythera::config {
     }
   }
 
-  void ApplicationConfigMonitor::setReloadCallback(ReloadCallback callback) { m_onReload = std::move(callback); }
+  void ApplicationConfigMonitor::setReloadCallback(ReloadCallback callback) {
+    m_onReload = std::move(callback);
+  }
 
-  void ApplicationConfigMonitor::recordInProcessSelfWrite(const std::filesystem::path& path, std::string content) {
+  void ApplicationConfigMonitor::recordInProcessSelfWrite(
+      const std::filesystem::path& path,
+      std::string content
+  ) {
     if (!path.empty()) {
       m_selfWrites.insert_or_assign(path, std::move(content));
     }
@@ -534,11 +569,13 @@ namespace nythera::config {
         return;
       }
       const std::string_view name(event->name);
-      if (!watch->second.names.contains(std::string(name)) && !(watch->second.scanToml && name.ends_with(".toml"))) {
+      if (!watch->second.names.contains(std::string(name))
+          && !(watch->second.scanToml && name.ends_with(".toml"))) {
         return;
       }
       if ((event->mask & IN_CREATE) != 0 && (event->mask & IN_ISDIR) != 0) {
-        // Creating the watched config directory should attach watches without firing a reload alert.
+        // Creating the watched config directory should attach watches without firing a reload
+        // alert.
         sawRelevantChange = true;
         return;
       }
@@ -648,7 +685,8 @@ namespace nythera::config {
     if (error.has_value()) {
       updateWatches(loaded);
       kLog.warn(
-          "Retaining the previous {} configuration: {}", m_displayName.empty() ? m_appId : m_displayName,
+          "Retaining the previous {} configuration: {}",
+          m_displayName.empty() ? m_appId : m_displayName,
           error->origin.prefixed(error->message)
       );
       reportProblem(std::move(*error));
@@ -663,7 +701,8 @@ namespace nythera::config {
     return true;
   }
 
-  ApplicationConfigMonitor& ApplicationConfigMonitorRegistry::addMonitor(ApplicationConfigMonitor::Options options) {
+  ApplicationConfigMonitor&
+  ApplicationConfigMonitorRegistry::addMonitor(ApplicationConfigMonitor::Options options) {
     const std::string& id = options.appId;
     for (const auto& existing : m_monitors) {
       if (existing->appId() == id) {
@@ -680,7 +719,8 @@ namespace nythera::config {
     return findMonitor(appId) != nullptr;
   }
 
-  ApplicationConfigMonitor* ApplicationConfigMonitorRegistry::findMonitor(std::string_view appId) const {
+  ApplicationConfigMonitor*
+  ApplicationConfigMonitorRegistry::findMonitor(std::string_view appId) const {
     for (const auto& monitor : m_monitors) {
       if (monitor->appId() == appId) {
         return monitor.get();
@@ -699,7 +739,8 @@ namespace nythera::config {
     }
   }
 
-  void ApplicationConfigMonitorRegistry::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
+  void
+  ApplicationConfigMonitorRegistry::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
     std::size_t cursor = startIdx;
     for (std::size_t i = 0; i < m_monitors.size(); ++i) {
       const std::size_t count = i < m_lastFdCounts.size() ? m_lastFdCounts[i] : 0;

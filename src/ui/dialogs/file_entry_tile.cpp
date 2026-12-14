@@ -91,7 +91,10 @@ FileEntryTile::FileEntryTile(float scale, ThumbnailService* thumbnails, float ic
 FileEntryTile::~FileEntryTile() { releaseThumbnail(); }
 
 void FileEntryTile::setCallbacks(
-    IndexCallback onClick, IndexCallback onMotion, IndexCallback onEnter, IndexCallback onLeave
+    IndexCallback onClick,
+    IndexCallback onMotion,
+    IndexCallback onEnter,
+    IndexCallback onLeave
 ) {
   m_onClick = std::move(onClick);
   m_onMotion = std::move(onMotion);
@@ -100,8 +103,17 @@ void FileEntryTile::setCallbacks(
 }
 
 void FileEntryTile::bind(
-    Renderer& renderer, const FileEntry& entry, std::size_t index, float width, float height, bool selected,
-    bool hovered, bool disabled, bool cut, std::optional<std::string> protectedThumbnail, bool focused
+    Renderer& renderer,
+    const FileEntry& entry,
+    std::size_t index,
+    float width,
+    float height,
+    bool selected,
+    bool hovered,
+    bool disabled,
+    bool cut,
+    std::optional<std::string> protectedThumbnail,
+    bool focused
 ) {
   if (!m_editPath.empty() && m_editPath != entry.absPath.string())
     endInlineEdit(m_editPath);
@@ -122,14 +134,16 @@ void FileEntryTile::bind(
       && !entry.isDir
       && DirectoryScanner::isThumbnailPath(entry.absPath);
   const bool thumbnailDiskCache = !protectedThumbnail.has_value();
-  const std::string nextThumbnailPath =
-      m_thumbnailEligible ? std::move(protectedThumbnail).value_or(entry.absPath.string()) : std::string();
+  const std::string nextThumbnailPath = m_thumbnailEligible
+      ? std::move(protectedThumbnail).value_or(entry.absPath.string())
+      : std::string();
   if (m_thumbnailPath != nextThumbnailPath) {
     releaseThumbnail();
     m_thumbnailDiskCache = thumbnailDiskCache;
     m_thumbnailPath = nextThumbnailPath;
     if (!m_thumbnailPath.empty() && m_thumbnails != nullptr) {
-      (void)m_thumbnails->acquire(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);
+      (void)m_thumbnails
+          ->acquire(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);
     }
   }
 
@@ -147,7 +161,8 @@ void FileEntryTile::bind(
 
 void FileEntryTile::refreshThumbnail(Renderer& renderer) {
   const auto handle = m_thumbnailEligible && m_thumbnails != nullptr && !m_thumbnailPath.empty()
-      ? m_thumbnails->peek(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache)
+      ? m_thumbnails
+            ->peek(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache)
       : TextureHandle{};
   showThumbnail(renderer, handle);
 }
@@ -180,8 +195,11 @@ void FileEntryTile::clear(Renderer& renderer) {
 }
 
 InputArea* FileEntryTile::beginInlineEdit(
-    const std::string& path, const std::string& name, std::function<void(const std::string&)> submit,
-    std::function<void()> cancel, bool isDir
+    const std::string& path,
+    const std::string& name,
+    std::function<void(const std::string&)> submit,
+    std::function<void()> cancel,
+    bool isDir
 ) {
   m_editPath = path;
   m_label->setVisible(false);
@@ -191,9 +209,11 @@ InputArea* FileEntryTile::beginInlineEdit(
   m_editor->setValue(name);
   m_editor->setOnSubmit(submit);
   // The standalone file manager does not install the shell's Validate matcher.
-  m_editor->setOnKeyEvent([this, submit = std::move(submit),
+  m_editor->setOnKeyEvent([this,
+                           submit = std::move(submit),
                            cancel = std::move(cancel)](std::uint32_t sym, std::uint32_t modifiers) {
-    const std::uint32_t activeMods = modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
+    const std::uint32_t activeMods =
+        modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
     if ((sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) && activeMods == 0U) {
       const auto value = m_editor->value();
       submit(value);
@@ -224,7 +244,13 @@ void FileEntryTile::endInlineEdit(const std::string& path) {
   markLayoutDirty();
 }
 
-void FileEntryTile::setVisualState(bool selected, bool hovered, bool disabled, bool cut, bool focused) {
+void FileEntryTile::setVisualState(
+    bool selected,
+    bool hovered,
+    bool disabled,
+    bool cut,
+    bool focused
+) {
   if (m_selected == selected
       && m_hovered == hovered
       && m_disabled == disabled
@@ -255,8 +281,9 @@ void FileEntryTile::doLayout(Renderer& renderer) {
   const float height = this->height();
   const float previewInset = kPreviewInset * m_scale;
   const float previewWidth = std::max(0.0F, width - previewInset * 2.0F);
-  const float previewHeight =
-      m_iconSize > 0.0F ? m_iconSize + 8.0F * m_scale : std::max(0.0F, height * kPreviewHeightRatio - previewInset);
+  const float previewHeight = m_iconSize > 0.0F
+      ? m_iconSize + 8.0F * m_scale
+      : std::max(0.0F, height * kPreviewHeightRatio - previewInset);
   const float previewX = previewInset;
   const float previewY = previewInset;
   const float imageInset = Style::spaceSm * m_scale;
@@ -267,11 +294,15 @@ void FileEntryTile::doLayout(Renderer& renderer) {
   m_preview->setSize(previewWidth, previewHeight);
 
   m_image->setPosition(previewX + imageInset, previewY + imageInset);
-  m_image->setSize(std::max(0.0F, previewWidth - imageInset * 2.0F), std::max(0.0F, previewHeight - imageInset * 2.0F));
+  m_image->setSize(
+      std::max(0.0F, previewWidth - imageInset * 2.0F),
+      std::max(0.0F, previewHeight - imageInset * 2.0F)
+  );
 
   if (m_glyph->visible()) {
     m_glyph->setGlyphSize(
-        m_iconSize > 0.0F ? std::min(m_iconSize, previewWidth) : std::min(previewWidth, previewHeight) * 0.85F
+        m_iconSize > 0.0F ? std::min(m_iconSize, previewWidth)
+                          : std::min(previewWidth, previewHeight) * 0.85F
     );
     m_glyph->measure(renderer);
     m_glyph->setPosition(
@@ -286,7 +317,10 @@ void FileEntryTile::doLayout(Renderer& renderer) {
   if (auto* subtitle = searchLocationLabel()) {
     subtitle->setMaxWidth(std::max(0.0F, width - Style::spaceSm * m_scale * 2.0F));
     subtitle->measure(renderer);
-    subtitle->setPosition(std::round((width - subtitle->width()) * 0.5F), labelY + m_label->height());
+    subtitle->setPosition(
+        std::round((width - subtitle->width()) * 0.5F),
+        labelY + m_label->height()
+    );
   }
   m_editor->setPosition(Style::spaceXs * m_scale, labelY - Style::spaceXs * m_scale);
   m_editor->setSize(std::max(0.0F, width - Style::spaceSm * 2.0F * m_scale), 28.0F * m_scale);
@@ -319,27 +353,34 @@ void FileEntryTile::applyVisualState() {
   const Color bg = m_selected ? resolveColorSpec(m_selectedBackground)
       : m_hovered             ? colorForRole(ColorRole::Hover)
                               : clearColor();
-  const Color glyphFg = colorForRole(ColorRole::OnSurface); // glyph sits on the preview's Surface bg
+  const Color glyphFg =
+      colorForRole(ColorRole::OnSurface); // glyph sits on the preview's Surface bg
   const Color labelFg = m_selected ? resolveColorSpec(m_selectedForeground)
       : m_hovered                  ? colorForRole(ColorRole::OnHover)
                                    : colorForRole(ColorRole::OnSurface);
-  const float alpha = filemanager::fileEntryIconNameAlpha(m_hidden, m_selected, m_hovered, m_disabled, m_cut);
+  const float alpha =
+      filemanager::fileEntryIconNameAlpha(m_hidden, m_selected, m_hovered, m_disabled, m_cut);
 
   m_background->setFill(bg);
   m_background->setBorder(
-      m_focused ? focusRingColorSpec() : clearColorSpec(), m_focused ? Style::focusRingWidth : 0.0F
+      m_focused ? focusRingColorSpec() : clearColorSpec(),
+      m_focused ? Style::focusRingWidth : 0.0F
   );
   m_glyph->setColor(withAlpha(glyphFg, alpha));
   m_image->setOpacity(alpha);
   m_label->setColor(withAlpha(labelFg, alpha));
   if (auto* subtitle = searchLocationLabel())
-    subtitle->setColor(withAlpha(m_selected || m_hovered ? labelFg : colorForRole(ColorRole::OnSurfaceVariant), alpha));
+    subtitle->setColor(withAlpha(
+        m_selected || m_hovered ? labelFg : colorForRole(ColorRole::OnSurfaceVariant),
+        alpha
+    ));
   markLayoutDirty();
 }
 
 void FileEntryTile::releaseThumbnail() {
   if (!m_thumbnailPath.empty() && m_thumbnails != nullptr) {
-    m_thumbnails->release(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);
+    m_thumbnails
+        ->release(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);
   }
   m_thumbnailPath.clear();
 }

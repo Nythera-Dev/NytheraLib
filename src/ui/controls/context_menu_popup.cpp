@@ -47,14 +47,16 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   close();
 
   // maxVisible caps the popup viewport; all entries remain reachable via scroll.
-  std::size_t maxVisible =
-      request.maxVisible > 0 ? request.maxVisible : std::max<std::size_t>(1, request.entries.size());
+  std::size_t maxVisible = request.maxVisible > 0
+      ? request.maxVisible
+      : std::max<std::size_t>(1, request.entries.size());
   const float contentScale = std::max(0.1F, request.contentScale);
   float menuWidth = request.menuWidth;
   if (menuWidth <= 0.0F) {
     float measureScale = 1.0F;
     if (request.parent.output != nullptr) {
-      if (const WaylandOutput* out = m_wayland.findOutputByWl(request.parent.output); out != nullptr) {
+      if (const WaylandOutput* out = m_wayland.findOutputByWl(request.parent.output);
+          out != nullptr) {
         measureScale = out->configuredScale();
       }
     }
@@ -70,16 +72,19 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   std::int32_t outputWidth = 0;
   std::int32_t outputHeight = 0;
   if (request.parent.output != nullptr) {
-    if (const WaylandOutput* out = m_wayland.findOutputByWl(request.parent.output); out != nullptr) {
+    if (const WaylandOutput* out = m_wayland.findOutputByWl(request.parent.output);
+        out != nullptr) {
       outputWidth = out->effectiveLogicalWidth();
       outputHeight = out->effectiveLogicalHeight();
     }
   }
   if (outputWidth > 0) {
-    const auto maxWidthChrome = popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
+    const auto maxWidthChrome =
+        popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
     const float maxContentWidth = std::max(
         1.0F,
-        static_cast<float>(outputWidth) - static_cast<float>(maxWidthChrome.bleed.left + maxWidthChrome.bleed.right)
+        static_cast<float>(outputWidth)
+            - static_cast<float>(maxWidthChrome.bleed.left + maxWidthChrome.bleed.right)
     );
     menuWidth = std::min(menuWidth, maxContentWidth);
   }
@@ -88,24 +93,37 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
     const float maxContentHeight = std::max(
         1.0F,
-        static_cast<float>(outputHeight) - static_cast<float>(maxHeightChrome.bleed.up + maxHeightChrome.bleed.down)
+        static_cast<float>(outputHeight)
+            - static_cast<float>(maxHeightChrome.bleed.up + maxHeightChrome.bleed.down)
     );
     std::vector<float> rowHeights;
     rowHeights.reserve(request.entries.size());
     for (const auto& entry : request.entries)
       rowHeights.push_back((entry.separator ? 10.0F : Style::controlHeightSm) * contentScale);
-    maxVisible =
-        context_menu_geometry::visibleRows(rowHeights, maxVisible, maxContentHeight, 6.0F * contentScale, 0.0F);
+    maxVisible = context_menu_geometry::visibleRows(
+        rowHeights,
+        maxVisible,
+        maxContentHeight,
+        6.0F * contentScale,
+        0.0F
+    );
   }
   float menuHeight = ContextMenuControl::preferredHeight(request.entries, maxVisible, contentScale);
   if (outputHeight > 0) {
-    const auto capChrome = popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
+    const auto capChrome =
+        popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
     menuHeight = context_menu_geometry::fitHeight(
-        menuHeight, static_cast<float>(outputHeight), static_cast<float>(capChrome.bleed.up + capChrome.bleed.down)
+        menuHeight,
+        static_cast<float>(outputHeight),
+        static_cast<float>(capChrome.bleed.up + capChrome.bleed.down)
     );
   }
-  const auto requestedChrome =
-      popup_chrome::computeGeometry(menuWidth, menuHeight, m_shadowConfig, Style::popupShadowsEnabled());
+  const auto requestedChrome = popup_chrome::computeGeometry(
+      menuWidth,
+      menuHeight,
+      m_shadowConfig,
+      Style::popupShadowsEnabled()
+  );
   m_child.reset();
   m_parentPopup = nullptr;
   m_output = request.parent.output;
@@ -118,7 +136,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
   m_openedDirection = ContextSubmenuDirection::Right;
   m_openSubmenuEntryId.reset();
   m_openSubmenuDirection = ContextSubmenuDirection::Right;
-  const auto initialRow = request.initialHighlight < request.entries.size() ? request.initialHighlight : 0;
+  const auto initialRow =
+      request.initialHighlight < request.entries.size() ? request.initialHighlight : 0;
   m_highlightedIndex = m_highlightOnOpen ? initialRow : ContextMenuControl::NoHighlight;
   m_highlightSource = m_highlightOnOpen ? HighlightSource::Initial : HighlightSource::None;
   m_pointerInside = false;
@@ -134,7 +153,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       .offsetX = 0,
       .offsetY = static_cast<std::int32_t>(Style::spaceXs),
       .chromeAttachment = popup_chrome::Attachment{
-          .horizontal = popup_chrome::HorizontalAttachment::Center, .vertical = popup_chrome::VerticalAttachment::Top
+          .horizontal = popup_chrome::HorizontalAttachment::Center,
+          .vertical = popup_chrome::VerticalAttachment::Top
       },
   };
   const ContextMenuPopupPlacement resolvedPlacement = request.placement.value_or(defaultPlacement);
@@ -173,10 +193,15 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     self->m_surface->requestLayout();
   });
 
-  m_surface->setPrepareFrameCallback([self, entries = std::move(request.entries), requestedChrome, contentScale,
+  m_surface->setPrepareFrameCallback([self,
+                                      entries = std::move(request.entries),
+                                      requestedChrome,
+                                      contentScale,
                                       initialRow,
-                                      fitAvailableHeight =
-                                          request.fitAvailableHeight](bool /*needsUpdate*/, bool needsLayout) {
+                                      fitAvailableHeight = request.fitAvailableHeight](
+                                         bool /*needsUpdate*/,
+                                         bool needsLayout
+                                     ) {
     if (self->m_surface == nullptr) {
       return;
     }
@@ -215,7 +240,9 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     auto chrome = requestedChrome;
     if (fitAvailableHeight) {
       chrome.contentHeight = context_menu_geometry::fitHeight(
-          chrome.contentHeight, fh, static_cast<float>(chrome.bleed.up + chrome.bleed.down)
+          chrome.contentHeight,
+          fh,
+          static_cast<float>(chrome.bleed.up + chrome.bleed.down)
       );
       chrome.surfaceHeight = height;
       self->m_chrome = chrome;
@@ -226,7 +253,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     self->m_sceneRoot->setSize(fw, fh);
     if (Style::popupShadowsEnabled()) {
       (void)popup_chrome::addShadow(
-          *self->m_sceneRoot, chrome, self->m_shadowConfig, Style::scaledRadiusLg(contentScale)
+          *self->m_sceneRoot,
+          chrome,
+          self->m_shadowConfig,
+          Style::scaledRadiusLg(contentScale)
       );
     }
     (void)popup_chrome::addCardBackground(*self->m_sceneRoot, chrome, contentScale);
@@ -278,8 +308,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         self->requestVisualUpdate();
       }
     };
-    auto submenuHandler = [self, contentScale,
-                           clearOpenSubmenuVisuals](const ContextMenuControlEntry& entry, float rowCenterY) {
+    auto submenuHandler = [self, contentScale, clearOpenSubmenuVisuals](
+                              const ContextMenuControlEntry& entry,
+                              float rowCenterY
+                          ) {
       if (self->m_surface == nullptr)
         return;
       if (entry.submenuEntries.empty() || !entry.enabled || entry.separator || entry.header) {
@@ -301,13 +333,14 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       self->m_child->setHighlightOnOpen(self->m_keyboardOpeningSubmenu);
       self->m_childEntryId = entry.id;
       ContextMenuPopup* childPtr = self->m_child.get();
-      self->m_child->setOnDismissed([self, alive = std::weak_ptr<bool>(self->m_alive), childPtr,
-                                     clearOpenSubmenuVisuals] {
-        const auto token = alive.lock();
-        if (token == nullptr || !*token || self->m_child.get() != childPtr)
-          return;
-        clearOpenSubmenuVisuals();
-      });
+      self->m_child->setOnDismissed(
+          [self, alive = std::weak_ptr<bool>(self->m_alive), childPtr, clearOpenSubmenuVisuals] {
+            const auto token = alive.lock();
+            if (token == nullptr || !*token || self->m_child.get() != childPtr)
+              return;
+            clearOpenSubmenuVisuals();
+          }
+      );
       self->m_child->setOnActivate([self](const ContextMenuControlEntry& leaf) {
         ContextMenuPopup* root = self;
         while (root->m_parentPopup != nullptr)
@@ -320,16 +353,18 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         if (callback)
           callback(leaf);
       });
-      const ContextSubmenuDirection preferredDirection = self->m_openedDirection == ContextSubmenuDirection::Left
-          ? ContextSubmenuDirection::Left
-          : ContextSubmenuDirection::Right;
+      const ContextSubmenuDirection preferredDirection =
+          self->m_openedDirection == ContextSubmenuDirection::Left ? ContextSubmenuDirection::Left
+                                                                   : ContextSubmenuDirection::Right;
       ContextMenuPopupRequest child{};
       child.entries = entry.submenuEntries;
       child.contentScale = contentScale;
       child.textScale = self->m_surface->renderTarget().textScale();
       child.fitAvailableHeight = entry.splitSubmenu;
       child.parent = PopupSurfaceParent{
-          .xdgSurface = self->xdgSurface(), .output = self->m_output, .wlSurface = self->wlSurface()
+          .xdgSurface = self->xdgSurface(),
+          .output = self->m_output,
+          .wlSurface = self->wlSurface()
       };
       child.inputSerial = self->m_grabSerial;
       child.anchor = PopupAnchorRect{
@@ -378,22 +413,31 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         const float childContentCenter = static_cast<float>(self->m_child->m_surface->configuredX())
             + self->m_child->m_chrome.contentX()
             + self->m_child->m_chrome.contentWidth * 0.5F;
-        const float parentContentCenter = self->m_chrome.contentX() + self->m_chrome.contentWidth * 0.5F;
-        const ContextSubmenuDirection actualDirection =
-            childContentCenter < parentContentCenter ? ContextSubmenuDirection::Left : ContextSubmenuDirection::Right;
+        const float parentContentCenter =
+            self->m_chrome.contentX() + self->m_chrome.contentWidth * 0.5F;
+        const ContextSubmenuDirection actualDirection = childContentCenter < parentContentCenter
+            ? ContextSubmenuDirection::Left
+            : ContextSubmenuDirection::Right;
         if (actualDirection != preferredDirection) {
           PopupSurfaceConfig updated = self->m_child->m_surface->config();
-          updated.constraintAdjustment &= ~static_cast<std::uint32_t>(XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X);
+          updated.constraintAdjustment &=
+              ~static_cast<std::uint32_t>(XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X);
           if (actualDirection == ContextSubmenuDirection::Left) {
             updated.anchor = XDG_POSITIONER_ANCHOR_TOP_LEFT;
             updated.gravity = XDG_POSITIONER_GRAVITY_BOTTOM_LEFT;
-            updated.offsetX =
-                popup_chrome::adjustedOffsetX(0, self->m_child->m_chrome, popup_chrome::HorizontalAttachment::Right);
+            updated.offsetX = popup_chrome::adjustedOffsetX(
+                0,
+                self->m_child->m_chrome,
+                popup_chrome::HorizontalAttachment::Right
+            );
           } else {
             updated.anchor = XDG_POSITIONER_ANCHOR_TOP_RIGHT;
             updated.gravity = XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT;
-            updated.offsetX =
-                popup_chrome::adjustedOffsetX(0, self->m_child->m_chrome, popup_chrome::HorizontalAttachment::Left);
+            updated.offsetX = popup_chrome::adjustedOffsetX(
+                0,
+                self->m_child->m_chrome,
+                popup_chrome::HorizontalAttachment::Left
+            );
           }
           const auto alive = self->m_alive;
           (void)self->m_child->m_surface->repositionAnchor(updated, true, true);
@@ -411,7 +455,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       }
     };
     ctrl->setOnSubmenuOpen(submenuHandler);
-    ctrl->setOnRowHover([self, submenuHandler](const ContextMenuControlEntry& entry, float rowCenterY) {
+    ctrl->setOnRowHover([self,
+                         submenuHandler](const ContextMenuControlEntry& entry, float rowCenterY) {
       if (!entry.splitSubmenu) {
         submenuHandler(entry, rowCenterY);
       } else if (self->m_child && self->m_child->isOpen() && self->m_childEntryId != entry.id) {
@@ -424,13 +469,17 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
 
     self->m_scrollView = scrollPtr;
     self->m_menu = menuPtr;
-    self->ensureRowVisible(firstLayout && !self->m_highlightOnOpen ? initialRow : self->m_highlightedIndex);
+    self->ensureRowVisible(
+        firstLayout && !self->m_highlightOnOpen ? initialRow : self->m_highlightedIndex
+    );
 
     self->m_sceneRoot->addChild(std::move(scrollView));
     self->m_inputDispatcher.setSceneRoot(self->m_sceneRoot.get());
-    self->m_inputDispatcher.setCursorShapeCallback([self](std::uint32_t serial, std::uint32_t shape) {
-      self->m_wayland.setCursorShape(serial, shape);
-    });
+    self->m_inputDispatcher.setCursorShapeCallback(
+        [self](std::uint32_t serial, std::uint32_t shape) {
+          self->m_wayland.setCursorShape(serial, shape);
+        }
+    );
     self->m_surface->setSceneRoot(self->m_sceneRoot.get());
   });
 
@@ -452,8 +501,9 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
 
   const bool initialized = request.parent.xdgSurface != nullptr
       ? m_surface->initializeAsChild(request.parent.xdgSurface, request.parent.output, popupCfg)
-      : (request.parent.attach ? m_surface->initialize(request.parent.attach, request.parent.output, popupCfg)
-                               : m_surface->initialize(request.parent.layerSurface, request.parent.output, popupCfg));
+      : (request.parent.attach
+             ? m_surface->initialize(request.parent.attach, request.parent.output, popupCfg)
+             : m_surface->initialize(request.parent.layerSurface, request.parent.output, popupCfg));
   if (!initialized) {
     kLog.warn("failed to create context menu popup");
     restoreParentKeyboardInteractivity();
@@ -463,8 +513,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
 
   popup_chrome::setContentInputRegion(*m_surface, m_chrome);
   m_wlSurface = m_surface->wlSurface();
-  m_pointerParentSurface =
-      request.pointerParentSurface != nullptr ? request.pointerParentSurface : request.parent.wlSurface;
+  m_pointerParentSurface = request.pointerParentSurface != nullptr ? request.pointerParentSurface
+                                                                   : request.parent.wlSurface;
   s_openMenu = this;
 }
 
@@ -516,7 +566,10 @@ void ContextMenuPopup::deferActivation(ContextMenuControlEntry entry) {
   auto* self = this;
   const std::weak_ptr<bool> alive = m_alive;
   auto onActivate = m_onActivate;
-  DeferredCall::callLater([self, alive, generation = m_openGeneration, onActivate = std::move(onActivate),
+  DeferredCall::callLater([self,
+                           alive,
+                           generation = m_openGeneration,
+                           onActivate = std::move(onActivate),
                            entry = std::move(entry)] {
     const auto token = alive.lock();
     if (token == nullptr || !*token || self->m_openGeneration != generation) {
@@ -557,7 +610,9 @@ void ContextMenuPopup::setOnActivate(std::function<void(const ContextMenuControl
   m_onActivate = std::move(callback);
 }
 
-void ContextMenuPopup::setOnDismissed(std::function<void()> callback) { m_onDismissed = std::move(callback); }
+void ContextMenuPopup::setOnDismissed(std::function<void()> callback) {
+  m_onDismissed = std::move(callback);
+}
 
 void ContextMenuPopup::setOnBoundaryHorizontalMove(std::function<void(int)> callback) {
   m_onBoundaryHorizontalMove = std::move(callback);
@@ -654,7 +709,9 @@ bool ContextMenuPopup::onPointerEvent(const PointerEvent& event) {
       if (!captured) {
         m_inputDispatcher.pointerLeave();
       }
-      if (m_menu != nullptr && m_highlightSource == HighlightSource::Pointer && !(m_child && m_child->isOpen())) {
+      if (m_menu != nullptr
+          && m_highlightSource == HighlightSource::Pointer
+          && !(m_child && m_child->isOpen())) {
         m_highlightedIndex = ContextMenuControl::NoHighlight;
         m_menu->setHighlightedIndex(ContextMenuControl::NoHighlight);
         m_highlightSource = HighlightSource::None;
@@ -695,7 +752,15 @@ bool ContextMenuPopup::onPointerEvent(const PointerEvent& event) {
         m_pointerInside = true;
       }
       const bool pressed = event.pressed;
-      m_inputDispatcher.pointerButton(localX, localY, event.button, pressed, event.serial, event.time, event.touch);
+      m_inputDispatcher.pointerButton(
+          localX,
+          localY,
+          event.button,
+          pressed,
+          event.serial,
+          event.time,
+          event.touch
+      );
       if (!pressed && captured && !onPopup) {
         m_pointerInside = false;
         m_inputDispatcher.pointerLeave();
@@ -709,7 +774,13 @@ bool ContextMenuPopup::onPointerEvent(const PointerEvent& event) {
         m_pointerInside = true;
       }
       const bool consumed = m_inputDispatcher.pointerAxis(
-          localX, localY, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120,
+          localX,
+          localY,
+          event.axis,
+          event.axisSource,
+          event.axisValue,
+          event.axisDiscrete,
+          event.axisValue120,
           event.axisLines
       );
       if (m_surface != nullptr && m_sceneRoot != nullptr) {
@@ -742,7 +813,8 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
 
   const std::uint32_t sym = event.sym;
   const std::uint32_t modifiers = event.modifiers;
-  const std::uint32_t mods = modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
+  const std::uint32_t mods =
+      modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
 
   if (KeybindMatcher::matches(KeybindAction::Cancel, sym, modifiers)) {
     if (!event.repeat) {
@@ -794,7 +866,8 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
       requestVisualUpdate();
     }
   } else if (
-      KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers) || (KeySymbol::isSpace(sym) && mods == 0U)
+      KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)
+      || (KeySymbol::isSpace(sym) && mods == 0U)
   ) {
     if (!event.repeat) {
       markKeyboardNavigation();
@@ -822,7 +895,8 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
       const float rowHeight = std::max(1.0F, m_menu->rowBottom(0) - m_menu->rowTop(0));
       const float viewportH = m_scrollView->contentViewportHeight();
       if (viewportH > 0.0F) {
-        pageStep = std::max<std::size_t>(1, static_cast<std::size_t>(std::floor(viewportH / rowHeight)));
+        pageStep =
+            std::max<std::size_t>(1, static_cast<std::size_t>(std::floor(viewportH / rowHeight)));
       }
     }
     markKeyboardNavigation();
@@ -832,7 +906,9 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
       requestVisualUpdate();
     }
   } else if (
-      (modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0U && event.utf32 > 0x20U && event.utf32 != 0x7FU
+      (modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0U
+      && event.utf32 > 0x20U
+      && event.utf32 != 0x7FU
   ) {
     const auto now = std::chrono::steady_clock::now();
     constexpr auto kTypeaheadTimeout = std::chrono::milliseconds(800);
@@ -863,7 +939,10 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
 }
 
 void ContextMenuPopup::ensureRowVisible(std::size_t index) {
-  if (m_menu == nullptr || index >= m_menu->entryCount() || m_scrollView == nullptr || !m_scrollView->scrollable()) {
+  if (m_menu == nullptr
+      || index >= m_menu->entryCount()
+      || m_scrollView == nullptr
+      || !m_scrollView->scrollable()) {
     return;
   }
   const float rowTop = m_menu->rowTop(index);
@@ -918,10 +997,15 @@ xdg_surface* ContextMenuPopup::xdgSurface() const noexcept {
   return m_surface != nullptr ? m_surface->xdgSurface() : nullptr;
 }
 
-std::uint32_t ContextMenuPopup::width() const noexcept { return m_surface != nullptr ? m_surface->width() : 0; }
+std::uint32_t ContextMenuPopup::width() const noexcept {
+  return m_surface != nullptr ? m_surface->width() : 0;
+}
 
-std::uint32_t ContextMenuPopup::height() const noexcept { return m_surface != nullptr ? m_surface->height() : 0; }
+std::uint32_t ContextMenuPopup::height() const noexcept {
+  return m_surface != nullptr ? m_surface->height() : 0;
+}
 
 bool ContextMenuPopup::ownsSurface(wl_surface* surface) const noexcept {
-  return surface != nullptr && (m_wlSurface == surface || (m_child != nullptr && m_child->ownsSurface(surface)));
+  return surface != nullptr
+      && (m_wlSurface == surface || (m_child != nullptr && m_child->ownsSurface(surface)));
 }

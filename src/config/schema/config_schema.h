@@ -40,12 +40,15 @@ namespace nythera::config::schema {
   // color_light, blend } table). Appends valid entries to `out`; entries and keys
   // of the wrong type are skipped with a warning under `path`.
   void parseCustomColorsMap(
-      const toml::table& map, std::vector<ThemeConfig::TemplateColorConfig>& out, std::string_view path,
+      const toml::table& map,
+      std::vector<ThemeConfig::TemplateColorConfig>& out,
+      std::string_view path,
       Diagnostics& diag
   );
   // Adds entries from `additional` whose names are not already in `into`.
   void appendUniqueCustomColors(
-      std::vector<ThemeConfig::TemplateColorConfig>& into, std::vector<ThemeConfig::TemplateColorConfig> additional
+      std::vector<ThemeConfig::TemplateColorConfig>& into,
+      std::vector<ThemeConfig::TemplateColorConfig> additional
   );
   // Template palette files (e.g. user-templates.toml) store palette extensions under
   // [config.custom_colors]; lift them into theme.templates.customColors.

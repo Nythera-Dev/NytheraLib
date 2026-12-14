@@ -24,7 +24,9 @@ class FileIcon final : public Node {
   friend class FileIconTestAccess;
 
 public:
-  static void invalidateDirectoryMetadata() { s_directoryMetadataGeneration.fetch_add(1, std::memory_order_relaxed); }
+  static void invalidateDirectoryMetadata() {
+    s_directoryMetadataGeneration.fetch_add(1, std::memory_order_relaxed);
+  }
   ~FileIcon() override {
     *m_alive = false;
     if (m_metadataCancel)
@@ -165,8 +167,9 @@ private:
     if (!m_loaded || m_generation != generation || m_pixels != pixels) {
       std::string resolved;
       if (!m_normalArtworkLoaded && m_baseIconNames.empty()) {
-        const auto artwork = m_path.empty() ? FileArtwork{.names = {m_directory ? "folder" : "text-x-generic"}}
-                                            : guessFileArtwork(m_path, m_directory);
+        const auto artwork = m_path.empty()
+            ? FileArtwork{.names = {m_directory ? "folder" : "text-x-generic"}}
+            : guessFileArtwork(m_path, m_directory);
         if (!m_hasProvidedNames && m_fallbackGlyph.empty())
           m_baseIconNames = artwork.names;
         m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
@@ -178,28 +181,42 @@ private:
       }
       if (resolved.empty() && m_fallbackGlyph.empty())
         resolved = resolver.resolve("unknown", pixels);
-      const bool loaded =
-          !resolved.empty() && m_image->setSourceFile(renderer, resolved, static_cast<int>(std::ceil(m_size)));
+      const bool loaded = !resolved.empty()
+          && m_image->setSourceFile(renderer, resolved, static_cast<int>(std::ceil(m_size)));
       m_symbolic = std::filesystem::path(resolved).stem().string().ends_with("-symbolic");
       m_image->setForegroundTint(
-          m_symbolic ? std::optional<ColorSpec>(fixedColorSpec(withAlpha(m_color, 1.0F))) : std::nullopt
+          m_symbolic ? std::optional<ColorSpec>(fixedColorSpec(withAlpha(m_color, 1.0F)))
+                     : std::nullopt
       );
       if (!loaded)
         m_image->clear(renderer);
       m_image->setVisible(loaded);
       m_glyph->setVisible(!loaded);
-      const bool trash = m_hasProvidedNames && !m_iconNames.empty() && m_iconNames.front().starts_with("user-trash");
-      const bool home = m_hasProvidedNames && !m_iconNames.empty() && m_iconNames.front() == "user-home";
-      const auto* fileGlyph = trash ? "trash" : home ? "home" : m_directory && !m_broken ? "folder" : "file";
+      const bool trash = m_hasProvidedNames
+          && !m_iconNames.empty()
+          && m_iconNames.front().starts_with("user-trash");
+      const bool home =
+          m_hasProvidedNames && !m_iconNames.empty() && m_iconNames.front() == "user-home";
+      const auto* fileGlyph = trash  ? "trash"
+          : home                     ? "home"
+          : m_directory && !m_broken ? "folder"
+                                     : "file";
       m_glyph->setGlyph(m_fallbackGlyph.empty() ? fileGlyph : m_fallbackGlyph);
       m_glyph->setGlyphSize(m_size);
       // A palette-backed chain is legible even over detailed themed artwork.
       // Theme emblems often use a tiny arrow that disappears at list sizes.
       m_emblem->setVisible(m_symlink);
       m_emblemGlyph->setVisible(m_symlink);
-      m_emblem->setFill(colorSpecFromRole(m_broken ? ColorRole::ErrorContainer : ColorRole::SurfaceContainerHigh));
-      m_emblem->setBorder(colorSpecFromRole(m_broken ? ColorRole::Error : ColorRole::OutlineVariant), 1.0F);
-      m_emblemGlyph->setColor(colorSpecFromRole(m_broken ? ColorRole::OnErrorContainer : ColorRole::OnSurface));
+      m_emblem->setFill(
+          colorSpecFromRole(m_broken ? ColorRole::ErrorContainer : ColorRole::SurfaceContainerHigh)
+      );
+      m_emblem->setBorder(
+          colorSpecFromRole(m_broken ? ColorRole::Error : ColorRole::OutlineVariant),
+          1.0F
+      );
+      m_emblemGlyph->setColor(
+          colorSpecFromRole(m_broken ? ColorRole::OnErrorContainer : ColorRole::OnSurface)
+      );
       m_emblemGlyph->setGlyph(m_broken ? "link-off" : "link");
       m_emblemGlyph->setGlyphSize(emblemSize - 2.0F);
       m_loaded = true;
@@ -225,7 +242,11 @@ private:
       m_glyph->setPosition((m_size - m_glyph->width()) * 0.5F, (m_size - m_glyph->height()) * 0.5F);
     }
   }
-  void applyArtworkResult(std::uint64_t generation, const std::filesystem::path& path, FileArtwork artwork) {
+  void applyArtworkResult(
+      std::uint64_t generation,
+      const std::filesystem::path& path,
+      FileArtwork artwork
+  ) {
     if (m_artworkGeneration != generation || m_path != path)
       return;
     m_symlink = artwork.symlink;
@@ -265,11 +286,16 @@ private:
     };
     m_artworkCancel = std::shared_ptr<GCancellable>(g_cancellable_new(), g_object_unref);
     auto* data = new ArtworkRequest{this, alive, generation, path, directory, m_artworkCancel};
-    GFile* file =
-        path.string().starts_with("trash:/") ? g_file_new_for_uri(path.c_str()) : g_file_new_for_path(path.c_str());
-    constexpr const char* attributes = "standard::icon,standard::type,standard::is-symlink,standard::content-type";
+    GFile* file = path.string().starts_with("trash:/") ? g_file_new_for_uri(path.c_str())
+                                                       : g_file_new_for_path(path.c_str());
+    constexpr const char* attributes =
+        "standard::icon,standard::type,standard::is-symlink,standard::content-type";
     g_file_query_info_async(
-        file, attributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, G_PRIORITY_DEFAULT, data->cancel.get(),
+        file,
+        attributes,
+        G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+        G_PRIORITY_DEFAULT,
+        data->cancel.get(),
         [](GObject* source, GAsyncResult* result, gpointer userData) {
           std::unique_ptr<ArtworkRequest> req(static_cast<ArtworkRequest*>(userData));
           GError* error = nullptr;
@@ -289,7 +315,8 @@ private:
               && g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK)
               && g_file_info_get_is_symlink(info);
           if (!symlink) {
-            FileArtwork artwork = artworkFromFileInfo(info, req->path, req->directory, false, false);
+            FileArtwork artwork =
+                artworkFromFileInfo(info, req->path, req->directory, false, false);
             g_clear_object(&info);
             req->icon->applyArtworkResult(req->generation, req->path, std::move(artwork));
             return;
@@ -299,12 +326,18 @@ private:
               "standard::icon,standard::type,standard::is-symlink,standard::content-type";
           auto* followReq = req.release();
           g_file_query_info_async(
-              G_FILE(source), followAttrs, G_FILE_QUERY_INFO_NONE, G_PRIORITY_DEFAULT, followReq->cancel.get(),
+              G_FILE(source),
+              followAttrs,
+              G_FILE_QUERY_INFO_NONE,
+              G_PRIORITY_DEFAULT,
+              followReq->cancel.get(),
               [](GObject* followSource, GAsyncResult* followResult, gpointer followData) {
                 std::unique_ptr<ArtworkRequest> follow(static_cast<ArtworkRequest*>(followData));
                 GError* followErr = nullptr;
-                GFileInfo* targetInfo = g_file_query_info_finish(G_FILE(followSource), followResult, &followErr);
-                const bool followCancelled = g_error_matches(followErr, G_IO_ERROR, G_IO_ERROR_CANCELLED) != FALSE;
+                GFileInfo* targetInfo =
+                    g_file_query_info_finish(G_FILE(followSource), followResult, &followErr);
+                const bool followCancelled =
+                    g_error_matches(followErr, G_IO_ERROR, G_IO_ERROR_CANCELLED) != FALSE;
                 g_clear_error(&followErr);
                 const auto followLocked = follow->alive.lock();
                 if (followCancelled
@@ -315,12 +348,15 @@ private:
                   g_clear_object(&targetInfo);
                   return;
                 }
-                const bool broken =
-                    targetInfo == nullptr || gFileInfoTypeOrUnknown(targetInfo) == G_FILE_TYPE_SYMBOLIC_LINK;
-                const bool isDir = !broken && gFileInfoTypeOrUnknown(targetInfo) == G_FILE_TYPE_DIRECTORY;
-                FileArtwork artwork = artworkFromFileInfo(targetInfo, follow->path, isDir, true, broken);
+                const bool broken = targetInfo == nullptr
+                    || gFileInfoTypeOrUnknown(targetInfo) == G_FILE_TYPE_SYMBOLIC_LINK;
+                const bool isDir =
+                    !broken && gFileInfoTypeOrUnknown(targetInfo) == G_FILE_TYPE_DIRECTORY;
+                FileArtwork artwork =
+                    artworkFromFileInfo(targetInfo, follow->path, isDir, true, broken);
                 g_clear_object(&targetInfo);
-                follow->icon->applyArtworkResult(follow->generation, follow->path, std::move(artwork));
+                follow->icon
+                    ->applyArtworkResult(follow->generation, follow->path, std::move(artwork));
               },
               followReq
           );
@@ -347,12 +383,21 @@ private:
       std::array<char, 65537> contents{};
     };
     m_metadataCancel = std::shared_ptr<GCancellable>(g_cancellable_new(), g_object_unref);
-    auto* data = new Request{this,   m_alive,          m_metadataGeneration,
-                             m_path, m_metadataCancel, s_directoryMetadataGeneration.load(std::memory_order_relaxed)};
+    auto* data = new Request{
+        this,
+        m_alive,
+        m_metadataGeneration,
+        m_path,
+        m_metadataCancel,
+        s_directoryMetadataGeneration.load(std::memory_order_relaxed)
+    };
     GFile* file = g_file_new_for_path((m_path / ".directory").c_str());
     g_file_query_info_async(
-        file, G_FILE_ATTRIBUTE_STANDARD_SIZE "," G_FILE_ATTRIBUTE_STANDARD_TYPE, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
-        G_PRIORITY_DEFAULT, data->cancel.get(),
+        file,
+        G_FILE_ATTRIBUTE_STANDARD_SIZE "," G_FILE_ATTRIBUTE_STANDARD_TYPE,
+        G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
+        G_PRIORITY_DEFAULT,
+        data->cancel.get(),
         [](GObject* source, GAsyncResult* result, gpointer userData) {
           std::unique_ptr<Request> queryRequest(static_cast<Request*>(userData));
           GError* error = nullptr;
@@ -363,7 +408,9 @@ private:
           if (!bounded)
             return;
           g_file_read_async(
-              G_FILE(source), G_PRIORITY_DEFAULT, queryRequest->cancel.get(),
+              G_FILE(source),
+              G_PRIORITY_DEFAULT,
+              queryRequest->cancel.get(),
               [](GObject* metadataFile, GAsyncResult* readResult, gpointer readData) {
                 std::unique_ptr<Request> openRequest(static_cast<Request*>(readData));
                 GError* readError = nullptr;
@@ -373,14 +420,23 @@ private:
                   return;
                 auto* streamRequest = new StreamRequest{*openRequest, stream, {}};
                 g_input_stream_read_all_async(
-                    G_INPUT_STREAM(stream), streamRequest->contents.data(), streamRequest->contents.size(),
-                    G_PRIORITY_DEFAULT, openRequest->cancel.get(),
+                    G_INPUT_STREAM(stream),
+                    streamRequest->contents.data(),
+                    streamRequest->contents.size(),
+                    G_PRIORITY_DEFAULT,
+                    openRequest->cancel.get(),
                     [](GObject* input, GAsyncResult* bytesResult, gpointer streamData) {
-                      std::unique_ptr<StreamRequest> readRequest(static_cast<StreamRequest*>(streamData));
+                      std::unique_ptr<StreamRequest> readRequest(
+                          static_cast<StreamRequest*>(streamData)
+                      );
                       gsize length = 0;
                       GError* bytesError = nullptr;
-                      const bool read =
-                          g_input_stream_read_all_finish(G_INPUT_STREAM(input), bytesResult, &length, &bytesError);
+                      const bool read = g_input_stream_read_all_finish(
+                          G_INPUT_STREAM(input),
+                          bytesResult,
+                          &length,
+                          &bytesError
+                      );
                       g_clear_error(&bytesError);
                       const auto alive = readRequest->request.alive.lock();
                       auto* icon = readRequest->request.icon;
@@ -392,12 +448,16 @@ private:
                           && icon->m_path == readRequest->request.directory
                           && read
                           && length <= 65536) {
-                        if (const auto metadataIcon =
-                                filemanager::directoryMetadataIcon(readRequest->contents.data(), length)) {
+                        if (const auto metadataIcon = filemanager::directoryMetadataIcon(
+                                readRequest->contents.data(),
+                                length
+                            )) {
                           auto names = filemanager::directoryMetadataIconNames(
-                              readRequest->contents.data(), length,
-                              icon->m_baseIconNames.empty() ? std::vector<std::string>{"folder", "text-x-generic"}
-                                                            : icon->m_baseIconNames
+                              readRequest->contents.data(),
+                              length,
+                              icon->m_baseIconNames.empty()
+                                  ? std::vector<std::string>{"folder", "text-x-generic"}
+                                  : icon->m_baseIconNames
                           );
                           icon->m_metadataIcon = *metadataIcon;
                           icon->m_iconNames = std::move(names);
@@ -409,11 +469,19 @@ private:
                       // evaluation order must not release readRequest before dereferencing it.
                       auto* closingRequest = readRequest.release();
                       g_input_stream_close_async(
-                          G_INPUT_STREAM(closingRequest->stream), G_PRIORITY_DEFAULT, nullptr,
+                          G_INPUT_STREAM(closingRequest->stream),
+                          G_PRIORITY_DEFAULT,
+                          nullptr,
                           [](GObject* closing, GAsyncResult* closeResult, gpointer closeData) {
-                            std::unique_ptr<StreamRequest> closeRequest(static_cast<StreamRequest*>(closeData));
+                            std::unique_ptr<StreamRequest> closeRequest(
+                                static_cast<StreamRequest*>(closeData)
+                            );
                             GError* closeError = nullptr;
-                            g_input_stream_close_finish(G_INPUT_STREAM(closing), closeResult, &closeError);
+                            g_input_stream_close_finish(
+                                G_INPUT_STREAM(closing),
+                                closeResult,
+                                &closeError
+                            );
                             g_clear_error(&closeError);
                             g_object_unref(closeRequest->stream);
                           },
@@ -459,6 +527,7 @@ private:
   int m_pixels = 0;
   std::uint64_t m_generation = 0;
   inline static std::atomic_uint64_t s_directoryMetadataGeneration{0};
-  inline static std::function<bool(const std::filesystem::path&, bool, std::function<void(FileArtwork)>)>
+  inline static std::function<
+      bool(const std::filesystem::path&, bool, std::function<void(FileArtwork)>)>
       s_artworkQueryHook;
 };

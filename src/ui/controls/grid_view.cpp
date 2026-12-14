@@ -37,7 +37,9 @@ void GridView::setPadding(float top, float right, float bottom, float left) {
 
 void GridView::setPadding(float all) { setPadding(all, all, all, all); }
 
-void GridView::setPadding(float vertical, float horizontal) { setPadding(vertical, horizontal, vertical, horizontal); }
+void GridView::setPadding(float vertical, float horizontal) {
+  setPadding(vertical, horizontal, vertical, horizontal);
+}
 
 void GridView::setStretchItems(bool stretch) {
   if (m_stretchItems == stretch) {
@@ -101,7 +103,9 @@ LayoutSize GridView::doMeasure(Renderer& renderer, const LayoutConstraints& cons
   float useW = width();
   if (constraints.hasExactWidth()) {
     useW = constraints.maxWidth;
-  } else if (m_squareCells && m_stretchItems && m_squareGridShrinkWrap && constraints.hasExactHeight()) {
+  } else if (
+      m_squareCells && m_stretchItems && m_squareGridShrinkWrap && constraints.hasExactHeight()
+  ) {
     // Intrinsic width from square row height (shrink-wrapped square grid only).
     useW = 0.0F;
   }
@@ -117,11 +121,18 @@ LayoutSize GridView::doMeasure(Renderer& renderer, const LayoutConstraints& cons
 }
 
 void GridView::doLayout(Renderer& renderer) {
-  auto layoutWithAssignedSize = [&renderer](Node* child, float assignedWidth, float assignedHeight) {
-    child->arrange(
-        renderer, LayoutRect{.x = child->x(), .y = child->y(), .width = assignedWidth, .height = assignedHeight}
-    );
-  };
+  auto layoutWithAssignedSize =
+      [&renderer](Node* child, float assignedWidth, float assignedHeight) {
+        child->arrange(
+            renderer,
+            LayoutRect{
+                .x = child->x(),
+                .y = child->y(),
+                .width = assignedWidth,
+                .height = assignedHeight
+            }
+        );
+      };
 
   std::vector<Node*> visibleChildren;
   visibleChildren.reserve(children().size());
@@ -132,7 +143,10 @@ void GridView::doLayout(Renderer& renderer) {
   }
 
   if (visibleChildren.empty()) {
-    setSize(std::max(width(), m_paddingLeft + m_paddingRight), std::max(height(), m_paddingTop + m_paddingBottom));
+    setSize(
+        std::max(width(), m_paddingLeft + m_paddingRight),
+        std::max(height(), m_paddingTop + m_paddingBottom)
+    );
     return;
   }
 
@@ -149,8 +163,10 @@ void GridView::doLayout(Renderer& renderer) {
 
   float stretchedWidth = 0.0F;
   if (hasFixedWidth && m_stretchItems && columns > 0) {
-    const float innerWidth =
-        std::max(0.0F, fixedWidth - m_paddingLeft - m_paddingRight - m_columnGap * static_cast<float>(columns - 1));
+    const float innerWidth = std::max(
+        0.0F,
+        fixedWidth - m_paddingLeft - m_paddingRight - m_columnGap * static_cast<float>(columns - 1)
+    );
     stretchedWidth = innerWidth / static_cast<float>(columns);
   }
 
@@ -167,15 +183,25 @@ void GridView::doLayout(Renderer& renderer) {
     float uniformWidth = maxMeasuredWidth;
     float uniformHeight = std::max(maxMeasuredHeight, m_minCellHeight);
 
-    const bool squarePack = m_squareCells && m_stretchItems && columns > 0 && rows > 0 && hasFixedHeight;
+    const bool squarePack =
+        m_squareCells && m_stretchItems && columns > 0 && rows > 0 && hasFixedHeight;
     if (squarePack) {
       const float innerHeight = std::max(
-          0.0F, fixedHeight - m_paddingTop - m_paddingBottom - m_rowGap * static_cast<float>(rows > 0 ? rows - 1 : 0)
+          0.0F,
+          fixedHeight
+              - m_paddingTop
+              - m_paddingBottom
+              - m_rowGap * static_cast<float>(rows > 0 ? rows - 1 : 0)
       );
       const float slotH = innerHeight / static_cast<float>(rows);
       if (hasFixedWidth) {
-        const float innerWidth =
-            std::max(0.0F, fixedWidth - m_paddingLeft - m_paddingRight - m_columnGap * static_cast<float>(columns - 1));
+        const float innerWidth = std::max(
+            0.0F,
+            fixedWidth
+                - m_paddingLeft
+                - m_paddingRight
+                - m_columnGap * static_cast<float>(columns - 1)
+        );
         const float slotW = innerWidth / static_cast<float>(columns);
         uniformWidth = uniformHeight = std::min(slotW, slotH);
       } else {
@@ -184,8 +210,13 @@ void GridView::doLayout(Renderer& renderer) {
       }
     } else {
       if (hasFixedWidth && columns > 0) {
-        const float innerWidth =
-            std::max(0.0F, fixedWidth - m_paddingLeft - m_paddingRight - m_columnGap * static_cast<float>(columns - 1));
+        const float innerWidth = std::max(
+            0.0F,
+            fixedWidth
+                - m_paddingLeft
+                - m_paddingRight
+                - m_columnGap * static_cast<float>(columns - 1)
+        );
         const float slotW = innerWidth / static_cast<float>(columns);
         if (m_stretchItems) {
           uniformWidth = slotW;
@@ -200,7 +231,11 @@ void GridView::doLayout(Renderer& renderer) {
 
       if (hasFixedHeight && rows > 0) {
         const float innerHeight = std::max(
-            0.0F, fixedHeight - m_paddingTop - m_paddingBottom - m_rowGap * static_cast<float>(rows > 0 ? rows - 1 : 0)
+            0.0F,
+            fixedHeight
+                - m_paddingTop
+                - m_paddingBottom
+                - m_rowGap * static_cast<float>(rows > 0 ? rows - 1 : 0)
         );
         const float slotH = innerHeight / static_cast<float>(rows);
         if (m_stretchItems) {
@@ -221,7 +256,8 @@ void GridView::doLayout(Renderer& renderer) {
         const std::size_t col = index % columns;
         const std::size_t colSpan = columns - col;
         if (colSpan > 1) {
-          itemWidth = static_cast<float>(colSpan) * uniformWidth + static_cast<float>(colSpan - 1) * m_columnGap;
+          itemWidth = static_cast<float>(colSpan) * uniformWidth
+              + static_cast<float>(colSpan - 1) * m_columnGap;
         }
       }
       layoutWithAssignedSize(child, itemWidth, uniformHeight);
@@ -260,10 +296,11 @@ void GridView::doLayout(Renderer& renderer) {
 
       if (lastItemSpans) {
         const auto spanBegin = columnWidths.begin() + static_cast<std::ptrdiff_t>(lastCol);
-        const float currentSpanWidth =
-            std::accumulate(spanBegin, columnWidths.end(), 0.0F) + static_cast<float>(lastColSpan - 1) * m_columnGap;
+        const float currentSpanWidth = std::accumulate(spanBegin, columnWidths.end(), 0.0F)
+            + static_cast<float>(lastColSpan - 1) * m_columnGap;
         if (lastItemNaturalWidth > currentSpanWidth) {
-          const float extraPerColumn = (lastItemNaturalWidth - currentSpanWidth) / static_cast<float>(lastColSpan);
+          const float extraPerColumn =
+              (lastItemNaturalWidth - currentSpanWidth) / static_cast<float>(lastColSpan);
           for (std::size_t col = lastCol; col < columns; ++col) {
             columnWidths[col] += extraPerColumn;
           }
@@ -286,7 +323,8 @@ void GridView::doLayout(Renderer& renderer) {
       const std::size_t colSpan = spans ? lastColSpan : 1;
       const auto spanBegin = columnWidths.begin() + static_cast<std::ptrdiff_t>(col);
       const auto spanEnd = spanBegin + static_cast<std::ptrdiff_t>(colSpan);
-      const float itemWidth = std::accumulate(spanBegin, spanEnd, 0.0F) + static_cast<float>(colSpan - 1) * m_columnGap;
+      const float itemWidth =
+          std::accumulate(spanBegin, spanEnd, 0.0F) + static_cast<float>(colSpan - 1) * m_columnGap;
       layoutWithAssignedSize(child, itemWidth, child->height());
     }
   }
@@ -305,8 +343,9 @@ void GridView::doLayout(Renderer& renderer) {
   const float computedWidth = m_paddingLeft + contentWidth + m_paddingRight;
   const float computedHeight = m_paddingTop + contentHeight + m_paddingBottom;
   const bool tightSquare = m_squareCells && m_stretchItems && m_uniformCellSize;
-  const float outW =
-      (tightSquare && m_squareGridShrinkWrap) ? computedWidth : (hasFixedWidth ? fixedWidth : computedWidth);
+  const float outW = (tightSquare && m_squareGridShrinkWrap)
+      ? computedWidth
+      : (hasFixedWidth ? fixedWidth : computedWidth);
   const float outH = hasFixedHeight ? fixedHeight : computedHeight;
   setSize(outW, outH);
 

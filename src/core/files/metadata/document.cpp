@@ -62,7 +62,10 @@ namespace nythera::metadata {
     XmlDocument parseXml(std::string_view data) {
       return {
           xmlReadMemory(
-              data.data(), static_cast<int>(data.size()), nullptr, nullptr,
+              data.data(),
+              static_cast<int>(data.size()),
+              nullptr,
+              nullptr,
               XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING
           ),
           xmlFreeDoc
@@ -173,7 +176,10 @@ namespace nythera::metadata {
       }
     }
     void office(const std::string& path, GCancellable* cancel, Values& out) {
-      const std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(), archive_read_free);
+      const std::unique_ptr<archive, decltype(&archive_read_free)> reader(
+          archive_read_new(),
+          archive_read_free
+      );
       if (!reader)
         return;
       archive_read_support_format_zip(reader.get());
@@ -196,7 +202,8 @@ namespace nythera::metadata {
         std::string data(static_cast<std::size_t>(size), '\0');
         std::size_t offset = 0;
         while (offset < data.size() && !g_cancellable_is_cancelled(cancel)) {
-          const auto bytes = archive_read_data(reader.get(), data.data() + offset, data.size() - offset);
+          const auto bytes =
+              archive_read_data(reader.get(), data.data() + offset, data.size() - offset);
           if (bytes <= 0)
             break;
           offset += static_cast<std::size_t>(bytes);
@@ -225,10 +232,15 @@ namespace nythera::metadata {
   }
 
   void extractDocument(
-      const std::string& path, const std::string& mime, const std::vector<Role>& roles, GCancellable* cancel,
+      const std::string& path,
+      const std::string& mime,
+      const std::vector<Role>& roles,
+      GCancellable* cancel,
       Values& out
   ) {
-    if (!std::ranges::any_of(roles, [](auto role) { return role >= Role::Title && role <= Role::Lines; }))
+    if (!std::ranges::any_of(roles, [](auto role) {
+          return role >= Role::Title && role <= Role::Lines;
+        }))
       return;
     switch (documentMetadataType(mime)) {
     case DocumentMetadataType::Pdf:

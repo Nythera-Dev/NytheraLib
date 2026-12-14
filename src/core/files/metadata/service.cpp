@@ -26,7 +26,12 @@ namespace nythera::metadata {
 
     std::string jobKey(const Request& request) {
       return cacheKey(request)
-          + std::format(":{}:{}:{}", static_cast<int>(request.scope), request.persistent, request.revision);
+          + std::format(
+                 ":{}:{}:{}",
+                 static_cast<int>(request.scope),
+                 request.persistent,
+                 request.revision
+          );
     }
 
     files::WorkPriority toWorkPriority(Priority priority) noexcept {
@@ -61,7 +66,9 @@ namespace nythera::metadata {
 
     State(std::filesystem::path path, std::shared_ptr<files::WorkScheduler> workScheduler)
         : cache(std::move(path)),
-          scheduler(workScheduler ? std::move(workScheduler) : std::make_shared<files::WorkScheduler>()) {}
+          scheduler(
+              workScheduler ? std::move(workScheduler) : std::make_shared<files::WorkScheduler>()
+          ) {}
 
     void stopAndDrain() {
       std::vector<files::WorkScheduler::Token> tokensToCancel;
@@ -82,7 +89,9 @@ namespace nythera::metadata {
     }
 
     void cancelLocked(
-        Client client, const std::set<std::string>& keep, std::vector<files::WorkScheduler::Token>& tokensToCancel,
+        Client client,
+        const std::set<std::string>& keep,
+        std::vector<files::WorkScheduler::Token>& tokensToCancel,
         std::vector<std::pair<std::shared_ptr<Job>, Priority>>& reprioritize
     ) {
       for (auto it = jobs.begin(); it != jobs.end();) {
@@ -129,7 +138,8 @@ namespace nythera::metadata {
       }
 
       const auto token = self->scheduler->submit(
-          toWorkPriority(priority), std::move(drives),
+          toWorkPriority(priority),
+          std::move(drives),
           [self, job](files::WorkScheduler::Lease& lease) { runJob(self, job, lease); }
       );
       if (token == 0) {
@@ -141,7 +151,9 @@ namespace nythera::metadata {
       bool cancelToken = false;
       {
         const std::scoped_lock lock(self->mutex);
-        if (self->stopping || job->clients.empty() || g_cancellable_is_cancelled(job->cancel.get())) {
+        if (self->stopping
+            || job->clients.empty()
+            || g_cancellable_is_cancelled(job->cancel.get())) {
           job->queued = false;
           cancelToken = true;
         } else if (job->queued) {
@@ -152,8 +164,11 @@ namespace nythera::metadata {
         self->scheduler->cancel(token);
     }
 
-    static void
-    runJob(const std::shared_ptr<State>& self, const std::shared_ptr<Job>& job, files::WorkScheduler::Lease& lease) {
+    static void runJob(
+        const std::shared_ptr<State>& self,
+        const std::shared_ptr<Job>& job,
+        files::WorkScheduler::Lease& lease
+    ) {
       std::size_t cacheGeneration = 0;
       {
         const std::scoped_lock lock(self->mutex);
@@ -214,7 +229,9 @@ namespace nythera::metadata {
 
         const std::scoped_lock lock(self->mutex);
         job->running = false;
-        if (!job->clients.empty() && !self->stopping && !g_cancellable_is_cancelled(job->cancel.get())) {
+        if (!job->clients.empty()
+            && !self->stopping
+            && !g_cancellable_is_cancelled(job->cancel.get())) {
           auto key = jobKey(job->request);
           self->jobs.erase(key);
           self->replies.emplace(std::move(key), Reply{job, std::move(values)});
@@ -249,7 +266,8 @@ namespace nythera::metadata {
     std::unordered_map<std::string, Reply> replies;
   };
 
-  Service::Service(std::filesystem::path path) : Service(std::move(path), std::make_shared<files::WorkScheduler>()) {}
+  Service::Service(std::filesystem::path path)
+      : Service(std::move(path), std::make_shared<files::WorkScheduler>()) {}
 
   Service::Service(std::filesystem::path path, std::shared_ptr<files::WorkScheduler> scheduler)
       : m_state(std::make_shared<State>(std::move(path), std::move(scheduler))) {}
@@ -285,8 +303,11 @@ namespace nythera::metadata {
     }
   }
 
-  void
-  Service::submit(Client client, std::vector<Request> requests, std::function<void(const Request&, Values)> callback) {
+  void Service::submit(
+      Client client,
+      std::vector<Request> requests,
+      std::function<void(const Request&, Values)> callback
+  ) {
     std::vector<std::shared_ptr<State::Job>> toSchedule;
     std::vector<files::WorkScheduler::Token> tokensToCancel;
     std::vector<std::pair<std::shared_ptr<State::Job>, Priority>> reprioritize;

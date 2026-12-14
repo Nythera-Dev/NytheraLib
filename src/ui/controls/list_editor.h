@@ -34,13 +34,16 @@ public:
   void setOnMoveRequested(std::function<void(std::size_t from, std::size_t to)> callback);
 
   [[nodiscard]] const std::vector<std::string>& items() const noexcept { return m_items; }
-  [[nodiscard]] const std::vector<ListEditorOption>& suggestedOptions() const noexcept { return m_suggestedOptions; }
+  [[nodiscard]] const std::vector<ListEditorOption>& suggestedOptions() const noexcept {
+    return m_suggestedOptions;
+  }
 
 private:
   const ListEditorOption* optionForValue(std::string_view value) const;
   bool hasRemainingOptions() const;
   void rebuildRows();
-  void addGhostIconButton(Flex& row, std::string_view glyph, float size, std::function<void()> callback);
+  void
+  addGhostIconButton(Flex& row, std::string_view glyph, float size, std::function<void()> callback);
 
   std::vector<std::string> m_items;
   std::vector<ListEditorOption> m_suggestedOptions;
@@ -62,6 +65,7 @@ struct ListEditorBinding {
 };
 
 ListEditorBinding wireListEditor(
-    ListEditor& editor, std::vector<std::string> items,
+    ListEditor& editor,
+    std::vector<std::string> items,
     const std::function<void(const std::vector<std::string>&)>& onChanged
 );

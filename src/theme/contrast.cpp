@@ -111,7 +111,9 @@ namespace nythera::theme {
   } // namespace
 
   double relativeLuminance(int r, int g, int b) {
-    return 0.2126 * linearizeChannel(r) + 0.7152 * linearizeChannel(g) + 0.0722 * linearizeChannel(b);
+    return 0.2126 * linearizeChannel(r)
+        + 0.7152 * linearizeChannel(g)
+        + 0.0722 * linearizeChannel(b);
   }
 
   double contrastRatio(const Color& a, const Color& b) {
@@ -124,7 +126,12 @@ namespace nythera::theme {
 
   bool isDark(const Color& c) { return relativeLuminance(c.r, c.g, c.b) < 0.179; }
 
-  Color ensureContrast(const Color& foreground, const Color& background, double minRatio, int preferLight) {
+  Color ensureContrast(
+      const Color& foreground,
+      const Color& background,
+      double minRatio,
+      int preferLight
+  ) {
     if (contrastRatio(foreground, background) >= minRatio)
       return foreground;
 
@@ -150,8 +157,9 @@ namespace nythera::theme {
     const double preferredEndpointRatio = contrastRatio(preferredEndpoint, background);
     if (preferredEndpointRatio < minRatio) {
       const Color oppositeEndpoint = endpointAt(lighten ? 0.0 : 1.0);
-      return contrastRatio(oppositeEndpoint, background) > preferredEndpointRatio ? oppositeEndpoint
-                                                                                  : preferredEndpoint;
+      return contrastRatio(oppositeEndpoint, background) > preferredEndpointRatio
+          ? oppositeEndpoint
+          : preferredEndpoint;
     }
 
     double low = lighten ? source.lightness : 0.0;

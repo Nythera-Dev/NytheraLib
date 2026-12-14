@@ -118,8 +118,12 @@ void Graph::sync(Renderer& renderer) {
   const std::vector<float> lead2 = withExtrapolatedLead(m_series[1]);
   const std::vector<float> lead3 = withExtrapolatedLead(m_series[2]);
   m_node->setData(
-      renderer.textureManager(), lead1.empty() ? nullptr : lead1.data(), static_cast<int>(lead1.size()),
-      lead2.empty() ? nullptr : lead2.data(), static_cast<int>(lead2.size()), lead3.empty() ? nullptr : lead3.data(),
+      renderer.textureManager(),
+      lead1.empty() ? nullptr : lead1.data(),
+      static_cast<int>(lead1.size()),
+      lead2.empty() ? nullptr : lead2.data(),
+      static_cast<int>(lead2.size()),
+      lead3.empty() ? nullptr : lead3.data(),
       static_cast<int>(lead3.size())
   );
   m_node->setCount1(static_cast<float>(m_series[0].size()));

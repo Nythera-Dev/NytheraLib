@@ -43,7 +43,10 @@ struct RectInsets {
 };
 
 constexpr bool operator==(const RectInsets& lhs, const RectInsets& rhs) noexcept {
-  return lhs.left == rhs.left && lhs.top == rhs.top && lhs.right == rhs.right && lhs.bottom == rhs.bottom;
+  return lhs.left == rhs.left
+      && lhs.top == rhs.top
+      && lhs.right == rhs.right
+      && lhs.bottom == rhs.bottom;
 }
 
 // Per-corner radii: top-left, top-right, bottom-right, bottom-left.
@@ -56,7 +59,8 @@ struct Radii {
   float bl = 0.0F;
 
   Radii() = default;
-  /* implicit */ Radii(float r) : tl(r), tr(r), br(r), bl(r) {} // NOLINT(google-explicit-constructor)
+  /* implicit */ Radii(float r)
+      : tl(r), tr(r), br(r), bl(r) {} // NOLINT(google-explicit-constructor)
   Radii(float tlv, float trv, float brv, float blv) : tl(tlv), tr(trv), br(brv), bl(blv) {}
 };
 
@@ -225,7 +229,8 @@ struct FancyAudioVisualizerStyle {
   float cornerRadius = 12.0F;
 };
 
-constexpr bool operator==(const FancyAudioVisualizerStyle& lhs, const FancyAudioVisualizerStyle& rhs) noexcept {
+constexpr bool
+operator==(const FancyAudioVisualizerStyle& lhs, const FancyAudioVisualizerStyle& rhs) noexcept {
   return lhs.primaryColor == rhs.primaryColor
       && lhs.secondaryColor == rhs.secondaryColor
       && lhs.mode == rhs.mode
@@ -267,7 +272,8 @@ struct GraphStyle {
   float aaSize = 0.5F;
 };
 
-// Circular progress gauge: a full track circle with a clockwise fill arc from 12 o'clock. Lengths are logical px.
+// Circular progress gauge: a full track circle with a clockwise fill arc from 12 o'clock. Lengths
+// are logical px.
 struct RingStyle {
   Color fill{};
   Color track{};

@@ -160,8 +160,13 @@ void DropZone::animateWidth(float target) {
     animations->cancel(m_widthAnimation);
   }
   m_widthAnimation = animations->animate(
-      m_animatedWidth, target, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float value) { applyAnimatedWidth(value); }, [this] { m_widthAnimation = 0; }, this
+      m_animatedWidth,
+      target,
+      static_cast<float>(Style::animNormal),
+      Easing::EaseOutCubic,
+      [this](float value) { applyAnimatedWidth(value); },
+      [this] { m_widthAnimation = 0; },
+      this
   );
 }
 
@@ -182,8 +187,13 @@ void DropZone::animateHeight(float target) {
     animations->cancel(m_heightAnimation);
   }
   m_heightAnimation = animations->animate(
-      m_animatedHeight, target, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float value) { applyAnimatedHeight(value); }, [this] { m_heightAnimation = 0; }, this
+      m_animatedHeight,
+      target,
+      static_cast<float>(Style::animNormal),
+      Easing::EaseOutCubic,
+      [this](float value) { applyAnimatedHeight(value); },
+      [this] { m_heightAnimation = 0; },
+      this
   );
 }
 

@@ -43,12 +43,16 @@ namespace nythera::config {
   [[nodiscard]] std::string displayConfigurationDiagnostic(std::string_view message);
 
   // Formats the origin directory, filename, line/column, and diagnostic body.
-  [[nodiscard]] std::string
-  formatConfigurationProblemBody(const ConfigurationProblem& problem, const std::filesystem::path& configDirectory);
+  [[nodiscard]] std::string formatConfigurationProblemBody(
+      const ConfigurationProblem& problem,
+      const std::filesystem::path& configDirectory
+  );
 
   // Builds the standardized invalid-configuration alert notice (5s warning OSD/notification).
-  [[nodiscard]] ConfigurationNotice
-  invalidConfigurationNotice(const ConfigurationProblem& problem, const std::filesystem::path& configDirectory);
+  [[nodiscard]] ConfigurationNotice invalidConfigurationNotice(
+      const ConfigurationProblem& problem,
+      const std::filesystem::path& configDirectory
+  );
 
   // Builds the standardized reload confirmation notice (1s confirmation OSD/notification).
   [[nodiscard]] ConfigurationNotice reloadedConfigurationNotice();
@@ -56,15 +60,22 @@ namespace nythera::config {
   // Cross-process marker file used so an application writing its own config does not
   // cause an external monitor (e.g. Nythera Shell) to announce a manual reload.
   [[nodiscard]] std::filesystem::path applicationConfigWriteMarkerPath(std::string_view appId);
-  bool recordApplicationConfigWrites(std::string_view appId, std::span<const RecordedConfigWrite> writes);
+  bool recordApplicationConfigWrites(
+      std::string_view appId,
+      std::span<const RecordedConfigWrite> writes
+  );
   // A committing application may attest the entire merged snapshot after
   // validating it with the schema it uses for its own preferences.
   bool recordValidatedApplicationConfigWrites(
-      std::string_view appId, std::span<const RecordedConfigWrite> writes, const std::filesystem::path& configDir,
+      std::string_view appId,
+      std::span<const RecordedConfigWrite> writes,
+      const std::filesystem::path& configDir,
       const SourcedMergeResult& validated
   );
   [[nodiscard]] bool matchesValidatedApplicationConfigWrite(
-      std::string_view appId, const std::filesystem::path& configDir, const SourcedMergeResult& loaded
+      std::string_view appId,
+      const std::filesystem::path& configDir,
+      const SourcedMergeResult& loaded
   );
   void clearApplicationConfigWrites(std::string_view appId);
 
@@ -73,7 +84,8 @@ namespace nythera::config {
   class ApplicationConfigMonitor final : public PollSource {
   public:
     using Validator = std::function<std::optional<ConfigurationProblem>(const SourcedMergeResult&)>;
-    using ProblemCallback = std::function<void(const ConfigurationProblem&, const std::filesystem::path&)>;
+    using ProblemCallback =
+        std::function<void(const ConfigurationProblem&, const std::filesystem::path&)>;
     using ReloadCallback = std::function<void(const SourcedMergeResult&, bool manualReload)>;
 
     struct Options {
@@ -89,7 +101,9 @@ namespace nythera::config {
     [[nodiscard]] const std::string& appId() const noexcept { return m_appId; }
     [[nodiscard]] const std::string& displayName() const noexcept { return m_displayName; }
     [[nodiscard]] const std::filesystem::path& configDir() const noexcept { return m_configDir; }
-    [[nodiscard]] const std::optional<ConfigurationProblem>& activeProblem() const noexcept { return m_problem; }
+    [[nodiscard]] const std::optional<ConfigurationProblem>& activeProblem() const noexcept {
+      return m_problem;
+    }
 
     void setProblemCallback(ProblemCallback callback);
     void setReloadCallback(ReloadCallback callback);
@@ -130,7 +144,8 @@ namespace nythera::config {
     ApplicationConfigMonitor& addMonitor(ApplicationConfigMonitor::Options options);
     [[nodiscard]] bool isMonitoring(std::string_view appId) const;
     [[nodiscard]] ApplicationConfigMonitor* findMonitor(std::string_view appId) const;
-    [[nodiscard]] const std::vector<std::unique_ptr<ApplicationConfigMonitor>>& monitors() const noexcept {
+    [[nodiscard]] const std::vector<std::unique_ptr<ApplicationConfigMonitor>>&
+    monitors() const noexcept {
       return m_monitors;
     }
 

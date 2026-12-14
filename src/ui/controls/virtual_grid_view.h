@@ -34,7 +34,9 @@ public:
   [[nodiscard]] virtual std::size_t itemCount() const = 0;
   // Optional externally managed selection state. When provided, it replaces
   // the view's built-in single-selection flag for tile presentation.
-  [[nodiscard]] virtual std::optional<bool> selectedState(std::size_t /*index*/) const { return std::nullopt; }
+  [[nodiscard]] virtual std::optional<bool> selectedState(std::size_t /*index*/) const {
+    return std::nullopt;
+  }
 
   // Build one fresh tile node. Called lazily as the visible window grows.
   // Returned node becomes a child of the grid; do not retain ownership.
@@ -53,14 +55,21 @@ public:
 
   // Optional bounds, relative to a cell, for anchoring the item or hovered overlay tooltip.
   [[nodiscard]] virtual std::optional<TooltipAnchorInsets> itemTooltipAnchorInsets(
-      std::size_t /*index*/, float /*cellWidth*/, float /*cellHeight*/, bool /*overlayHovered*/
+      std::size_t /*index*/,
+      float /*cellWidth*/,
+      float /*cellHeight*/,
+      bool /*overlayHovered*/
   ) const {
     return std::nullopt;
   }
 
   // Return true when an overlay consumed the press.
   virtual bool onPointerPress(
-      std::size_t /*index*/, float /*cellLocalX*/, float /*cellLocalY*/, float /*cellWidth*/, float /*cellHeight*/
+      std::size_t /*index*/,
+      float /*cellLocalX*/,
+      float /*cellLocalY*/,
+      float /*cellWidth*/,
+      float /*cellHeight*/
   ) {
     return false;
   }
@@ -68,7 +77,10 @@ public:
   // Called while an adapter-consumed primary-button press is held. Returns true
   // when the adapter changed tile state and needs the visible pool rebound.
   virtual bool onPointerDrag(
-      std::optional<std::size_t> /*index*/, float /*localX*/, float /*localY*/, float /*cellWidth*/,
+      std::optional<std::size_t> /*index*/,
+      float /*localX*/,
+      float /*localY*/,
+      float /*cellWidth*/,
       float /*cellHeight*/
   ) {
     return false;
@@ -88,7 +100,11 @@ public:
   virtual void onPointerCancel() {}
 
   [[nodiscard]] virtual bool overlayHitTest(
-      std::size_t /*index*/, float /*cellLocalX*/, float /*cellLocalY*/, float /*cellWidth*/, float /*cellHeight*/
+      std::size_t /*index*/,
+      float /*cellLocalX*/,
+      float /*cellLocalY*/,
+      float /*cellWidth*/,
+      float /*cellHeight*/
   ) const {
     return false;
   }
@@ -99,8 +115,8 @@ public:
   // Anchored by itemTooltipAnchorInsets().
   [[nodiscard]] virtual std::string overlayTooltip(std::size_t /*index*/) const { return {}; }
 
-  // Optional: secondary button press (e.g. context menu). Anchor coordinates are in the panel scene graph
-  // (surface-local).
+  // Optional: secondary button press (e.g. context menu). Anchor coordinates are in the panel scene
+  // graph (surface-local).
   virtual void onSecondaryActivate(std::size_t /*index*/, float /*anchorX*/, float /*anchorY*/) {}
   virtual void onSecondaryEmptyActivate(float /*anchorX*/, float /*anchorY*/) {}
   virtual void onMiddleActivate(std::size_t /*index*/) {}
@@ -109,8 +125,11 @@ public:
   // them into an editor that invokes them after this call returns.
   // NOLINTBEGIN(performance-unnecessary-value-param)
   virtual InputArea* beginInlineEdit(
-      Node& /*tile*/, const std::string& /*path*/, const std::string& /*name*/,
-      std::function<void(const std::string&)> /*submit*/, std::function<void()> /*cancel*/
+      Node& /*tile*/,
+      const std::string& /*path*/,
+      const std::string& /*name*/,
+      std::function<void(const std::string&)> /*submit*/,
+      std::function<void()> /*cancel*/
   ) {
     return nullptr;
   }
@@ -136,7 +155,8 @@ public:
   [[nodiscard]] bool inVisiblePool(std::size_t index) const noexcept {
     return index >= m_visibleStartIndex && index - m_visibleStartIndex < m_pool.size();
   }
-  // Cancel transient hover, press, selection-animation, and pending scroll state before swapping data sources.
+  // Cancel transient hover, press, selection-animation, and pending scroll state before swapping
+  // data sources.
   void resetTransientStateForDataSwap();
   // Visits bound tiles that intersect the viewport, excluding overscan. Call after layout.
   void visitVisibleTiles(const std::function<void(Node&, std::size_t)>& visit) const;
@@ -154,7 +174,9 @@ public:
   // The host owns the appearance; the grid positions and animates it with selection.
   void setSelectionIndicator(std::unique_ptr<Node> indicator);
   void setSelectionIndicatorEnabled(bool enabled);
-  [[nodiscard]] bool selectionIndicatorEnabled() const noexcept { return m_selectionIndicatorEnabled; }
+  [[nodiscard]] bool selectionIndicatorEnabled() const noexcept {
+    return m_selectionIndicatorEnabled;
+  }
   // Content scale of the hosting surface: sets the scrollbar geometry scale and the pointer
   // travel threshold that separates a click from a drag on an adapter-consumed press.
   void setScale(float scale);
@@ -162,16 +184,22 @@ public:
   [[nodiscard]] std::optional<std::size_t> indexAtSurface(float x, float y) const noexcept;
   void scrollToIndex(std::size_t index);
   [[nodiscard]] InputArea* beginInlineEdit(
-      std::size_t index, const std::string& path, const std::string& name,
-      std::function<void(const std::string&)> submit, std::function<void()> cancel
+      std::size_t index,
+      const std::string& path,
+      const std::string& name,
+      std::function<void(const std::string&)> submit,
+      std::function<void()> cancel
   );
   void endInlineEdit(const std::string& path);
   // Pointer selection can keep the viewport stable until release.
   void setSelectedIndex(std::optional<std::size_t> index, bool scrollToSelection = true);
-  [[nodiscard]] std::optional<std::size_t> selectedIndex() const noexcept { return m_selectedIndex; }
+  [[nodiscard]] std::optional<std::size_t> selectedIndex() const noexcept {
+    return m_selectedIndex;
+  }
   // Surface-local anchor point for item `index` (cell center). False when layout
   // metrics are unavailable or the index is out of range.
-  [[nodiscard]] bool absoluteAnchorForIndex(std::size_t index, float& outX, float& outY) const noexcept;
+  [[nodiscard]] bool
+  absoluteAnchorForIndex(std::size_t index, float& outX, float& outY) const noexcept;
   // Items to move for a Page Up/Down step (one viewport of rows, at least one item).
   [[nodiscard]] std::size_t pageItemStride() const noexcept;
   // Column count from the most recent layout pass (for keyboard navigation).
@@ -181,7 +209,8 @@ public:
 
   // Host routes empty-space gestures here and owns modifier/selection policy.
   // All pointer coordinates are surface-local, matching indexAtSurface().
-  using RubberBandSelection = std::function<void(const std::vector<std::size_t>&, bool finished, bool cancelled)>;
+  using RubberBandSelection =
+      std::function<void(const std::vector<std::size_t>&, bool finished, bool cancelled)>;
   void setOnRubberBandSelection(RubberBandSelection callback);
   [[nodiscard]] bool beginRubberBand(float surfaceX, float surfaceY);
   void updateRubberBand(float surfaceX, float surfaceY);
@@ -222,7 +251,13 @@ private:
   void onPoolTooltipLeave(std::size_t slot);
   void onSecondaryPointerPress(float localX, float localY);
   [[nodiscard]] std::optional<std::size_t> indexAt(float localX, float localY) const noexcept;
-  void cellLocalAt(float localX, float localY, std::size_t index, float& cellLocalX, float& cellLocalY) const noexcept;
+  void cellLocalAt(
+      float localX,
+      float localY,
+      std::size_t index,
+      float& cellLocalX,
+      float& cellLocalY
+  ) const noexcept;
   [[nodiscard]] std::size_t visualCol(std::size_t col) const noexcept {
     return Style::rtl() ? m_layoutColumns - 1 - col : col;
   }
@@ -285,6 +320,7 @@ private:
   float m_pressLocalX = 0.0F;
   float m_pressLocalY = 0.0F;
   bool m_dragThresholdPassed = false;
-  // Hides the hovered item's tooltip after an adapter-consumed press, until the hover target changes.
+  // Hides the hovered item's tooltip after an adapter-consumed press, until the hover target
+  // changes.
   bool m_tooltipSuppressed = false;
 };

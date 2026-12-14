@@ -57,40 +57,41 @@ int main() {
   fs::create_directories(panel24Dir);
   fs::create_directories(scalableStatusDir);
   fs::create_directories(defaultScalableDir);
-  const std::string indexContents = "[Icon Theme]\n"
-                                    "Directories = 48x48/apps, scalable/apps, 16x16/apps, 16x16/status, 24x24/status, "
-                                    "16x16/panel, 24x24/panel, scalable/status, default/status\n"
-                                    "Inherits = nythera-status-test, nythera-bare-test\n"
-                                    "[48x48/apps]\n"
-                                    "Size = 48\n"
-                                    "Type = Fixed\n"
-                                    "[scalable/apps]\n"
-                                    "Size = 64\n"
-                                    "Type = Scalable\n"
-                                    "MaxSize = 128\n"
-                                    "[16x16/apps]\n"
-                                    "Size = 16\n"
-                                    "Type = Fixed\n"
-                                    "[16x16/status]\n"
-                                    "Size = 16\n"
-                                    "Type = Fixed\n"
-                                    "[24x24/status]\n"
-                                    "Size = 24\n"
-                                    "Type = Fixed\n"
-                                    "[16x16/panel]\n"
-                                    "Size = 16\n"
-                                    "Type = Threshold\n"
-                                    "[24x24/panel]\n"
-                                    "Size = 24\n"
-                                    "Threshold = 3\n"
-                                    "[scalable/status]\n"
-                                    "Size = 48\n"
-                                    "Type = Scalable\n"
-                                    "MinSize = 32\n"
-                                    "MaxSize = 64\n"
-                                    "[default/status]\n"
-                                    "Size = 24\n"
-                                    "Type = Scalable\n";
+  const std::string indexContents =
+      "[Icon Theme]\n"
+      "Directories = 48x48/apps, scalable/apps, 16x16/apps, 16x16/status, 24x24/status, "
+      "16x16/panel, 24x24/panel, scalable/status, default/status\n"
+      "Inherits = nythera-status-test, nythera-bare-test\n"
+      "[48x48/apps]\n"
+      "Size = 48\n"
+      "Type = Fixed\n"
+      "[scalable/apps]\n"
+      "Size = 64\n"
+      "Type = Scalable\n"
+      "MaxSize = 128\n"
+      "[16x16/apps]\n"
+      "Size = 16\n"
+      "Type = Fixed\n"
+      "[16x16/status]\n"
+      "Size = 16\n"
+      "Type = Fixed\n"
+      "[24x24/status]\n"
+      "Size = 24\n"
+      "Type = Fixed\n"
+      "[16x16/panel]\n"
+      "Size = 16\n"
+      "Type = Threshold\n"
+      "[24x24/panel]\n"
+      "Size = 24\n"
+      "Threshold = 3\n"
+      "[scalable/status]\n"
+      "Size = 48\n"
+      "Type = Scalable\n"
+      "MinSize = 32\n"
+      "MaxSize = 64\n"
+      "[default/status]\n"
+      "Size = 24\n"
+      "Type = Scalable\n";
   std::ofstream(iconThemeRoot / "index.theme") << indexContents;
   const fs::path status16 = status16Dir / "test-status-symbolic.svg";
   const fs::path status24 = status24Dir / "test-status-symbolic.svg";
@@ -173,7 +174,10 @@ int main() {
   }
   std::fflush(stderr);
   const int savedStderr = ::dup(STDERR_FILENO);
-  if (!expect(savedStderr >= 0 && ::dup2(logPipe[1], STDERR_FILENO) >= 0, "failed to redirect stderr")) {
+  if (!expect(
+          savedStderr >= 0 && ::dup2(logPipe[1], STDERR_FILENO) >= 0,
+          "failed to redirect stderr"
+      )) {
     ::close(logPipe[0]);
     ::close(logPipe[1]);
     if (savedStderr >= 0) {
@@ -187,15 +191,17 @@ int main() {
       resolver.resolveVectorForSize(symbolicAppScalable.string(), 16) == symbolicApp16.string(),
       "small application icons must use their size-specific SVG artwork"
   );
-  sizedVectorOk = expect(
-                      resolver.resolveVectorForSize(symbolicApp16.string(), 64) == symbolicAppScalable.string(),
-                      "large application icons must use their scalable SVG artwork"
-                  )
+  sizedVectorOk =
+      expect(
+          resolver.resolveVectorForSize(symbolicApp16.string(), 64) == symbolicAppScalable.string(),
+          "large application icons must use their scalable SVG artwork"
+      )
       && sizedVectorOk;
-  sizedVectorOk = expect(
-                      resolver.resolveVectorForSize(bitmapStatus.string(), 16) == bitmapStatus.string(),
-                      "vector artwork selection must leave bitmap sources unchanged"
-                  )
+  sizedVectorOk =
+      expect(
+          resolver.resolveVectorForSize(bitmapStatus.string(), 16) == bitmapStatus.string(),
+          "vector artwork selection must leave bitmap sources unchanged"
+      )
       && sizedVectorOk;
   if (!sizedVectorOk) {
     fs::remove_all(root);
@@ -203,7 +209,11 @@ int main() {
   }
   const auto initialGeneration = IconResolver::themeGeneration();
   std::ofstream(iconThemeRoot / "index.theme") << indexContents;
-  ok = expect(!IconResolver::checkThemePlanChanged(), "an equivalent theme metadata rewrite should be ignored") && ok;
+  ok = expect(
+           !IconResolver::checkThemePlanChanged(),
+           "an equivalent theme metadata rewrite should be ignored"
+       )
+      && ok;
   ok = expect(
            IconResolver::themeGeneration() == initialGeneration,
            "an equivalent theme metadata rewrite should preserve the theme generation"
@@ -253,40 +263,47 @@ int main() {
 
   for (const int size : {14, 16, 18, 19}) {
     ok = expect(
-             resolver.resolveStatusVector("threshold", size) == (panel16Dir / "threshold.svg").string(),
+             resolver.resolveStatusVector("threshold", size)
+                 == (panel16Dir / "threshold.svg").string(),
              "16px Threshold art should match its default tolerance and nearest range"
          )
         && ok;
   }
   for (const int size : {20, 21, 24, 27, 28}) {
     ok = expect(
-             resolver.resolveStatusVector("threshold", size) == (panel24Dir / "threshold.svg").string(),
+             resolver.resolveStatusVector("threshold", size)
+                 == (panel24Dir / "threshold.svg").string(),
              "24px default-Type art should use its explicit Threshold range"
          )
         && ok;
   }
   ok = expect(
-           resolver.resolveStatusVector("range-distance", 19) == (panel24Dir / "range-distance.svg").string(),
+           resolver.resolveStatusVector("range-distance", 19)
+               == (panel24Dir / "range-distance.svg").string(),
            "distance to a Threshold range should precede distance to nominal size"
        )
       && ok;
   ok = expect(
-           resolver.resolveStatusVector("scalable-range", 32) == (scalableStatusDir / "scalable-range.svg").string(),
+           resolver.resolveStatusVector("scalable-range", 32)
+               == (scalableStatusDir / "scalable-range.svg").string(),
            "matching scalable range should precede an undersized Threshold icon"
        )
       && ok;
   ok = expect(
-           resolver.resolveStatusVector("scalable-range", 16) == (panel16Dir / "scalable-range.svg").string(),
+           resolver.resolveStatusVector("scalable-range", 16)
+               == (panel16Dir / "scalable-range.svg").string(),
            "matching Threshold range should precede an oversized scalable range"
        )
       && ok;
   ok = expect(
-           resolver.resolveStatusVector("scalable-only", 16) == (scalableStatusDir / "scalable-only.svg").string(),
+           resolver.resolveStatusVector("scalable-only", 16)
+               == (scalableStatusDir / "scalable-only.svg").string(),
            "scalable status art should remain available outside its preferred range"
        )
       && ok;
   ok = expect(
-           resolver.resolveStatusVector("split-root", 16) == (extraStatusDir / "split-root.svg").string(),
+           resolver.resolveStatusVector("split-root", 16)
+               == (extraStatusDir / "split-root.svg").string(),
            "status lookup should share theme metadata with an index-less second root"
        )
       && ok;
@@ -310,7 +327,8 @@ int main() {
        )
       && ok;
   ok = expect(
-           resolver.resolveStatusVector("scalable-defaults", 17) == (status16Dir / "scalable-defaults.svg").string(),
+           resolver.resolveStatusVector("scalable-defaults", 17)
+               == (status16Dir / "scalable-defaults.svg").string(),
            "default scalable bounds should not match every requested size"
        )
       && ok;
@@ -323,13 +341,20 @@ int main() {
   std::string widerThreshold = indexContents;
   const auto thresholdSection = widerThreshold.find("[16x16/panel]\nSize = 16\nType = Threshold\n");
   widerThreshold.insert(
-      thresholdSection + std::string("[16x16/panel]\nSize = 16\nType = Threshold\n").size(), "Threshold = 5\n"
+      thresholdSection + std::string("[16x16/panel]\nSize = 16\nType = Threshold\n").size(),
+      "Threshold = 5\n"
   );
   const auto rangeGeneration = IconResolver::themeGeneration();
   std::ofstream(iconThemeRoot / "index.theme") << widerThreshold;
-  ok = expect(IconResolver::checkThemePlanChanged(), "changing only a Threshold range should refresh the theme plan")
+  ok = expect(
+           IconResolver::checkThemePlanChanged(),
+           "changing only a Threshold range should refresh the theme plan"
+       )
       && ok;
-  ok = expect(IconResolver::themeGeneration() > rangeGeneration, "range changes should advance the theme generation")
+  ok = expect(
+           IconResolver::themeGeneration() > rangeGeneration,
+           "range changes should advance the theme generation"
+       )
       && ok;
   ok = expect(
            resolver.resolveStatusVector("threshold", 20) == (panel16Dir / "threshold.svg").string(),
@@ -337,12 +362,19 @@ int main() {
        )
       && ok;
   std::ofstream(iconThemeRoot / "index.theme") << indexContents;
-  ok = expect(IconResolver::checkThemePlanChanged(), "restoring the Threshold range should refresh the theme plan")
+  ok = expect(
+           IconResolver::checkThemePlanChanged(),
+           "restoring the Threshold range should refresh the theme plan"
+       )
       && ok;
 
   const bool permissionsEnforced = (geteuid() != 0);
   if (permissionsEnforced) {
-    ok = expect(startupLogs.contains(deniedDataHome.string()), "an inaccessible icon directory should be logged") && ok;
+    ok = expect(
+             startupLogs.contains(deniedDataHome.string()),
+             "an inaccessible icon directory should be logged"
+         )
+        && ok;
     ok = expect(
              resolver.resolve(deniedIcon.string(), 32).empty(),
              "an icon beneath an inaccessible directory should not terminate resolution"
@@ -350,8 +382,10 @@ int main() {
         && ok;
     fs::permissions(deniedDataHome, fs::perms::owner_all);
   }
-  ok =
-      expect(!startupLogs.contains((root / ".icons/hicolor").string()), "a missing icon directory should not be logged")
+  ok = expect(
+           !startupLogs.contains((root / ".icons/hicolor").string()),
+           "a missing icon directory should not be logged"
+       )
       && ok;
   ok = expect(
            resolver.resolve(deniedIcon.string(), 32) == deniedIcon.string(),
@@ -360,9 +394,14 @@ int main() {
       && ok;
 
   const fs::path invalidatedIcon = iconDir / "invalidated-icon.svg";
-  ok = expect(resolver.resolve("invalidated-icon", 32).empty(), "initial missing icon should not resolve") && ok;
+  ok = expect(
+           resolver.resolve("invalidated-icon", 32).empty(),
+           "initial missing icon should not resolve"
+       )
+      && ok;
   std::ofstream(invalidatedIcon) << "<svg/>";
-  ok = expect(resolver.resolve("invalidated-icon", 32).empty(), "named icon miss should be cached") && ok;
+  ok = expect(resolver.resolve("invalidated-icon", 32).empty(), "named icon miss should be cached")
+      && ok;
   resolver.invalidateMissingCache();
   ok = expect(
            resolver.resolve("invalidated-icon", 32) == invalidatedIcon.string(),
@@ -371,7 +410,11 @@ int main() {
       && ok;
 
   const fs::path polledIcon = iconDir / "polled-icon.svg";
-  ok = expect(resolver.resolve("polled-icon", 32).empty(), "second initial icon miss should be cached") && ok;
+  ok = expect(
+           resolver.resolve("polled-icon", 32).empty(),
+           "second initial icon miss should be cached"
+       )
+      && ok;
   std::ofstream(polledIcon) << "<svg/>";
   IconResolver::invalidateThemeContent();
   ok = expect(
@@ -416,7 +459,11 @@ int main() {
       && ok;
 
   const fs::path absoluteIcon = root / "absolute-icon.svg";
-  ok = expect(resolver.resolve(absoluteIcon.string(), 32).empty(), "missing absolute icon should not resolve") && ok;
+  ok = expect(
+           resolver.resolve(absoluteIcon.string(), 32).empty(),
+           "missing absolute icon should not resolve"
+       )
+      && ok;
   std::ofstream(absoluteIcon) << "<svg/>";
   ok = expect(
            resolver.resolve(absoluteIcon.string(), 32) == absoluteIcon.string(),
@@ -430,8 +477,11 @@ int main() {
       && ok;
   std::error_code ec;
   fs::remove(absoluteIcon, ec);
-  ok =
-      expect(resolver.resolve(absoluteIcon.string(), 32).empty(), "deleted absolute icon should not stay cached") && ok;
+  ok = expect(
+           resolver.resolve(absoluteIcon.string(), 32).empty(),
+           "deleted absolute icon should not stay cached"
+       )
+      && ok;
   std::ofstream(absoluteIcon) << "<svg/>";
   ok = expect(
            resolver.resolve(absoluteIcon.string(), 32) == absoluteIcon.string(),
@@ -452,7 +502,8 @@ int main() {
 
   for (const int size : {0, 32, 64, 128}) {
     ok = expect(
-             resolver.resolve("bitmap-priority", size) == (bitmapIconDir / "bitmap-priority.png").string(),
+             resolver.resolve("bitmap-priority", size)
+                 == (bitmapIconDir / "bitmap-priority.png").string(),
              "current-theme bitmap must precede a better-sized inherited bitmap"
          )
         && ok;
@@ -474,10 +525,11 @@ int main() {
              "an icon at the top of a data dir icons root should resolve"
          )
         && ok;
-    ok = expect(
-             resolver.resolve("home-unthemed", size) == (root / ".icons/home-unthemed.svg").string(),
-             "an icon at the top of ~/.icons should resolve"
-         )
+    ok =
+        expect(
+            resolver.resolve("home-unthemed", size) == (root / ".icons/home-unthemed.svg").string(),
+            "an icon at the top of ~/.icons should resolve"
+        )
         && ok;
     ok = expect(
              resolver.resolve("regular-only", size) == regularOnlyIcon.string(),
@@ -485,7 +537,8 @@ int main() {
          )
         && ok;
     ok = expect(
-             resolver.resolve("fallback-order", size) == (root / "icons/fallback-order.png").string(),
+             resolver.resolve("fallback-order", size)
+                 == (root / "icons/fallback-order.png").string(),
              "unthemed base dir icons must precede pixmaps"
          )
         && ok;
@@ -494,7 +547,8 @@ int main() {
   setenv("XDG_DATA_DIRS", (extraData.string() + ":" + root.string()).c_str(), 1);
   (void)IconResolver::checkThemePlanChanged();
   ok = expect(
-           resolver.resolveStatusVector("split-root", 16) == (extraStatusDir / "split-root.svg").string(),
+           resolver.resolveStatusVector("split-root", 16)
+               == (extraStatusDir / "split-root.svg").string(),
            "an index-less first root should use metadata from the next theme root"
        )
       && ok;
@@ -504,7 +558,8 @@ int main() {
          "[24x24/status]\nSize = 24\nType = Fixed\n";
   (void)IconResolver::checkThemePlanChanged();
   ok = expect(
-           resolver.resolveStatusVector("split-root", 16) == (extraStatusDir / "split-root.svg").string(),
+           resolver.resolveStatusVector("split-root", 16)
+               == (extraStatusDir / "split-root.svg").string(),
            "later-root metadata should not replace the first index.theme directory list"
        )
       && ok;

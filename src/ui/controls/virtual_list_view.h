@@ -24,13 +24,16 @@ public:
   virtual ~VirtualListAdapter() = default;
 
   [[nodiscard]] virtual std::size_t itemCount() const = 0;
-  [[nodiscard]] virtual std::uint64_t itemKey(std::size_t index) const { return static_cast<std::uint64_t>(index); }
+  [[nodiscard]] virtual std::uint64_t itemKey(std::size_t index) const {
+    return static_cast<std::uint64_t>(index);
+  }
   [[nodiscard]] virtual std::uint64_t itemRevision(std::size_t /*index*/) const { return 0; }
   [[nodiscard]] virtual bool itemInteractive(std::size_t /*index*/) const { return false; }
 
   [[nodiscard]] virtual float measureItem(Renderer& renderer, std::size_t index, float width) = 0;
   [[nodiscard]] virtual std::unique_ptr<Node> createItem() = 0;
-  virtual void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool hovered) = 0;
+  virtual void
+  bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool hovered) = 0;
   virtual void onActivate(std::size_t /*index*/) {}
 };
 

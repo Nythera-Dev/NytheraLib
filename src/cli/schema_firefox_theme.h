@@ -8,7 +8,15 @@
 namespace nythera::cli {
 
   inline constexpr std::array<std::string_view, 9> kFirefoxThemeActionChoices{
-      "install", "uninstall", "update", "dark", "light", "auto", "host", "start", "help",
+      "install",
+      "uninstall",
+      "update",
+      "dark",
+      "light",
+      "auto",
+      "host",
+      "start",
+      "help",
   };
   inline constexpr std::array kFirefoxThemePositionals{
       Positional{"action", "Action to perform", kFirefoxThemeActionChoices, true, false, false},

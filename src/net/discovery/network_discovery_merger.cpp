@@ -17,7 +17,8 @@ namespace net::discovery {
       }
     }
 
-    template <typename T> void mergeUniqueSorted(std::vector<T>& target, const std::vector<T>& source) {
+    template <typename T>
+    void mergeUniqueSorted(std::vector<T>& target, const std::vector<T>& source) {
       for (const auto& item : source) {
         if (std::ranges::find(target, item) == target.end())
           target.push_back(item);
@@ -26,7 +27,8 @@ namespace net::discovery {
     }
 
     void mergeUniqueDestinations(
-        std::vector<FilesystemDestination>& target, const std::vector<FilesystemDestination>& source
+        std::vector<FilesystemDestination>& target,
+        const std::vector<FilesystemDestination>& source
     ) {
       for (const auto& item : source) {
         if (std::ranges::find(target, item) == target.end())
@@ -174,11 +176,16 @@ namespace net::discovery {
   }
 
   bool NetworkDiscoveryMerger::recordsShareIdentity(const DeviceRecord& a, const DeviceRecord& b) {
-    return sharesAny(a.ipv4Addresses, b.ipv4Addresses) || sharesAny(a.ipv6Addresses, b.ipv6Addresses)
-        || sharesAny(a.macAddresses, b.macAddresses) || sharesAny(a.hostnames, b.hostnames);
+    return sharesAny(a.ipv4Addresses, b.ipv4Addresses)
+        || sharesAny(a.ipv6Addresses, b.ipv6Addresses)
+        || sharesAny(a.macAddresses, b.macAddresses)
+        || sharesAny(a.hostnames, b.hostnames);
   }
 
-  bool NetworkDiscoveryMerger::passiveMatchesActive(const DeviceRecord& active, const DeviceRecord& passive) {
+  bool NetworkDiscoveryMerger::passiveMatchesActive(
+      const DeviceRecord& active,
+      const DeviceRecord& passive
+  ) {
     return sharesAny(active.ipv4Addresses, passive.ipv4Addresses)
         || sharesAny(active.ipv6Addresses, passive.ipv6Addresses)
         || sharesAny(active.macAddresses, passive.macAddresses);
@@ -197,25 +204,30 @@ namespace net::discovery {
     mergeUniqueSorted(target.metadataNotes, source.metadataNotes);
     mergeUniqueDestinations(target.destinations, source.destinations);
     target.isGateway = target.isGateway || source.isGateway;
-    if (infrastructureRank(source.infrastructureHint) > infrastructureRank(target.infrastructureHint))
+    if (infrastructureRank(source.infrastructureHint)
+        > infrastructureRank(target.infrastructureHint))
       target.infrastructureHint = source.infrastructureHint;
     if (!target.explicitManagementUrl && source.explicitManagementUrl)
       target.explicitManagementUrl = std::move(source.explicitManagementUrl);
     target.sourcesMask |= source.sourcesMask;
   }
 
-  void NetworkDiscoveryMerger::applyPassiveToRecord(DeviceRecord& target, const DeviceRecord& passive) {
+  void
+  NetworkDiscoveryMerger::applyPassiveToRecord(DeviceRecord& target, const DeviceRecord& passive) {
     mergeUniqueSorted(target.macAddresses, passive.macAddresses);
     mergeUniqueSorted(target.adapters, passive.adapters);
     target.isGateway = target.isGateway || passive.isGateway;
-    if (infrastructureRank(passive.infrastructureHint) > infrastructureRank(target.infrastructureHint))
+    if (infrastructureRank(passive.infrastructureHint)
+        > infrastructureRank(target.infrastructureHint))
       target.infrastructureHint = passive.infrastructureHint;
     target.sourcesMask |= passive.sourcesMask;
   }
 
   void NetworkDiscoveryMerger::addObservation(const DiscoveryObservation& observation) {
     DeviceRecord incoming = normalizeObservation(observation);
-    if (incoming.ipv4Addresses.empty() && incoming.ipv6Addresses.empty() && incoming.macAddresses.empty()
+    if (incoming.ipv4Addresses.empty()
+        && incoming.ipv6Addresses.empty()
+        && incoming.macAddresses.empty()
         && incoming.hostnames.empty()) {
       return;
     }
@@ -275,8 +287,11 @@ namespace net::discovery {
     if (record.isGateway || record.infrastructureHint == InfrastructureHint::Router)
       return DeviceKind::Router;
 
-    if (!record.destinations.empty() || hasPort(record.openPorts, 445) || hasPort(record.openPorts, 139)
-        || hasPort(record.openPorts, 2049) || hasServicePrefix(record.avahiServices, "_smb._tcp")
+    if (!record.destinations.empty()
+        || hasPort(record.openPorts, 445)
+        || hasPort(record.openPorts, 139)
+        || hasPort(record.openPorts, 2049)
+        || hasServicePrefix(record.avahiServices, "_smb._tcp")
         || hasServicePrefix(record.avahiServices, "_nfs._tcp")) {
       return DeviceKind::FileServer;
     }
@@ -302,7 +317,8 @@ namespace net::discovery {
     return DeviceKind::Unknown;
   }
 
-  std::optional<std::string> NetworkDiscoveryMerger::resolveManagementUrl(const DeviceRecord& record, DeviceKind kind) {
+  std::optional<std::string>
+  NetworkDiscoveryMerger::resolveManagementUrl(const DeviceRecord& record, DeviceKind kind) {
     if (kind != DeviceKind::Router && kind != DeviceKind::Switch && kind != DeviceKind::Modem)
       return std::nullopt;
 
@@ -355,7 +371,10 @@ namespace net::discovery {
   }
 
   NetworkDiscoverySnapshot NetworkDiscoveryMerger::buildSnapshot(
-      bool scanning, bool nmapAvailable, bool avahiAvailable, std::vector<std::string> warnings
+      bool scanning,
+      bool nmapAvailable,
+      bool avahiAvailable,
+      std::vector<std::string> warnings
   ) const {
     NetworkDiscoverySnapshot snapshot;
     snapshot.adapters = m_adapters;

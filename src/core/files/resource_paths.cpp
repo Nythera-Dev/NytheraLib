@@ -30,7 +30,9 @@ namespace paths {
     }
 
     std::filesystem::path joinInstalledSubdir(
-        const std::filesystem::path& prefix, const std::filesystem::path& datadir, std::string_view appDir,
+        const std::filesystem::path& prefix,
+        const std::filesystem::path& datadir,
+        std::string_view appDir,
         std::string_view bundleDir
     ) {
       if (datadir.is_absolute()) {
@@ -44,13 +46,17 @@ namespace paths {
       return joinInstalledSubdir(prefix, datadir, "nythera", "assets");
     }
 
-    std::filesystem::path
-    installedFilesAssetsRoot(const std::filesystem::path& prefix, const std::filesystem::path& datadir) {
+    std::filesystem::path installedFilesAssetsRoot(
+        const std::filesystem::path& prefix,
+        const std::filesystem::path& datadir
+    ) {
       return joinInstalledSubdir(prefix, datadir, "nythera", "files-assets");
     }
 
-    std::filesystem::path
-    installedSharedAssetsRoot(const std::filesystem::path& prefix, const std::filesystem::path& datadir) {
+    std::filesystem::path installedSharedAssetsRoot(
+        const std::filesystem::path& prefix,
+        const std::filesystem::path& datadir
+    ) {
       return joinInstalledSubdir(prefix, datadir, "nythera-lib", "assets");
     }
 
@@ -71,8 +77,14 @@ namespace paths {
       }
 
       std::error_code ec;
-      return std::filesystem::is_regular_file(root / "dialogue-window-artwork" / "top-left-diagonals.svg", ec)
-          && std::filesystem::is_regular_file(root / "templates" / "filemanager" / "office" / "blank.odt", ec);
+      return std::filesystem::is_regular_file(
+                 root / "dialogue-window-artwork" / "top-left-diagonals.svg",
+                 ec
+             )
+          && std::filesystem::is_regular_file(
+                 root / "templates" / "filemanager" / "office" / "blank.odt",
+                 ec
+          );
     }
 
     bool isSharedAssetRoot(const std::filesystem::path& root) {
@@ -117,7 +129,10 @@ namespace paths {
       return (value != nullptr && value[0] != '\0') ? std::string(value) : std::string{};
     }
 
-    void appendUnique(std::vector<std::filesystem::path>& candidates, const std::filesystem::path& candidate) {
+    void appendUnique(
+        std::vector<std::filesystem::path>& candidates,
+        const std::filesystem::path& candidate
+    ) {
       if (candidate.empty()) {
         return;
       }
@@ -135,7 +150,10 @@ namespace paths {
         appendUnique(candidates, exeDir.parent_path() / "assets");
 
         if (!context.installDatadir.empty() && !context.installDatadir.is_absolute()) {
-          appendUnique(candidates, exeDir.parent_path() / context.installDatadir / "nythera" / "assets");
+          appendUnique(
+              candidates,
+              exeDir.parent_path() / context.installDatadir / "nythera" / "assets"
+          );
         }
         appendUnique(candidates, exeDir.parent_path() / "share" / "nythera" / "assets");
       }
@@ -152,16 +170,23 @@ namespace paths {
         appendUnique(candidates, exeDir / "files-assets");
 
         if (!context.installDatadir.empty() && !context.installDatadir.is_absolute()) {
-          appendUnique(candidates, exeDir.parent_path() / context.installDatadir / "nythera" / "files-assets");
+          appendUnique(
+              candidates,
+              exeDir.parent_path() / context.installDatadir / "nythera" / "files-assets"
+          );
         }
         appendUnique(candidates, exeDir.parent_path() / "share" / "nythera" / "files-assets");
       }
 
-      appendUnique(candidates, installedFilesAssetsRoot(context.installPrefix, context.installDatadir));
+      appendUnique(
+          candidates,
+          installedFilesAssetsRoot(context.installPrefix, context.installDatadir)
+      );
       return candidates;
     }
 
-    std::vector<std::filesystem::path> sharedAssetCandidates(const SharedAssetResolutionContext& context) {
+    std::vector<std::filesystem::path>
+    sharedAssetCandidates(const SharedAssetResolutionContext& context) {
       std::vector<std::filesystem::path> candidates;
 
       if (!context.libraryPath.empty()) {
@@ -171,7 +196,10 @@ namespace paths {
 
         if (!context.installDatadir.empty() && !context.installDatadir.is_absolute()) {
           appendUnique(candidates, parentDir / context.installDatadir / "nythera-lib" / "assets");
-          appendUnique(candidates, grandParentDir / context.installDatadir / "nythera-lib" / "assets");
+          appendUnique(
+              candidates,
+              grandParentDir / context.installDatadir / "nythera-lib" / "assets"
+          );
         }
         appendUnique(candidates, parentDir / "share" / "nythera-lib" / "assets");
         appendUnique(candidates, grandParentDir / "share" / "nythera-lib" / "assets");
@@ -179,7 +207,10 @@ namespace paths {
         appendUnique(candidates, parentDir / "assets");
       }
 
-      appendUnique(candidates, installedSharedAssetsRoot(context.installPrefix, context.installDatadir));
+      appendUnique(
+          candidates,
+          installedSharedAssetsRoot(context.installPrefix, context.installDatadir)
+      );
       return candidates;
     }
 
@@ -222,7 +253,8 @@ namespace paths {
       }
     }
 
-    const std::filesystem::path fallback = installedAssetsRoot(context.installPrefix, context.installDatadir);
+    const std::filesystem::path fallback =
+        installedAssetsRoot(context.installPrefix, context.installDatadir);
     kLog.warn("could not locate a valid asset bundle; defaulting to {}", fallback.string());
     return fallback;
   }
@@ -244,7 +276,8 @@ namespace paths {
       }
     }
 
-    const std::filesystem::path fallback = installedFilesAssetsRoot(context.installPrefix, context.installDatadir);
+    const std::filesystem::path fallback =
+        installedFilesAssetsRoot(context.installPrefix, context.installDatadir);
     kLog.warn("could not locate a valid Files asset bundle; defaulting to {}", fallback.string());
     return fallback;
   }
@@ -256,7 +289,10 @@ namespace paths {
         kLog.debug("using NytheraLib assets from {}", overridePath.string());
         return overridePath;
       }
-      kLog.warn("NYTHERA_LIB_ASSETS_DIR is not a valid NytheraLib asset bundle: {}", overridePath.string());
+      kLog.warn(
+          "NYTHERA_LIB_ASSETS_DIR is not a valid NytheraLib asset bundle: {}",
+          overridePath.string()
+      );
     }
 
     for (const auto& candidate : sharedAssetCandidates(context)) {
@@ -266,8 +302,12 @@ namespace paths {
       }
     }
 
-    const std::filesystem::path fallback = installedSharedAssetsRoot(context.installPrefix, context.installDatadir);
-    kLog.warn("could not locate a valid NytheraLib asset bundle; defaulting to {}", fallback.string());
+    const std::filesystem::path fallback =
+        installedSharedAssetsRoot(context.installPrefix, context.installDatadir);
+    kLog.warn(
+        "could not locate a valid NytheraLib asset bundle; defaulting to {}",
+        fallback.string()
+    );
     return fallback;
   }
 

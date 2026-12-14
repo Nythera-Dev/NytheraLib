@@ -81,7 +81,10 @@ void Spinner::startLoop() {
   }
 
   m_animId = animationManager()->animate(
-      0.0F, kTwoPi, kRevolutionMs, Easing::Linear,
+      0.0F,
+      kTwoPi,
+      kRevolutionMs,
+      Easing::Linear,
       [this](float angle) {
         m_spinnerNode->setRotation(angle);
         markPaintDirty();

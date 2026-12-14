@@ -24,8 +24,8 @@ namespace {
   void browser_launch_context_init(BrowserLaunchContext* self) { self->activationToken = nullptr; }
 
   void browser_launch_context_class_init(BrowserLaunchContextClass* klass) {
-    G_APP_LAUNCH_CONTEXT_CLASS(klass)->get_startup_notify_id = [](GAppLaunchContext* context, GAppInfo*,
-                                                                  GList*) -> char* {
+    G_APP_LAUNCH_CONTEXT_CLASS(klass)->get_startup_notify_id =
+        [](GAppLaunchContext* context, GAppInfo*, GList*) -> char* {
       return g_strdup(reinterpret_cast<BrowserLaunchContext*>(context)->activationToken);
     };
     G_OBJECT_CLASS(klass)->finalize = [](GObject* object) {
@@ -36,7 +36,9 @@ namespace {
 
   // Blocking; callers run it on a detached thread.
   void launchDefaultForUri(const std::string& uri, const std::string& activationToken) {
-    auto* context = static_cast<BrowserLaunchContext*>(g_object_new(browser_launch_context_get_type(), nullptr));
+    auto* context = static_cast<BrowserLaunchContext*>(
+        g_object_new(browser_launch_context_get_type(), nullptr)
+    );
     auto* launchContext = G_APP_LAUNCH_CONTEXT(context);
     g_app_launch_context_unsetenv(launchContext, "XDG_ACTIVATION_TOKEN");
     g_app_launch_context_unsetenv(launchContext, "DESKTOP_STARTUP_ID");
@@ -49,7 +51,10 @@ namespace {
     // GIO passes the context token to portal and D-Bus launches as well as child processes.
     GError* error = nullptr;
     if (!g_app_info_launch_default_for_uri(uri.c_str(), launchContext, &error)) {
-      kLog.warn("default handler launch failed: {}", error != nullptr ? error->message : "unknown error");
+      kLog.warn(
+          "default handler launch failed: {}",
+          error != nullptr ? error->message : "unknown error"
+      );
     }
     g_clear_error(&error);
     g_object_unref(context);
@@ -76,7 +81,10 @@ namespace {
     GError* error = nullptr;
     GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
     if (bus == nullptr) {
-      kLog.debug("session bus unavailable: {}", error != nullptr ? error->message : "unknown error");
+      kLog.debug(
+          "session bus unavailable: {}",
+          error != nullptr ? error->message : "unknown error"
+      );
       g_clear_error(&error);
       return false;
     }
@@ -84,13 +92,24 @@ namespace {
     const gchar* uris[] = {uri.c_str(), nullptr};
     // Default flags let D-Bus activate a file manager that is not running yet.
     GVariant* reply = g_dbus_connection_call_sync(
-        bus, "org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1",
-        "ShowItems", g_variant_new("(^ass)", uris, activationToken.c_str()), nullptr, G_DBUS_CALL_FLAGS_NONE,
-        kShowItemsTimeoutMs, nullptr, &error
+        bus,
+        "org.freedesktop.FileManager1",
+        "/org/freedesktop/FileManager1",
+        "org.freedesktop.FileManager1",
+        "ShowItems",
+        g_variant_new("(^ass)", uris, activationToken.c_str()),
+        nullptr,
+        G_DBUS_CALL_FLAGS_NONE,
+        kShowItemsTimeoutMs,
+        nullptr,
+        &error
     );
     const bool ok = reply != nullptr;
     if (!ok) {
-      kLog.debug("FileManager1.ShowItems failed: {}", error != nullptr ? error->message : "unknown error");
+      kLog.debug(
+          "FileManager1.ShowItems failed: {}",
+          error != nullptr ? error->message : "unknown error"
+      );
     }
     if (reply != nullptr) {
       g_variant_unref(reply);
@@ -118,7 +137,9 @@ namespace net {
       return false;
     }
 
-    std::thread([uri = std::move(*uri), activationToken] { launchDefaultForUri(uri, activationToken); }).detach();
+    std::thread([uri = std::move(*uri), activationToken] {
+      launchDefaultForUri(uri, activationToken);
+    }).detach();
     return true;
   }
 

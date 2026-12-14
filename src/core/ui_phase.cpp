@@ -33,14 +33,20 @@ const char* uiPhaseName(UiPhase phase) noexcept {
   return "Unknown";
 }
 
-UiPhaseScope::UiPhaseScope(UiPhase phase) noexcept : m_previous(g_currentUiPhase) { g_currentUiPhase = phase; }
+UiPhaseScope::UiPhaseScope(UiPhase phase) noexcept : m_previous(g_currentUiPhase) {
+  g_currentUiPhase = phase;
+}
 
 UiPhaseScope::~UiPhaseScope() { g_currentUiPhase = m_previous; }
 
 void uiAssertSceneMutationAllowed(const char* operation) {
 #ifndef NDEBUG
   if (g_currentUiPhase == UiPhase::Render) {
-    kLog.error("UI phase violation: {} is not allowed during {}", operation, uiPhaseName(g_currentUiPhase));
+    kLog.error(
+        "UI phase violation: {} is not allowed during {}",
+        operation,
+        uiPhaseName(g_currentUiPhase)
+    );
     std::abort();
   }
 #else
@@ -51,7 +57,11 @@ void uiAssertSceneMutationAllowed(const char* operation) {
 void uiAssertNotRendering(const char* operation) {
 #ifndef NDEBUG
   if (g_currentUiPhase == UiPhase::Render) {
-    kLog.error("UI phase violation: {} is not allowed during {}", operation, uiPhaseName(g_currentUiPhase));
+    kLog.error(
+        "UI phase violation: {} is not allowed during {}",
+        operation,
+        uiPhaseName(g_currentUiPhase)
+    );
     std::abort();
   }
 #else

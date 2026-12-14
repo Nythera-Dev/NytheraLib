@@ -32,7 +32,8 @@ FileWatcher::watch(const std::filesystem::path& filePath, Callback callback, Wat
     wd = it->second;
     m_dirWdRefCount[wd]++;
   } else {
-    auto maybe_wd = inotify.watch(dir.c_str(), IN_MODIFY | IN_CLOSE_WRITE | IN_CREATE | IN_MOVED_TO);
+    auto maybe_wd =
+        inotify.watch(dir.c_str(), IN_MODIFY | IN_CLOSE_WRITE | IN_CREATE | IN_MOVED_TO);
     if (!maybe_wd.has_value()) {
       kLog.warn("failed to watch directory '{}'", dir);
       return 0;
@@ -86,7 +87,8 @@ void FileWatcher::dispatch() {
     auto it = m_watches.find(id);
     if (it == m_watches.end())
       continue;
-    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - it->second.lastFired);
+    auto elapsed =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - it->second.lastFired);
     if (elapsed.count() < 100)
       continue;
     it->second.lastFired = now;

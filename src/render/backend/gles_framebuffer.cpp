@@ -7,8 +7,10 @@
 GlesFramebuffer::~GlesFramebuffer() { destroy(); }
 
 GlesFramebuffer::GlesFramebuffer(GlesFramebuffer&& other) noexcept
-    : m_textures(std::exchange(other.m_textures, nullptr)), m_id(std::exchange(other.m_id, 0)),
-      m_color(std::exchange(other.m_color, {})), m_width(std::exchange(other.m_width, 0)),
+    : m_textures(std::exchange(other.m_textures, nullptr)),
+      m_id(std::exchange(other.m_id, 0)),
+      m_color(std::exchange(other.m_color, {})),
+      m_width(std::exchange(other.m_width, 0)),
       m_height(std::exchange(other.m_height, 0)) {}
 
 GlesFramebuffer& GlesFramebuffer::operator=(GlesFramebuffer&& other) noexcept {
@@ -33,7 +35,10 @@ bool GlesFramebuffer::create(TextureManager& textures, std::uint32_t width, std:
 
   m_textures = &textures;
   m_color = textures.createEmpty(
-      static_cast<int>(width), static_cast<int>(height), TextureDataFormat::Rgba, TextureFilter::Linear
+      static_cast<int>(width),
+      static_cast<int>(height),
+      TextureDataFormat::Rgba,
+      TextureFilter::Linear
   );
   if (m_color.id == 0) {
     m_textures = nullptr;
@@ -48,7 +53,11 @@ bool GlesFramebuffer::create(TextureManager& textures, std::uint32_t width, std:
 
   glBindFramebuffer(GL_FRAMEBUFFER, m_id);
   glFramebufferTexture2D(
-      GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, static_cast<GLuint>(m_color.id.value()), 0
+      GL_FRAMEBUFFER,
+      GL_COLOR_ATTACHMENT0,
+      GL_TEXTURE_2D,
+      static_cast<GLuint>(m_color.id.value()),
+      0
   );
   if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

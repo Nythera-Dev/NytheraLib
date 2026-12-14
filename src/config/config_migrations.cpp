@@ -27,7 +27,8 @@ namespace nythera::config {
     bool promoteScreenWrap(toml::table& root) {
       if ((root["shell"] && !root["shell"].is_table())
           || (root["shell"]["screen_wrap"] && !root["shell"]["screen_wrap"].is_table())
-          || (root["shell"]["screen_wrap"]["monitor"] && !root["shell"]["screen_wrap"]["monitor"].is_table()))
+          || (root["shell"]["screen_wrap"]["monitor"]
+              && !root["shell"]["screen_wrap"]["monitor"].is_table()))
         return false;
       auto* bars = root["bar"].as_table();
       if (!bars)
@@ -46,7 +47,10 @@ namespace nythera::config {
           if (const auto* value = bar.get(oldKey)) {
             found = true;
             if (newKey == "enabled") {
-              promoted.insert_or_assign(newKey, promoted[newKey].value_or(false) || value->value_or(false));
+              promoted.insert_or_assign(
+                  newKey,
+                  promoted[newKey].value_or(false) || value->value_or(false)
+              );
             } else if (!promoted.contains(newKey))
               promoted.insert(newKey, *value);
           }
@@ -75,7 +79,10 @@ namespace nythera::config {
             auto* target = ensureTable(monitors, name.str());
             for (const auto& [key, value] : promoted) {
               if (key.str() == "enabled")
-                target->insert_or_assign(key.str(), (*target)[key.str()].value_or(false) || value.value_or(false));
+                target->insert_or_assign(
+                    key.str(),
+                    (*target)[key.str()].value_or(false) || value.value_or(false)
+                );
               else if (!target->contains(key.str()))
                 target->insert(key, value);
             }
@@ -101,7 +108,8 @@ namespace nythera::config {
       }
       return true;
     }
-    void migrateScreenWrapSidecar(toml::table& root, const toml::table& base, schema::Diagnostics&) {
+    void
+    migrateScreenWrapSidecar(toml::table& root, const toml::table& base, schema::Diagnostics&) {
       if ((root["shell"] && !root["shell"].is_table())
           || (root["shell"]["screen_wrap"] && !root["shell"]["screen_wrap"].is_table()))
         return;
@@ -152,7 +160,11 @@ namespace nythera::config {
     constexpr int kAppIconColorizationMigrationVersion = 21;
     constexpr std::int64_t kMaxBarRadius = 500;
     constexpr std::array<std::string_view, 5> kBarRadiusKeys = {
-        "radius", "radius_top_left", "radius_top_right", "radius_bottom_left", "radius_bottom_right",
+        "radius",
+        "radius_top_left",
+        "radius_top_right",
+        "radius_bottom_left",
+        "radius_bottom_right",
     };
 
     template <typename OnChanged>
@@ -176,7 +188,8 @@ namespace nythera::config {
       return changed;
     }
 
-    template <typename OnChanged> void migrateNegativeBarRadii(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateNegativeBarRadii(toml::table& root, OnChanged&& onChanged) {
       auto* bars = root["bar"].as_table();
       if (bars == nullptr) {
         return;
@@ -205,16 +218,21 @@ namespace nythera::config {
       }
     }
 
-    void migrateNegativeBarRadiiSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateNegativeBarRadiiSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateNegativeBarRadii(root, [&diag](const std::string& path) {
         diag.warn(path, "migrated negative corner radii to concave_edge_corners");
       });
     }
 
-    // sunset/sunrise used to schedule day/night on their own whenever no coordinates were available.
-    // They now require custom_schedule. Turn it on for configs that relied on the old behavior,
-    // i.e. times are set and no coordinate source is.
-    template <typename OnChanged> void migrateCustomSchedule(toml::table& root, OnChanged&& onChanged) {
+    // sunset/sunrise used to schedule day/night on their own whenever no coordinates were
+    // available. They now require custom_schedule. Turn it on for configs that relied on the old
+    // behavior, i.e. times are set and no coordinate source is.
+    template <typename OnChanged>
+    void migrateCustomSchedule(toml::table& root, OnChanged&& onChanged) {
       auto* location = root["location"].as_table();
       if (location == nullptr || location->contains("custom_schedule")) {
         return;
@@ -228,7 +246,8 @@ namespace nythera::config {
 
       const bool autoLocate = (*location)["auto_locate"].value_or(false);
       const bool hasAddress = !(*location)["address"].value_or(std::string_view{}).empty();
-      const bool hasCoordinates = (*location)["latitude"].is_number() && (*location)["longitude"].is_number();
+      const bool hasCoordinates =
+          (*location)["latitude"].is_number() && (*location)["longitude"].is_number();
       if (autoLocate || hasAddress || hasCoordinates) {
         return;
       }
@@ -237,17 +256,28 @@ namespace nythera::config {
       onChanged("location.sunset");
     }
 
-    void migrateCustomScheduleSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateCustomScheduleSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateCustomSchedule(root, [&diag](const std::string& path) {
-        diag.warn(path, "sunset/sunrise now require custom_schedule; enabled it to keep the schedule");
+        diag.warn(
+            path,
+            "sunset/sunrise now require custom_schedule; enabled it to keep the schedule"
+        );
       });
     }
 
-    // Settings used to write sunset/sunrise without custom_schedule, and the legacy normalization of
-    // the merged config turned the schedule on for them. Times in settings.toml no longer imply it, so
-    // record the schedule those times used to produce. Coordinates may come from config.toml, hence
-    // the check runs on the merged location.
-    void migrateSettingsCustomScheduleSidecar(toml::table& root, const toml::table& base, schema::Diagnostics& diag) {
+    // Settings used to write sunset/sunrise without custom_schedule, and the legacy normalization
+    // of the merged config turned the schedule on for them. Times in settings.toml no longer imply
+    // it, so record the schedule those times used to produce. Coordinates may come from
+    // config.toml, hence the check runs on the merged location.
+    void migrateSettingsCustomScheduleSidecar(
+        toml::table& root,
+        const toml::table& base,
+        schema::Diagnostics& diag
+    ) {
       auto* location = root["location"].as_table();
       if (location == nullptr
           || location->contains("custom_schedule")
@@ -267,13 +297,17 @@ namespace nythera::config {
 
       migrateCustomSchedule(merged, [location, &diag](const std::string& path) {
         location->insert_or_assign("custom_schedule", true);
-        diag.warn(path, "settings sunset/sunrise now require custom_schedule; enabled it to keep the schedule");
+        diag.warn(
+            path,
+            "settings sunset/sunrise now require custom_schedule; enabled it to keep the schedule"
+        );
       });
     }
 
     // `shell.middle_click_opens_widget_settings` became a gesture binding. Only the disabled case
     // needs carrying over: opening widget settings on middle click is now the built-in default.
-    template <typename OnChanged> void migrateWidgetActions(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateWidgetActions(toml::table& root, OnChanged&& onChanged) {
       auto* shell = root["shell"].as_table();
       if (shell == nullptr || !shell->contains("middle_click_opens_widget_settings")) {
         return;
@@ -329,8 +363,13 @@ namespace nythera::config {
 
     // `enable_scroll` and `cycle_command` were per-widget stand-ins for gestures these widgets now
     // declare as data. Both become ordinary bindings.
-    template <typename OnChanged> void migrateWidgetGestureSettings(toml::table& root, OnChanged&& onChanged) {
-      static constexpr std::array<std::string_view, 3> kScrollTypes{"workspaces", "taskbar", "power_profile"};
+    template <typename OnChanged>
+    void migrateWidgetGestureSettings(toml::table& root, OnChanged&& onChanged) {
+      static constexpr std::array<std::string_view, 3> kScrollTypes{
+          "workspaces",
+          "taskbar",
+          "power_profile"
+      };
 
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
@@ -353,7 +392,10 @@ namespace nythera::config {
             bindAction(*widget, "scroll_up", "none");
             bindAction(*widget, "scroll_down", "none");
           }
-          onChanged(path + ".enable_scroll", "enable_scroll is now the scroll_up/scroll_down gesture bindings");
+          onChanged(
+              path + ".enable_scroll",
+              "enable_scroll is now the scroll_up/scroll_down gesture bindings"
+          );
         }
 
         if (type == "keyboard_layout" && widget->contains("cycle_command")) {
@@ -369,7 +411,8 @@ namespace nythera::config {
 
     // Second wave: the widgets migrated in stage 3. `scroll_step` becomes the step argument of the
     // scroll binding, and screenshot's `primary_click` picks the left binding's verb.
-    template <typename OnChanged> void migrateRemainingWidgetGestures(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateRemainingWidgetGestures(toml::table& root, OnChanged&& onChanged) {
       // Both scroll verbs default to 5%, so only a non-default step has to survive as an argument.
       constexpr std::int64_t kDefaultScrollStep = 5;
 
@@ -394,7 +437,10 @@ namespace nythera::config {
             bindAction(*widget, "scroll_up", "none");
             bindAction(*widget, "scroll_down", "none");
           }
-          onChanged(path + ".enable_scroll", "enable_scroll is now the scroll_up/scroll_down gesture bindings");
+          onChanged(
+              path + ".enable_scroll",
+              "enable_scroll is now the scroll_up/scroll_down gesture bindings"
+          );
         }
 
         if ((type == "volume" || type == "brightness") && widget->contains("scroll_step")) {
@@ -405,14 +451,18 @@ namespace nythera::config {
             std::string upVerb = "brightness-up";
             std::string downVerb = "brightness-down";
             if (type == "volume") {
-              const bool microphone = (*widget)["device"].value_or(std::string("output")) == "input";
+              const bool microphone =
+                  (*widget)["device"].value_or(std::string("output")) == "input";
               upVerb = microphone ? "mic-volume-up" : "volume-up";
               downVerb = microphone ? "mic-volume-down" : "volume-down";
             }
             bindAction(*widget, "scroll_up", upVerb + suffix);
             bindAction(*widget, "scroll_down", downVerb + suffix);
           }
-          onChanged(path + ".scroll_step", "scroll_step is now the step argument of the scroll gesture bindings");
+          onChanged(
+              path + ".scroll_step",
+              "scroll_step is now the step argument of the scroll gesture bindings"
+          );
         }
 
         if (type == "screenshot" && widget->contains("primary_click")) {
@@ -428,7 +478,8 @@ namespace nythera::config {
 
     // custom_button's per-gesture command keys are exactly what `exec` bindings express, and the
     // widget ran them through the same process::runAsync the `exec` verb uses.
-    template <typename OnChanged> void migrateCustomButtonCommands(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateCustomButtonCommands(toml::table& root, OnChanged&& onChanged) {
       static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kCommandKeys{{
           {"command", "left"},
           {"right_command", "right"},
@@ -460,7 +511,10 @@ namespace nythera::config {
             bindAction(*widget, "scroll_up", "none");
             bindAction(*widget, "scroll_down", "none");
           }
-          onChanged(path + ".enable_scroll", "enable_scroll is now the scroll_up/scroll_down gesture bindings");
+          onChanged(
+              path + ".enable_scroll",
+              "enable_scroll is now the scroll_up/scroll_down gesture bindings"
+          );
         }
 
         for (const auto& [key, gesture] : kCommandKeys) {
@@ -482,7 +536,8 @@ namespace nythera::config {
 
     // The bar dead zone had the same five command keys custom_button did, running through the same
     // process::runAsync the `exec` verb uses.
-    template <typename OnChanged> void migrateDeadZoneActions(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateDeadZoneActions(toml::table& root, OnChanged&& onChanged) {
       static constexpr std::array<std::pair<std::string_view, std::string_view>, 5> kCommandKeys{{
           {"command", "left"},
           {"right_command", "right"},
@@ -536,7 +591,11 @@ namespace nythera::config {
       }
     }
 
-    void migrateDeadZoneActionsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateDeadZoneActionsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateDeadZoneActions(root, [&diag](const std::string& path, std::string_view message) {
         diag.warn(path, std::string(message));
       });
@@ -574,14 +633,17 @@ namespace nythera::config {
     }
 
     void migrateLockscreenLoginBoxDeprecatedSettingsSidecar(
-        toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
     ) {
       migrateLockscreenLoginBoxDeprecatedSettings(root, [&diag](const std::string& path) {
         diag.warn(path, "removed deprecated show_password_hint");
       });
     }
 
-    template <typename OnChanged> void migrateSysmonPresentationSettings(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateSysmonPresentationSettings(toml::table& root, OnChanged&& onChanged) {
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
         return;
@@ -589,7 +651,8 @@ namespace nythera::config {
 
       for (auto& [widgetName, widgetNode] : *widgets) {
         auto* widget = widgetNode.as_table();
-        if (widget == nullptr || (*widget)["type"].value_or(std::string(widgetName.str())) != "sysmon") {
+        if (widget == nullptr
+            || (*widget)["type"].value_or(std::string(widgetName.str())) != "sysmon") {
           continue;
         }
 
@@ -598,7 +661,10 @@ namespace nythera::config {
             widget->insert_or_assign("show_glyph", *showIcon);
           }
           widget->erase("show_icon");
-          onChanged("widget." + std::string(widgetName.str()) + ".show_icon", "show_icon is now show_glyph");
+          onChanged(
+              "widget." + std::string(widgetName.str()) + ".show_icon",
+              "show_icon is now show_glyph"
+          );
         }
 
         const auto display = (*widget)["display"].value<std::string>();
@@ -609,7 +675,8 @@ namespace nythera::config {
           }
           widget->erase("display");
           onChanged(
-              "widget." + std::string(widgetName.str()) + ".display", "display is now visualization and show_value"
+              "widget." + std::string(widgetName.str()) + ".display",
+              "display is now visualization and show_value"
           );
         }
 
@@ -624,7 +691,10 @@ namespace nythera::config {
             widget->insert_or_assign("show_value", showValue);
           }
           widget->erase("show_label");
-          onChanged("widget." + std::string(widgetName.str()) + ".show_label", "show_label is now show_value");
+          onChanged(
+              "widget." + std::string(widgetName.str()) + ".show_label",
+              "show_label is now show_value"
+          );
         } else if (display.has_value() && !widget->contains("show_value")) {
           widget->insert_or_assign("show_value", *display != "none");
         }
@@ -632,14 +702,20 @@ namespace nythera::config {
     }
 
     void migrateSysmonPresentationSettingsSidecar(
-        toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
     ) {
-      migrateSysmonPresentationSettings(root, [&diag](const std::string& path, std::string_view message) {
-        diag.warn(path, std::string(message));
-      });
+      migrateSysmonPresentationSettings(
+          root,
+          [&diag](const std::string& path, std::string_view message) {
+            diag.warn(path, std::string(message));
+          }
+      );
     }
 
-    template <typename OnChanged> void migrateWorkspacesDisplaySettings(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateWorkspacesDisplaySettings(toml::table& root, OnChanged&& onChanged) {
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
         return;
@@ -647,7 +723,8 @@ namespace nythera::config {
 
       for (auto& [widgetName, widgetNode] : *widgets) {
         auto* widget = widgetNode.as_table();
-        if (widget == nullptr || (*widget)["type"].value_or(std::string(widgetName.str())) != "workspaces") {
+        if (widget == nullptr
+            || (*widget)["type"].value_or(std::string(widgetName.str())) != "workspaces") {
           continue;
         }
 
@@ -673,14 +750,18 @@ namespace nythera::config {
       }
     }
 
-    void
-    migrateWorkspacesDisplaySettingsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateWorkspacesDisplaySettingsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateWorkspacesDisplaySettings(root, [&diag](const std::string& path) {
         diag.warn(path, "migrated workspaces display to label_source/show_labels");
       });
     }
 
-    template <typename OnChanged> void migrateKeyboardLayoutShowGlyph(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateKeyboardLayoutShowGlyph(toml::table& root, OnChanged&& onChanged) {
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
         return;
@@ -688,7 +769,8 @@ namespace nythera::config {
 
       for (auto& [widgetName, widgetNode] : *widgets) {
         auto* widget = widgetNode.as_table();
-        if (widget == nullptr || (*widget)["type"].value_or(std::string(widgetName.str())) != "keyboard_layout") {
+        if (widget == nullptr
+            || (*widget)["type"].value_or(std::string(widgetName.str())) != "keyboard_layout") {
           continue;
         }
 
@@ -704,14 +786,18 @@ namespace nythera::config {
       }
     }
 
-    void
-    migrateKeyboardLayoutShowGlyphSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateKeyboardLayoutShowGlyphSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateKeyboardLayoutShowGlyph(root, [&diag](const std::string& path) {
         diag.warn(path, "migrated keyboard layout show_icon to show_glyph");
       });
     }
 
-    template <typename OnChanged> void migrateWorkspacesMonitors(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateWorkspacesMonitors(toml::table& root, OnChanged&& onChanged) {
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
         return;
@@ -719,7 +805,8 @@ namespace nythera::config {
 
       for (auto& [widgetName, widgetNode] : *widgets) {
         auto* widget = widgetNode.as_table();
-        if (widget == nullptr || (*widget)["type"].value_or(std::string(widgetName.str())) != "workspaces") {
+        if (widget == nullptr
+            || (*widget)["type"].value_or(std::string(widgetName.str())) != "workspaces") {
           continue;
         }
 
@@ -737,14 +824,19 @@ namespace nythera::config {
       }
     }
 
-    void migrateWorkspacesMonitorsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateWorkspacesMonitorsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateWorkspacesMonitors(root, [&diag](const std::string& path) {
         diag.warn(path, "migrated workspaces show_all_outputs to monitors");
       });
     }
 
     template <typename OnChanged>
-    void migrateAppIconColorization(toml::table& root, const toml::table& base, OnChanged&& onChanged) {
+    void
+    migrateAppIconColorization(toml::table& root, const toml::table& base, OnChanged&& onChanged) {
       auto* shell = root["shell"].as_table();
       if (shell == nullptr) {
         return;
@@ -755,7 +847,8 @@ namespace nythera::config {
       }
 
       bool seeded = false;
-      const auto seed = [&](std::initializer_list<std::string_view> path, std::string_view key = "colorize_icons") {
+      const auto seed = [&](std::initializer_list<std::string_view> path,
+                            std::string_view key = "colorize_icons") {
         const toml::table* baseTarget = &base;
         for (const auto part : path) {
           if (baseTarget != nullptr) {
@@ -785,7 +878,8 @@ namespace nythera::config {
       seed({"shell"}, "screen_time_colorize_icons");
       seed({"shell"}, "polkit_colorize_icons");
 
-      constexpr std::array<std::string_view, 4> widgetTypes{"workspaces", "taskbar", "tray", "active_window"};
+      constexpr std::array<std::string_view, 4>
+          widgetTypes{"workspaces", "taskbar", "tray", "active_window"};
       std::set<std::string> names;
       for (const auto type : widgetTypes) {
         names.emplace(type);
@@ -820,13 +914,21 @@ namespace nythera::config {
       }
     }
 
-    void migrateAppIconColorizationSidecar(toml::table& root, const toml::table& base, schema::Diagnostics& diag) {
+    void migrateAppIconColorizationSidecar(
+        toml::table& root,
+        const toml::table& base,
+        schema::Diagnostics& diag
+    ) {
       migrateAppIconColorization(root, base, [&diag](const std::string& path) {
-        diag.warn(path, "migrated global app icon colorization to component colorize_icons settings");
+        diag.warn(
+            path,
+            "migrated global app icon colorization to component colorize_icons settings"
+        );
       });
     }
 
-    template <typename OnChanged> void migrateKeyboardLayoutCustomLabels(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateKeyboardLayoutCustomLabels(toml::table& root, OnChanged&& onChanged) {
       auto* widgets = root["widget"].as_table();
       if (widgets == nullptr) {
         return;
@@ -846,7 +948,8 @@ namespace nythera::config {
       toml::table* targetLabels = nullptr;
       for (auto& [widgetName, widgetNode] : *widgets) {
         auto* widget = widgetNode.as_table();
-        if (widget == nullptr || (*widget)["type"].value_or(std::string(widgetName.str())) != "keyboard_layout") {
+        if (widget == nullptr
+            || (*widget)["type"].value_or(std::string(widgetName.str())) != "keyboard_layout") {
           continue;
         }
         auto* customLabels = (*widget)["custom_labels"].as_table();
@@ -856,8 +959,10 @@ namespace nythera::config {
 
         if (targetLabels == nullptr) {
           auto* shell = ensureTable(root, "shell");
-          auto* keyboardLayout = shell != nullptr ? ensureTable(*shell, "keyboard_layout") : nullptr;
-          targetLabels = keyboardLayout != nullptr ? ensureTable(*keyboardLayout, "custom_labels") : nullptr;
+          auto* keyboardLayout =
+              shell != nullptr ? ensureTable(*shell, "keyboard_layout") : nullptr;
+          targetLabels =
+              keyboardLayout != nullptr ? ensureTable(*keyboardLayout, "custom_labels") : nullptr;
         }
         if (targetLabels == nullptr) {
           continue;
@@ -871,56 +976,90 @@ namespace nythera::config {
           }
           if (targetLabels->contains(layoutName)) {
             const auto existing = (*targetLabels)[layoutName].value<std::string>();
-            keptCanonicalConflict = keptCanonicalConflict || !existing.has_value() || *existing != *label;
+            keptCanonicalConflict =
+                keptCanonicalConflict || !existing.has_value() || *existing != *label;
             continue;
           }
           targetLabels->insert(layoutName, *label);
         }
         widget->erase("custom_labels");
-        onChanged("widget." + std::string(widgetName.str()) + ".custom_labels", keptCanonicalConflict);
+        onChanged(
+            "widget." + std::string(widgetName.str()) + ".custom_labels",
+            keptCanonicalConflict
+        );
       }
     }
 
     void migrateKeyboardLayoutCustomLabelsSidecar(
-        toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
     ) {
-      migrateKeyboardLayoutCustomLabels(root, [&diag](const std::string& path, bool keptCanonicalConflict) {
-        diag.warn(
-            path,
-            keptCanonicalConflict
-                ? "moved custom_labels to shell.keyboard_layout.custom_labels; kept conflicting canonical labels"
-                : "moved custom_labels to shell.keyboard_layout.custom_labels"
-        );
-      });
+      migrateKeyboardLayoutCustomLabels(
+          root,
+          [&diag](const std::string& path, bool keptCanonicalConflict) {
+            diag.warn(
+                path,
+                keptCanonicalConflict
+                    ? "moved custom_labels to shell.keyboard_layout.custom_labels; kept "
+                      "conflicting canonical labels"
+                    : "moved custom_labels to shell.keyboard_layout.custom_labels"
+            );
+          }
+      );
     }
 
-    void migrateCustomButtonCommandsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateCustomButtonCommandsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateCustomButtonCommands(root, [&diag](const std::string& path, std::string_view message) {
         diag.warn(path, std::string(message));
       });
     }
 
-    void
-    migrateRemainingWidgetGesturesSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
-      migrateRemainingWidgetGestures(root, [&diag](const std::string& path, std::string_view message) {
-        diag.warn(path, std::string(message));
-      });
+    void migrateRemainingWidgetGesturesSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
+      migrateRemainingWidgetGestures(
+          root,
+          [&diag](const std::string& path, std::string_view message) {
+            diag.warn(path, std::string(message));
+          }
+      );
     }
 
-    void
-    migrateWidgetGestureSettingsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
-      migrateWidgetGestureSettings(root, [&diag](const std::string& path, std::string_view message) {
-        diag.warn(path, std::string(message));
-      });
+    void migrateWidgetGestureSettingsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
+      migrateWidgetGestureSettings(
+          root,
+          [&diag](const std::string& path, std::string_view message) {
+            diag.warn(path, std::string(message));
+          }
+      );
     }
 
-    void migrateWidgetActionsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateWidgetActionsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateWidgetActions(root, [&diag](const std::string& path) {
-        diag.warn(path, "middle_click_opens_widget_settings is now the `middle` widget gesture binding");
+        diag.warn(
+            path,
+            "middle_click_opens_widget_settings is now the `middle` widget gesture binding"
+        );
       });
     }
 
-    template <typename OnChanged> void migrateCalendarEventFormats(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateCalendarEventFormats(toml::table& root, OnChanged&& onChanged) {
       auto* controlCenter = root["control_center"].as_table();
       if (controlCenter == nullptr) {
         return;
@@ -942,7 +1081,10 @@ namespace nythera::config {
         return;
       }
 
-      constexpr std::array<std::string_view, 2> kFormatKeys{"event_date_format", "event_time_format"};
+      constexpr std::array<std::string_view, 2> kFormatKeys{
+          "event_date_format",
+          "event_time_format"
+      };
       for (const std::string_view key : kFormatKeys) {
         toml::node* oldNode = calendarTab->get(key);
         if (oldNode == nullptr) {
@@ -958,17 +1100,23 @@ namespace nythera::config {
       }
     }
 
-    void migrateCalendarEventFormatsSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateCalendarEventFormatsSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateCalendarEventFormats(root, [&diag](const std::string& path, bool keptCanonical) {
         diag.warn(
             path,
-            keptCanonical ? "moved event format to calendar configuration; kept the existing canonical value"
-                          : "moved event format to calendar configuration"
+            keptCanonical
+                ? "moved event format to calendar configuration; kept the existing canonical value"
+                : "moved event format to calendar configuration"
         );
       });
     }
 
-    template <typename OnChanged> void migrateDockMonitorAllowList(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migrateDockMonitorAllowList(toml::table& root, OnChanged&& onChanged) {
       auto* dock = root["dock"].as_table();
       if (dock == nullptr) {
         return;
@@ -1024,13 +1172,18 @@ namespace nythera::config {
       onChanged("dock.monitors");
     }
 
-    void migrateDockMonitorAllowListSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migrateDockMonitorAllowListSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migrateDockMonitorAllowList(root, [&diag](const std::string& path) {
         diag.warn(path, "migrated dock monitor allow-list to per-monitor enabled overrides");
       });
     }
 
-    template <typename OnChanged> void migratePluginAutoUpdateMode(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migratePluginAutoUpdateMode(toml::table& root, OnChanged&& onChanged) {
       auto* plugins = root["plugins"].as_table();
       if (plugins == nullptr) {
         return;
@@ -1046,15 +1199,23 @@ namespace nythera::config {
       onChanged("plugins.auto_update", mode);
     }
 
-    void migratePluginAutoUpdateModeSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migratePluginAutoUpdateModeSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migratePluginAutoUpdateMode(root, [&diag](const std::string& path, std::string_view mode) {
-        diag.warn(path, "migrated boolean plugin auto-update setting to \"" + std::string(mode) + "\"");
+        diag.warn(
+            path,
+            "migrated boolean plugin auto-update setting to \"" + std::string(mode) + "\""
+        );
       });
     }
 
-    // The `surface_variant` and `outline` palette roles resolved to surface_container and outline_variant,
-    // so they were retired in favor of those names. `theme` is skipped (template custom colors use template
-    // tokens, not shell roles) and so are `variant` keys (button styles, where "outline" is not a color).
+    // The `surface_variant` and `outline` palette roles resolved to surface_container and
+    // outline_variant, so they were retired in favor of those names. `theme` is skipped (template
+    // custom colors use template tokens, not shell roles) and so are `variant` keys (button styles,
+    // where "outline" is not a color).
     std::optional<std::string_view> renamedPaletteRole(std::string_view raw) {
       std::string token = StringUtils::trim(raw);
       StringUtils::toLowerInPlace(token);
@@ -1068,7 +1229,8 @@ namespace nythera::config {
     }
 
     template <typename OnChanged>
-    void migratePaletteRoleNamesIn(toml::node& node, const std::string& path, OnChanged& onChanged) {
+    void
+    migratePaletteRoleNamesIn(toml::node& node, const std::string& path, OnChanged& onChanged) {
       if (auto* table = node.as_table()) {
         for (auto& [key, child] : *table) {
           if (key.str() != "variant") {
@@ -1096,7 +1258,8 @@ namespace nythera::config {
       onChanged(path, previous, *renamed);
     }
 
-    template <typename OnChanged> void migratePaletteRoleNames(toml::table& root, OnChanged&& onChanged) {
+    template <typename OnChanged>
+    void migratePaletteRoleNames(toml::table& root, OnChanged&& onChanged) {
       for (auto& [key, child] : root) {
         if (key.str() != "theme") {
           migratePaletteRoleNamesIn(child, std::string(key.str()), onChanged);
@@ -1104,15 +1267,27 @@ namespace nythera::config {
       }
     }
 
-    void migratePaletteRoleNamesSidecar(toml::table& root, const toml::table& /*base*/, schema::Diagnostics& diag) {
+    void migratePaletteRoleNamesSidecar(
+        toml::table& root,
+        const toml::table& /*base*/,
+        schema::Diagnostics& diag
+    ) {
       migratePaletteRoleNames(
-          root, [&diag](const std::string& path, std::string_view previous, std::string_view renamed) {
-            diag.warn(path, std::format(R"(migrated palette role "{}" to "{}")", previous, renamed));
+          root,
+          [&diag](const std::string& path, std::string_view previous, std::string_view renamed) {
+            diag.warn(
+                path,
+                std::format(R"(migrated palette role "{}" to "{}")", previous, renamed)
+            );
           }
       );
     }
 
-    void canonicalizeNytheraPalette(toml::table& table, std::string_view sourceKey, std::string_view builtinKey) {
+    void canonicalizeNytheraPalette(
+        toml::table& table,
+        std::string_view sourceKey,
+        std::string_view builtinKey
+    ) {
       const auto source = table[sourceKey].value<std::string>();
       const auto custom = table["custom_palette"].value<std::string>();
       const auto builtin = table[builtinKey].value<std::string>();
@@ -1164,7 +1339,8 @@ namespace nythera::config {
       std::size_t start = 0;
       while (start < fingerprint.size()) {
         const std::size_t end = fingerprint.find(',', start);
-        const std::size_t length = end == std::string_view::npos ? fingerprint.size() - start : end - start;
+        const std::size_t length =
+            end == std::string_view::npos ? fingerprint.size() - start : end - start;
         if (length > 0) {
           entries.emplace(fingerprint.substr(start, length));
         }
@@ -1262,7 +1438,8 @@ namespace nythera::config {
         },
         {
             .toVersion = kSettingsCustomScheduleMigrationVersion,
-            .summary = "location: make the custom_schedule implied by settings sunset/sunrise explicit",
+            .summary =
+                "location: make the custom_schedule implied by settings sunset/sunrise explicit",
             .apply = migrateSettingsCustomScheduleSidecar,
         },
         {.toVersion = 18,
@@ -1270,7 +1447,9 @@ namespace nythera::config {
          .apply = migrateScreenWrapSidecar},
         {.toVersion = 19,
          .summary = "desktop: simplify frame settings and separate joined/free corner gaps",
-         .apply = [](toml::table& root, const toml::table&, schema::Diagnostics&) { simplifyScreenWrap(root); }},
+         .apply = [](toml::table& root,
+                     const toml::table&,
+                     schema::Diagnostics&) { simplifyScreenWrap(root); }},
         {
             .toVersion = kWorkspacesMonitorsMigrationVersion,
             .summary = "widget: replace workspaces show_all_outputs with monitors",
@@ -1305,11 +1484,19 @@ namespace nythera::config {
 
     const auto value = node->value<std::int64_t>();
     if (!value.has_value()) {
-      diag.fatal(std::string(kConfigVersionKey), "expected a non-negative integer", "config.version.invalid");
+      diag.fatal(
+          std::string(kConfigVersionKey),
+          "expected a non-negative integer",
+          "config.version.invalid"
+      );
       return std::nullopt;
     }
     if (*value < 0 || *value > std::numeric_limits<int>::max()) {
-      diag.fatal(std::string(kConfigVersionKey), "expected a non-negative integer", "config.version.invalid");
+      diag.fatal(
+          std::string(kConfigVersionKey),
+          "expected a non-negative integer",
+          "config.version.invalid"
+      );
       return std::nullopt;
     }
 
@@ -1317,7 +1504,11 @@ namespace nythera::config {
     if (version > currentConfigVersion()) {
       diag.fatal(
           std::string(kConfigVersionKey),
-          std::format("version {} is newer than supported version {}", version, currentConfigVersion()),
+          std::format(
+              "version {} is newer than supported version {}",
+              version,
+              currentConfigVersion()
+          ),
           "config.version.unsupported"
       );
       return std::nullopt;
@@ -1326,7 +1517,10 @@ namespace nythera::config {
   }
 
   int applyPendingConfigMigrations(
-      toml::table& root, const toml::table& base, int storedVersion, schema::Diagnostics& diag,
+      toml::table& root,
+      const toml::table& base,
+      int storedVersion,
+      schema::Diagnostics& diag,
       std::span<const ConfigMigration> migrations
   ) {
     int appliedVersion = storedVersion;
@@ -1340,7 +1534,8 @@ namespace nythera::config {
     return appliedVersion;
   }
 
-  void normalizeLegacyConfig(toml::table& root, LegacyConfigIssues& issues, const toml::table* sidecar) {
+  void
+  normalizeLegacyConfig(toml::table& root, LegacyConfigIssues& issues, const toml::table* sidecar) {
     promoteScreenWrap(root);
     simplifyScreenWrap(root);
     canonicalizeNytheraPalettes(root);
@@ -1348,12 +1543,14 @@ namespace nythera::config {
       issues.push_back({
           .migrationVersion = kNegativeBarRadiusMigrationVersion,
           .path = path,
-          .message = "negative corner radii are deprecated; use positive radii and concave_edge_corners = true",
+          .message = "negative corner radii are deprecated; use positive radii and "
+                     "concave_edge_corners = true",
       });
     });
-    const toml::table* sidecarLocation = sidecar != nullptr ? (*sidecar)["location"].as_table() : nullptr;
-    const bool sidecarSetsTimes =
-        sidecarLocation != nullptr && (sidecarLocation->contains("sunset") || sidecarLocation->contains("sunrise"));
+    const toml::table* sidecarLocation =
+        sidecar != nullptr ? (*sidecar)["location"].as_table() : nullptr;
+    const bool sidecarSetsTimes = sidecarLocation != nullptr
+        && (sidecarLocation->contains("sunset") || sidecarLocation->contains("sunrise"));
     if (!sidecarSetsTimes) {
       migrateCustomSchedule(root, [&issues](const std::string& path) {
         issues.push_back({
@@ -1367,23 +1564,30 @@ namespace nythera::config {
       issues.push_back({
           .migrationVersion = kWidgetActionsMigrationVersion,
           .path = path,
-          .message = "middle_click_opens_widget_settings is now the `middle` bar widget gesture binding",
+          .message =
+              "middle_click_opens_widget_settings is now the `middle` bar widget gesture binding",
       });
     });
-    migrateWidgetGestureSettings(root, [&issues](const std::string& path, std::string_view message) {
-      issues.push_back({
-          .migrationVersion = kWidgetGestureSettingsMigrationVersion,
-          .path = path,
-          .message = std::string(message),
-      });
-    });
-    migrateRemainingWidgetGestures(root, [&issues](const std::string& path, std::string_view message) {
-      issues.push_back({
-          .migrationVersion = kRemainingWidgetGesturesMigrationVersion,
-          .path = path,
-          .message = std::string(message),
-      });
-    });
+    migrateWidgetGestureSettings(
+        root,
+        [&issues](const std::string& path, std::string_view message) {
+          issues.push_back({
+              .migrationVersion = kWidgetGestureSettingsMigrationVersion,
+              .path = path,
+              .message = std::string(message),
+          });
+        }
+    );
+    migrateRemainingWidgetGestures(
+        root,
+        [&issues](const std::string& path, std::string_view message) {
+          issues.push_back({
+              .migrationVersion = kRemainingWidgetGesturesMigrationVersion,
+              .path = path,
+              .message = std::string(message),
+          });
+        }
+    );
     migrateCustomButtonCommands(root, [&issues](const std::string& path, std::string_view message) {
       issues.push_back({
           .migrationVersion = kCustomButtonCommandsMigrationVersion,
@@ -1405,13 +1609,16 @@ namespace nythera::config {
           .message = "removed deprecated show_password_hint",
       });
     });
-    migrateSysmonPresentationSettings(root, [&issues](const std::string& path, std::string_view message) {
-      issues.push_back({
-          .migrationVersion = kSysmonPresentationMigrationVersion,
-          .path = path,
-          .message = std::string(message),
-      });
-    });
+    migrateSysmonPresentationSettings(
+        root,
+        [&issues](const std::string& path, std::string_view message) {
+          issues.push_back({
+              .migrationVersion = kSysmonPresentationMigrationVersion,
+              .path = path,
+              .message = std::string(message),
+          });
+        }
+    );
     migrateKeyboardLayoutShowGlyph(root, [&issues](const std::string& path) {
       issues.push_back({
           .migrationVersion = kKeyboardLayoutShowGlyphMigrationVersion,
@@ -1426,16 +1633,20 @@ namespace nythera::config {
           .message = "workspaces display is now label_source and show_labels",
       });
     });
-    migrateKeyboardLayoutCustomLabels(root, [&issues](const std::string& path, bool keptCanonicalConflict) {
-      issues.push_back({
-          .migrationVersion = kKeyboardLayoutCustomLabelsMigrationVersion,
-          .path = path,
-          .message = keptCanonicalConflict
-              ? "keyboard layout custom_labels moved to shell.keyboard_layout.custom_labels; conflicting canonical "
-                "labels were kept"
-              : "keyboard layout custom_labels moved to shell.keyboard_layout.custom_labels",
-      });
-    });
+    migrateKeyboardLayoutCustomLabels(
+        root,
+        [&issues](const std::string& path, bool keptCanonicalConflict) {
+          issues.push_back({
+              .migrationVersion = kKeyboardLayoutCustomLabelsMigrationVersion,
+              .path = path,
+              .message = keptCanonicalConflict
+                  ? "keyboard layout custom_labels moved to shell.keyboard_layout.custom_labels; "
+                    "conflicting canonical "
+                    "labels were kept"
+                  : "keyboard layout custom_labels moved to shell.keyboard_layout.custom_labels",
+          });
+        }
+    );
     migratePluginAutoUpdateMode(root, [&issues](const std::string& path, std::string_view mode) {
       issues.push_back({
           .migrationVersion = kPluginAutoUpdateModeMigrationVersion,
@@ -1447,9 +1658,9 @@ namespace nythera::config {
       issues.push_back({
           .migrationVersion = kCalendarEventFormatsMigrationVersion,
           .path = path,
-          .message = keptCanonical
-              ? "event format is deprecated; move it to [calendar] and keep the existing canonical value"
-              : "event format is deprecated; move it to [calendar]",
+          .message = keptCanonical ? "event format is deprecated; move it to [calendar] and keep "
+                                     "the existing canonical value"
+                                   : "event format is deprecated; move it to [calendar]",
       });
     });
     migrateDockMonitorAllowList(root, [&issues](const std::string& path) {
@@ -1460,7 +1671,8 @@ namespace nythera::config {
       });
     });
     migratePaletteRoleNames(
-        root, [&issues](const std::string& path, std::string_view previous, std::string_view renamed) {
+        root,
+        [&issues](const std::string& path, std::string_view previous, std::string_view renamed) {
           issues.push_back({
               .migrationVersion = kPaletteRoleNamesMigrationVersion,
               .path = path,
@@ -1494,13 +1706,21 @@ namespace nythera::config {
     return fingerprint;
   }
 
-  bool legacyConfigFingerprintHasNewIssues(std::string_view currentFingerprint, std::string_view previousFingerprint) {
+  bool legacyConfigFingerprintHasNewIssues(
+      std::string_view currentFingerprint,
+      std::string_view previousFingerprint
+  ) {
     const std::set<std::string> current = splitFingerprint(currentFingerprint);
     const std::set<std::string> previous = splitFingerprint(previousFingerprint);
-    return std::ranges::any_of(current, [&previous](const std::string& entry) { return !previous.contains(entry); });
+    return std::ranges::any_of(current, [&previous](const std::string& entry) {
+      return !previous.contains(entry);
+    });
   }
 
-  bool legacyConfigReminderIntervalElapsed(std::int64_t nowEpochSeconds, std::int64_t previousEpochSeconds) {
+  bool legacyConfigReminderIntervalElapsed(
+      std::int64_t nowEpochSeconds,
+      std::int64_t previousEpochSeconds
+  ) {
     return previousEpochSeconds > nowEpochSeconds
         || nowEpochSeconds - previousEpochSeconds >= kLegacyConfigReminderIntervalSeconds;
   }

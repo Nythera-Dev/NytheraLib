@@ -64,8 +64,11 @@ namespace {
 
   GraphicsResetStatusProc resolveGraphicsResetStatusProc() {
     for (const char* name :
-         {"glGetGraphicsResetStatus", "glGetGraphicsResetStatusKHR", "glGetGraphicsResetStatusEXT"}) {
-      if (auto* proc = reinterpret_cast<GraphicsResetStatusProc>(eglGetProcAddress(name)); proc != nullptr) {
+         {"glGetGraphicsResetStatus",
+          "glGetGraphicsResetStatusKHR",
+          "glGetGraphicsResetStatusEXT"}) {
+      if (auto* proc = reinterpret_cast<GraphicsResetStatusProc>(eglGetProcAddress(name));
+          proc != nullptr) {
         return proc;
       }
     }
@@ -128,16 +131,20 @@ namespace {
   }
 
   std::string eglDisplayFailureDetail(EGLint eglError, std::string_view loaderError) {
-    std::string detail = eglError == EGL_SUCCESS
-        ? "eglGetDisplay failed (no EGL error reported)"
-        : std::format("eglGetDisplay failed ({} / 0x{:04x})", eglErrorName(eglError), static_cast<unsigned>(eglError));
+    std::string detail = eglError == EGL_SUCCESS ? "eglGetDisplay failed (no EGL error reported)"
+                                                 : std::format(
+                                                       "eglGetDisplay failed ({} / 0x{:04x})",
+                                                       eglErrorName(eglError),
+                                                       static_cast<unsigned>(eglError)
+                                                   );
     if (loaderError.empty()) {
       return detail;
     }
 
     detail += std::format(": EGL vendor library loading failed: {}", loaderError);
     if (loaderError.contains("GLIBC_") && loaderError.contains("/nix/store/")) {
-      detail += ". This can indicate an incompatible NixOS graphics-driver/runtime closure; build Nythera with the "
+      detail += ". This can indicate an incompatible NixOS graphics-driver/runtime closure; build "
+                "Nythera with the "
                 "system nixpkgs (set nythera.inputs.nixpkgs.follows = \"nixpkgs\")";
     }
     return detail;
@@ -155,7 +162,8 @@ namespace {
         ++pos;
       }
       const std::size_t end = list.find(' ', pos);
-      const std::string_view token = list.substr(pos, end == std::string_view::npos ? list.size() - pos : end - pos);
+      const std::string_view token =
+          list.substr(pos, end == std::string_view::npos ? list.size() - pos : end - pos);
       if (token == name) {
         return true;
       }
@@ -195,7 +203,8 @@ void GlSharedContext::initialize(wl_display* display, bool createSharedContext) 
   }
 
   EGLint configCount = 0;
-  if (eglChooseConfig(m_display, kConfigAttributes, &m_config, 1, &configCount) != EGL_TRUE || configCount != 1) {
+  if (eglChooseConfig(m_display, kConfigAttributes, &m_config, 1, &configCount) != EGL_TRUE
+      || configCount != 1) {
     throw std::runtime_error("eglChooseConfig failed");
   }
 
@@ -266,19 +275,28 @@ EGLContext GlSharedContext::createContext(EGLContext shareContext, std::string_v
   const EGLint robustError = eglGetError();
   if (!m_contextAttributesRobust || shareContext != EGL_NO_CONTEXT) {
     throw std::runtime_error(
-        std::format("eglCreateContext ({}) failed (EGL error 0x{:04x})", label, static_cast<unsigned>(robustError))
+        std::format(
+            "eglCreateContext ({}) failed (EGL error 0x{:04x})",
+            label,
+            static_cast<unsigned>(robustError)
+        )
     );
   }
 
   kLog.warn(
-      "robust eglCreateContext ({}) failed (EGL error 0x{:04x}); retrying with plain GLES context", label,
+      "robust eglCreateContext ({}) failed (EGL error 0x{:04x}); retrying with plain GLES context",
+      label,
       static_cast<unsigned>(robustError)
   );
   usePlainContextAttributes();
   context = createContextWithCurrentAttributes(shareContext);
   if (context == EGL_NO_CONTEXT) {
     throw std::runtime_error(
-        std::format("eglCreateContext ({}) failed (EGL error 0x{:04x})", label, static_cast<unsigned>(eglGetError()))
+        std::format(
+            "eglCreateContext ({}) failed (EGL error 0x{:04x})",
+            label,
+            static_cast<unsigned>(eglGetError())
+        )
     );
   }
   return context;
@@ -290,7 +308,8 @@ EGLContext GlSharedContext::createContextWithCurrentAttributes(EGLContext shareC
 
 void GlSharedContext::usePlainContextAttributes() noexcept {
   m_contextAttributes.assign(
-      kPlainContextAttributes, kPlainContextAttributes + (sizeof(kPlainContextAttributes) / sizeof(EGLint))
+      kPlainContextAttributes,
+      kPlainContextAttributes + (sizeof(kPlainContextAttributes) / sizeof(EGLint))
   );
   m_contextAttributesRobust = false;
   m_resetNotificationEnabled = false;
@@ -310,7 +329,8 @@ bool GlSharedContext::makeCurrentSurfaceless() const {
     );
     return false;
   }
-  // Texture uploads run on the root context, so a hang there is only visible through the root's own status.
+  // Texture uploads run on the root context, so a hang there is only visible through the root's own
+  // status.
   const RenderGraphicsResetStatus status = currentGlContextResetStatus();
   if (status != RenderGraphicsResetStatus::NoError) {
     reportGraphicsReset(status, "root");
@@ -319,13 +339,18 @@ bool GlSharedContext::makeCurrentSurfaceless() const {
   return true;
 }
 
-void GlSharedContext::reportGraphicsReset(RenderGraphicsResetStatus status, std::string_view source) const {
+void GlSharedContext::reportGraphicsReset(
+    RenderGraphicsResetStatus status,
+    std::string_view source
+) const {
   if (m_graphicsResetReported) {
     return;
   }
   m_graphicsResetReported = true;
   kLog.warn(
-      "graphics reset detected on {} context: {}; scheduling context recovery", source, graphicsResetStatusName(status)
+      "graphics reset detected on {} context: {}; scheduling context recovery",
+      source,
+      graphicsResetStatusName(status)
   );
   if (m_graphicsResetCallback) {
     m_graphicsResetCallback(status);

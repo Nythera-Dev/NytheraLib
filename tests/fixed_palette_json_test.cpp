@@ -19,7 +19,8 @@ namespace {
   class TempDir {
   public:
     TempDir() {
-      std::string pattern = (std::filesystem::temp_directory_path() / "nythera-fixed-palette-json-XXXXXX").string();
+      std::string pattern =
+          (std::filesystem::temp_directory_path() / "nythera-fixed-palette-json-XXXXXX").string();
       std::array<char, 4096> buffer{};
       TEST_CHECK(pattern.size() < buffer.size());
       std::ranges::copy(pattern, buffer.begin());
@@ -42,7 +43,8 @@ namespace {
     std::filesystem::path m_path;
   };
 
-  // A format 1 dark mode with every role except the two whose names changed meaning between formats.
+  // A format 1 dark mode with every role except the two whose names changed meaning between
+  // formats.
   nlohmann::json version1Mode() {
     return {
         {"mPrimary", "#010101"},
@@ -103,7 +105,8 @@ namespace {
     TEST_CHECK(mode.terminal.normal.black == hex("#131313"));
   }
 
-  std::filesystem::path writePalette(const TempDir& dir, std::string_view name, const nlohmann::json& root) {
+  std::filesystem::path
+  writePalette(const TempDir& dir, std::string_view name, const nlohmann::json& root) {
     const auto path = dir.path() / (std::string(name) + ".json");
     std::ofstream out(path);
     TEST_CHECK(out.good());
@@ -116,8 +119,9 @@ namespace {
 int main() {
   TempDir dir;
 
-  // Format 1 (no "version"): `m`-prefixed camelCase keys, with mSurfaceVariant and mOutline feeding the container
-  // and outline variant roles. An mOutlineVariant that meant nothing in format 1 is ignored.
+  // Format 1 (no "version"): `m`-prefixed camelCase keys, with mSurfaceVariant and mOutline feeding
+  // the container and outline variant roles. An mOutlineVariant that meant nothing in format 1 is
+  // ignored.
   {
     nlohmann::json dark = version1Mode();
     dark["mSurfaceVariant"] = "#111111";
@@ -162,9 +166,15 @@ int main() {
   // Newer and malformed versions are rejected rather than read with the wrong key names.
   {
     const nlohmann::json dark = version2Mode();
-    TEST_CHECK(!parsePaletteFile(writePalette(dir, "v3", {{"version", 3}, {"dark", dark}})).has_value());
-    TEST_CHECK(!parsePaletteFile(writePalette(dir, "string", {{"version", "2"}, {"dark", dark}})).has_value());
-    TEST_CHECK(!parsePaletteFile(writePalette(dir, "zero", {{"version", 0}, {"dark", dark}})).has_value());
+    TEST_CHECK(
+        !parsePaletteFile(writePalette(dir, "v3", {{"version", 3}, {"dark", dark}})).has_value()
+    );
+    TEST_CHECK(!parsePaletteFile(
+                    writePalette(dir, "string", {{"version", "2"}, {"dark", dark}})
+    ).has_value());
+    TEST_CHECK(
+        !parsePaletteFile(writePalette(dir, "zero", {{"version", 0}, {"dark", dark}})).has_value()
+    );
   }
   // The Files export round-trips derived roles and alpha via the same shared palette format.
   {
@@ -177,7 +187,10 @@ int main() {
     TEST_CHECK(noctalia->dark.palette.primary != builtin->dark.palette.primary);
     const auto formerScarlet = parsePaletteFile(paths::sharedAssetPath("palettes/nythera.json"));
     TEST_CHECK(formerScarlet.has_value());
-    const nythera::theme::BuiltinPalette reference{.dark = formerScarlet->dark, .light = formerScarlet->light};
+    const nythera::theme::BuiltinPalette reference{
+        .dark = formerScarlet->dark,
+        .light = formerScarlet->light
+    };
     const auto expected = nythera::theme::expandBuiltinPalette(reference);
     const auto nythera = nythera::theme::expandBuiltinPalette(*builtin);
     TEST_CHECK(nythera.dark == expected.dark);
@@ -185,7 +198,8 @@ int main() {
     const auto generated = nythera::theme::expandBuiltinPalette(*builtin);
     const auto dark = applyColorRoleOverrides(
         nythera::theme::mapGeneratedPaletteMode(generated.dark),
-        {{ColorRole::Primary, hex("#37aaff80")}, {ColorRole::SurfaceContainerHigh, hex("#12345690")}}
+        {{ColorRole::Primary, hex("#37aaff80")},
+         {ColorRole::SurfaceContainerHigh, hex("#12345690")}}
     );
     const auto light = nythera::theme::mapGeneratedPaletteMode(generated.light);
     const auto exported = dir.path() / "exported.json";
@@ -196,6 +210,8 @@ int main() {
     TEST_CHECK(ui.has_value());
     TEST_CHECK(colorForRole(ui->dark, ColorRole::Primary) == hex("#37aaff80"));
     TEST_CHECK(colorForRole(ui->dark, ColorRole::SurfaceContainerHigh) == hex("#12345690"));
-    TEST_CHECK(colorForRole(ui->light, ColorRole::Primary) != colorForRole(ui->dark, ColorRole::Primary));
+    TEST_CHECK(
+        colorForRole(ui->light, ColorRole::Primary) != colorForRole(ui->dark, ColorRole::Primary)
+    );
   }
 }

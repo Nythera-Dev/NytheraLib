@@ -30,18 +30,37 @@ public:
   [[nodiscard]] const WallpaperSpanParams& spanParams() const noexcept { return m_span; }
 
   void setTextures(
-      TextureId texture1, TextureId texture2, float imageWidth1, float imageHeight1, float imageWidth2,
+      TextureId texture1,
+      TextureId texture2,
+      float imageWidth1,
+      float imageHeight1,
+      float imageWidth2,
       float imageHeight2
   ) {
     setSources(
-        WallpaperSourceKind::Image, texture1, rgba(0.0F, 0.0F, 0.0F, 1.0F), WallpaperSourceKind::Image, texture2,
-        rgba(0.0F, 0.0F, 0.0F, 1.0F), imageWidth1, imageHeight1, imageWidth2, imageHeight2
+        WallpaperSourceKind::Image,
+        texture1,
+        rgba(0.0F, 0.0F, 0.0F, 1.0F),
+        WallpaperSourceKind::Image,
+        texture2,
+        rgba(0.0F, 0.0F, 0.0F, 1.0F),
+        imageWidth1,
+        imageHeight1,
+        imageWidth2,
+        imageHeight2
     );
   }
 
   void setSources(
-      WallpaperSourceKind sourceKind1, TextureId texture1, const Color& sourceColor1, WallpaperSourceKind sourceKind2,
-      TextureId texture2, const Color& sourceColor2, float imageWidth1, float imageHeight1, float imageWidth2,
+      WallpaperSourceKind sourceKind1,
+      TextureId texture1,
+      const Color& sourceColor1,
+      WallpaperSourceKind sourceKind2,
+      TextureId texture2,
+      const Color& sourceColor2,
+      float imageWidth1,
+      float imageHeight1,
+      float imageWidth2,
       float imageHeight2
   ) {
     if (m_texture1 == texture1
@@ -69,7 +88,8 @@ public:
     markPaintDirty();
   }
 
-  void setTransition(WallpaperTransition transition, float progress, const TransitionParams& params) {
+  void
+  setTransition(WallpaperTransition transition, float progress, const TransitionParams& params) {
     if (m_transition == transition
         && m_progress == progress
         && m_params.direction == params.direction

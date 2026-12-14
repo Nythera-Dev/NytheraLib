@@ -34,7 +34,9 @@ namespace net::discovery::wsd {
     };
     template <typename T> using GObjPtr = std::unique_ptr<T, GObjDeleter<T>>;
 
-    std::string value(const xmlChar* text) { return text ? reinterpret_cast<const char*>(text) : ""; }
+    std::string value(const xmlChar* text) {
+      return text ? reinterpret_cast<const char*>(text) : "";
+    }
 
     bool is(const xmlNode* node, const char* name, const char* space) {
       return node != nullptr
@@ -63,13 +65,16 @@ namespace net::discovery::wsd {
 
     std::string trim(const std::string& text) {
       const auto first = text.find_first_not_of(" \t\r\n");
-      return first == std::string::npos ? "" : text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+      return first == std::string::npos
+          ? ""
+          : text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
     }
 
     std::vector<std::string> words(const std::string& text) {
       std::vector<std::string> result;
       std::size_t offset = 0;
-      while ((offset = text.find_first_not_of(" \t\r\n", offset)) != std::string::npos && result.size() < 32) {
+      while ((offset = text.find_first_not_of(" \t\r\n", offset)) != std::string::npos
+             && result.size() < 32) {
         const auto end = text.find_first_of(" \t\r\n", offset);
         result.push_back(text.substr(offset, end == std::string::npos ? end : end - offset));
         if (end == std::string::npos)
@@ -91,13 +96,20 @@ namespace net::discovery::wsd {
       Document result(nullptr, xmlFreeDoc);
       if (text.empty() || text.size() > limit || text.contains('\0'))
         return result;
-      // No entity substitution, DTD loading, recovery or external resources. Reject DTDs before reading content.
+      // No entity substitution, DTD loading, recovery or external resources. Reject DTDs before
+      // reading content.
       result.reset(xmlReadMemory(
-          text.data(), static_cast<int>(text.size()), nullptr, nullptr,
+          text.data(),
+          static_cast<int>(text.size()),
+          nullptr,
+          nullptr,
           XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING
       ));
       std::size_t count = 0;
-      if (result && (result->intSubset || result->extSubset || !bounded(xmlDocGetRootElement(result.get()), 0, count)))
+      if (result
+          && (result->intSubset
+              || result->extSubset
+              || !bounded(xmlDocGetRootElement(result.get()), 0, count)))
         result.reset();
       return result;
     }
@@ -120,8 +132,11 @@ namespace net::discovery::wsd {
         if (local != "Computer")
           return false;
         const auto prefix = colon == std::string::npos ? "" : type.substr(0, colon);
-        const auto* space =
-            xmlSearchNs(types->doc, types, prefix.empty() ? nullptr : reinterpret_cast<const xmlChar*>(prefix.c_str()));
+        const auto* space = xmlSearchNs(
+            types->doc,
+            types,
+            prefix.empty() ? nullptr : reinterpret_cast<const xmlChar*>(prefix.c_str())
+        );
         return space != nullptr && value(space->href) == kPublication;
       });
     }
@@ -132,11 +147,16 @@ namespace net::discovery::wsd {
     }
 
     std::string envelope(
-        const std::string& id, const std::string& action, const std::string& to, const std::string& body, bool modern
+        const std::string& id,
+        const std::string& action,
+        const std::string& to,
+        const std::string& body,
+        bool modern
     ) {
       const auto* addressing = modern ? kAddressing : kOldAddressing;
-      const std::string reply =
-          modern ? "<a:ReplyTo><a:Address>http://www.w3.org/2005/08/addressing/anonymous</a:Address></a:ReplyTo>" : "";
+      const std::string reply = modern ? "<a:ReplyTo><a:Address>http://www.w3.org/2005/08/"
+                                         "addressing/anonymous</a:Address></a:ReplyTo>"
+                                       : "";
       return std::string(R"(<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s=")")
           + kSoap
           + "\" xmlns:a=\""
@@ -203,9 +223,15 @@ namespace net::discovery::wsd {
           if (!is(node, "ProbeMatch", space))
             continue;
           const auto endpoint =
-              trim(content(child(child(node, "EndpointReference", kAddressing), "Address", kAddressing)))
+              trim(content(
+                  child(child(node, "EndpointReference", kAddressing), "Address", kAddressing)
+              ))
               + (child(node, "EndpointReference", kOldAddressing)
-                     ? trim(content(child(child(node, "EndpointReference", kOldAddressing), "Address", kOldAddressing)))
+                     ? trim(content(child(
+                           child(node, "EndpointReference", kOldAddressing),
+                           "Address",
+                           kOldAddressing
+                       )))
                      : "");
           if (endpoint.empty())
             continue;
@@ -229,9 +255,15 @@ namespace net::discovery::wsd {
           if (!is(node, "ResolveMatch", space))
             continue;
           const auto endpoint =
-              trim(content(child(child(node, "EndpointReference", kAddressing), "Address", kAddressing)))
+              trim(content(
+                  child(child(node, "EndpointReference", kAddressing), "Address", kAddressing)
+              ))
               + (child(node, "EndpointReference", kOldAddressing)
-                     ? trim(content(child(child(node, "EndpointReference", kOldAddressing), "Address", kOldAddressing)))
+                     ? trim(content(child(
+                           child(node, "EndpointReference", kOldAddressing),
+                           "Address",
+                           kOldAddressing
+                       )))
                      : "");
           if (endpoint.empty())
             continue;
@@ -253,9 +285,15 @@ namespace net::discovery::wsd {
       for (const auto& kind : {std::pair{Kind::Hello, "Hello"}, std::pair{Kind::Bye, "Bye"}}) {
         if (auto* node = child(body, kind.second, space)) {
           const auto endpoint =
-              trim(content(child(child(node, "EndpointReference", kAddressing), "Address", kAddressing)))
+              trim(content(
+                  child(child(node, "EndpointReference", kAddressing), "Address", kAddressing)
+              ))
               + (child(node, "EndpointReference", kOldAddressing)
-                     ? trim(content(child(child(node, "EndpointReference", kOldAddressing), "Address", kOldAddressing)))
+                     ? trim(content(child(
+                           child(node, "EndpointReference", kOldAddressing),
+                           "Address",
+                           kOldAddressing
+                       )))
                      : "");
           if (endpoint.empty())
             continue;
@@ -280,12 +318,14 @@ namespace net::discovery::wsd {
 
   std::string probe(const std::string& id, bool modern) {
     const auto* space = modern ? kDiscovery : kOldDiscovery;
-    const auto* to =
-        modern ? "urn:docs-oasis-open-org:ws-dd:ns:discovery:2009:01" : "urn:schemas-xmlsoap-org:ws:2005:04:discovery";
-    const auto* profile =
-        modern ? "http://docs.oasis-open.org/ws-dd/ns/dpws/2009/01" : "http://schemas.xmlsoap.org/ws/2006/02/devprof";
+    const auto* to = modern ? "urn:docs-oasis-open-org:ws-dd:ns:discovery:2009:01"
+                            : "urn:schemas-xmlsoap-org:ws:2005:04:discovery";
+    const auto* profile = modern ? "http://docs.oasis-open.org/ws-dd/ns/dpws/2009/01"
+                                 : "http://schemas.xmlsoap.org/ws/2006/02/devprof";
     return envelope(
-        id, std::string(space) + "/Probe", to,
+        id,
+        std::string(space) + "/Probe",
+        to,
         "<d:Probe xmlns:d=\""
             + std::string(space)
             + "\" xmlns:wsdp=\""
@@ -297,10 +337,12 @@ namespace net::discovery::wsd {
 
   std::string resolve(const std::string& id, const std::string& endpoint, bool modern) {
     const auto* space = modern ? kDiscovery : kOldDiscovery;
-    const auto* to =
-        modern ? "urn:docs-oasis-open-org:ws-dd:ns:discovery:2009:01" : "urn:schemas-xmlsoap-org:ws:2005:04:discovery";
+    const auto* to = modern ? "urn:docs-oasis-open-org:ws-dd:ns:discovery:2009:01"
+                            : "urn:schemas-xmlsoap-org:ws:2005:04:discovery";
     return envelope(
-        id, std::string(space) + "/Resolve", to,
+        id,
+        std::string(space) + "/Resolve",
+        to,
         "<d:Resolve xmlns:d=\""
             + std::string(space)
             + "\"><a:EndpointReference><a:Address>"
@@ -317,7 +359,9 @@ namespace net::discovery::wsd {
   std::string metadataName(std::string_view xml) {
     const auto doc = document(xml, kMetadataLimit);
     auto* root = doc ? xmlDocGetRootElement(doc.get()) : nullptr;
-    auto* node = is(root, "Envelope", kSoap) ? find(child(root, "Body", kSoap), "Computer", kPublication) : nullptr;
+    auto* node = is(root, "Envelope", kSoap)
+        ? find(child(root, "Body", kSoap), "Computer", kPublication)
+        : nullptr;
     auto result = trim(content(node));
     result = trim(result.substr(0, result.find_first_of("/\\")));
     if (result.empty()
@@ -364,8 +408,14 @@ namespace net::discovery::wsd {
       return {};
     const std::string numericHost = hostString(peer, true);
     GUri* pinned = g_uri_build(
-        G_URI_FLAGS_ENCODED, scheme.c_str(), nullptr, numericHost.c_str(), g_uri_get_port(parsed),
-        g_uri_get_path(parsed), g_uri_get_query(parsed), nullptr
+        G_URI_FLAGS_ENCODED,
+        scheme.c_str(),
+        nullptr,
+        numericHost.c_str(),
+        g_uri_get_port(parsed),
+        g_uri_get_path(parsed),
+        g_uri_get_query(parsed),
+        nullptr
     );
     if (!pinned)
       return {};

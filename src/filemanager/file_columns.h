@@ -12,11 +12,21 @@ namespace filemanager {
 
   enum class FileColumn { Name, Size, Modified, Type, Created, Accessed };
 
-  inline constexpr std::array kFileColumns{FileColumn::Name, FileColumn::Size,    FileColumn::Modified,
-                                           FileColumn::Type, FileColumn::Created, FileColumn::Accessed};
-  inline constexpr std::array kDefaultFileColumns{FileColumn::Name, FileColumn::Size, FileColumn::Modified};
-  inline constexpr std::array<std::string_view, kFileColumns.size()> kFileColumnLabels{"Name", "Size",    "Modified",
-                                                                                       "Type", "Created", "Accessed"};
+  inline constexpr std::array kFileColumns{
+      FileColumn::Name,
+      FileColumn::Size,
+      FileColumn::Modified,
+      FileColumn::Type,
+      FileColumn::Created,
+      FileColumn::Accessed
+  };
+  inline constexpr std::array kDefaultFileColumns{
+      FileColumn::Name,
+      FileColumn::Size,
+      FileColumn::Modified
+  };
+  inline constexpr std::array<std::string_view, kFileColumns.size()>
+      kFileColumnLabels{"Name", "Size", "Modified", "Type", "Created", "Accessed"};
   // Search uses the Created cell for Location. The shared row keeps its existing layout.
   inline constexpr FileColumn kSearchLocationSlot = FileColumn::Created;
   inline constexpr auto kSearchFileColumnLabels = [] {
@@ -37,7 +47,9 @@ namespace filemanager {
         || (column == FileColumn::Created && !searchView);
   }
 
-  constexpr std::size_t columnIndex(FileColumn column) noexcept { return static_cast<std::size_t>(column); }
+  constexpr std::size_t columnIndex(FileColumn column) noexcept {
+    return static_cast<std::size_t>(column);
+  }
 
   // Logical pixels, keyed by identity so moving or hiding a column retains its width.
   struct FileColumns {
@@ -65,7 +77,9 @@ namespace filemanager {
     bool move(FileColumn column, std::size_t destination) {
       auto columns = displayed();
       const auto from = std::ranges::find(columns, column);
-      if (from == columns.end() || destination >= columns.size() || from == columns.begin() + destination)
+      if (from == columns.end()
+          || destination >= columns.size()
+          || from == columns.begin() + destination)
         return false;
       columns.erase(from);
       columns.insert(columns.begin() + destination, column);
@@ -78,7 +92,11 @@ namespace filemanager {
   };
 
   inline constexpr FileColumnLayout kDefaultSearchColumnLayout{
-      {FileColumn::Name, kSearchLocationSlot, FileColumn::Size, FileColumn::Modified, FileColumn::Type,
+      {FileColumn::Name,
+       kSearchLocationSlot,
+       FileColumn::Size,
+       FileColumn::Modified,
+       FileColumn::Type,
        FileColumn::Accessed},
       {true, true, true, true, true, false},
   };
@@ -94,8 +112,11 @@ namespace filemanager {
     return std::ranges::any_of(visible, [](auto column) { return column >= FileColumn::Type; });
   }
 
-  inline FileColumns
-  fitFileColumns(FileColumns widths, float available, std::span<const FileColumn> visible = kDefaultFileColumns) {
+  inline FileColumns fitFileColumns(
+      FileColumns widths,
+      float available,
+      std::span<const FileColumn> visible = kDefaultFileColumns
+  ) {
     available = std::max(0.0F, available);
     const bool flexibleName = widths[FileColumn::Name] <= 0.0F;
     for (auto column : visible)
@@ -109,7 +130,8 @@ namespace filemanager {
       // Keep newly shown columns in view without changing any saved widths.
       const float ratio = (available - minimum) / (wanted - minimum);
       for (auto column : visible)
-        widths[column] = kMinimumFileColumns[column] + (widths[column] - kMinimumFileColumns[column]) * ratio;
+        widths[column] =
+            kMinimumFileColumns[column] + (widths[column] - kMinimumFileColumns[column]) * ratio;
     } else if (flexibleName && wanted < available) {
       widths[FileColumn::Name] += available - wanted;
     }
@@ -117,8 +139,12 @@ namespace filemanager {
   }
 
   inline FileColumns resizeFileColumnBoundary(
-      FileColumns widths, FileColumn column, float delta, float available,
-      std::span<const FileColumn> visible = kDefaultFileColumns, bool flexibleName = false
+      FileColumns widths,
+      FileColumn column,
+      float delta,
+      float available,
+      std::span<const FileColumn> visible = kDefaultFileColumns,
+      bool flexibleName = false
   ) {
     widths = fitFileColumns(widths, available, visible);
     if (available < fileColumnTotal(kMinimumFileColumns, visible) || !std::isfinite(delta))

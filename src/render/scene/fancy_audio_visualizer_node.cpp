@@ -12,7 +12,10 @@ FancyAudioVisualizerNode::~FancyAudioVisualizerNode() {
   }
 }
 
-bool FancyAudioVisualizerNode::setSpectrumValues(TextureManager& textures, std::span<const float> values) {
+bool FancyAudioVisualizerNode::setSpectrumValues(
+    TextureManager& textures,
+    std::span<const float> values
+) {
   if (m_textureManager != nullptr && m_textureManager != &textures) {
     m_textureManager->unload(m_texture);
   }
@@ -20,7 +23,8 @@ bool FancyAudioVisualizerNode::setSpectrumValues(TextureManager& textures, std::
 
   std::vector<std::uint8_t> pixels(static_cast<std::size_t>(kBandCount) * 4U, 0);
   for (int i = 0; i < kBandCount; ++i) {
-    const float value = i < static_cast<int>(values.size()) ? values[static_cast<std::size_t>(i)] : 0.0F;
+    const float value =
+        i < static_cast<int>(values.size()) ? values[static_cast<std::size_t>(i)] : 0.0F;
     const auto amplitude = static_cast<std::uint8_t>(std::clamp(value, 0.0F, 1.0F) * 255.0F);
     const auto base = static_cast<std::size_t>(i) * 4U;
     pixels[base] = amplitude;
@@ -35,10 +39,25 @@ bool FancyAudioVisualizerNode::setSpectrumValues(TextureManager& textures, std::
 
   m_pixels = std::move(pixels);
   if (m_texture.id == 0) {
-    if (!textures.replace(m_texture, m_pixels.data(), kBandCount, 1, TextureDataFormat::Rgba, TextureFilter::Nearest)) {
+    if (!textures.replace(
+            m_texture,
+            m_pixels.data(),
+            kBandCount,
+            1,
+            TextureDataFormat::Rgba,
+            TextureFilter::Nearest
+        )) {
       return false;
     }
-  } else if (!textures.updateSubImage(m_texture, m_pixels.data(), 0, 0, kBandCount, 1, TextureDataFormat::Rgba)) {
+  } else if (!textures.updateSubImage(
+                 m_texture,
+                 m_pixels.data(),
+                 0,
+                 0,
+                 kBandCount,
+                 1,
+                 TextureDataFormat::Rgba
+             )) {
     return false;
   }
 
@@ -67,7 +86,12 @@ void FancyAudioVisualizerNode::doInvalidateGpuResources(Renderer& renderer) {
   }
 
   if (m_textureManager->replace(
-          m_texture, m_pixels.data(), kBandCount, 1, TextureDataFormat::Rgba, TextureFilter::Nearest
+          m_texture,
+          m_pixels.data(),
+          kBandCount,
+          1,
+          TextureDataFormat::Rgba,
+          TextureFilter::Nearest
       )) {
     m_texWidth = kBandCount;
   }

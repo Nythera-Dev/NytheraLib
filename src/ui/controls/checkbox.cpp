@@ -32,7 +32,8 @@ Checkbox::Checkbox() {
     if (!key.pressed || key.repeat || !m_enabled) {
       return;
     }
-    const std::uint32_t mods = key.modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
+    const std::uint32_t mods =
+        key.modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
     if (!KeybindMatcher::matches(KeybindAction::Validate, key.sym, key.modifiers)
         && (key.sym != XKB_KEY_space || mods != 0U)) {
       return;
@@ -88,7 +89,9 @@ void Checkbox::setScale(float scale) {
 }
 
 void Checkbox::setCheckedColors(
-    std::optional<ColorSpec> fill, std::optional<ColorSpec> border, std::optional<ColorSpec> glyph
+    std::optional<ColorSpec> fill,
+    std::optional<ColorSpec> border,
+    std::optional<ColorSpec> glyph
 ) {
   m_checkedFill = fill;
   m_checkedBorder = border;

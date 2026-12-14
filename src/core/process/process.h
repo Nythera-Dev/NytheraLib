@@ -63,7 +63,8 @@ namespace process {
   [[nodiscard]] bool runAsync(const std::string& command, const std::vector<EnvOverride>& env);
   // Shell string — runs on a worker thread, captures stdout/stderr, and invokes callbacks from
   // that worker. Output chunk views are valid only for the callback call.
-  [[nodiscard]] bool runAsync(const std::string& command, RunCallbacks callbacks, RunOptions options = {});
+  [[nodiscard]] bool
+  runAsync(const std::string& command, RunCallbacks callbacks, RunOptions options = {});
   [[nodiscard]] RunResult runSync(const std::string& command);
   // Interruptible shell run: honors options.timeout and options.cancel, killing the
   // child's process group when either fires (used for template hooks so a hung hook
@@ -73,21 +74,31 @@ namespace process {
   // Arg vector — direct execvp; same detach semantics as runAsync(string). When activationToken is
   // non-empty, the grandchild sets XDG_ACTIVATION_TOKEN and DESKTOP_STARTUP_ID (launcher).
   [[nodiscard]] bool runAsync(
-      const std::vector<std::string>& args, const std::string& activationToken = {}, const std::string& workingDir = {}
+      const std::vector<std::string>& args,
+      const std::string& activationToken = {},
+      const std::string& workingDir = {}
   );
   // Arg vector — runs on a worker thread, captures stdout/stderr, and invokes callbacks from that
   // worker. Output chunk views are valid only for the callback call.
-  [[nodiscard]] bool runAsync(const std::vector<std::string>& args, RunCallbacks callbacks, RunOptions options = {});
+  [[nodiscard]] bool
+  runAsync(const std::vector<std::string>& args, RunCallbacks callbacks, RunOptions options = {});
   [[nodiscard]] bool runAsync(std::initializer_list<const char*> args);
-  [[nodiscard]] bool runAsync(std::initializer_list<const char*> args, RunCallbacks callbacks, RunOptions options = {});
+  [[nodiscard]] bool runAsync(
+      std::initializer_list<const char*> args,
+      RunCallbacks callbacks,
+      RunOptions options = {}
+  );
   [[nodiscard]] RunResult runSync(const std::vector<std::string>& args);
   [[nodiscard]] RunResult runSync(const std::vector<std::string>& args, const RunOptions& options);
   [[nodiscard]] RunResult runSync(std::initializer_list<const char*> args);
-  [[nodiscard]] RunResult runSyncWithTimeout(const std::vector<std::string>& args, std::chrono::milliseconds timeout);
+  [[nodiscard]] RunResult
+  runSyncWithTimeout(const std::vector<std::string>& args, std::chrono::milliseconds timeout);
   [[nodiscard]] RunResult
   runSyncWithTimeout(std::initializer_list<const char*> args, std::chrono::milliseconds timeout);
   [[nodiscard]] RunResult runSyncWithTimeoutAndOutputLimit(
-      const std::vector<std::string>& args, std::chrono::milliseconds timeout, std::size_t maxOutputBytes
+      const std::vector<std::string>& args,
+      std::chrono::milliseconds timeout,
+      std::size_t maxOutputBytes
   );
   [[nodiscard]] bool commandLineMatchesAll(const std::vector<std::string>& needles);
   [[nodiscard]] bool desktopPortalAvailable();
@@ -98,16 +109,20 @@ namespace process {
   [[nodiscard]] std::optional<int> launchDetachedTracked(std::initializer_list<const char*> args);
   void terminateTracked(int pid);
 
-  [[nodiscard]] bool launchFirstAvailable(std::initializer_list<std::initializer_list<const char*>> commandVariants);
+  [[nodiscard]] bool
+  launchFirstAvailable(std::initializer_list<std::initializer_list<const char*>> commandVariants);
 
   // True when a /proc/<pid>/cgroup dump places the process inside the systemd user manager
   // (user@<uid>.service) rather than a login session scope. Exposed for testing.
-  [[nodiscard]] bool cgroupIndicatesSystemdUserManager(std::string_view cgroupFileContents, unsigned int uid);
+  [[nodiscard]] bool
+  cgroupIndicatesSystemdUserManager(std::string_view cgroupFileContents, unsigned int uid);
   // Whether this process itself is managed by the systemd user manager, i.e. started as a user
   // unit (uwsm, a home-manager/NixOS service) rather than as a child of a login session scope.
   [[nodiscard]] bool runningUnderSystemdUserManager();
   [[nodiscard]] bool runAsyncAsSystemdService(
-      const std::vector<std::string>& args, const std::string& appName, const std::string& activationToken = {},
+      const std::vector<std::string>& args,
+      const std::string& appName,
+      const std::string& activationToken = {},
       const std::string& workingDir = {}
   );
 } // namespace process

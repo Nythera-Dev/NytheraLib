@@ -15,7 +15,9 @@ namespace {
 
 } // namespace
 
-void ColorPickerDialog::setPresenter(ColorPickerDialogPresenter* presenter) noexcept { s_presenter = presenter; }
+void ColorPickerDialog::setPresenter(ColorPickerDialogPresenter* presenter) noexcept {
+  s_presenter = presenter;
+}
 
 bool ColorPickerDialog::open(ColorPickerDialogOptions options, CompletionCallback callback) {
   if (s_hasPendingCallback && s_callback) {

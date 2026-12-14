@@ -38,7 +38,10 @@ FileDialogPopup::~FileDialogPopup() {
 }
 
 void FileDialogPopup::initialize(
-    WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext, LayerPopupHostRegistry& popupHosts,
+    WaylandConnection& wayland,
+    ConfigService& config,
+    RenderContext& renderContext,
+    LayerPopupHostRegistry& popupHosts,
     ThumbnailService& thumbnails
 ) {
   initializeBase(wayland, config, renderContext, popupHosts);
@@ -46,11 +49,15 @@ void FileDialogPopup::initialize(
   m_thumbnails = &thumbnails;
 }
 
-bool FileDialogPopup::shouldUseToplevelSurface(const std::optional<LayerPopupParentContext>& parent) noexcept {
+bool FileDialogPopup::shouldUseToplevelSurface(
+    const std::optional<LayerPopupParentContext>& parent
+) noexcept {
   return parent.has_value() && parent->xdgToplevel != nullptr;
 }
 
-bool FileDialogPopup::isOpen() const noexcept { return m_toplevelSurface != nullptr || DialogPopupHost::isOpen(); }
+bool FileDialogPopup::isOpen() const noexcept {
+  return m_toplevelSurface != nullptr || DialogPopupHost::isOpen();
+}
 
 bool FileDialogPopup::ownsSurface(wl_surface* surface) const noexcept {
   if (surface == nullptr) {
@@ -73,7 +80,8 @@ bool FileDialogPopup::handlesKeyboardForSurface(wl_surface* keyboardSurface) con
 }
 
 wl_surface* FileDialogPopup::wlSurface() const noexcept {
-  return m_toplevelSurface != nullptr ? m_toplevelSurface->wlSurface() : DialogPopupHost::wlSurface();
+  return m_toplevelSurface != nullptr ? m_toplevelSurface->wlSurface()
+                                      : DialogPopupHost::wlSurface();
 }
 
 bool FileDialogPopup::openFileDialog() {
@@ -117,7 +125,11 @@ void FileDialogPopup::closeFileDialogWithoutResult() {
   destroyPopup();
 }
 
-bool FileDialogPopup::openToplevel(const LayerPopupParentContext& parent, std::uint32_t width, std::uint32_t height) {
+bool FileDialogPopup::openToplevel(
+    const LayerPopupParentContext& parent,
+    std::uint32_t width,
+    std::uint32_t height
+) {
   if (m_wayland == nullptr || m_renderContext == nullptr || parent.xdgToplevel == nullptr) {
     return false;
   }
@@ -132,7 +144,9 @@ bool FileDialogPopup::openToplevel(const LayerPopupParentContext& parent, std::u
   surface->setHazeProfile(m_hazeProfile);
   surface->setRenderContext(m_renderContext);
   surface->setAnimationManager(&animations());
-  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) { requestLayout(); });
+  surface->setConfigureCallback([this](std::uint32_t /*w*/, std::uint32_t /*h*/) {
+    requestLayout();
+  });
   surface->setPrepareFrameCallback([this](bool needsUpdate, bool needsLayout) {
     prepareToplevelFrame(needsUpdate, needsLayout);
   });
@@ -231,15 +245,24 @@ void FileDialogPopup::buildToplevelScene(std::uint32_t width, std::uint32_t heig
   m_toplevelContent = m_toplevelSceneRoot->addChild(std::move(content));
 
   static constexpr std::array<std::uint32_t, 8> kResizeEdges{
-      XDG_TOPLEVEL_RESIZE_EDGE_TOP,         XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM,       XDG_TOPLEVEL_RESIZE_EDGE_LEFT,
-      XDG_TOPLEVEL_RESIZE_EDGE_RIGHT,       XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT,     XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT,
-      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT, XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT,
+      XDG_TOPLEVEL_RESIZE_EDGE_TOP,
+      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM,
+      XDG_TOPLEVEL_RESIZE_EDGE_LEFT,
+      XDG_TOPLEVEL_RESIZE_EDGE_RIGHT,
+      XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT,
+      XDG_TOPLEVEL_RESIZE_EDGE_TOP_RIGHT,
+      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT,
+      XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT,
   };
   static constexpr std::array<std::uint32_t, 8> kResizeCursors{
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,   WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,   WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE,
-      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE, WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NS_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_EW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NESW_RESIZE,
+      WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_NWSE_RESIZE,
   };
   for (std::size_t i = 0; i < kResizeEdges.size(); ++i) {
     auto edge = std::make_unique<InputArea>();
@@ -251,11 +274,15 @@ void FileDialogPopup::buildToplevelScene(std::uint32_t width, std::uint32_t heig
         xdg_toplevel_resize(m_toplevelSurface->xdgToplevel(), m_wayland->seat(), data.serial, side);
       }
     });
-    m_toplevelResizeEdges[i] = static_cast<InputArea*>(m_toplevelSceneRoot->addChild(std::move(edge)));
+    m_toplevelResizeEdges[i] =
+        static_cast<InputArea*>(m_toplevelSceneRoot->addChild(std::move(edge)));
   }
 
   inputDispatcher().setSceneRoot(m_toplevelSceneRoot.get());
-  inputDispatcher().setTextInputContext(m_toplevelSurface->wlSurface(), m_wayland->textInputService());
+  inputDispatcher().setTextInputContext(
+      m_toplevelSurface->wlSurface(),
+      m_wayland->textInputService()
+  );
   inputDispatcher().setCursorShapeCallback([this](std::uint32_t serial, std::uint32_t shape) {
     if (m_wayland != nullptr) {
       m_wayland->setCursorShape(serial, shape);
@@ -267,7 +294,8 @@ void FileDialogPopup::buildToplevelScene(std::uint32_t width, std::uint32_t heig
   const float contentW = std::max(1.0F, static_cast<float>(width) - padding * 2.0F);
   const float contentH = std::max(1.0F, static_cast<float>(height) - padding * 2.0F);
   populateContent(
-      m_toplevelContent, static_cast<std::uint32_t>(std::round(contentW)),
+      m_toplevelContent,
+      static_cast<std::uint32_t>(std::round(contentW)),
       static_cast<std::uint32_t>(std::round(contentH))
   );
 
@@ -346,7 +374,8 @@ void FileDialogPopup::markToplevelDirtyTail() {
 }
 
 Renderer& FileDialogPopup::activeRenderer() const noexcept {
-  return m_toplevelSurface != nullptr ? m_toplevelSurface->renderTarget().renderer() : DialogPopupHost::renderer();
+  return m_toplevelSurface != nullptr ? m_toplevelSurface->renderTarget().renderer()
+                                      : DialogPopupHost::renderer();
 }
 
 bool FileDialogPopup::onPointerEvent(const PointerEvent& event) {
@@ -390,7 +419,8 @@ bool FileDialogPopup::onPointerEvent(const PointerEvent& event) {
       inputDispatcher().pointerMotion(x, y, event.serial);
     }
     const float scale = m_dialog != nullptr ? m_dialog->contentScale() : uiScale();
-    const float headerBottom = computePadding(scale) + (Style::spaceMd + Style::controlHeightSm) * scale;
+    const float headerBottom =
+        computePadding(scale) + (Style::spaceMd + Style::controlHeightSm) * scale;
     const auto surfW = static_cast<float>(m_toplevelSurface->width());
     if (event.pressed
         && !captured
@@ -404,7 +434,8 @@ bool FileDialogPopup::onPointerEvent(const PointerEvent& event) {
       markToplevelDirtyTail();
       return true;
     }
-    inputDispatcher().pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
+    inputDispatcher()
+        .pointerButton(x, y, event.button, event.pressed, event.serial, event.time, event.touch);
     break;
   }
   case PointerEvent::Type::Axis:
@@ -415,7 +446,14 @@ bool FileDialogPopup::onPointerEvent(const PointerEvent& event) {
       inputDispatcher().pointerMotion(x, y, event.serial);
     }
     inputDispatcher().pointerAxis(
-        x, y, event.axis, event.axisSource, event.axisValue, event.axisDiscrete, event.axisValue120, event.axisLines
+        x,
+        y,
+        event.axis,
+        event.axisSource,
+        event.axisValue,
+        event.axisDiscrete,
+        event.axisValue120,
+        event.axisLines
     );
     break;
   }
@@ -443,7 +481,14 @@ void FileDialogPopup::onKeyboardEvent(const KeyboardEvent& event) {
     return;
   }
 
-  inputDispatcher().keyEvent(event.sym, event.utf32, event.modifiers, event.pressed, event.preedit, event.repeat);
+  inputDispatcher().keyEvent(
+      event.sym,
+      event.utf32,
+      event.modifiers,
+      event.pressed,
+      event.preedit,
+      event.repeat
+  );
   markToplevelDirtyTail();
 }
 
@@ -471,7 +516,8 @@ void FileDialogPopup::requestRedraw() {
   }
 }
 
-void FileDialogPopup::populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
+void FileDialogPopup::
+    populateContent(Node* contentParent, std::uint32_t /*width*/, std::uint32_t /*height*/) {
   if (m_dialog == nullptr) {
     return;
   }
@@ -492,7 +538,9 @@ void FileDialogPopup::layoutSheet(float contentWidth, float contentHeight) {
 
 void FileDialogPopup::cancelToFacade() { FileDialog::cancelIfPending(); }
 
-InputArea* FileDialogPopup::initialFocusArea() { return m_dialog != nullptr ? m_dialog->initialFocusArea() : nullptr; }
+InputArea* FileDialogPopup::initialFocusArea() {
+  return m_dialog != nullptr ? m_dialog->initialFocusArea() : nullptr;
+}
 
 float FileDialogPopup::computePadding(float /*scale*/) const {
   // Track the dialog's own contentScale to match prior behavior; this
@@ -511,7 +559,8 @@ bool FileDialogPopup::preDispatchKeyboard(const KeyboardEvent& event) {
   if (m_dialog == nullptr) {
     return false;
   }
-  return m_dialog->handleGlobalKey(event.sym, event.modifiers, event.pressed, event.preedit, event.repeat);
+  return m_dialog
+      ->handleGlobalKey(event.sym, event.modifiers, event.pressed, event.preedit, event.repeat);
 }
 
 void FileDialogPopup::onSheetClose() {

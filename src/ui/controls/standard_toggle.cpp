@@ -31,7 +31,8 @@ namespace {
   }
 } // namespace
 
-StandardToggle::StandardToggle(StandardToggleVariant variant, StandardToggleSize size) : m_variant(variant) {
+StandardToggle::StandardToggle(StandardToggleVariant variant, StandardToggleSize size)
+    : m_variant(variant) {
   const bool horizontal = variant == StandardToggleVariant::Horizontal;
   const bool compact = size == StandardToggleSize::Compact;
   const LayoutSize visualSize = horizontal ? (compact ? LayoutSize{40, 22} : LayoutSize{66, 34})
@@ -105,12 +106,16 @@ void StandardToggle::setChecked(bool checked) {
   if (auto* manager = animationManager()) {
     const float start = m_progress;
     m_animation = manager->animate(
-        0.0F, 1.0F, 350.0F * std::abs(target - start), Easing::Linear,
+        0.0F,
+        1.0F,
+        350.0F * std::abs(target - start),
+        Easing::Linear,
         [this, start, target](float time) {
           m_progress = std::lerp(start, target, toggleEase(time));
           updateStyle();
         },
-        {}, this
+        {},
+        this
     );
     markPaintDirty();
   } else {
@@ -131,7 +136,9 @@ void StandardToggle::setEnabled(bool enabled) {
   updateStyle();
 }
 
-void StandardToggle::setOnChange(std::function<void(bool)> callback) { m_onChange = std::move(callback); }
+void StandardToggle::setOnChange(std::function<void(bool)> callback) {
+  m_onChange = std::move(callback);
+}
 
 void StandardToggle::setTabFocusKey(std::string key) { m_input->setTabFocusKey(std::move(key)); }
 
@@ -147,11 +154,15 @@ void StandardToggle::doLayout(Renderer& renderer) {
   m_input->setFrameSize(width(), height());
 }
 
-void StandardToggle::doArrange(Renderer& renderer, const LayoutRect& rect) { arrangeByLayout(renderer, rect); }
+void StandardToggle::doArrange(Renderer& renderer, const LayoutRect& rect) {
+  arrangeByLayout(renderer, rect);
+}
 
 void StandardToggle::updateStyle() {
   m_visual->setAppearance(m_progress, m_input->enabled() && m_input->focused() && !m_pointerFocus);
-  m_label->setColor(colorSpecFromRole(m_input->hovered() ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant));
+  m_label->setColor(
+      colorSpecFromRole(m_input->hovered() ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant)
+  );
 }
 
 void StandardToggle::stopAnimation() {

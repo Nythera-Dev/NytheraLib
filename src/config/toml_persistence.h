@@ -36,7 +36,8 @@ namespace nythera::config {
     [[nodiscard]] bool ok() const { return error.empty(); }
   };
 
-  using TomlWriteValidator = std::function<std::optional<std::string>(std::span<const StagedTomlFile>)>;
+  using TomlWriteValidator =
+      std::function<std::optional<std::string>(std::span<const StagedTomlFile>)>;
 
   // Applies ordered edits to named files, staging and parsing every changed document
   // before the first write. A validator may reject the staged batch. Each file is

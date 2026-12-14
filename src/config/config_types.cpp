@@ -25,7 +25,9 @@ namespace {
     return IdleActionRequest{.kind = IdleActionKind::Command, .command = std::move(command)};
   }
 
-  IdleActionRequest idleAction(IdleActionKind kind) { return IdleActionRequest{.kind = kind, .command = {}}; }
+  IdleActionRequest idleAction(IdleActionKind kind) {
+    return IdleActionRequest{.kind = kind, .command = {}};
+  }
 
   std::string colorSpecError(const std::string& raw, std::string_view context) {
     std::string message;
@@ -55,7 +57,12 @@ namespace {
 
 std::vector<ShortcutConfig> defaultControlCenterShortcuts() {
   return {
-      {"wifi"}, {"bluetooth"}, {"caffeine"}, {"nightlight"}, {"notification"}, {"power_profile"},
+      {"wifi"},
+      {"bluetooth"},
+      {"caffeine"},
+      {"nightlight"},
+      {"notification"},
+      {"power_profile"},
   };
 }
 
@@ -76,7 +83,9 @@ bool isDefaultPluginSourceName(std::string_view name) {
 }
 
 bool sourceInAutoUpdateScope(const PluginSourceConfig& source, PluginAutoUpdateMode mode) {
-  if (mode == PluginAutoUpdateMode::None || source.kind != PluginSourceKind::Git || !source.enabled) {
+  if (mode == PluginAutoUpdateMode::None
+      || source.kind != PluginSourceKind::Git
+      || !source.enabled) {
     return false;
   }
   if (mode == PluginAutoUpdateMode::All) {
@@ -197,7 +206,10 @@ std::vector<KeyChord> defaultKeybindSet(KeybindAction action) {
   return {};
 }
 
-float barBackgroundOpacityForTransparencyMode(BarTransparencyMode mode, float customOpacity) noexcept {
+float barBackgroundOpacityForTransparencyMode(
+    BarTransparencyMode mode,
+    float customOpacity
+) noexcept {
   switch (mode) {
   case BarTransparencyMode::Solid:
     return detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode::Solid);
@@ -210,7 +222,10 @@ float barBackgroundOpacityForTransparencyMode(BarTransparencyMode mode, float cu
   }
 }
 
-float panelCardOpacityForTransparencyMode(PanelTransparencyMode mode, float panelBackgroundOpacity) noexcept {
+float panelCardOpacityForTransparencyMode(
+    PanelTransparencyMode mode,
+    float panelBackgroundOpacity
+) noexcept {
   const float backgroundOpacity = std::clamp(panelBackgroundOpacity, 0.0F, 1.0F);
   switch (mode) {
   case PanelTransparencyMode::Solid:
@@ -288,46 +303,59 @@ const WidgetSettingValue* WidgetConfig::findSetting(const std::string& key) cons
 
 std::string WidgetConfig::getString(const std::string& key, const std::string& fallback) const {
   const auto* value = findSetting(key);
-  const auto decoded = value != nullptr ? nythera::config::widgetSettingValueAs<std::string>(*value) : std::nullopt;
+  const auto decoded =
+      value != nullptr ? nythera::config::widgetSettingValueAs<std::string>(*value) : std::nullopt;
   return decoded.value_or(fallback);
 }
 
-std::vector<std::string>
-WidgetConfig::getStringList(const std::string& key, const std::vector<std::string>& fallback) const {
+std::vector<std::string> WidgetConfig::getStringList(
+    const std::string& key,
+    const std::vector<std::string>& fallback
+) const {
   const auto* value = findSetting(key);
-  const auto decoded =
-      value != nullptr ? nythera::config::widgetSettingValueAs<std::vector<std::string>>(*value) : std::nullopt;
+  const auto decoded = value != nullptr
+      ? nythera::config::widgetSettingValueAs<std::vector<std::string>>(*value)
+      : std::nullopt;
   return decoded.value_or(fallback);
 }
 
 std::int64_t WidgetConfig::getInt(const std::string& key, std::int64_t fallback) const {
   const auto* value = findSetting(key);
-  const auto decoded = value != nullptr ? nythera::config::widgetSettingValueAs<std::int64_t>(*value) : std::nullopt;
+  const auto decoded =
+      value != nullptr ? nythera::config::widgetSettingValueAs<std::int64_t>(*value) : std::nullopt;
   return decoded.value_or(fallback);
 }
 
 double WidgetConfig::getDouble(const std::string& key, double fallback) const {
   const auto* value = findSetting(key);
-  const auto decoded = value != nullptr ? nythera::config::widgetSettingValueAs<double>(*value) : std::nullopt;
+  const auto decoded =
+      value != nullptr ? nythera::config::widgetSettingValueAs<double>(*value) : std::nullopt;
   return decoded.value_or(fallback);
 }
 
 bool WidgetConfig::getBool(const std::string& key, bool fallback) const {
   const auto* value = findSetting(key);
-  const auto decoded = value != nullptr ? nythera::config::widgetSettingValueAs<bool>(*value) : std::nullopt;
+  const auto decoded =
+      value != nullptr ? nythera::config::widgetSettingValueAs<bool>(*value) : std::nullopt;
   return decoded.value_or(fallback);
 }
 
-ColorSpec
-WidgetConfig::getColorSpec(const std::string& key, const ColorSpec& fallback, std::string_view context) const {
+ColorSpec WidgetConfig::getColorSpec(
+    const std::string& key,
+    const ColorSpec& fallback,
+    std::string_view context
+) const {
   const auto* value = findSetting(key);
-  const auto decoded = value != nullptr
-      ? nythera::config::widgetSettingValueAs<ColorSpec>(*value, context.empty() ? std::string_view(key) : context)
-      : std::nullopt;
+  const auto decoded = value != nullptr ? nythera::config::widgetSettingValueAs<ColorSpec>(
+                                              *value,
+                                              context.empty() ? std::string_view(key) : context
+                                          )
+                                        : std::nullopt;
   return decoded.value_or(fallback);
 }
 
-std::optional<ColorSpec> WidgetConfig::getOptionalColorSpec(const std::string& key, std::string_view context) const {
+std::optional<ColorSpec>
+WidgetConfig::getOptionalColorSpec(const std::string& key, std::string_view context) const {
   const auto* value = findSetting(key);
   if (value == nullptr) {
     return std::nullopt;
@@ -337,11 +365,16 @@ std::optional<ColorSpec> WidgetConfig::getOptionalColorSpec(const std::string& k
       return std::nullopt;
     }
   }
-  return nythera::config::widgetSettingValueAs<ColorSpec>(*value, context.empty() ? std::string_view(key) : context);
+  return nythera::config::widgetSettingValueAs<ColorSpec>(
+      *value,
+      context.empty() ? std::string_view(key) : context
+  );
 }
 
-std::unordered_map<std::string, std::string>
-WidgetConfig::getStringMap(const std::string& key, const std::unordered_map<std::string, std::string>& fallback) const {
+std::unordered_map<std::string, std::string> WidgetConfig::getStringMap(
+    const std::string& key,
+    const std::unordered_map<std::string, std::string>& fallback
+) const {
   const auto it = tables.find(key);
   if (it == tables.end()) {
     return fallback;
@@ -366,7 +399,9 @@ WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const Wid
   spec.padding = bar.widgetCapsulePadding;
   if (widget != nullptr && widget->hasSetting("capsule_padding")) {
     spec.padding = std::clamp(
-        static_cast<float>(widget->getDouble("capsule_padding", static_cast<double>(spec.padding))), 0.0F, 48.0F
+        static_cast<float>(widget->getDouble("capsule_padding", static_cast<double>(spec.padding))),
+        0.0F,
+        48.0F
     );
   }
   if (bar.widgetCapsuleRadius.has_value()) {
@@ -375,24 +410,32 @@ WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const Wid
   if (widget != nullptr) {
     const auto radius = widget->settings.find("capsule_radius");
     if (radius != widget->settings.end()
-        && (std::holds_alternative<double>(radius->second) || std::holds_alternative<std::int64_t>(radius->second))) {
+        && (std::holds_alternative<double>(radius->second)
+            || std::holds_alternative<std::int64_t>(radius->second))) {
       spec.radius = std::clamp(
-          static_cast<float>(widget->getDouble("capsule_radius", static_cast<double>(spec.radius.value_or(0.0F)))),
-          0.0F, 80.0F
+          static_cast<float>(
+              widget->getDouble("capsule_radius", static_cast<double>(spec.radius.value_or(0.0F)))
+          ),
+          0.0F,
+          80.0F
       );
     }
   }
   spec.borderWidth = bar.widgetCapsuleBorderWidth;
   if (widget != nullptr && widget->hasSetting("capsule_border_width")) {
     spec.borderWidth = nythera::config::schema::applyRange(
-        static_cast<float>(widget->getDouble("capsule_border_width", static_cast<double>(spec.borderWidth))),
+        static_cast<float>(
+            widget->getDouble("capsule_border_width", static_cast<double>(spec.borderWidth))
+        ),
         nythera::config::schema::kBarCapsuleBorderWidthRange
     );
   }
   spec.opacity = bar.widgetCapsuleOpacity;
   if (widget != nullptr && widget->hasSetting("capsule_opacity")) {
     spec.opacity = std::clamp(
-        static_cast<float>(widget->getDouble("capsule_opacity", static_cast<double>(spec.opacity))), 0.0F, 1.0F
+        static_cast<float>(widget->getDouble("capsule_opacity", static_cast<double>(spec.opacity))),
+        0.0F,
+        1.0F
     );
   }
   spec.hoverHighlight = bar.hoverHighlight;
@@ -416,7 +459,8 @@ WidgetBarCapsuleSpec resolveWidgetBarCapsuleSpec(const BarConfig& bar, const Wid
   }
 
   if (widget != nullptr && widget->hasSetting("capsule_foreground")) {
-    spec.foreground = widget->getOptionalColorSpec("capsule_foreground", "widget.capsule_foreground");
+    spec.foreground =
+        widget->getOptionalColorSpec("capsule_foreground", "widget.capsule_foreground");
   } else if (bar.widgetCapsuleForeground.has_value()) {
     spec.foreground = bar.widgetCapsuleForeground;
   } else {
@@ -446,8 +490,10 @@ namespace {
     }
   }
 
-  const std::vector<std::string>&
-  effectiveLane(const std::optional<std::vector<std::string>>& monitorLane, const std::vector<std::string>& barLane) {
+  const std::vector<std::string>& effectiveLane(
+      const std::optional<std::vector<std::string>>& monitorLane,
+      const std::vector<std::string>& barLane
+  ) {
     return monitorLane.has_value() ? *monitorLane : barLane;
   }
 } // namespace
@@ -468,7 +514,8 @@ std::set<std::string> capsuleGroupRefsForBarScope(const BarConfig& bar) {
   return refs;
 }
 
-std::set<std::string> capsuleGroupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride) {
+std::set<std::string>
+capsuleGroupRefsForMonitorScope(const BarConfig& bar, const BarMonitorOverride& monitorOverride) {
   std::set<std::string> refs;
   collectCapsuleGroupRefs(effectiveLane(monitorOverride.startWidgets, bar.startWidgets), refs);
   collectCapsuleGroupRefs(effectiveLane(monitorOverride.centerWidgets, bar.centerWidgets), refs);
@@ -477,7 +524,8 @@ std::set<std::string> capsuleGroupRefsForMonitorScope(const BarConfig& bar, cons
 }
 
 std::vector<BarCapsuleGroupStyle> reconcileCapsuleGroups(
-    const std::vector<BarCapsuleGroupStyle>& current, const std::vector<BarCapsuleGroupStyle>& base,
+    const std::vector<BarCapsuleGroupStyle>& current,
+    const std::vector<BarCapsuleGroupStyle>& base,
     const std::set<std::string>& referenced
 ) {
   std::vector<BarCapsuleGroupStyle> out;
@@ -514,7 +562,8 @@ WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsule
   spec.borderWidth = group.borderWidth;
   spec.foreground = group.foreground;
   spec.padding = group.padding;
-  // "Auto" radius (no explicit group radius) inherits the bar's capsule radius; unset at both levels = pill.
+  // "Auto" radius (no explicit group radius) inherits the bar's capsule radius; unset at both
+  // levels = pill.
   if (group.radius.has_value()) {
     spec.radius = group.radius;
   } else if (bar.widgetCapsuleRadius.has_value()) {
@@ -531,13 +580,16 @@ WidgetBarCapsuleSpec capsuleSpecFromGroup(const BarConfig& bar, const BarCapsule
   spec.accordionDelayMs = group.accordionDelayMs.has_value()
       ? std::optional<float>{static_cast<float>(*group.accordionDelayMs)}
       : std::nullopt;
-  spec.widgetSpacing =
-      group.widgetSpacing.has_value() ? std::optional<float>{static_cast<float>(*group.widgetSpacing)} : std::nullopt;
+  spec.widgetSpacing = group.widgetSpacing.has_value()
+      ? std::optional<float>{static_cast<float>(*group.widgetSpacing)}
+      : std::nullopt;
   spec.hoverHighlight = bar.hoverHighlight;
   return spec;
 }
 
-bool isCapsuleGroupToken(std::string_view laneEntry) { return laneEntry.starts_with(kCapsuleGroupTokenPrefix); }
+bool isCapsuleGroupToken(std::string_view laneEntry) {
+  return laneEntry.starts_with(kCapsuleGroupTokenPrefix);
+}
 
 std::string capsuleGroupTokenId(std::string_view laneEntry) {
   if (!isCapsuleGroupToken(laneEntry)) {
@@ -572,7 +624,11 @@ std::string formatLength(const LengthSpec& length) {
   return text;
 }
 
-float resolveWidgetContentScale(float barScale, const WidgetConfig* widget, std::string_view context) {
+float resolveWidgetContentScale(
+    float barScale,
+    const WidgetConfig* widget,
+    std::string_view context
+) {
   if (widget == nullptr) {
     return barScale;
   }
@@ -597,7 +653,11 @@ float resolveWidgetContentScale(float barScale, const WidgetConfig* widget, std:
   return barScale * std::clamp(static_cast<float>(widgetScale), 0.2F, 2.5F);
 }
 
-float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std::string_view context) {
+float resolveWidgetFontScale(
+    float barFontScale,
+    const WidgetConfig* widget,
+    std::string_view context
+) {
   if (widget == nullptr) {
     return barFontScale;
   }
@@ -623,7 +683,10 @@ float resolveWidgetFontScale(float barFontScale, const WidgetConfig* widget, std
 }
 
 CommonWidgetOptions resolveCommonWidgetOptions(
-    const BarConfig& bar, const WidgetConfig* widget, std::string_view widgetType, float barScale
+    const BarConfig& bar,
+    const WidgetConfig* widget,
+    std::string_view widgetType,
+    float barScale
 ) {
   CommonWidgetOptions options;
   options.interactive = widgetType != "spacer";
@@ -658,7 +721,9 @@ ColorSpec colorSpecFromConfigString(const std::string& raw, std::string_view con
 }
 
 namespace {
-  int colorByteForExport(float value) { return static_cast<int>(std::lround(std::clamp(value, 0.0F, 1.0F) * 255.0F)); }
+  int colorByteForExport(float value) {
+    return static_cast<int>(std::lround(std::clamp(value, 0.0F, 1.0F) * 255.0F));
+  }
 
   std::string colorToConfigString(const Color& color) {
     if (color.a >= 0.999F) {
@@ -666,8 +731,13 @@ namespace {
     }
     char buffer[16];
     std::snprintf(
-        buffer, sizeof(buffer), "#%02X%02X%02X%02X", colorByteForExport(color.r), colorByteForExport(color.g),
-        colorByteForExport(color.b), colorByteForExport(color.a)
+        buffer,
+        sizeof(buffer),
+        "#%02X%02X%02X%02X",
+        colorByteForExport(color.r),
+        colorByteForExport(color.g),
+        colorByteForExport(color.b),
+        colorByteForExport(color.a)
     );
     return std::string(buffer);
   }
@@ -682,7 +752,9 @@ std::string colorSpecToConfigString(const ColorSpec& spec) {
   return colorToConfigString(color);
 }
 
-std::optional<HookKind> hookKindFromKey(std::string_view key) { return enumFromKey(kHookKinds, key); }
+std::optional<HookKind> hookKindFromKey(std::string_view key) {
+  return enumFromKey(kHookKinds, key);
+}
 
 std::string_view hookKindKey(HookKind kind) {
   const std::string_view key = enumToKey(kHookKinds, kind);

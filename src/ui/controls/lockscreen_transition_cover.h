@@ -10,7 +10,11 @@ public:
   LockscreenTransitionCover();
 
   void setTexture(TextureId texture);
-  void setTransition(LockscreenTransitionKind transition, float progress, const LockscreenTransitionParams& params);
+  void setTransition(
+      LockscreenTransitionKind transition,
+      float progress,
+      const LockscreenTransitionParams& params
+  );
   void setSize(float width, float height) override;
   void setFrameSize(float width, float height);
 

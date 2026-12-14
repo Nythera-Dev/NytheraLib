@@ -31,17 +31,19 @@ enum class ImageLoadState : std::uint8_t {
 };
 
 struct ImageSourceOptions {
-  // Display size hint in logical px, used until the image is laid out; the laid-out frame then sets the decode size
-  // so texels map 1:1 to buffer pixels. 0 decodes at the source size.
+  // Display size hint in logical px, used until the image is laid out; the laid-out frame then sets
+  // the decode size so texels map 1:1 to buffer pixels. 0 decodes at the source size.
   int targetSize = 0;
-  // Decode this many times above the frame, for images shown enlarged by a scale transform (dock magnification).
+  // Decode this many times above the frame, for images shown enlarged by a scale transform (dock
+  // magnification).
   float oversample = 1.0F;
   bool mipmap = false;
   // Crops the source to its centered square (avatars, album art).
   bool centerSquareCrop = false;
   // Gaussian-like blur radius in logical px.
   float blurRadius = 0.0F;
-  // Recolors a symbolic icon: alpha-mask icons keep their alpha, opaque monochrome rasters turn luminance into alpha.
+  // Recolors a symbolic icon: alpha-mask icons keep their alpha, opaque monochrome rasters turn
+  // luminance into alpha.
   std::optional<Color> symbolicColor;
 
   bool operator==(const ImageSourceOptions&) const = default;
@@ -74,30 +76,65 @@ public:
   // Fires when a file source finishes loading (Ready) or fails (Failed); see loadState().
   void setAsyncReadyCallback(AsyncReadyCallback callback);
 
-  // Decodes `path` (a file or data: URI) on the async texture cache workers. Returns true when the texture is already
-  // resident and shown; otherwise the image loads in the background and fires the async-ready callback. Changing only
-  // the size, scale, or colorization keeps the current texture on screen until the new decode lands.
-  bool setSourceFile(Renderer& renderer, const std::string& path, const ImageSourceOptions& options);
+  // Decodes `path` (a file or data: URI) on the async texture cache workers. Returns true when the
+  // texture is already resident and shown; otherwise the image loads in the background and fires
+  // the async-ready callback. Changing only the size, scale, or colorization keeps the current
+  // texture on screen until the new decode lands.
+  bool
+  setSourceFile(Renderer& renderer, const std::string& path, const ImageSourceOptions& options);
   // Compatibility entry points for callers that load synchronously or supply their own cache.
-  bool setSourceFile(Renderer& renderer, const std::string& path, int targetSize = 0, bool mipmap = false);
-  bool setSourceFile(Renderer& renderer, const std::string& path, int targetSize, bool mipmap, bool centerSquareCrop);
+  bool setSourceFile(
+      Renderer& renderer,
+      const std::string& path,
+      int targetSize = 0,
+      bool mipmap = false
+  );
+  bool setSourceFile(
+      Renderer& renderer,
+      const std::string& path,
+      int targetSize,
+      bool mipmap,
+      bool centerSquareCrop
+  );
   bool setSourceFileBlurred(
-      Renderer& renderer, const std::string& path, int targetSize, int blurRadius, bool mipmap = false
+      Renderer& renderer,
+      const std::string& path,
+      int targetSize,
+      int blurRadius,
+      bool mipmap = false
   );
   bool reloadSourceFile(
-      Renderer& renderer, const std::string& path, int targetSize = 0, bool mipmap = false,
+      Renderer& renderer,
+      const std::string& path,
+      int targetSize = 0,
+      bool mipmap = false,
       bool centerSquareCrop = false
   );
   bool setSourceFileAsync(
-      Renderer& renderer, AsyncTextureCache& cache, const std::string& path, int targetSize = 0, bool mipmap = false
+      Renderer& renderer,
+      AsyncTextureCache& cache,
+      const std::string& path,
+      int targetSize = 0,
+      bool mipmap = false
   );
-  bool setSourceBytes(Renderer& renderer, const std::uint8_t* data, std::size_t size, bool mipmap = false);
+  bool setSourceBytes(
+      Renderer& renderer,
+      const std::uint8_t* data,
+      std::size_t size,
+      bool mipmap = false
+  );
 
   // Decodes the current file source again, for a file that changed on disk.
   void reloadSourceFile(Renderer& renderer);
   bool setSourceRaw(
-      Renderer& renderer, const std::uint8_t* data, std::size_t size, int width, int height, int stride,
-      PixmapFormat format, bool mipmap = false
+      Renderer& renderer,
+      const std::uint8_t* data,
+      std::size_t size,
+      int width,
+      int height,
+      int stride,
+      PixmapFormat format,
+      bool mipmap = false
   );
 
   // Binds a texture that is owned externally (e.g. by a shared thumbnail
@@ -120,8 +157,11 @@ public:
 
   void setSize(float width, float height) override;
   void setFrameSize(float width, float height);
-  // Nothing to show yet while the decode is pending; a retiring texture still on screen counts as content.
-  bool hasPendingContent() const noexcept override { return m_loadState == ImageLoadState::Loading && !hasImage(); }
+  // Nothing to show yet while the decode is pending; a retiring texture still on screen counts as
+  // content.
+  bool hasPendingContent() const noexcept override {
+    return m_loadState == ImageLoadState::Loading && !hasImage();
+  }
 
 private:
   void doLayout(Renderer& renderer) override;
@@ -138,16 +178,31 @@ private:
   [[nodiscard]] ImageDecodeRequest buildDecodeRequest(const Renderer& renderer) const;
   [[nodiscard]] int decodeTargetSize(const Renderer& renderer) const;
   bool setFileRequest(
-      Renderer& renderer, AsyncTextureCache& cache, const std::string& path, const ImageSourceOptions& options
+      Renderer& renderer,
+      AsyncTextureCache& cache,
+      const std::string& path,
+      const ImageSourceOptions& options
   );
-  bool loadFileNow(Renderer& renderer, const std::string& path, const ImageSourceOptions& options, bool reload = false);
+  bool loadFileNow(
+      Renderer& renderer,
+      const std::string& path,
+      const ImageSourceOptions& options,
+      bool reload = false
+  );
   void syncFileRequest();
   void handleDecodeReady(TextureHandle handle);
   void releaseFileRequests();
 
   // Raw sources keep their pixels so palette changes can rebake the app-icon colorization.
-  bool commitRawRgba(Renderer& renderer, const std::uint8_t* rgba, int width, int height, bool mipmap);
-  bool setDecodedRgba(Renderer& renderer, std::vector<std::uint8_t> rgba, int width, int height, bool mipmap);
+  bool
+  commitRawRgba(Renderer& renderer, const std::uint8_t* rgba, int width, int height, bool mipmap);
+  bool setDecodedRgba(
+      Renderer& renderer,
+      std::vector<std::uint8_t> rgba,
+      int width,
+      int height,
+      bool mipmap
+  );
   void rebakeRawSource();
 
   ImageNode* m_image = nullptr;

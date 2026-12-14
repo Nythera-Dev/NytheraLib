@@ -85,9 +85,13 @@ public:
     view.m_selectedIndex = static_cast<std::size_t>(-1);
     view.updateControls();
   }
-  static bool isSelectable(const FileDialogView& view, std::size_t index) { return view.isSelectableIndex(index); }
+  static bool isSelectable(const FileDialogView& view, std::size_t index) {
+    return view.isSelectableIndex(index);
+  }
   static std::size_t selectedIndex(const FileDialogView& view) { return view.m_selectedIndex; }
-  static const std::filesystem::path& currentDirectory(const FileDialogView& view) { return view.m_currentDirectory; }
+  static const std::filesystem::path& currentDirectory(const FileDialogView& view) {
+    return view.m_currentDirectory;
+  }
   static Button* okButton(const FileDialogView& view) { return view.m_okButton; }
   static Input* filenameInput(const FileDialogView& view) { return view.m_filenameInput; }
   static Label* titleLabel(const FileDialogView& view) { return view.m_titleLabel; }
@@ -122,20 +126,26 @@ int main() {
     FileDialogView view(nullptr);
     view.setHost(&host);
 
-    const auto openDialogWith = [&](FileDialogOptions options, std::optional<std::filesystem::path>& callbackOut) {
+    const auto openDialogWith = [&](FileDialogOptions options,
+                                    std::optional<std::filesystem::path>& callbackOut) {
       callbackOut.reset();
       host.reset();
-      TEST_CHECK(FileDialog::open(std::move(options), [&](std::optional<std::filesystem::path> res) {
-        callbackOut = std::move(res);
-      }));
+      TEST_CHECK(
+          FileDialog::open(std::move(options), [&](std::optional<std::filesystem::path> res) {
+            callbackOut = std::move(res);
+          })
+      );
       view.create();
       view.onOpen({});
     };
 
-    // 1. SelectFileOrFolder defaults, controls, folder selection + navigation, file selection, and empty folder
-    // confirm.
+    // 1. SelectFileOrFolder defaults, controls, folder selection + navigation, file selection, and
+    // empty folder confirm.
     std::optional<std::filesystem::path> callbackResult;
-    openDialogWith({.mode = FileDialogMode::SelectFileOrFolder, .startDirectory = work}, callbackResult);
+    openDialogWith(
+        {.mode = FileDialogMode::SelectFileOrFolder, .startDirectory = work},
+        callbackResult
+    );
 
     TEST_CHECK(FileDialog::currentOptions().title == "Select File or Folder");
     TEST_CHECK(FileDialogViewTestAccess::titleLabel(view)->text() == "Select File or Folder");
@@ -194,13 +204,17 @@ int main() {
 
     // Pressing Enter/Validate in an empty directory submits that directory.
     view.onClose();
-    openDialogWith({.mode = FileDialogMode::SelectFileOrFolder, .startDirectory = emptyDir}, callbackResult);
+    openDialogWith(
+        {.mode = FileDialogMode::SelectFileOrFolder, .startDirectory = emptyDir},
+        callbackResult
+    );
     FileDialogViewTestAccess::activate(view);
     TEST_CHECK(host.acceptCalls == 1 && host.acceptedResult == emptyDir);
     view.onClose();
     FileDialog::cancelIfPending();
 
-    // 2. Regression check: Open mode keeps files-only selection, visible filename bar, and immediate folder navigation.
+    // 2. Regression check: Open mode keeps files-only selection, visible filename bar, and
+    // immediate folder navigation.
     openDialogWith({.mode = FileDialogMode::Open, .startDirectory = work}, callbackResult);
     TEST_CHECK(FileDialog::currentOptions().title == "Open File");
     TEST_CHECK(FileDialogViewTestAccess::filenameInput(view)->visible());
@@ -214,7 +228,8 @@ int main() {
     view.onClose();
     FileDialog::cancelIfPending();
 
-    // 3. Regression check: SelectFolder remains directory-only with Select Folder button and hidden filename bar.
+    // 3. Regression check: SelectFolder remains directory-only with Select Folder button and hidden
+    // filename bar.
     openDialogWith({.mode = FileDialogMode::SelectFolder, .startDirectory = work}, callbackResult);
     TEST_CHECK(FileDialog::currentOptions().title == "Select Folder");
     TEST_CHECK(!FileDialogViewTestAccess::filenameInput(view)->visible());

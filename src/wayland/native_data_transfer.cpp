@@ -94,13 +94,15 @@ struct NativeDataTransfer::Impl {
     ReadCallback callback;
     bool failed = false;
     bool selectionRequest = true;
-    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + kTransferTimeout;
+    std::chrono::steady_clock::time_point deadline =
+        std::chrono::steady_clock::now() + kTransferTimeout;
   };
   struct Write {
     int fd;
     std::string data;
     std::size_t offset = 0;
-    std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::now() + kTransferTimeout;
+    std::chrono::steady_clock::time_point deadline =
+        std::chrono::steady_clock::now() + kTransferTimeout;
   };
   wl_compositor* iconCompositor = nullptr; // connection-owned
   wl_shm* iconShm = nullptr;
@@ -146,7 +148,8 @@ struct NativeDataTransfer::Impl {
         || image->scale > 4
         || image->width % image->scale
         || image->height % image->scale
-        || image->pixels.size() != static_cast<std::size_t>(image->width) * static_cast<std::size_t>(image->height))
+        || image->pixels.size()
+            != static_cast<std::size_t>(image->width) * static_cast<std::size_t>(image->height))
       return {};
     const auto bytes = image->pixels.size() * sizeof(std::uint32_t);
     const int fd = memfd_create("nythera-file-drag-icon", MFD_CLOEXEC);
@@ -168,8 +171,14 @@ struct NativeDataTransfer::Impl {
     close(fd);
     if (!pool)
       return {};
-    icon->buffer =
-        wl_shm_pool_create_buffer(pool, 0, image->width, image->height, image->width * 4, WL_SHM_FORMAT_ARGB8888);
+    icon->buffer = wl_shm_pool_create_buffer(
+        pool,
+        0,
+        image->width,
+        image->height,
+        image->width * 4,
+        WL_SHM_FORMAT_ARGB8888
+    );
     wl_shm_pool_destroy(pool);
     if (!icon->buffer)
       return {};
@@ -236,7 +245,8 @@ struct NativeDataTransfer::Impl {
     if (wl_data_offer_get_version(dragOffer->proxy) < 3)
       actions = WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
     auto action = uri && onMotion ? onMotion(dragSurface, dragX, dragY, actions) : 0U;
-    if ((action != WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY && action != WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)
+    if ((action != WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY
+         && action != WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)
         || !(actions & action))
       action = 0;
     preferredAction = action;
@@ -271,7 +281,8 @@ struct NativeDataTransfer::Impl {
         : offer->action;
     if (!preferredAction
         || !onDrop
-        || (action != WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY && action != WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)) {
+        || (action != WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY
+            && action != WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE)) {
       finishOffer(offer, false);
       return;
     }
@@ -285,7 +296,9 @@ struct NativeDataTransfer::Impl {
         offer,
         generation,
         {},
-        [this, receiver = std::move(receiver), offer, lifetime](std::optional<Payload> payload) mutable {
+        [this, receiver = std::move(receiver), offer, lifetime](
+            std::optional<Payload> payload
+        ) mutable {
           receiver(std::move(payload), [this, offer, lifetime](bool success) {
             if (!lifetime.expired())
               finishOffer(offer, success);
@@ -335,7 +348,9 @@ const wl_data_source_listener NativeDataTransfer::Impl::sourceListener = {
           auto& source = *static_cast<Source*>(data);
           const auto it = source.payload.find(mime ? mime : "");
           const int flags = fcntl(fd, F_GETFL, 0);
-          if (it == source.payload.end() || flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+          if (it == source.payload.end()
+              || flags < 0
+              || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
             close(fd);
             return;
           }
@@ -361,8 +376,10 @@ const wl_data_source_listener NativeDataTransfer::Impl::sourceListener = {
             return true;
           });
         },
-    .cancelled = [](void* data,
-                    wl_data_source* proxy) { static_cast<Source*>(data)->owner->finishSource(proxy, false); },
+    .cancelled =
+        [](void* data, wl_data_source* proxy) {
+          static_cast<Source*>(data)->owner->finishSource(proxy, false);
+        },
     .dnd_drop_performed =
         [](void* data, wl_data_source* proxy) {
           auto* source = static_cast<Source*>(data);
@@ -400,7 +417,9 @@ const wl_data_offer_listener NativeDataTransfer::Impl::offerListener = {
           if (offer->owner)
             offer->owner->updateTarget();
         },
-    .action = [](void* data, wl_data_offer*, std::uint32_t action) { static_cast<Offer*>(data)->action = action; },
+    .action = [](void* data,
+                 wl_data_offer*,
+                 std::uint32_t action) { static_cast<Offer*>(data)->action = action; },
 };
 const wl_data_device_listener NativeDataTransfer::Impl::deviceListener = {
     .data_offer =
@@ -412,7 +431,12 @@ const wl_data_device_listener NativeDataTransfer::Impl::deviceListener = {
           self.offers.emplace(proxy, std::move(offer));
         },
     .enter =
-        [](void* data, wl_data_device*, std::uint32_t serial, wl_surface* surface, wl_fixed_t x, wl_fixed_t y,
+        [](void* data,
+           wl_data_device*,
+           std::uint32_t serial,
+           wl_surface* surface,
+           wl_fixed_t x,
+           wl_fixed_t y,
            wl_data_offer* offer) {
           auto& self = *static_cast<Impl*>(data);
           self.dropStarted = false;
@@ -483,7 +507,9 @@ bool NativeDataTransfer::setSelection(Payload payload, std::uint32_t serial) {
   if (!available() || !serial || payload.empty())
     return false;
   auto source = std::make_unique<Impl::Source>(
-      m_impl.get(), wl_data_device_manager_create_data_source(m_impl->manager), std::move(payload)
+      m_impl.get(),
+      wl_data_device_manager_create_data_source(m_impl->manager),
+      std::move(payload)
   );
   wl_data_source_add_listener(source->proxy, &Impl::sourceListener, source.get());
   for (const auto& [mime, bytes] : source->payload)
@@ -504,7 +530,9 @@ void NativeDataTransfer::consumeSelection(std::uint64_t generation) {
   for (auto& source : m_impl->sources)
     if (source->proxy == m_impl->ownedSelection) {
       source->payload = {
-          {"text/uri-list", ""}, {"x-special/gnome-copied-files", "copy\n"}, {"application/x-kde-cutselection", "0"}
+          {"text/uri-list", ""},
+          {"x-special/gnome-copied-files", "copy\n"},
+          {"application/x-kde-cutselection", "0"}
       };
       updated = true;
     }
@@ -537,10 +565,13 @@ void NativeDataTransfer::updateOwnedSelection(Payload payload) {
 bool NativeDataTransfer::selectionOffersText() const noexcept {
   if (m_impl->selectionPending) {
     if (const auto* payload = ownedSelectionPayload())
-      return std::ranges::any_of(kTextSelectionMimes, [payload](const char* type) { return payload->contains(type); });
+      return std::ranges::any_of(kTextSelectionMimes, [payload](const char* type) {
+        return payload->contains(type);
+      });
   }
   return m_impl->selection && std::ranges::any_of(kTextSelectionMimes, [this](const char* type) {
-           return std::ranges::find(m_impl->selection->mimes, type) != m_impl->selection->mimes.end();
+           return std::ranges::find(m_impl->selection->mimes, type)
+               != m_impl->selection->mimes.end();
          });
 }
 bool NativeDataTransfer::selectionOffersFileCut() const noexcept {
@@ -555,7 +586,8 @@ bool NativeDataTransfer::dragIconVisible() const {
   if (dragDropped())
     return false;
   return std::ranges::any_of(m_impl->sources, [this](const auto& source) {
-    return source->proxy == m_impl->dragSource && (source->icon != nullptr || source->externalIcon != nullptr);
+    return source->proxy == m_impl->dragSource
+        && (source->icon != nullptr || source->externalIcon != nullptr);
   });
 }
 std::uint32_t NativeDataTransfer::dragAction() const {
@@ -566,7 +598,10 @@ std::uint32_t NativeDataTransfer::dragAction() const {
 }
 bool NativeDataTransfer::dragging() const { return m_impl->dragSource != nullptr; }
 void NativeDataTransfer::setDragHandlers(
-    DragMotion motion, std::function<void()> leave, DropHandler drop, std::function<void(bool)> finished,
+    DragMotion motion,
+    std::function<void()> leave,
+    DropHandler drop,
+    std::function<void(bool)> finished,
     std::function<void()> sourceChanged
 ) {
   m_impl->onMotion = std::move(motion);
@@ -581,18 +616,36 @@ void NativeDataTransfer::setDragIconResources(wl_compositor* compositor, wl_shm*
   m_impl->iconShm = shm;
 }
 bool NativeDataTransfer::startDrag(
-    Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon, wl_surface* externalIcon
+    Payload payload,
+    wl_surface* origin,
+    std::uint32_t pressSerial,
+    const DragIconImage* icon,
+    wl_surface* externalIcon
 ) {
   return startDragSource(std::move(payload), origin, pressSerial, icon, externalIcon, {});
 }
 bool NativeDataTransfer::startFileDrag(
-    ReadFileUris reader, wl_surface* origin, std::uint32_t pressSerial, wl_surface* externalIcon
+    ReadFileUris reader,
+    wl_surface* origin,
+    std::uint32_t pressSerial,
+    wl_surface* externalIcon
 ) {
   return reader
-      && startDragSource({{"text/uri-list", ""}}, origin, pressSerial, nullptr, externalIcon, std::move(reader));
+      && startDragSource(
+             {{"text/uri-list", ""}},
+             origin,
+             pressSerial,
+             nullptr,
+             externalIcon,
+             std::move(reader)
+      );
 }
 bool NativeDataTransfer::startDragSource(
-    Payload payload, wl_surface* origin, std::uint32_t pressSerial, const DragIconImage* icon, wl_surface* externalIcon,
+    Payload payload,
+    wl_surface* origin,
+    std::uint32_t pressSerial,
+    const DragIconImage* icon,
+    wl_surface* externalIcon,
     ReadFileUris reader
 ) {
   if (!available()
@@ -604,7 +657,9 @@ bool NativeDataTransfer::startDragSource(
       || wl_data_device_manager_get_version(m_impl->manager) < 3)
     return false;
   auto source = std::make_unique<Impl::Source>(
-      m_impl.get(), wl_data_device_manager_create_data_source(m_impl->manager), std::move(payload)
+      m_impl.get(),
+      wl_data_device_manager_create_data_source(m_impl->manager),
+      std::move(payload)
   );
   wl_data_source_add_listener(source->proxy, &Impl::sourceListener, source.get());
   for (const auto& [mime, bytes] : source->payload)
@@ -621,7 +676,9 @@ bool NativeDataTransfer::startDragSource(
   m_impl->dragReleased = false;
   m_impl->dragSource = source->proxy;
   wl_data_device_start_drag(
-      m_impl->device, source->proxy, origin,
+      m_impl->device,
+      source->proxy,
+      origin,
       externalIcon       ? externalIcon
           : source->icon ? source->icon->surface
                          : nullptr,
@@ -631,11 +688,23 @@ bool NativeDataTransfer::startDragSource(
     wl_surface_offset(externalIcon, 18, 20);
   if (source->icon) {
     // start_drag assigns the icon role before its first buffer commit.
-    const bool hasOffset = wl_surface_get_version(source->icon->surface) >= WL_SURFACE_OFFSET_SINCE_VERSION;
+    const bool hasOffset =
+        wl_surface_get_version(source->icon->surface) >= WL_SURFACE_OFFSET_SINCE_VERSION;
     if (hasOffset)
       wl_surface_offset(source->icon->surface, 18, 20);
-    wl_surface_attach(source->icon->surface, source->icon->buffer, hasOffset ? 0 : 18, hasOffset ? 0 : 20);
-    wl_surface_damage(source->icon->surface, 0, 0, icon->width / icon->scale, icon->height / icon->scale);
+    wl_surface_attach(
+        source->icon->surface,
+        source->icon->buffer,
+        hasOffset ? 0 : 18,
+        hasOffset ? 0 : 20
+    );
+    wl_surface_damage(
+        source->icon->surface,
+        0,
+        0,
+        icon->width / icon->scale,
+        icon->height / icon->scale
+    );
     wl_surface_commit(source->icon->surface);
   }
   m_impl->sources.push_back(std::move(source));
@@ -665,7 +734,8 @@ void NativeDataTransfer::readSelection(ReadCallback callback, bool readAllFileFo
     self.receive(request, "text/uri-list");
     if (has("application/x-kde-cutselection"))
       self.receive(request, "application/x-kde-cutselection");
-    if ((readAllFileFormats || !has("application/x-kde-cutselection")) && has("x-special/gnome-copied-files"))
+    if ((readAllFileFormats || !has("application/x-kde-cutselection"))
+        && has("x-special/gnome-copied-files"))
       self.receive(request, "x-special/gnome-copied-files");
   } else if (has("x-special/gnome-copied-files"))
     self.receive(request, "x-special/gnome-copied-files");
@@ -675,7 +745,9 @@ void NativeDataTransfer::readSelection(ReadCallback callback, bool readAllFileFo
   }
   self.requests.push_back(std::move(request));
 }
-void NativeDataTransfer::readTextSelection(std::function<void(std::optional<std::string>)> callback) {
+void NativeDataTransfer::readTextSelection(
+    std::function<void(std::optional<std::string>)> callback
+) {
   auto& self = *m_impl;
   for (const auto& source : self.sources) {
     if (!self.selectionPending || source->proxy != self.ownedSelection)
@@ -693,7 +765,10 @@ void NativeDataTransfer::readTextSelection(std::function<void(std::optional<std:
       if (std::ranges::find(self.selection->mimes, type) == self.selection->mimes.end())
         continue;
       Impl::Request request{
-          self.selection, self.generation, {}, [callback = std::move(callback), type](std::optional<Payload> payload) {
+          self.selection,
+          self.generation,
+          {},
+          [callback = std::move(callback), type](std::optional<Payload> payload) {
             if (payload) {
               const auto item = payload->find(type);
               if (item != payload->end()) {
@@ -720,20 +795,28 @@ void NativeDataTransfer::doAddPollFds(std::vector<pollfd>& fds) {
   for (const auto& write : m_impl->writes)
     fds.push_back({write.fd, POLLOUT, 0});
 }
-int NativeDataTransfer::pollTimeoutMs() const { return m_impl->requests.empty() && m_impl->writes.empty() ? -1 : 100; }
+int NativeDataTransfer::pollTimeoutMs() const {
+  return m_impl->requests.empty() && m_impl->writes.empty() ? -1 : 100;
+}
 void NativeDataTransfer::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
   auto& self = *m_impl;
   const auto ready = [&](int fd) {
-    return std::ranges::any_of(fds.begin() + static_cast<std::ptrdiff_t>(startIdx), fds.end(), [fd](const auto& entry) {
-      return entry.fd == fd && entry.revents;
-    });
+    return std::ranges::any_of(
+        fds.begin() + static_cast<std::ptrdiff_t>(startIdx),
+        fds.end(),
+        [fd](const auto& entry) { return entry.fd == fd && entry.revents; }
+    );
   };
   const auto now = std::chrono::steady_clock::now();
   for (auto& output : self.writes) {
     bool failed = now >= output.deadline;
     if (!failed && ready(output.fd)) {
       while (output.offset < output.data.size()) {
-        const auto count = writePipe(output.fd, output.data.data() + output.offset, output.data.size() - output.offset);
+        const auto count = writePipe(
+            output.fd,
+            output.data.data() + output.offset,
+            output.data.size() - output.offset
+        );
         if (count > 0)
           output.offset += static_cast<std::size_t>(count);
         else if (count < 0 && errno == EINTR)
@@ -752,7 +835,8 @@ void NativeDataTransfer::dispatch(const std::vector<pollfd>& fds, std::size_t st
   std::erase_if(self.writes, [](const auto& output) { return output.fd < 0; });
   std::vector<std::pair<ReadCallback, std::optional<Payload>>> completed;
   for (auto& request : self.requests) {
-    request.failed |= (request.selectionRequest && request.generation != self.generation) || now >= request.deadline;
+    request.failed |= (request.selectionRequest && request.generation != self.generation)
+        || now >= request.deadline;
     for (auto& input : request.reads) {
       if (input.fd >= 0 && !request.failed && ready(input.fd)) {
         std::array<char, 8192> buffer{};

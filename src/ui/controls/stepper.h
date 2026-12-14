@@ -12,7 +12,8 @@ class Input;
 class Separator;
 class Renderer;
 
-// Horizontal numeric stepper styled like Segmented (shared SurfaceContainer track, Tab-style ends + center).
+// Horizontal numeric stepper styled like Segmented (shared SurfaceContainer track, Tab-style ends +
+// center).
 class Stepper : public Flex {
 public:
   Stepper();
@@ -25,7 +26,8 @@ public:
   void setOnValueChanged(std::function<void(int)> callback);
   void setOnValueCommitted(std::function<void(int)> callback);
   void setScale(float scale);
-  /// When non-empty, appended to the value field for display (e.g. "s" → "5s"). Stripped before parsing on commit.
+  /// When non-empty, appended to the value field for display (e.g. "s" → "5s"). Stripped before
+  /// parsing on commit.
   void setValueSuffix(std::string suffix);
 
   [[nodiscard]] int value() const noexcept { return m_value; }

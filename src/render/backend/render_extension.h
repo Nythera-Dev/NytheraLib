@@ -2,7 +2,8 @@
 
 // GPU state owned outside the backend, such as an app-specific shader program. The backend
 // creates one instance per type on first use (RenderBackend::extension<T>()) and forwards its
-// GPU lifecycle, so extensions follow the same teardown and graphics-reset rules as built-in programs.
+// GPU lifecycle, so extensions follow the same teardown and graphics-reset rules as built-in
+// programs.
 class RenderExtension {
 public:
   RenderExtension() = default;

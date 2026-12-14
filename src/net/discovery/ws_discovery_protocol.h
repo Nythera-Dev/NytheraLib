@@ -40,11 +40,15 @@ namespace net::discovery::wsd {
 
   [[nodiscard]] std::vector<Message> parse(std::string_view xml);
   [[nodiscard]] std::string probe(const std::string& id, bool modern);
-  [[nodiscard]] std::string resolve(const std::string& id, const std::string& endpoint, bool modern);
-  [[nodiscard]] std::string metadataRequest(const std::string& id, const std::string& endpoint, bool modern = false);
+  [[nodiscard]] std::string
+  resolve(const std::string& id, const std::string& endpoint, bool modern);
+  [[nodiscard]] std::string
+  metadataRequest(const std::string& id, const std::string& endpoint, bool modern = false);
   [[nodiscard]] std::string metadataName(std::string_view xml);
-  // Metadata connects only to the numeric discovery sender, with the advertised HTTP host preserved.
-  [[nodiscard]] std::optional<MetadataTarget> metadataTarget(const std::string& uri, const Peer& peer);
+  // Metadata connects only to the numeric discovery sender, with the advertised HTTP host
+  // preserved.
+  [[nodiscard]] std::optional<MetadataTarget>
+  metadataTarget(const std::string& uri, const Peer& peer);
   [[nodiscard]] std::string smbUri(const Peer& peer);
 
 } // namespace net::discovery::wsd

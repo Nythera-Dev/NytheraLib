@@ -65,7 +65,8 @@ private:
   bool itemInteractive(std::size_t index) const override;
   float measureItem(Renderer& renderer, std::size_t index, float width) override;
   [[nodiscard]] std::unique_ptr<Node> createItem() override;
-  void bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool hovered) override;
+  void
+  bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool hovered) override;
   void onActivate(std::size_t index) override;
 
   struct Group {

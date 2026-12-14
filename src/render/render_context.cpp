@@ -50,10 +50,12 @@ namespace {
 namespace {
 
   float elapsedSince(std::chrono::steady_clock::time_point start) {
-    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    return std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start)
+        .count();
   }
 
-  template <typename... Args> void logSlowRenderOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
+  template <typename... Args>
+  void logSlowRenderOperation(float ms, std::format_string<Args...> fmt, Args&&... args) {
     if (ms >= kSlowRenderOperationWarnMs) {
       kLog.warn(fmt, std::forward<Args>(args)...);
     } else if (ms >= kSlowRenderOperationDebugMs) {
@@ -61,8 +63,16 @@ namespace {
     }
   }
 
-  RenderScissor
-  scissorForClip(float sw, float sh, float bw, float bh, float left, float top, float right, float bottom) {
+  RenderScissor scissorForClip(
+      float sw,
+      float sh,
+      float bw,
+      float bh,
+      float left,
+      float top,
+      float right,
+      float bottom
+  ) {
     const float scaleX = sw > 0.0F ? bw / sw : 1.0F;
     const float scaleY = sh > 0.0F ? bh / sh : 1.0F;
     const auto clampX = [bw](std::int32_t value) {
@@ -112,10 +122,14 @@ void RenderContext::initialize(GlSharedContext& shared) {
   m_backend->textureManager().probeExtensions();
   m_textRenderer.initialize(m_backend.get(), &m_backend->textureManager());
   m_glyphRenderer.initialize(
-      paths::sharedAssetPath("fonts/nythera-tabler.ttf").string(), m_backend.get(), &m_backend->textureManager(),
+      paths::sharedAssetPath("fonts/nythera-tabler.ttf").string(),
+      m_backend.get(),
+      &m_backend->textureManager(),
       !paths::usingFilesAssets()
   );
-  m_glyphRenderer.initializeDisplayFont(paths::sharedAssetPath("fonts/NytheraDisplay-Regular.ttf").string());
+  m_glyphRenderer.initializeDisplayFont(
+      paths::sharedAssetPath("fonts/NytheraDisplay-Regular.ttf").string()
+  );
   m_textRenderer.setFontFamily(m_textFontFamily);
   m_textRenderer.setBaseDirection(m_textBaseDirRtl);
   ++m_textMetricsGeneration;
@@ -195,7 +209,10 @@ void RenderContext::notifyFontConfigChanged() {
 }
 
 void RenderContext::renderScene(
-    RenderTarget& target, Node* sceneRoot, const WallpaperMaskDrawParams* wallpaperMask, const SurfaceHazeStyle& haze,
+    RenderTarget& target,
+    Node* sceneRoot,
+    const WallpaperMaskDrawParams* wallpaperMask,
+    const SurfaceHazeStyle& haze,
     const Node* overlay
 ) {
   m_haze = haze;
@@ -232,7 +249,21 @@ void RenderContext::renderScene(
       const float sw = bw / renderScale;
       const float sh = bh / renderScale;
       renderNode(
-          renderScale, sceneRoot, Mat3::identity(), 1.0F, sw, sh, bw, bh, 0.0F, 0.0F, sw, sh, false, false, false
+          renderScale,
+          sceneRoot,
+          Mat3::identity(),
+          1.0F,
+          sw,
+          sh,
+          bw,
+          bh,
+          0.0F,
+          0.0F,
+          sw,
+          sh,
+          false,
+          false,
+          false
       );
     }
     if (overlay != nullptr) {
@@ -240,7 +271,23 @@ void RenderContext::renderScene(
       const auto bh = static_cast<float>(target.bufferHeight());
       const float sw = bw / renderScale;
       const float sh = bh / renderScale;
-      renderNode(renderScale, overlay, Mat3::identity(), 1.0F, sw, sh, bw, bh, 0.0F, 0.0F, sw, sh, false, false, false);
+      renderNode(
+          renderScale,
+          overlay,
+          Mat3::identity(),
+          1.0F,
+          sw,
+          sh,
+          bw,
+          bh,
+          0.0F,
+          0.0F,
+          sw,
+          sh,
+          false,
+          false,
+          false
+      );
     }
     if (wallpaperMask != nullptr && wallpaperMask->texture != 0) {
       m_backend->disableScissor();
@@ -250,8 +297,13 @@ void RenderContext::renderScene(
   }
   float ms = elapsedSince(drawStart);
   logSlowRenderOperation(
-      ms, "scene draw took {:.1F}ms ({}x{} logical, {}x{} buffer)", ms, target.logicalWidth(), target.logicalHeight(),
-      target.bufferWidth(), target.bufferHeight()
+      ms,
+      "scene draw took {:.1F}ms ({}x{} logical, {}x{} buffer)",
+      ms,
+      target.logicalWidth(),
+      target.logicalHeight(),
+      target.bufferWidth(),
+      target.bufferHeight()
   );
 
   m_backend->endFrame(target);
@@ -264,13 +316,22 @@ void RenderContext::renderScene(
 }
 
 TextMetrics RenderContext::measureTextScaled(
-    float scale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-    TextAlign align, TextEllipsize ellipsize, bool useMarkup
+    float scale,
+    std::string_view text,
+    float fontSize,
+    const TextFont& font,
+    float maxWidth,
+    int maxLines,
+    TextAlign align,
+    TextEllipsize ellipsize,
+    bool useMarkup
 ) {
   if (font.directDisplay) {
     const auto direct = m_glyphRenderer.measureDisplayText(scale, text, fontSize);
     const float spare = std::max(0.0F, maxWidth - direct.width);
-    const float offset = align == TextAlign::Center ? spare * 0.5F : align == TextAlign::End ? spare : 0.0F;
+    const float offset = align == TextAlign::Center ? spare * 0.5F
+        : align == TextAlign::End                   ? spare
+                                                    : 0.0F;
     return TextMetrics{
         .width = direct.width,
         .left = direct.left,
@@ -285,7 +346,9 @@ TextMetrics RenderContext::measureTextScaled(
         .alignOffsetX = offset
     };
   }
-  auto m = m_textRenderer.measure(scale, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+  auto m =
+      m_textRenderer
+          .measure(scale, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
   return TextMetrics{
       .width = m.width,
       .left = m.left,
@@ -329,22 +392,36 @@ TextMetrics RenderContext::measureFontScaled(float scale, float fontSize, const 
 }
 
 void RenderContext::measureTextCursorStopsScaled(
-    float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<float>& outStops, const TextFont& font
+    float scale,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    std::vector<float>& outStops,
+    const TextFont& font
 ) {
   m_textRenderer.measureCursorStops(scale, text, fontSize, byteOffsets, outStops, font);
 }
 
 void RenderContext::measureTextCursorStopsWrappedScaled(
-    float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-    std::vector<TextCursorStop>& outStops, const TextFont& font
+    float scale,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    float maxWidth,
+    std::vector<TextCursorStop>& outStops,
+    const TextFont& font
 ) {
-  m_textRenderer.measureCursorStopsWrapped(scale, text, fontSize, byteOffsets, maxWidth, outStops, font);
+  m_textRenderer
+      .measureCursorStopsWrapped(scale, text, fontSize, byteOffsets, maxWidth, outStops, font);
 }
 
 void RenderContext::measureTextCharSpansScaled(
-    float scale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<TextCharSpan>& outSpans, const TextFont& font
+    float scale,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    std::vector<TextCharSpan>& outSpans,
+    const TextFont& font
 ) {
   m_textRenderer.measureCharSpans(scale, text, fontSize, byteOffsets, outSpans, font);
 }
@@ -383,8 +460,20 @@ void RenderContext::handleGraphicsReset(RenderGraphicsResetStatus status) {
 }
 
 void RenderContext::renderNode(
-    float renderScale, const Node* node, const Mat3& parentTransform, float parentOpacity, float sw, float sh, float bw,
-    float bh, float clipLeft, float clipTop, float clipRight, float clipBottom, bool hasClip, bool ignoreNodeOpacity,
+    float renderScale,
+    const Node* node,
+    const Mat3& parentTransform,
+    float parentOpacity,
+    float sw,
+    float sh,
+    float bw,
+    float bh,
+    float clipLeft,
+    float clipTop,
+    float clipRight,
+    float clipBottom,
+    bool hasClip,
+    bool ignoreNodeOpacity,
     bool parentPaintContained
 ) {
   if (!node->visible()) {
@@ -392,7 +481,8 @@ void RenderContext::renderNode(
   }
 
   const Mat3 worldTransform = parentTransform * nodeLocalTransform(node);
-  const float effectiveOpacity = ignoreNodeOpacity ? parentOpacity : parentOpacity * node->opacity();
+  const float effectiveOpacity =
+      ignoreNodeOpacity ? parentOpacity : parentOpacity * node->opacity();
   float boundsLeft = 0.0F;
   float boundsTop = 0.0F;
   float boundsRight = 0.0F;
@@ -447,31 +537,66 @@ void RenderContext::renderNode(
       if (font.directDisplay) {
         auto color = text->color();
         color.a *= effectiveOpacity;
-        const auto metrics = m_glyphRenderer.measureDisplayText(renderScale, text->text(), text->fontSize());
+        const auto metrics =
+            m_glyphRenderer.measureDisplayText(renderScale, text->text(), text->fontSize());
         const float spare = std::max(0.0F, text->maxWidth() - metrics.width);
         const float offset = text->textAlign() == TextAlign::Center ? spare * 0.5F
             : text->textAlign() == TextAlign::End                   ? spare
                                                                     : 0.0F;
         m_glyphRenderer.drawDisplayText(
-            renderScale, sw, sh, offset, 0.0F, text->text(), text->fontSize(), color, worldTransform
+            renderScale,
+            sw,
+            sh,
+            offset,
+            0.0F,
+            text->text(),
+            text->fontSize(),
+            color,
+            worldTransform
         );
         break;
       }
       if (text->hasShadow()) {
         auto shadowColor = text->shadowColor();
         shadowColor.a *= effectiveOpacity;
-        const Mat3 shadowTransform = worldTransform * Mat3::translation(text->shadowOffsetX(), text->shadowOffsetY());
+        const Mat3 shadowTransform =
+            worldTransform * Mat3::translation(text->shadowOffsetX(), text->shadowOffsetY());
         m_textRenderer.draw(
-            renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize() * m_frameTextScale, shadowColor,
-            shadowTransform, font, text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(),
+            renderScale,
+            sw,
+            sh,
+            0.0F,
+            0.0F,
+            text->text(),
+            text->fontSize() * m_frameTextScale,
+            shadowColor,
+            shadowTransform,
+            font,
+            text->maxWidth(),
+            text->maxLines(),
+            text->textAlign(),
+            text->ellipsize(),
             text->useMarkup()
         );
       }
       auto color = text->color();
       color.a *= effectiveOpacity;
       m_textRenderer.draw(
-          renderScale, sw, sh, 0.0F, 0.0F, text->text(), text->fontSize() * m_frameTextScale, color, worldTransform,
-          font, text->maxWidth(), text->maxLines(), text->textAlign(), text->ellipsize(), text->useMarkup()
+          renderScale,
+          sw,
+          sh,
+          0.0F,
+          0.0F,
+          text->text(),
+          text->fontSize() * m_frameTextScale,
+          color,
+          worldTransform,
+          font,
+          text->maxWidth(),
+          text->maxLines(),
+          text->textAlign(),
+          text->ellipsize(),
+          text->useMarkup()
       );
     }
     break;
@@ -529,15 +654,32 @@ void RenderContext::renderNode(
       if (icon->hasShadow()) {
         auto shadowColor = icon->shadowColor();
         shadowColor.a *= effectiveOpacity;
-        const Mat3 shadowTransform = worldTransform * Mat3::translation(icon->shadowOffsetX(), icon->shadowOffsetY());
+        const Mat3 shadowTransform =
+            worldTransform * Mat3::translation(icon->shadowOffsetX(), icon->shadowOffsetY());
         m_glyphRenderer.drawGlyph(
-            renderScale, sw, sh, 0.0F, 0.0F, icon->codepoint(), icon->fontSize(), shadowColor, shadowTransform
+            renderScale,
+            sw,
+            sh,
+            0.0F,
+            0.0F,
+            icon->codepoint(),
+            icon->fontSize(),
+            shadowColor,
+            shadowTransform
         );
       }
       auto color = icon->color();
       color.a *= effectiveOpacity;
       m_glyphRenderer.drawGlyph(
-          renderScale, sw, sh, 0.0F, 0.0F, icon->codepoint(), icon->fontSize(), color, worldTransform
+          renderScale,
+          sw,
+          sh,
+          0.0F,
+          0.0F,
+          icon->codepoint(),
+          icon->fontSize(),
+          color,
+          worldTransform
       );
     }
     break;
@@ -590,7 +732,15 @@ void RenderContext::renderNode(
     const float pixelScaleX = sw > 0.0F ? bw / sw : 1.0F;
     const float pixelScaleY = sh > 0.0F ? bh / sh : 1.0F;
     m_backend->drawAudioSpectrum(
-        sw, sh, pixelScaleX, pixelScaleY, node->width(), node->height(), style, spectrum->values(), worldTransform
+        sw,
+        sh,
+        pixelScaleX,
+        pixelScaleY,
+        node->width(),
+        node->height(),
+        style,
+        spectrum->values(),
+        worldTransform
     );
     break;
   }
@@ -601,7 +751,13 @@ void RenderContext::renderNode(
       style.primaryColor.a *= effectiveOpacity;
       style.secondaryColor.a *= effectiveOpacity;
       m_backend->drawFancyAudioVisualizer(
-          visualizer->textureId(), visualizer->textureWidth(), sw, sh, node->width(), node->height(), style,
+          visualizer->textureId(),
+          visualizer->textureWidth(),
+          sw,
+          sh,
+          node->width(),
+          node->height(),
+          style,
           worldTransform
       );
     }
@@ -623,19 +779,30 @@ void RenderContext::renderNode(
       style.lineColor3.a *= effectiveOpacity;
       style.graphFillOpacity *= effectiveOpacity;
       m_backend->drawGraph(
-          graph->textureId(), graph->textureWidth(), sw, sh, node->width(), node->height(), style, worldTransform
+          graph->textureId(),
+          graph->textureWidth(),
+          sw,
+          sh,
+          node->width(),
+          node->height(),
+          style,
+          worldTransform
       );
     }
     break;
   }
   case NodeType::Wallpaper: {
     const auto* wallpaper = static_cast<const WallpaperNode*>(node);
-    const bool hasSource1 = wallpaper->sourceKind1() == WallpaperSourceKind::Color || wallpaper->texture1() != 0;
+    const bool hasSource1 =
+        wallpaper->sourceKind1() == WallpaperSourceKind::Color || wallpaper->texture1() != 0;
     if (hasSource1) {
-      const bool hasSource2 = wallpaper->sourceKind2() == WallpaperSourceKind::Color || wallpaper->texture2() != 0;
-      const WallpaperSourceKind sourceKind2 = hasSource2 ? wallpaper->sourceKind2() : wallpaper->sourceKind1();
+      const bool hasSource2 =
+          wallpaper->sourceKind2() == WallpaperSourceKind::Color || wallpaper->texture2() != 0;
+      const WallpaperSourceKind sourceKind2 =
+          hasSource2 ? wallpaper->sourceKind2() : wallpaper->sourceKind1();
       const TextureId texture2 = hasSource2 ? wallpaper->texture2() : wallpaper->texture1();
-      const Color& sourceColor2 = hasSource2 ? wallpaper->sourceColor2() : wallpaper->sourceColor1();
+      const Color& sourceColor2 =
+          hasSource2 ? wallpaper->sourceColor2() : wallpaper->sourceColor1();
       const float imageWidth2 = hasSource2 ? wallpaper->imageWidth2() : wallpaper->imageWidth1();
       const float imageHeight2 = hasSource2 ? wallpaper->imageHeight2() : wallpaper->imageHeight1();
       const float progress = hasSource2 ? wallpaper->progress() : 0.0F;
@@ -702,8 +869,21 @@ void RenderContext::renderNode(
     if (source != nullptr && !sourceContainsProxy) {
       const Mat3 sourceParent = worldTransform * Mat3::translation(-source->x(), -source->y());
       renderNode(
-          renderScale, source, sourceParent, effectiveOpacity, sw, sh, bw, bh, clipLeft, clipTop, clipRight, clipBottom,
-          hasClip, true, false
+          renderScale,
+          source,
+          sourceParent,
+          effectiveOpacity,
+          sw,
+          sh,
+          bw,
+          bh,
+          clipLeft,
+          clipTop,
+          clipRight,
+          clipBottom,
+          hasClip,
+          true,
+          false
       );
     }
     return;
@@ -747,7 +927,9 @@ void RenderContext::renderNode(
     for (const auto& child : children) {
       orderedChildren.push_back(child.get());
     }
-    std::ranges::stable_sort(orderedChildren, [](const Node* a, const Node* b) { return a->zIndex() < b->zIndex(); });
+    std::ranges::stable_sort(orderedChildren, [](const Node* a, const Node* b) {
+      return a->zIndex() < b->zIndex();
+    });
   }
 
   float childClipLeft = clipLeft;
@@ -771,15 +953,41 @@ void RenderContext::renderNode(
   if (childrenSorted) {
     for (const auto& child : children) {
       renderNode(
-          renderScale, child.get(), worldTransform, effectiveOpacity, sw, sh, bw, bh, childClipLeft, childClipTop,
-          childClipRight, childClipBottom, childHasClip, false, paintContained
+          renderScale,
+          child.get(),
+          worldTransform,
+          effectiveOpacity,
+          sw,
+          sh,
+          bw,
+          bh,
+          childClipLeft,
+          childClipTop,
+          childClipRight,
+          childClipBottom,
+          childHasClip,
+          false,
+          paintContained
       );
     }
   } else {
     for (const auto* child : orderedChildren) {
       renderNode(
-          renderScale, child, worldTransform, effectiveOpacity, sw, sh, bw, bh, childClipLeft, childClipTop,
-          childClipRight, childClipBottom, childHasClip, false, paintContained
+          renderScale,
+          child,
+          worldTransform,
+          effectiveOpacity,
+          sw,
+          sh,
+          bw,
+          bh,
+          childClipLeft,
+          childClipTop,
+          childClipRight,
+          childClipBottom,
+          childHasClip,
+          false,
+          paintContained
       );
     }
   }

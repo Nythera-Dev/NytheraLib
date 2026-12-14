@@ -15,6 +15,10 @@ void RenderBackend::abandonExtensions() noexcept {
   }
 }
 
-std::unique_ptr<RenderBackend> createDefaultRenderBackend() { return std::make_unique<GlesRenderBackend>(); }
+std::unique_ptr<RenderBackend> createDefaultRenderBackend() {
+  return std::make_unique<GlesRenderBackend>();
+}
 
-std::unique_ptr<TextureManager> createDefaultTextureManager() { return std::make_unique<GlesTextureManager>(); }
+std::unique_ptr<TextureManager> createDefaultTextureManager() {
+  return std::make_unique<GlesTextureManager>();
+}

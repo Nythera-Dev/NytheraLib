@@ -84,7 +84,9 @@ namespace {
     std::string_view original;
     bool capped = false;
 
-    [[nodiscard]] std::string_view text() const noexcept { return capped ? std::string_view(storage) : original; }
+    [[nodiscard]] std::string_view text() const noexcept {
+      return capped ? std::string_view(storage) : original;
+    }
   };
 
   const char* levelTagAnsi(LogLevel level) {
@@ -150,7 +152,8 @@ namespace {
     std::string suffix = truncationSuffix(msg.size());
     if (suffix.size() > maxMessageBytes) {
       constexpr std::string_view kShortSuffix = " ... [truncated]";
-      result.storage = std::string(kShortSuffix.substr(0, std::min(kShortSuffix.size(), maxMessageBytes)));
+      result.storage =
+          std::string(kShortSuffix.substr(0, std::min(kShortSuffix.size(), maxMessageBytes)));
       return result;
     }
 
@@ -168,11 +171,19 @@ namespace {
     return std::min(static_cast<std::size_t>(length), bufferSize - 1);
   }
 
-  std::string consolePrefix(const std::tm& tm, const std::timespec& ts, LogLevel level, const char* section) {
+  std::string
+  consolePrefix(const std::tm& tm, const std::timespec& ts, LogLevel level, const char* section) {
     char buffer[112];
     const int length = std::snprintf(
-        buffer, sizeof(buffer), "%02d:%02d:%02d.%03ld [%d] [%s]", tm.tm_hour, tm.tm_min, tm.tm_sec,
-        ts.tv_nsec / 1'000'000, static_cast<int>(::getpid()), levelTagAnsi(level)
+        buffer,
+        sizeof(buffer),
+        "%02d:%02d:%02d.%03ld [%d] [%s]",
+        tm.tm_hour,
+        tm.tm_min,
+        tm.tm_sec,
+        ts.tv_nsec / 1'000'000,
+        static_cast<int>(::getpid()),
+        levelTagAnsi(level)
     );
 
     std::string prefix(buffer, formattedPrefixLength(length, sizeof(buffer)));
@@ -185,11 +196,21 @@ namespace {
     return prefix;
   }
 
-  std::string filePrefix(const std::tm& tm, const std::timespec& ts, LogLevel level, const char* section) {
+  std::string
+  filePrefix(const std::tm& tm, const std::timespec& ts, LogLevel level, const char* section) {
     char buffer[144];
     const int length = std::snprintf(
-        buffer, sizeof(buffer), "%04d-%02d-%02d %02d:%02d:%02d.%03ld [%d] [%s]", tm.tm_year + 1900, tm.tm_mon + 1,
-        tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec, ts.tv_nsec / 1'000'000, static_cast<int>(::getpid()),
+        buffer,
+        sizeof(buffer),
+        "%04d-%02d-%02d %02d:%02d:%02d.%03ld [%d] [%s]",
+        tm.tm_year + 1900,
+        tm.tm_mon + 1,
+        tm.tm_mday,
+        tm.tm_hour,
+        tm.tm_min,
+        tm.tm_sec,
+        ts.tv_nsec / 1'000'000,
+        static_cast<int>(::getpid()),
         levelTagPlain(level)
     );
 
@@ -335,7 +356,9 @@ namespace {
 
   std::string dateString(year_month_day date) {
     return std::format(
-        "{:04}-{:02}-{:02}", static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
+        "{:04}-{:02}-{:02}",
+        static_cast<int>(date.year()),
+        static_cast<unsigned>(date.month()),
         static_cast<unsigned>(date.day())
     );
   }
@@ -345,14 +368,17 @@ namespace {
     std::error_code ec;
     for (fs::directory_iterator it(gDailyDirectory, ec), end; !ec && it != end; it.increment(ec)) {
       const auto name = it->path().filename().string();
-      if (!name.starts_with(gDailyPrefix) || !name.ends_with(".log") || name.size() != gDailyPrefix.size() + 14)
+      if (!name.starts_with(gDailyPrefix)
+          || !name.ends_with(".log")
+          || name.size() != gDailyPrefix.size() + 14)
         continue;
       const auto date = std::string_view(name).substr(gDailyPrefix.size(), 10);
       int yearValue = 0;
       unsigned monthValue = 0;
       unsigned dayValue = 0;
       const auto parsePart = [](std::string_view part, auto& value) {
-        const auto [parsedEnd, error] = std::from_chars(part.data(), part.data() + part.size(), value);
+        const auto [parsedEnd, error] =
+            std::from_chars(part.data(), part.data() + part.size(), value);
         return error == std::errc{} && parsedEnd == part.data() + part.size();
       };
       if (date[4] != '-'
@@ -380,7 +406,10 @@ namespace {
     const auto name = gDailyPrefix + dateString(today) + ".log";
     gLogPath = (gDailyDirectory / name).string();
     const int fd = openat(
-        gDailyDirectoryFd, name.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0600
+        gDailyDirectoryFd,
+        name.c_str(),
+        O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK,
+        0600
     );
     if (fd < 0)
       return;
@@ -483,7 +512,8 @@ namespace {
     return LogLevel::Debug;
   }
 
-  GLogWriterOutput glibLogWriter(GLogLevelFlags logLevel, const GLogField* fields, gsize nFields, gpointer) {
+  GLogWriterOutput
+  glibLogWriter(GLogLevelFlags logLevel, const GLogField* fields, gsize nFields, gpointer) {
     const char* domain = nullptr;
     const char* message = nullptr;
     for (gsize i = 0; i < nFields; ++i) {
@@ -499,7 +529,8 @@ namespace {
     }
     std::string formatted;
     if (message == nullptr) {
-      if (gchar* text = g_log_writer_format_fields(logLevel, fields, nFields, FALSE); text != nullptr) {
+      if (gchar* text = g_log_writer_format_fields(logLevel, fields, nFields, FALSE);
+          text != nullptr) {
         formatted = text;
         g_free(text);
         message = formatted.c_str();
@@ -512,7 +543,12 @@ namespace {
     return G_LOG_WRITER_HANDLED;
   }
 
-  void glibDefaultLogHandler(const gchar* logDomain, GLogLevelFlags logLevel, const gchar* message, gpointer) {
+  void glibDefaultLogHandler(
+      const gchar* logDomain,
+      GLogLevelFlags logLevel,
+      const gchar* message,
+      gpointer
+  ) {
     if (message == nullptr || message[0] == '\0') {
       return;
     }
@@ -580,7 +616,11 @@ void initLogFile(LogFileOptions options) { initLogFile(options, {}); }
 
 void initLogFile(LogFileOptions options, fs::path directory) {
   const auto validComponent = [](std::string_view value) {
-    return !value.empty() && value != "." && value != ".." && !value.contains('/') && !value.contains('\0');
+    return !value.empty()
+        && value != "."
+        && value != ".."
+        && !value.contains('/')
+        && !value.contains('\0');
   };
   if (!validComponent(options.application) || !validComponent(options.basename))
     return;

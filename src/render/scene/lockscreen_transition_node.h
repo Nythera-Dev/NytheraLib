@@ -12,7 +12,9 @@ public:
   [[nodiscard]] TextureId texture() const noexcept { return m_texture; }
   [[nodiscard]] LockscreenTransitionKind transition() const noexcept { return m_transition; }
   [[nodiscard]] float progress() const noexcept { return m_progress; }
-  [[nodiscard]] const LockscreenTransitionParams& transitionParams() const noexcept { return m_params; }
+  [[nodiscard]] const LockscreenTransitionParams& transitionParams() const noexcept {
+    return m_params;
+  }
 
   void setTexture(TextureId texture) {
     if (m_texture == texture) {
@@ -22,7 +24,11 @@ public:
     markPaintDirty();
   }
 
-  void setTransition(LockscreenTransitionKind transition, float progress, const LockscreenTransitionParams& params) {
+  void setTransition(
+      LockscreenTransitionKind transition,
+      float progress,
+      const LockscreenTransitionParams& params
+  ) {
     const float clampedProgress = std::clamp(progress, 0.0F, 1.0F);
     if (m_transition == transition
         && m_progress == clampedProgress

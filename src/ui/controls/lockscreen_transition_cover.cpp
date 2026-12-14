@@ -13,10 +13,14 @@ LockscreenTransitionCover::LockscreenTransitionCover() {
   m_transitionNode = static_cast<LockscreenTransitionNode*>(addChild(std::move(transitionNode)));
 }
 
-void LockscreenTransitionCover::setTexture(TextureId texture) { m_transitionNode->setTexture(texture); }
+void LockscreenTransitionCover::setTexture(TextureId texture) {
+  m_transitionNode->setTexture(texture);
+}
 
 void LockscreenTransitionCover::setTransition(
-    LockscreenTransitionKind transition, float progress, const LockscreenTransitionParams& params
+    LockscreenTransitionKind transition,
+    float progress,
+    const LockscreenTransitionParams& params
 ) {
   m_transitionNode->setTransition(transition, progress, params);
 }

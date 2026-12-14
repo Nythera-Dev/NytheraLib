@@ -46,7 +46,9 @@ namespace nythera::files {
     explicit Impl(std::size_t limit) : maxWorkers(std::max<std::size_t>(1, limit)) {}
 
     [[nodiscard]] bool drivesAvailableLocked(const std::vector<std::string>& drives) const {
-      return std::ranges::none_of(drives, [this](const auto& drive) { return activeDrives.contains(drive); });
+      return std::ranges::none_of(drives, [this](const auto& drive) {
+        return activeDrives.contains(drive);
+      });
     }
 
     void reserveDrivesLocked(const std::vector<std::string>& drives) {
@@ -79,7 +81,8 @@ namespace nythera::files {
     std::vector<std::thread> threads;
   };
 
-  void WorkScheduler::Impl::dispatchLocked(const std::shared_ptr<Impl>& self, CallbackList& callbacks) {
+  void
+  WorkScheduler::Impl::dispatchLocked(const std::shared_ptr<Impl>& self, CallbackList& callbacks) {
     bool needNotify = false;
     while (!self->stopping && self->activeWorkers < self->maxWorkers) {
       bool found = false;
@@ -92,7 +95,9 @@ namespace nythera::files {
           ++self->activeWorkers;
           self->reserveDrivesLocked(item.drives);
           if (item.kind == ItemKind::Managed) {
-            self->readyManaged.push_back(ReadyManagedItem{std::move(item.drives), std::move(item.work)});
+            self->readyManaged.push_back(
+                ReadyManagedItem{std::move(item.drives), std::move(item.work)}
+            );
             needNotify = true;
           } else if (item.kind == ItemKind::Async) {
             callbacks.emplace_back(std::move(item.onGranted), Lease(self, std::move(item.drives)));
@@ -158,7 +163,8 @@ namespace nythera::files {
   WorkScheduler::Lease::~Lease() { release(); }
 
   WorkScheduler::Lease::Lease(Lease&& other) noexcept
-      : m_impl(std::move(other.m_impl)), m_drives(std::move(other.m_drives)),
+      : m_impl(std::move(other.m_impl)),
+        m_drives(std::move(other.m_drives)),
         m_active(std::exchange(other.m_active, false)) {}
 
   WorkScheduler::Lease& WorkScheduler::Lease::operator=(Lease&& other) noexcept {
@@ -213,7 +219,8 @@ namespace nythera::files {
     return std::max<std::size_t>(1, static_cast<std::size_t>(logicalCpus) / 2);
   }
 
-  WorkScheduler::WorkScheduler(std::size_t maxWorkers) : m_impl(std::make_shared<Impl>(maxWorkers)) {}
+  WorkScheduler::WorkScheduler(std::size_t maxWorkers)
+      : m_impl(std::make_shared<Impl>(maxWorkers)) {}
 
   WorkScheduler::~WorkScheduler() { shutdown(); }
 
@@ -233,8 +240,11 @@ namespace nythera::files {
     };
   }
 
-  WorkScheduler::Token
-  WorkScheduler::submit(WorkPriority priority, std::vector<std::string> drives, std::function<void(Lease&)> work) {
+  WorkScheduler::Token WorkScheduler::submit(
+      WorkPriority priority,
+      std::vector<std::string> drives,
+      std::function<void(Lease&)> work
+  ) {
     drives = normalizeDrives(std::move(drives));
     Impl::CallbackList callbacks;
     Token token = 0;
@@ -261,7 +271,9 @@ namespace nythera::files {
   }
 
   WorkScheduler::Token WorkScheduler::acquireAsync(
-      WorkPriority priority, std::vector<std::string> drives, std::function<void(Lease)> onGranted
+      WorkPriority priority,
+      std::vector<std::string> drives,
+      std::function<void(Lease)> onGranted
   ) {
     drives = normalizeDrives(std::move(drives));
     Impl::CallbackList callbacks;
@@ -291,7 +303,9 @@ namespace nythera::files {
   }
 
   WorkScheduler::Lease WorkScheduler::acquireBlocking(
-      WorkPriority priority, std::vector<std::string> drives, const std::function<bool()>& isCancelled
+      WorkPriority priority,
+      std::vector<std::string> drives,
+      const std::function<bool()>& isCancelled
   ) {
     drives = normalizeDrives(std::move(drives));
     auto waiter = std::make_shared<Impl::BlockingWaiter>();
@@ -312,7 +326,9 @@ namespace nythera::files {
           }
       );
       Impl::dispatchLocked(m_impl, callbacks);
-      m_impl->cv.wait(lock, [&] { return waiter->granted || m_impl->stopping || (isCancelled && isCancelled()); });
+      m_impl->cv.wait(lock, [&] {
+        return waiter->granted || m_impl->stopping || (isCancelled && isCancelled());
+      });
       if (waiter->granted) {
         granted = std::move(waiter->lease);
         if (m_impl->stopping || (isCancelled && isCancelled()))

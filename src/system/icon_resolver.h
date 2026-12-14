@@ -47,7 +47,8 @@ public:
   // Choose size-specific SVG artwork within an already resolved icon's theme.
   // Explicit files outside the theme search directories remain unchanged.
   std::string resolveVectorForSize(const std::string& resolvedPath, int targetSize);
-  [[nodiscard]] ResolvedIcon resolveSymbolicPreferred(const std::string& iconName, int targetSize = 0);
+  [[nodiscard]] ResolvedIcon
+  resolveSymbolicPreferred(const std::string& iconName, int targetSize = 0);
   // Select status SVG artwork by logical size within the normal winner's theme.
   // Returns empty when normal lookup selects application artwork or a bitmap.
   std::string resolveStatusVector(const std::string& iconName, int targetSize);

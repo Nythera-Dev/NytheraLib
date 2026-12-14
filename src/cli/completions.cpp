@@ -18,7 +18,11 @@ namespace nythera::cli {
       std::vector<std::string_view> path;
     };
 
-    void collectStates(const Command& command, std::vector<std::string_view> path, std::vector<CommandState>& states) {
+    void collectStates(
+        const Command& command,
+        std::vector<std::string_view> path,
+        std::vector<CommandState>& states
+    ) {
       path.push_back(command.name);
       states.push_back(CommandState{.command = &command, .path = path});
       for (const Command& child : command.subcommands) {
@@ -151,7 +155,11 @@ namespace nythera::cli {
       output.push_back('\n');
     }
 
-    void appendBashCompletion(std::string& output, std::span<const std::string_view> choices, unsigned indent) {
+    void appendBashCompletion(
+        std::string& output,
+        std::span<const std::string_view> choices,
+        unsigned indent
+    ) {
       appendBashWords(output, newlineChoices(choices), indent);
     }
 
@@ -204,34 +212,36 @@ namespace nythera::cli {
 
   std::string generateBash(const Command& root) {
     const auto states = collectStates(root);
-    std::string output =
-        "# bash completion for nythera; generated from the live CLI schema\n"
-        "_nythera_complete_words() {\n"
-        "  local words=\"$1\"\n"
-        "  local IFS=$'\\n'\n"
-        "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-        "}\n\n"
-        "_nythera_plugins_enabled() {\n"
-        "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1}')\"\n"
-        "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-        "}\n\n"
-        "_nythera_plugins_disabled() {\n"
-        "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == \"disabled\" {print $1}')\"\n"
-        "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-        "}\n\n"
-        "_nythera_plugin_prefix() {\n"
-        "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1\":\"}')\"\n"
-        "  compopt -o nospace 2>/dev/null\n"
-        "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-        "}\n\n"
-        "_nythera_completions() {\n"
-        "  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n"
-        "  local path=nythera\n"
-        "  local depth=1\n"
-        "  local i token\n"
-        "  for ((i=1; i<COMP_CWORD; ++i)); do\n"
-        "    token=\"${COMP_WORDS[i]}\"\n"
-        "    case \"$path:$token\" in\n";
+    std::string output = "# bash completion for nythera; generated from the live CLI schema\n"
+                         "_nythera_complete_words() {\n"
+                         "  local words=\"$1\"\n"
+                         "  local IFS=$'\\n'\n"
+                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
+                         "}\n\n"
+                         "_nythera_plugins_enabled() {\n"
+                         "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
+                         "\"enabled\" {print $1}')\"\n"
+                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
+                         "}\n\n"
+                         "_nythera_plugins_disabled() {\n"
+                         "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
+                         "\"disabled\" {print $1}')\"\n"
+                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
+                         "}\n\n"
+                         "_nythera_plugin_prefix() {\n"
+                         "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
+                         "\"enabled\" {print $1\":\"}')\"\n"
+                         "  compopt -o nospace 2>/dev/null\n"
+                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
+                         "}\n\n"
+                         "_nythera_completions() {\n"
+                         "  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n"
+                         "  local path=nythera\n"
+                         "  local depth=1\n"
+                         "  local i token\n"
+                         "  for ((i=1; i<COMP_CWORD; ++i)); do\n"
+                         "    token=\"${COMP_WORDS[i]}\"\n"
+                         "    case \"$path:$token\" in\n";
 
     for (const CommandState& state : states) {
       for (const Command& child : state.command->subcommands) {
@@ -360,35 +370,37 @@ namespace nythera::cli {
 
   std::string generateZsh(const Command& root) {
     const auto states = collectStates(root);
-    std::string output =
-        "#compdef nythera\n# generated from the live CLI schema\n\n"
-        "_nythera_plugins_enabled() {\n"
-        "  local -a plugins\n"
-        "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1}')\"})\n"
-        "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
-        "    _values 'enabled plugin' $plugins\n"
-        "  else\n"
-        "    _message 'no enabled plugins found'\n"
-        "  fi\n"
-        "}\n\n"
-        "_nythera_plugins_disabled() {\n"
-        "  local -a plugins\n"
-        "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == \"disabled\" {print $1}')\"})\n"
-        "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
-        "    _values 'disabled plugin' $plugins\n"
-        "  else\n"
-        "    _message 'no disabled plugins found'\n"
-        "  fi\n"
-        "}\n\n"
-        "_nythera_plugin_prefix() {\n"
-        "  local -a plugins\n"
-        "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1\":\"}')\"})\n"
-        "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
-        "    compadd -S '' -a plugins\n"
-        "  else\n"
-        "    _message 'no enabled plugins found'\n"
-        "  fi\n"
-        "}\n\n";
+    std::string output = "#compdef nythera\n# generated from the live CLI schema\n\n"
+                         "_nythera_plugins_enabled() {\n"
+                         "  local -a plugins\n"
+                         "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
+                         "\"enabled\" {print $1}')\"})\n"
+                         "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
+                         "    _values 'enabled plugin' $plugins\n"
+                         "  else\n"
+                         "    _message 'no enabled plugins found'\n"
+                         "  fi\n"
+                         "}\n\n"
+                         "_nythera_plugins_disabled() {\n"
+                         "  local -a plugins\n"
+                         "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
+                         "\"disabled\" {print $1}')\"})\n"
+                         "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
+                         "    _values 'disabled plugin' $plugins\n"
+                         "  else\n"
+                         "    _message 'no disabled plugins found'\n"
+                         "  fi\n"
+                         "}\n\n"
+                         "_nythera_plugin_prefix() {\n"
+                         "  local -a plugins\n"
+                         "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
+                         "\"enabled\" {print $1\":\"}')\"})\n"
+                         "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
+                         "    compadd -S '' -a plugins\n"
+                         "  else\n"
+                         "    _message 'no enabled plugins found'\n"
+                         "  fi\n"
+                         "}\n\n";
 
     for (const CommandState& state : states) {
       const Command& command = *state.command;
@@ -402,7 +414,9 @@ namespace nythera::cli {
           if (child.hidden)
             continue;
           output.append("    ");
-          output.append(shellSingleQuote(std::string(child.name) + ":" + std::string(child.summary)));
+          output.append(
+              shellSingleQuote(std::string(child.name) + ":" + std::string(child.summary))
+          );
           output.push_back('\n');
         }
         output.append("  )\n  _arguments -C \\\n");
@@ -463,72 +477,75 @@ namespace nythera::cli {
 
   std::string generateFish(const Command& root) {
     const auto states = collectStates(root);
-    std::string output = "# fish completion for nythera; generated from the live CLI schema\n"
-                         "function __nythera_path_prefix\n"
-                         "    set -l tokens (commandline -opc)\n"
-                         "    if test (count $tokens) -gt 0\n"
-                         "        set -e tokens[1]\n"
-                         "    end\n"
-                         "    for segment in $argv\n"
-                         "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
-                         "            return 1\n"
-                         "        end\n"
-                         "        set -e tokens[1]\n"
-                         "    end\n"
-                         "    return 0\n"
-                         "end\n\n"
-                         "function __nythera_exact_path\n"
-                         "    set -l tokens (commandline -opc)\n"
-                         "    if test (count $tokens) -gt 0\n"
-                         "        set -e tokens[1]\n"
-                         "    end\n"
-                         "    if test (count $tokens) -ne (count $argv)\n"
-                         "        return 1\n"
-                         "    end\n"
-                         "    for segment in $argv\n"
-                         "        if test $tokens[1] != $segment\n"
-                         "            return 1\n"
-                         "        end\n"
-                         "        set -e tokens[1]\n"
-                         "    end\n"
-                         "    return 0\n"
-                         "end\n\n"
-                         "function __nythera_at_pos\n"
-                         "    set -l wanted $argv[1]\n"
-                         "    set -e argv[1]\n"
-                         "    set -l tokens (commandline -opc)\n"
-                         "    if test (count $tokens) -gt 0\n"
-                         "        set -e tokens[1]\n"
-                         "    end\n"
-                         "    for segment in $argv\n"
-                         "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
-                         "            return 1\n"
-                         "        end\n"
-                         "        set -e tokens[1]\n"
-                         "    end\n"
-                         "    set -l seen 0\n"
-                         "    for token in $tokens\n"
-                         "        if not string match -qr '^-' -- $token\n"
-                         "            set seen (math $seen + 1)\n"
-                         "        end\n"
-                         "    end\n"
-                         "    test $seen -eq $wanted\n"
-                         "end\n\n"
-                         "function __nythera_plugins_enabled\n"
-                         "    nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1}'\n"
-                         "end\n\n"
-                         "function __nythera_plugins_disabled\n"
-                         "    nythera msg plugins list 2>/dev/null | awk '$4 == \"disabled\" {print $1}'\n"
-                         "end\n\n"
-                         "function __nythera_plugin_prefix\n"
-                         "    nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1\":\"}'\n"
-                         "end\n\n";
+    std::string output =
+        "# fish completion for nythera; generated from the live CLI schema\n"
+        "function __nythera_path_prefix\n"
+        "    set -l tokens (commandline -opc)\n"
+        "    if test (count $tokens) -gt 0\n"
+        "        set -e tokens[1]\n"
+        "    end\n"
+        "    for segment in $argv\n"
+        "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
+        "            return 1\n"
+        "        end\n"
+        "        set -e tokens[1]\n"
+        "    end\n"
+        "    return 0\n"
+        "end\n\n"
+        "function __nythera_exact_path\n"
+        "    set -l tokens (commandline -opc)\n"
+        "    if test (count $tokens) -gt 0\n"
+        "        set -e tokens[1]\n"
+        "    end\n"
+        "    if test (count $tokens) -ne (count $argv)\n"
+        "        return 1\n"
+        "    end\n"
+        "    for segment in $argv\n"
+        "        if test $tokens[1] != $segment\n"
+        "            return 1\n"
+        "        end\n"
+        "        set -e tokens[1]\n"
+        "    end\n"
+        "    return 0\n"
+        "end\n\n"
+        "function __nythera_at_pos\n"
+        "    set -l wanted $argv[1]\n"
+        "    set -e argv[1]\n"
+        "    set -l tokens (commandline -opc)\n"
+        "    if test (count $tokens) -gt 0\n"
+        "        set -e tokens[1]\n"
+        "    end\n"
+        "    for segment in $argv\n"
+        "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
+        "            return 1\n"
+        "        end\n"
+        "        set -e tokens[1]\n"
+        "    end\n"
+        "    set -l seen 0\n"
+        "    for token in $tokens\n"
+        "        if not string match -qr '^-' -- $token\n"
+        "            set seen (math $seen + 1)\n"
+        "        end\n"
+        "    end\n"
+        "    test $seen -eq $wanted\n"
+        "end\n\n"
+        "function __nythera_plugins_enabled\n"
+        "    nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1}'\n"
+        "end\n\n"
+        "function __nythera_plugins_disabled\n"
+        "    nythera msg plugins list 2>/dev/null | awk '$4 == \"disabled\" {print $1}'\n"
+        "end\n\n"
+        "function __nythera_plugin_prefix\n"
+        "    nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1\":\"}'\n"
+        "end\n\n";
 
     for (const CommandState& state : states) {
       const Command& command = *state.command;
       const std::string path = pathArgs(state.path);
-      const std::string exactCondition = path.empty() ? "__nythera_exact_path" : "__nythera_exact_path " + path;
-      const std::string prefixCondition = path.empty() ? "__nythera_path_prefix" : "__nythera_path_prefix " + path;
+      const std::string exactCondition =
+          path.empty() ? "__nythera_exact_path" : "__nythera_exact_path " + path;
+      const std::string prefixCondition =
+          path.empty() ? "__nythera_path_prefix" : "__nythera_path_prefix " + path;
 
       for (const Command& child : command.subcommands) {
         if (child.hidden)
@@ -607,7 +624,9 @@ namespace nythera::cli {
 
   int runCompletionsCli(int argc, char* argv[]) {
     auto parsed = parseOrReport(
-        kCompletionsCmd, "nythera completions", std::span<char* const>{argv + 2, static_cast<std::size_t>(argc - 2)}
+        kCompletionsCmd,
+        "nythera completions",
+        std::span<char* const>{argv + 2, static_cast<std::size_t>(argc - 2)}
     );
     if (!parsed)
       return 1;

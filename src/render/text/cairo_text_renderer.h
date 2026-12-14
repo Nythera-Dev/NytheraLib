@@ -69,29 +69,60 @@ public:
   void abandonGlyphTextures() noexcept;
 
   [[nodiscard]] TextMetrics measure(
-      float contentScale, std::string_view text, float fontSize, const TextFont& font = {}, float maxWidth = 0.0F,
-      int maxLines = 0, TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End,
+      float contentScale,
+      std::string_view text,
+      float fontSize,
+      const TextFont& font = {},
+      float maxWidth = 0.0F,
+      int maxLines = 0,
+      TextAlign align = TextAlign::Start,
+      TextEllipsize ellipsize = TextEllipsize::End,
       bool useMarkup = false
   );
   // Metrics of `font` (an empty family = the active family set by setFontFamily()).
-  [[nodiscard]] TextMetrics measureFont(float contentScale, float fontSize, const TextFont& font = {}) const;
+  [[nodiscard]] TextMetrics
+  measureFont(float contentScale, float fontSize, const TextFont& font = {}) const;
   void measureCursorStops(
-      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<float>& outStops, const TextFont& font = {}
+      float contentScale,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<float>& outStops,
+      const TextFont& font = {}
   );
   void measureCursorStopsWrapped(
-      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      float maxWidth, std::vector<TextCursorStop>& outStops, const TextFont& font = {}
+      float contentScale,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      float maxWidth,
+      std::vector<TextCursorStop>& outStops,
+      const TextFont& font = {}
   );
   void measureCharSpans(
-      float contentScale, std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-      std::vector<TextCharSpan>& outSpans, const TextFont& font = {}
+      float contentScale,
+      std::string_view text,
+      float fontSize,
+      const std::vector<std::size_t>& byteOffsets,
+      std::vector<TextCharSpan>& outSpans,
+      const TextFont& font = {}
   );
 
   void draw(
-      float contentScale, float surfaceWidth, float surfaceHeight, float x, float baselineY, std::string_view text,
-      float fontSize, const Color& color, const Mat3& transform, const TextFont& font = {}, float maxWidth = 0.0F,
-      int maxLines = 0, TextAlign align = TextAlign::Start, TextEllipsize ellipsize = TextEllipsize::End,
+      float contentScale,
+      float surfaceWidth,
+      float surfaceHeight,
+      float x,
+      float baselineY,
+      std::string_view text,
+      float fontSize,
+      const Color& color,
+      const Mat3& transform,
+      const TextFont& font = {},
+      float maxWidth = 0.0F,
+      int maxLines = 0,
+      TextAlign align = TextAlign::Start,
+      TextEllipsize ellipsize = TextEllipsize::End,
       bool useMarkup = false
   );
 
@@ -188,21 +219,42 @@ private:
   PangoFontDescription* newFontDescription(const TextFont& font, float rasterSize) const;
   // Build a PangoLayout at the given scaled size. Caller owns the layout (g_object_unref).
   PangoLayout* buildLayout(
-      float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidthPxScaled,
-      int maxLines, TextAlign align, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
+      float contentScale,
+      std::string_view text,
+      float fontSize,
+      const TextFont& font,
+      float maxWidthPxScaled,
+      int maxLines,
+      TextAlign align,
+      TextEllipsize ellipsize = TextEllipsize::End,
+      bool useMarkup = false
   ) const;
   // Render a layout into a new GL texture; fills out fields of `entry`.
   // When `tinted` is true, rasterizes as CAIRO_FORMAT_A8 and uploads alpha
   // coverage so the color is applied via u_tint at draw time. When false,
   // rasterizes as CAIRO_FORMAT_ARGB32 with `color` baked in (for COLR emoji
   // content).
-  void rasterizeLayout(float contentScale, PangoLayout* layout, const Color& color, bool tinted, CacheEntry& entry);
+  void rasterizeLayout(
+      float contentScale,
+      PangoLayout* layout,
+      const Color& color,
+      bool tinted,
+      CacheEntry& entry
+  );
   // Extract logical metrics from a laid-out PangoLayout, dividing by PANGO_SCALE and by scale.
   TextMetrics metricsFromLayout(float contentScale, PangoLayout* layout) const;
 
   CacheEntry* lookupOrRasterize(
-      float contentScale, std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines,
-      TextAlign align, const Color& color, TextEllipsize ellipsize = TextEllipsize::End, bool useMarkup = false
+      float contentScale,
+      std::string_view text,
+      float fontSize,
+      const TextFont& font,
+      float maxWidth,
+      int maxLines,
+      TextAlign align,
+      const Color& color,
+      TextEllipsize ellipsize = TextEllipsize::End,
+      bool useMarkup = false
   );
   void touch(CacheMap::iterator it);
   void evict(CacheMap::iterator it);

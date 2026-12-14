@@ -31,28 +31,37 @@ struct ResolvedNotificationFilter {
 
 [[nodiscard]] std::string normalizeNotificationMatchToken(const std::string& token);
 
-[[nodiscard]] bool notificationMatchesToken(std::string_view token, const NotificationFilterFields& fields);
-
-[[nodiscard]] std::vector<std::string> normalizeNotificationMatchTokens(const std::vector<std::string>& tokens);
-
 [[nodiscard]] bool
-notificationMatchesTokens(const std::vector<std::string>& tokens, const NotificationFilterFields& fields);
+notificationMatchesToken(std::string_view token, const NotificationFilterFields& fields);
+
+[[nodiscard]] std::vector<std::string>
+normalizeNotificationMatchTokens(const std::vector<std::string>& tokens);
+
+[[nodiscard]] bool notificationMatchesTokens(
+    const std::vector<std::string>& tokens,
+    const NotificationFilterFields& fields
+);
 
 [[nodiscard]] std::vector<NotificationFilterConfig>
 normalizeNotificationFilters(std::vector<NotificationFilterConfig> filters);
 
-[[nodiscard]] ResolvedNotificationFilter
-resolveNotificationFilter(const std::vector<NotificationFilterConfig>& filters, const NotificationFilterFields& fields);
+[[nodiscard]] ResolvedNotificationFilter resolveNotificationFilter(
+    const std::vector<NotificationFilterConfig>& filters,
+    const NotificationFilterFields& fields
+);
 
 void normalizeNotificationFilterNames(std::vector<NotificationFilterConfig>& filters);
 
 /// Empty result means all urgencies are allowed.
-[[nodiscard]] std::unordered_set<Urgency> normalizeAllowedUrgencies(const std::vector<std::string>& values);
+[[nodiscard]] std::unordered_set<Urgency>
+normalizeAllowedUrgencies(const std::vector<std::string>& values);
 
 /// Canonical config form: empty vector when all three levels are allowed.
-[[nodiscard]] std::vector<std::string> normalizeFilterAllowedUrgencyStrings(const std::vector<std::string>& values);
+[[nodiscard]] std::vector<std::string>
+normalizeFilterAllowedUrgencyStrings(const std::vector<std::string>& values);
 
-[[nodiscard]] bool urgencyIsAllowed(const std::unordered_set<Urgency>& allowed, Urgency urgency) noexcept;
+[[nodiscard]] bool
+urgencyIsAllowed(const std::unordered_set<Urgency>& allowed, Urgency urgency) noexcept;
 
 // Deprecated aliases kept for existing call sites/tests.
 [[nodiscard]] inline std::vector<std::string>
@@ -60,7 +69,9 @@ normalizeNotificationBlacklist(const std::vector<std::string>& blacklist) {
   return normalizeNotificationMatchTokens(blacklist);
 }
 
-[[nodiscard]] inline bool
-notificationMatchesBlacklist(const std::vector<std::string>& blacklist, const NotificationFilterFields& fields) {
+[[nodiscard]] inline bool notificationMatchesBlacklist(
+    const std::vector<std::string>& blacklist,
+    const NotificationFilterFields& fields
+) {
   return notificationMatchesTokens(blacklist, fields);
 }

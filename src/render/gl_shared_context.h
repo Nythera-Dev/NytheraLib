@@ -9,7 +9,8 @@
 struct wl_display;
 enum class RenderGraphicsResetStatus;
 
-// Reset status of the GL context current on this thread. NoError when the driver exposes no reset query.
+// Reset status of the GL context current on this thread. NoError when the driver exposes no reset
+// query.
 [[nodiscard]] RenderGraphicsResetStatus currentGlContextResetStatus();
 
 // Owns the EGLDisplay, the chosen EGLConfig, and a root surfaceless EGLContext
@@ -34,7 +35,9 @@ public:
   [[nodiscard]] EGLConfig config() const noexcept { return m_config; }
   [[nodiscard]] EGLContext rootContext() const noexcept { return m_rootContext; }
   [[nodiscard]] bool hasSharedContext() const noexcept { return m_rootContext != EGL_NO_CONTEXT; }
-  [[nodiscard]] bool resetNotificationEnabled() const noexcept { return m_resetNotificationEnabled; }
+  [[nodiscard]] bool resetNotificationEnabled() const noexcept {
+    return m_resetNotificationEnabled;
+  }
   [[nodiscard]] bool videoMemoryPurgeNotificationEnabled() const noexcept {
     return m_videoMemoryPurgeNotificationEnabled;
   }
@@ -45,8 +48,9 @@ public:
   // Returns false if eglMakeCurrent failed (e.g. context lost on resume); callers skip GPU work.
   bool makeCurrentSurfaceless() const;
 
-  // Single sink for resets seen on any context of this display (root, RenderContext, WallpaperRenderer).
-  // Drivers report resets per hardware context, so every owner polls its own context and reports here.
+  // Single sink for resets seen on any context of this display (root, RenderContext,
+  // WallpaperRenderer). Drivers report resets per hardware context, so every owner polls its own
+  // context and reports here.
   void setGraphicsResetCallback(std::function<void(RenderGraphicsResetStatus)> callback) {
     m_graphicsResetCallback = std::move(callback);
   }

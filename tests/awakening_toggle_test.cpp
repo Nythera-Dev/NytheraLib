@@ -33,9 +33,13 @@ namespace {
 
   template <class Draw> Pixels capture(Draw draw) {
     const auto surface = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>(
-        cairo_image_surface_create(CAIRO_FORMAT_A8, kWidth, kHeight), cairo_surface_destroy
+        cairo_image_surface_create(CAIRO_FORMAT_A8, kWidth, kHeight),
+        cairo_surface_destroy
     );
-    const auto cr = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
+    const auto cr = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(
+        cairo_create(surface.get()),
+        cairo_destroy
+    );
     cairo_set_source_rgba(cr.get(), 1, 1, 1, 1);
     draw(cr.get());
     TEST_CHECK(cairo_status(cr.get()) == CAIRO_STATUS_SUCCESS);
@@ -55,7 +59,8 @@ namespace {
     TEST_CHECK(root != nullptr);
     const auto path = std::filesystem::path(root) / "nythera-glyph-vector.svg";
     const auto svg = std::unique_ptr<RsvgHandle, decltype(&g_object_unref)>(
-        rsvg_handle_new_from_file(path.c_str(), nullptr), g_object_unref
+        rsvg_handle_new_from_file(path.c_str(), nullptr),
+        g_object_unref
     );
     TEST_CHECK(svg != nullptr);
     const auto source = capture([&](cairo_t* cr) {
@@ -65,7 +70,9 @@ namespace {
     const auto final = capture([](cairo_t* cr) { awakening::paintMark(cr, 1); });
     TEST_CHECK(source == final);
 
-    auto pixel = [](const auto& pixels, int x, int y) { return pixels[static_cast<std::size_t>(y) * kWidth + x]; };
+    auto pixel = [](const auto& pixels, int x, int y) {
+      return pixels[static_cast<std::size_t>(y) * kWidth + x];
+    };
     int previousCoverage = 0;
     for (const double progress : std::array{0., .12, .3, .5, .75, .95, 1.}) {
       const auto frame = capture([&](cairo_t* cr) { awakening::paintMark(cr, progress); });

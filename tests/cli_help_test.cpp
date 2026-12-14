@@ -19,7 +19,14 @@ namespace {
       nythera::cli::Flag{"--verbose", {}, {}, "Enable verbose output", {}, {}, false, false},
   };
   constexpr nythera::cli::Command kGroup{
-      "tools", "Tool commands", "Manage offline tools.", {}, kGroupFlags, {}, kChildren, false,
+      "tools",
+      "Tool commands",
+      "Manage offline tools.",
+      {},
+      kGroupFlags,
+      {},
+      kChildren,
+      false,
   };
 
   constexpr std::array<std::string_view, 2> kKinds{"full", "merged"};

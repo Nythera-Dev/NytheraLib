@@ -30,7 +30,8 @@ namespace scripting {
     if (slash == std::string_view::npos || id.find('/', slash + 1) != std::string_view::npos) {
       return false;
     }
-    return isValidPluginIdSegment(id.substr(0, slash)) && isValidPluginIdSegment(id.substr(slash + 1));
+    return isValidPluginIdSegment(id.substr(0, slash))
+        && isValidPluginIdSegment(id.substr(slash + 1));
   }
 
   // Canonical entry id: "author/plugin:entry", exactly one ':', with the entry segment
@@ -52,7 +53,8 @@ namespace scripting {
   }
 
   // Public plugin page on noctalia.dev for official/community catalog entries.
-  [[nodiscard]] inline std::optional<std::string> pluginWebsitePageUrl(std::string_view source, std::string_view id) {
+  [[nodiscard]] inline std::optional<std::string>
+  pluginWebsitePageUrl(std::string_view source, std::string_view id) {
     if (source != "official" && source != "community") {
       return std::nullopt;
     }

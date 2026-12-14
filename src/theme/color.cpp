@@ -41,7 +41,9 @@ namespace nythera::theme {
 
   Color Color::fromArgb(uint32_t argb) {
     return Color(
-        static_cast<int>((argb >> 16) & 0xff), static_cast<int>((argb >> 8) & 0xff), static_cast<int>(argb & 0xff)
+        static_cast<int>((argb >> 16) & 0xff),
+        static_cast<int>((argb >> 8) & 0xff),
+        static_cast<int>(argb & 0xff)
     );
   }
 
@@ -105,7 +107,9 @@ namespace nythera::theme {
     };
 
     return Color(
-        roundClamp255(hueToRgb(hn + 1.0 / 3.0)), roundClamp255(hueToRgb(hn)), roundClamp255(hueToRgb(hn - 1.0 / 3.0))
+        roundClamp255(hueToRgb(hn + 1.0 / 3.0)),
+        roundClamp255(hueToRgb(hn)),
+        roundClamp255(hueToRgb(hn - 1.0 / 3.0))
     );
   }
 

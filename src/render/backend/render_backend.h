@@ -132,7 +132,8 @@ public:
   // Tear down a lost context without attempting to preserve its invalid GL objects.
   virtual void abandonAfterGraphicsReset() noexcept = 0;
 
-  [[nodiscard]] virtual std::unique_ptr<RenderSurfaceTarget> createSurfaceTarget(wl_surface* surface) = 0;
+  [[nodiscard]] virtual std::unique_ptr<RenderSurfaceTarget>
+  createSurfaceTarget(wl_surface* surface) = 0;
   [[nodiscard]] virtual std::unique_ptr<RenderFramebuffer>
   createFramebuffer(std::uint32_t width, std::uint32_t height) = 0;
   virtual void bindFramebuffer(const RenderFramebuffer& framebuffer) = 0;
@@ -144,42 +145,85 @@ public:
   virtual void setScissor(RenderScissor scissor) = 0;
   virtual void disableScissor() = 0;
   virtual void drawRect(
-      float surfaceWidth, float surfaceHeight, float width, float height, const RoundedRectStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const RoundedRectStyle& style,
       const Mat3& transform
   ) = 0;
   virtual void drawImage(const RenderImageDraw& draw) = 0;
   virtual void drawGlyph(const RenderGlyphDraw& draw) = 0;
   virtual void drawSpinner(
-      float surfaceWidth, float surfaceHeight, float width, float height, const SpinnerStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const SpinnerStyle& style,
       const Mat3& transform
   ) = 0;
   virtual void drawCountdownRing(
-      float surfaceWidth, float surfaceHeight, float width, float height, const CountdownRingStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const CountdownRingStyle& style,
       const Mat3& transform
   ) = 0;
   virtual void drawScreenCorner(
-      float surfaceWidth, float surfaceHeight, float width, float height, const ScreenCornerStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const ScreenCornerStyle& style,
       const Mat3& transform
   ) = 0;
   virtual void drawScreenFrame(
-      float surfaceWidth, float surfaceHeight, float width, float height, const ScreenFrameStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const ScreenFrameStyle& style,
       const Mat3& transform
   ) = 0;
   virtual void drawAudioSpectrum(
-      float surfaceWidth, float surfaceHeight, float pixelScaleX, float pixelScaleY, float width, float height,
-      const AudioSpectrumStyle& style, std::span<const float> values, const Mat3& transform
+      float surfaceWidth,
+      float surfaceHeight,
+      float pixelScaleX,
+      float pixelScaleY,
+      float width,
+      float height,
+      const AudioSpectrumStyle& style,
+      std::span<const float> values,
+      const Mat3& transform
   ) = 0;
   virtual void drawFancyAudioVisualizer(
-      TextureId audioTexture, int textureWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-      const FancyAudioVisualizerStyle& style, const Mat3& transform
+      TextureId audioTexture,
+      int textureWidth,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const FancyAudioVisualizerStyle& style,
+      const Mat3& transform
   ) = 0;
   virtual void drawEffect(
-      float surfaceWidth, float surfaceHeight, float width, float height, const EffectStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const EffectStyle& style,
       const Mat3& transform
   ) = 0;
   virtual void drawGraph(
-      TextureId dataTexture, int textureWidth, float surfaceWidth, float surfaceHeight, float width, float height,
-      const GraphStyle& style, const Mat3& transform
+      TextureId dataTexture,
+      int textureWidth,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      const GraphStyle& style,
+      const Mat3& transform
   ) = 0;
   virtual void drawWallpaper(const WallpaperDrawParams& params) = 0;
   virtual void drawWallpaperMask(const WallpaperMaskDrawParams& params) = 0;
@@ -187,7 +231,11 @@ public:
   virtual void drawFullscreenTexture(TextureId texture, bool flipY) = 0;
   virtual void drawFullscreenTint(Color color) = 0;
   virtual void drawFramebufferBlur(
-      TextureId sourceTexture, std::uint32_t width, std::uint32_t height, float directionX, float directionY,
+      TextureId sourceTexture,
+      std::uint32_t width,
+      std::uint32_t height,
+      float directionX,
+      float directionY,
       float radius
   ) = 0;
 

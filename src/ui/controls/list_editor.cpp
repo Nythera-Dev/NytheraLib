@@ -34,7 +34,8 @@ ListEditor::ListEditor() {
 }
 
 ListEditorBinding wireListEditor(
-    ListEditor& editor, std::vector<std::string> items,
+    ListEditor& editor,
+    std::vector<std::string> items,
     const std::function<void(const std::vector<std::string>&)>& onChanged
 ) {
   auto list = std::make_shared<std::vector<std::string>>(std::move(items));
@@ -164,7 +165,13 @@ void ListEditor::rebuildRows() {
       auto* itemRowPtr = itemRow.get();
 
       itemRow->addChild(makeListDragHandle(
-          *itemRowPtr, *itemsColumnPtr, *dropIndicatorPtr, itemNodes, i, m_scale, m_dragTooltip,
+          *itemRowPtr,
+          *itemsColumnPtr,
+          *dropIndicatorPtr,
+          itemNodes,
+          i,
+          m_scale,
+          m_dragTooltip,
           [this](std::size_t from, std::size_t to) {
             if (m_onMoveRequested) {
               m_onMoveRequested(from, to);
@@ -173,7 +180,8 @@ void ListEditor::rebuildRows() {
       ));
 
       const ListEditorOption* option = optionForValue(m_items[i]);
-      const std::string_view icon = option != nullptr ? std::string_view(option->icon) : std::string_view{};
+      const std::string_view icon =
+          option != nullptr ? std::string_view(option->icon) : std::string_view{};
       if (!icon.empty()) {
         itemRow->addChild(
             ui::glyph({
@@ -184,7 +192,8 @@ void ListEditor::rebuildRows() {
         );
       }
 
-      const std::string_view label = option != nullptr ? std::string_view(option->label) : std::string_view(m_items[i]);
+      const std::string_view label =
+          option != nullptr ? std::string_view(option->label) : std::string_view(m_items[i]);
       auto labelCell = ui::row(
           {
               .align = FlexAlign::Center,
@@ -211,8 +220,9 @@ void ListEditor::rebuildRows() {
   std::unique_ptr<Flex> addRow;
   const bool atCapacity = m_maxItems > 0 && m_items.size() >= m_maxItems;
   const bool hasRemaining = hasRemainingOptions();
-  const std::string capacityBadge =
-      m_maxItems > 0 ? std::to_string(m_items.size()) + "/" + std::to_string(m_maxItems) : std::string{};
+  const std::string capacityBadge = m_maxItems > 0
+      ? std::to_string(m_items.size()) + "/" + std::to_string(m_maxItems)
+      : std::string{};
 
   if (!m_suggestedOptions.empty()) {
     if (hasRemaining || atCapacity) {
@@ -321,7 +331,12 @@ void ListEditor::rebuildRows() {
   markLayoutDirty();
 }
 
-void ListEditor::addGhostIconButton(Flex& row, std::string_view glyph, float size, std::function<void()> callback) {
+void ListEditor::addGhostIconButton(
+    Flex& row,
+    std::string_view glyph,
+    float size,
+    std::function<void()> callback
+) {
   const float iconBtnSize = Style::controlHeightSm * m_scale;
   row.addChild(
       ui::button({

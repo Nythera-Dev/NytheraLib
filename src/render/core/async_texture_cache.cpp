@@ -26,7 +26,9 @@ namespace {
 } // namespace
 
 AsyncTextureCache::ReadySubscription::ReadySubscription(
-    AsyncTextureCache* cache, std::weak_ptr<void> lifetimeToken, std::uint64_t id
+    AsyncTextureCache* cache,
+    std::weak_ptr<void> lifetimeToken,
+    std::uint64_t id
 )
     : m_cache(cache), m_lifetimeToken(std::move(lifetimeToken)), m_id(id) {}
 
@@ -72,7 +74,8 @@ AsyncTextureCache::AsyncTextureCache() {
   }
 
   const unsigned hc = std::thread::hardware_concurrency();
-  const std::size_t suggested = hc == 0U ? kMinWorkers : std::max<std::size_t>(kMinWorkers, hc / 2U);
+  const std::size_t suggested =
+      hc == 0U ? kMinWorkers : std::max<std::size_t>(kMinWorkers, hc / 2U);
   const std::size_t workerCount = std::clamp<std::size_t>(suggested, kMinWorkers, kMaxWorkers);
   m_workers.reserve(workerCount);
   for (std::size_t i = 0; i < workerCount; ++i) {
@@ -115,13 +118,16 @@ AsyncTextureCache::~AsyncTextureCache() {
 
 void AsyncTextureCache::initialize(GlSharedContext* sharedGl) { m_sharedGl = sharedGl; }
 
-AsyncTextureCache::ReadySubscription
-AsyncTextureCache::subscribeReady(const ImageDecodeRequest& request, TextureReadyCallback callback) {
+AsyncTextureCache::ReadySubscription AsyncTextureCache::subscribeReady(
+    const ImageDecodeRequest& request,
+    TextureReadyCallback callback
+) {
   if (request.path.empty() || !callback) {
     return {};
   }
 
-  if (auto it = m_entries.find(request); it != m_entries.end() && (it->second.handle.id != 0 || it->second.failed)) {
+  if (auto it = m_entries.find(request);
+      it != m_entries.end() && (it->second.handle.id != 0 || it->second.failed)) {
     callback(it->second.handle);
     return {};
   }
@@ -268,7 +274,8 @@ void AsyncTextureCache::dispatch(const std::vector<pollfd>& fds, std::size_t sta
       madeCurrent = true;
     }
 
-    entryIt->second.handle = m_textureManager->loadFromRgba(job.rgba.data(), job.width, job.height, job.request.mipmap);
+    entryIt->second.handle =
+        m_textureManager->loadFromRgba(job.rgba.data(), job.width, job.height, job.request.mipmap);
     if (entryIt->second.handle.id == 0) {
       entryIt->second.failed = true;
       notifyReady(job.request, {});
@@ -282,19 +289,29 @@ void AsyncTextureCache::dispatch(const std::vector<pollfd>& fds, std::size_t sta
 }
 
 TextureHandle AsyncTextureCache::acquire(const std::string& path, int targetSize, bool mipmap) {
-  return acquire(ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap});
+  return acquire(
+      ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap}
+  );
 }
 
 TextureHandle AsyncTextureCache::peek(const std::string& path, int targetSize, bool mipmap) const {
-  return peek(ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap});
+  return peek(
+      ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap}
+  );
 }
 
 void AsyncTextureCache::release(const std::string& path, int targetSize, bool mipmap) {
-  release(ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap});
+  release(
+      ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap}
+  );
 }
 
-AsyncTextureCache::ReadySubscription
-AsyncTextureCache::subscribeReady(const std::string& path, int targetSize, bool mipmap, TextureReadyCallback callback) {
+AsyncTextureCache::ReadySubscription AsyncTextureCache::subscribeReady(
+    const std::string& path,
+    int targetSize,
+    bool mipmap,
+    TextureReadyCallback callback
+) {
   return subscribeReady(
       ImageDecodeRequest{.path = path, .targetSize = std::max(0, targetSize), .mipmap = mipmap},
       [cb = std::move(callback)](TextureHandle texture) {
@@ -305,7 +322,9 @@ AsyncTextureCache::subscribeReady(const std::string& path, int targetSize, bool 
   );
 }
 
-void AsyncTextureCache::trimUnused(std::size_t maxUnusedEntries) { pruneUnusedEntries(maxUnusedEntries); }
+void AsyncTextureCache::trimUnused(std::size_t maxUnusedEntries) {
+  pruneUnusedEntries(maxUnusedEntries);
+}
 
 void AsyncTextureCache::abandonGpuResources() noexcept {
   if (m_textureManager != nullptr) {
@@ -353,7 +372,9 @@ void AsyncTextureCache::reloadResidentTextures() {
       continue;
     }
 
-    entry.handle = m_textureManager->loadFromRgba(decoded.rgba.data(), decoded.width, decoded.height, request.mipmap);
+    entry.handle =
+        m_textureManager
+            ->loadFromRgba(decoded.rgba.data(), decoded.width, decoded.height, request.mipmap);
     if (entry.handle.id == 0) {
       entry.failed = true;
       notifyReady(request, {});
@@ -366,9 +387,12 @@ void AsyncTextureCache::reloadResidentTextures() {
   }
 }
 
-std::size_t AsyncTextureCache::RequestHash::operator()(const ImageDecodeRequest& request) const noexcept {
+std::size_t
+AsyncTextureCache::RequestHash::operator()(const ImageDecodeRequest& request) const noexcept {
   std::size_t seed = std::hash<std::string>{}(request.path);
-  const auto combine = [&seed](std::size_t value) { seed ^= value + 0x9e3779b9U + (seed << 6U) + (seed >> 2U); };
+  const auto combine = [&seed](std::size_t value) {
+    seed ^= value + 0x9e3779b9U + (seed << 6U) + (seed >> 2U);
+  };
   const auto combineColor = [&combine](const std::optional<Color>& color) {
     combine(std::hash<bool>{}(color.has_value()));
     if (color.has_value()) {
@@ -396,7 +420,11 @@ AsyncTextureCache::DecodedJob AsyncTextureCache::decode(const ImageDecodeRequest
   auto loaded = loadImageFile(request.path, request.targetSize, request.centerSquareCrop);
   if (!loaded) {
     result.failed = true;
-    kLog.warn("failed to decode image: {} ({})", ImageSourceLog::describe(request.path), loaded.error());
+    kLog.warn(
+        "failed to decode image: {} ({})",
+        ImageSourceLog::describe(request.path),
+        loaded.error()
+    );
     return result;
   }
 
@@ -405,7 +433,11 @@ AsyncTextureCache::DecodedJob AsyncTextureCache::decode(const ImageDecodeRequest
   }
   if (request.appIconTint.has_value()) {
     image_effects::colorizeAppIcon(
-        loaded->rgba.data(), loaded->width, loaded->height, *request.appIconTint, request.appIconLightTheme
+        loaded->rgba.data(),
+        loaded->width,
+        loaded->height,
+        *request.appIconTint,
+        request.appIconLightTheme
     );
   }
   image_effects::blur(loaded->rgba, loaded->width, loaded->height, request.blurRadius);
@@ -457,15 +489,16 @@ void AsyncTextureCache::pushResult(DecodedJob job) {
 
 void AsyncTextureCache::makeCurrent() {
   if (m_sharedGl != nullptr) {
-    // Uploads are valid on any context in the share group, so if a backend already owns the thread's context
-    // (mid-frame), don't switch away — that would drop its draw surface and break its trailing eglSwapBuffers.
+    // Uploads are valid on any context in the share group, so if a backend already owns the
+    // thread's context (mid-frame), don't switch away — that would drop its draw surface and break
+    // its trailing eglSwapBuffers.
     if (eglGetCurrentContext() != EGL_NO_CONTEXT) {
       return;
     }
     m_sharedGl->makeCurrentSurfaceless();
   } else if (m_makeCurrentCallback) {
-    // Non-shared mode: no share group, so uploads must bind RenderContext's own context even if another isolated
-    // context is currently bound on the thread.
+    // Non-shared mode: no share group, so uploads must bind RenderContext's own context even if
+    // another isolated context is currently bound on the thread.
     m_makeCurrentCallback();
   }
 }
@@ -503,7 +536,9 @@ void AsyncTextureCache::pruneUnusedEntries(std::size_t maxUnusedEntries) {
     return;
   }
 
-  std::ranges::sort(unused, [](const It& a, const It& b) { return a->second.lastTouch < b->second.lastTouch; });
+  std::ranges::sort(unused, [](const It& a, const It& b) {
+    return a->second.lastTouch < b->second.lastTouch;
+  });
 
   const std::size_t toEvict = unused.size() - maxUnusedEntries;
   bool madeCurrent = false;

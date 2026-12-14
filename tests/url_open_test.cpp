@@ -34,7 +34,8 @@ namespace {
 } // namespace
 
 int main() {
-  const auto root = std::filesystem::temp_directory_path() / ("nythera-url-open-" + std::to_string(::getpid()));
+  const auto root =
+      std::filesystem::temp_directory_path() / ("nythera-url-open-" + std::to_string(::getpid()));
   std::filesystem::create_directories(root / "data/applications");
   std::filesystem::create_directories(root / "config");
   ::setenv("XDG_DATA_HOME", (root / "data").c_str(), 1);
@@ -51,7 +52,8 @@ int main() {
   {
     std::ofstream file(script);
     file
-        << "#!/bin/sh\nprintf '%s\\n%s\\n%s' \"$XDG_ACTIVATION_TOKEN\" \"$DESKTOP_STARTUP_ID\" \"$1\" > '"
+        << "#!/bin/sh\nprintf '%s\\n%s\\n%s' \"$XDG_ACTIVATION_TOKEN\" \"$DESKTOP_STARTUP_ID\" "
+           "\"$1\" > '"
         << output.string()
         << "'\n";
   }
@@ -67,22 +69,27 @@ int main() {
     file << "[Default Applications]\nx-scheme-handler/https=nythera-url-test.desktop\n";
   }
 
-  auto connection = sdbus::createSessionBusConnection(sdbus::ServiceName{"org.freedesktop.portal.Desktop"});
-  auto portal = sdbus::createObject(*connection, sdbus::ObjectPath{"/org/freedesktop/portal/desktop"});
+  auto connection =
+      sdbus::createSessionBusConnection(sdbus::ServiceName{"org.freedesktop.portal.Desktop"});
+  auto portal =
+      sdbus::createObject(*connection, sdbus::ObjectPath{"/org/freedesktop/portal/desktop"});
   std::mutex mutex;
   std::string receivedUri;
   std::string receivedToken;
   portal
       ->addVTable(
-          sdbus::registerMethod("OpenURI").implementedAs([&](const std::string&, const std::string& uri,
-                                                             const std::map<std::string, sdbus::Variant>& options) {
-            std::scoped_lock lock(mutex);
-            receivedUri = uri;
-            if (const auto token = options.find("activation_token"); token != options.end()) {
-              receivedToken = token->second.get<std::string>();
-            }
-            return sdbus::ObjectPath{"/org/freedesktop/portal/desktop/request/test/open"};
-          })
+          sdbus::registerMethod("OpenURI").implementedAs(
+              [&](const std::string&,
+                  const std::string& uri,
+                  const std::map<std::string, sdbus::Variant>& options) {
+                std::scoped_lock lock(mutex);
+                receivedUri = uri;
+                if (const auto token = options.find("activation_token"); token != options.end()) {
+                  receivedToken = token->second.get<std::string>();
+                }
+                return sdbus::ObjectPath{"/org/freedesktop/portal/desktop/request/test/open"};
+              }
+          )
       )
       .forInterface("org.freedesktop.portal.OpenURI");
   connection->enterEventLoopAsync();
@@ -101,7 +108,9 @@ int main() {
 
   const std::string directUri = "https://example.invalid/template?value=a%20b&quoted='value'";
   TEST_CHECK(net::openInBrowser(directUri, "direct-token"));
-  TEST_CHECK(waitUntil([&] { return readFile(output) == "direct-token\ndirect-token\n" + directUri; }));
+  TEST_CHECK(waitUntil([&] {
+    return readFile(output) == "direct-token\ndirect-token\n" + directUri;
+  }));
   TEST_CHECK(std::string(std::getenv("XDG_ACTIVATION_TOKEN")) == "parent-token");
   TEST_CHECK(std::string(std::getenv("DESKTOP_STARTUP_ID")) == "parent-startup-id");
 

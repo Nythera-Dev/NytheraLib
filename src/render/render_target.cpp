@@ -12,8 +12,13 @@
 ScaledRenderer::ScaledRenderer(RenderContext& context, float fixedScale)
     : ScaledRenderer(context, fixedScale, std::nullopt) {}
 
-ScaledRenderer::ScaledRenderer(RenderContext& context, float fixedScale, std::optional<float> fixedTextScale)
-    : m_context(&context), m_fixedScale(fixedScale > 0.0F && std::isfinite(fixedScale) ? fixedScale : 1.0F),
+ScaledRenderer::ScaledRenderer(
+    RenderContext& context,
+    float fixedScale,
+    std::optional<float> fixedTextScale
+)
+    : m_context(&context),
+      m_fixedScale(fixedScale > 0.0F && std::isfinite(fixedScale) ? fixedScale : 1.0F),
       m_fixedTextScale(fixedTextScale.transform(RenderContext::clampTextScale)) {}
 
 float ScaledRenderer::currentScale() const noexcept {
@@ -26,12 +31,26 @@ float ScaledRenderer::currentTextScale() const noexcept {
 }
 
 TextMetrics ScaledRenderer::measureText(
-    std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
-    TextEllipsize ellipsize, bool useMarkup
+    std::string_view text,
+    float fontSize,
+    const TextFont& font,
+    float maxWidth,
+    int maxLines,
+    TextAlign align,
+    TextEllipsize ellipsize,
+    bool useMarkup
 ) {
   assert(m_context != nullptr && "ScaledRenderer measure without a bound RenderContext");
   return m_context->measureTextScaled(
-      currentScale(), text, fontSize * currentTextScale(), font, maxWidth, maxLines, align, ellipsize, useMarkup
+      currentScale(),
+      text,
+      fontSize * currentTextScale(),
+      font,
+      maxWidth,
+      maxLines,
+      align,
+      ellipsize,
+      useMarkup
   );
 }
 
@@ -41,32 +60,60 @@ TextMetrics ScaledRenderer::measureFont(float fontSize, const TextFont& font) {
 }
 
 void ScaledRenderer::measureTextCursorStops(
-    std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, std::vector<float>& outStops,
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    std::vector<float>& outStops,
     const TextFont& font
 ) {
   assert(m_context != nullptr && "ScaledRenderer cursor stops without a bound RenderContext");
   m_context->measureTextCursorStopsScaled(
-      currentScale(), text, fontSize * currentTextScale(), byteOffsets, outStops, font
+      currentScale(),
+      text,
+      fontSize * currentTextScale(),
+      byteOffsets,
+      outStops,
+      font
   );
 }
 
 void ScaledRenderer::measureTextCursorStopsWrapped(
-    std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-    std::vector<TextCursorStop>& outStops, const TextFont& font
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    float maxWidth,
+    std::vector<TextCursorStop>& outStops,
+    const TextFont& font
 ) {
-  assert(m_context != nullptr && "ScaledRenderer wrapped cursor stops without a bound RenderContext");
+  assert(
+      m_context != nullptr && "ScaledRenderer wrapped cursor stops without a bound RenderContext"
+  );
   m_context->measureTextCursorStopsWrappedScaled(
-      currentScale(), text, fontSize * currentTextScale(), byteOffsets, maxWidth, outStops, font
+      currentScale(),
+      text,
+      fontSize * currentTextScale(),
+      byteOffsets,
+      maxWidth,
+      outStops,
+      font
   );
 }
 
 void ScaledRenderer::measureTextCharSpans(
-    std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-    std::vector<TextCharSpan>& outSpans, const TextFont& font
+    std::string_view text,
+    float fontSize,
+    const std::vector<std::size_t>& byteOffsets,
+    std::vector<TextCharSpan>& outSpans,
+    const TextFont& font
 ) {
   assert(m_context != nullptr && "ScaledRenderer char spans without a bound RenderContext");
   m_context->measureTextCharSpansScaled(
-      currentScale(), text, fontSize * currentTextScale(), byteOffsets, outSpans, font
+      currentScale(),
+      text,
+      fontSize * currentTextScale(),
+      byteOffsets,
+      outSpans,
+      font
   );
 }
 
@@ -91,7 +138,8 @@ std::uint64_t ScaledRenderer::textMetricsGeneration() const noexcept {
     return 0;
   }
   // Both counters only grow, so the sum changes whenever either does.
-  return m_context->textMetricsGeneration() + (m_target != nullptr ? m_target->textScaleGeneration() : 0);
+  return m_context->textMetricsGeneration()
+      + (m_target != nullptr ? m_target->textScaleGeneration() : 0);
 }
 
 void ScaledRenderer::notifyFontConfigChanged() {
@@ -145,7 +193,9 @@ void RenderTarget::resize(std::uint32_t bufferWidth, std::uint32_t bufferHeight)
   }
 }
 
-bool RenderTarget::isReady() const noexcept { return m_surfaceTarget != nullptr && m_surfaceTarget->isReady(); }
+bool RenderTarget::isReady() const noexcept {
+  return m_surfaceTarget != nullptr && m_surfaceTarget->isReady();
+}
 
 void RenderTarget::destroy() {
   if (m_surfaceTarget != nullptr) {

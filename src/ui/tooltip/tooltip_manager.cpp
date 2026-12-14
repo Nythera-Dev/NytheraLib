@@ -36,7 +36,8 @@ namespace {
   // (e.g. rising bitrate). Resolved via fontconfig — respects the user's `monospace` alias.
   constexpr std::string_view kValueFontFamily = "monospace";
 
-  std::unique_ptr<Label> makeTooltipTextLabel(std::string_view text, float fontSize, float maxWidth) {
+  std::unique_ptr<Label>
+  makeTooltipTextLabel(std::string_view text, float fontSize, float maxWidth) {
     return ui::label({
         .text = std::string(text),
         .fontSize = fontSize,
@@ -192,7 +193,11 @@ TooltipManager& TooltipManager::instance() {
   return inst;
 }
 
-void TooltipManager::initialize(WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext) {
+void TooltipManager::initialize(
+    WaylandConnection& wayland,
+    ConfigService* config,
+    RenderContext* renderContext
+) {
   m_wayland = &wayland;
   m_config = config;
   m_renderContext = renderContext;
@@ -281,7 +286,11 @@ void TooltipManager::shutdown() {
   m_renderContext = nullptr;
 }
 
-void TooltipManager::onHoverChange(InputArea* area, zwlr_layer_surface_v1* parentLayerSurface, wl_output* output) {
+void TooltipManager::onHoverChange(
+    InputArea* area,
+    zwlr_layer_surface_v1* parentLayerSurface,
+    wl_output* output
+) {
   if (hoverSuppressed()) {
     forceDestroy();
     return;
@@ -300,7 +309,11 @@ void TooltipManager::onHoverChange(InputArea* area, zwlr_layer_surface_v1* paren
   dismissPopup();
 }
 
-void TooltipManager::onHoverChange(InputArea* area, xdg_surface* parentXdgSurface, wl_output* output) {
+void TooltipManager::onHoverChange(
+    InputArea* area,
+    xdg_surface* parentXdgSurface,
+    wl_output* output
+) {
   if (hoverSuppressed()) {
     forceDestroy();
     return;
@@ -504,7 +517,8 @@ void TooltipManager::showPopup() {
     return;
   }
 
-  const auto [scaledContentW, scaledContentH] = measureContent(m_surface->renderTarget().renderer(), m_pendingContent);
+  const auto [scaledContentW, scaledContentH] =
+      measureContent(m_surface->renderTarget().renderer(), m_pendingContent);
   if (scaledContentW == 0 || scaledContentH == 0) {
     destroyPopup();
     return;
@@ -515,7 +529,9 @@ void TooltipManager::showPopup() {
 
   m_surface->setInputRegion({});
   m_surface->setAnimationManager(&m_animations);
-  m_surface->setConfigureCallback([this](std::uint32_t, std::uint32_t) { m_surface->requestLayout(); });
+  m_surface->setConfigureCallback([this](std::uint32_t, std::uint32_t) {
+    m_surface->requestLayout();
+  });
   m_surface->setPrepareFrameCallback([this](bool u, bool l) { prepareFrame(u, l); });
   m_surface->setScaleChangedCallback([this](float) {
     // Genuine compositor scale change for this popup: remeasure/resize/rebuild.
@@ -571,7 +587,10 @@ void TooltipManager::dismissPopup() {
       m_animations.cancel(m_fadeAnimId);
     }
     m_fadeAnimId = m_animations.animate(
-        m_sceneRoot->opacity(), 0.0F, Style::animFast, Easing::EaseOutQuad,
+        m_sceneRoot->opacity(),
+        0.0F,
+        Style::animFast,
+        Easing::EaseOutQuad,
         [this](float v) {
           if (m_sceneRoot != nullptr) {
             m_sceneRoot->setOpacity(v);
@@ -703,7 +722,8 @@ void TooltipManager::refreshPopupContent() {
     return;
   }
 
-  const auto [contentW, contentH] = measureContent(m_surface->renderTarget().renderer(), m_pendingContent);
+  const auto [contentW, contentH] =
+      measureContent(m_surface->renderTarget().renderer(), m_pendingContent);
   if (contentW == 0 || contentH == 0) {
     // The area is still hovered but its provider has nothing to show right now; keep tracking
     // it so a later refreshFromArea() can bring the tooltip back.
@@ -749,19 +769,22 @@ void TooltipManager::scheduleProviderRefresh() {
 
 float TooltipManager::pendingOutputScale() const {
   if (m_wayland != nullptr && m_pendingOutput != nullptr) {
-    if (const WaylandOutput* output = m_wayland->findOutputByWl(m_pendingOutput); output != nullptr) {
+    if (const WaylandOutput* output = m_wayland->findOutputByWl(m_pendingOutput);
+        output != nullptr) {
       return output->configuredScale();
     }
   }
   return 1.0F;
 }
 
-TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const TooltipContent& content) {
+TooltipManager::Size
+TooltipManager::measureContent(Renderer& renderer, const TooltipContent& content) {
   if (m_renderContext == nullptr) {
     return {};
   }
 
-  const float scale = (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
+  const float scale =
+      (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
   const float maxContentWidth = kMaxContentWidth * scale;
   const float fontSize = Style::fontSizeCaption * scale;
   const float padH = kPadH * scale;
@@ -785,7 +808,11 @@ TooltipManager::Size TooltipManager::measureContent(Renderer& renderer, const To
     float rowH = 0.0F;
     for (const auto& row : *rows) {
       auto km = renderer.measureText(row.key, fontSize);
-      const auto vm = renderer.measureText(row.value, fontSize, {FontWeight::Normal, std::string(kValueFontFamily)});
+      const auto vm = renderer.measureText(
+          row.value,
+          fontSize,
+          {FontWeight::Normal, std::string(kValueFontFamily)}
+      );
       maxKeyW = std::max(maxKeyW, km.width);
       maxValW = std::max(maxValW, vm.width);
       rowH = std::max({rowH, km.bottom - km.top, vm.bottom - vm.top});
@@ -827,7 +854,8 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
       })
   );
 
-  const float scale = (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
+  const float scale =
+      (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
   const float maxContentWidth = kMaxContentWidth * scale;
   const float fontSize = Style::fontSizeCaption * scale;
   const float padH = kPadH * scale;
@@ -849,7 +877,11 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
     float maxValW = 0.0F;
     for (const auto& row : *rows) {
       auto km = renderer.measureText(row.key, fontSize);
-      const auto vm = renderer.measureText(row.value, fontSize, {FontWeight::Normal, std::string(kValueFontFamily)});
+      const auto vm = renderer.measureText(
+          row.value,
+          fontSize,
+          {FontWeight::Normal, std::string(kValueFontFamily)}
+      );
       maxKeyW = std::max(maxKeyW, km.width);
       maxValW = std::max(maxValW, vm.width);
     }
@@ -883,7 +915,11 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
           .textAlign = TextAlign::End,
           .ellipsize = row.valueEllipsize,
       });
-      const auto vm = renderer.measureText(row.value, fontSize, {FontWeight::Normal, std::string(kValueFontFamily)});
+      const auto vm = renderer.measureText(
+          row.value,
+          fontSize,
+          {FontWeight::Normal, std::string(kValueFontFamily)}
+      );
       if (vm.width > columns.value + 0.5F) {
         valLabel->setMaxWidth(columns.value);
       }
@@ -896,7 +932,8 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
                   .gap = tableColumnGap,
                   .widthPolicy = FlexSizePolicy::Fill,
               },
-              std::move(keyLabel), std::move(valLabel)
+              std::move(keyLabel),
+              std::move(valLabel)
           )
       );
     }
@@ -930,14 +967,18 @@ void TooltipManager::prepareFrame(bool /*needsUpdate*/, bool /*needsLayout*/) {
       m_animations.cancel(m_fadeAnimId);
     }
     m_fadeAnimId = m_animations.animate(
-        0.0F, 1.0F, Style::animFast, Easing::EaseOutQuad,
+        0.0F,
+        1.0F,
+        Style::animFast,
+        Easing::EaseOutQuad,
         [this](float v) {
           if (m_sceneRoot != nullptr) {
             m_sceneRoot->setOpacity(v);
             m_sceneRoot->markPaintDirty();
           }
         },
-        [this] { m_fadeAnimId = 0; }, this
+        [this] { m_fadeAnimId = 0; },
+        this
     );
   }
 }

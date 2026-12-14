@@ -259,7 +259,12 @@ void ScreenFrameProgram::destroy() { m_program.destroy(); }
 void ScreenFrameProgram::abandon() noexcept { m_program.abandon(); }
 
 void ScreenFrameProgram::draw(
-    float sw, float sh, float width, float height, const ScreenFrameStyle& style, const Mat3& transform
+    float sw,
+    float sh,
+    float width,
+    float height,
+    const ScreenFrameStyle& style,
+    const Mat3& transform
 ) const {
   if (!m_program.isValid() || width <= 0 || height <= 0)
     return;
@@ -273,7 +278,13 @@ void ScreenFrameProgram::draw(
   glUseProgram(m_program.id());
   glUniform4fv(m_hazeBoundsLocation, 1, style.hazeBounds.data());
   glUniform2f(m_hazeSizeLocation, width, height);
-  glUniform4f(m_hazeLocation, style.haze.enabled ? style.haze.opacity : 0.0F, style.haze.time, style.haze.seed, 0.0F);
+  glUniform4f(
+      m_hazeLocation,
+      style.haze.enabled ? style.haze.opacity : 0.0F,
+      style.haze.time,
+      style.haze.seed,
+      0.0F
+  );
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, style.backdrop.texture.value());
   glUniform1i(m_backdropLocation, 0);
@@ -295,7 +306,8 @@ void ScreenFrameProgram::draw(
   glUniform2fv(m_islandsLocation, 3, spans.data());
   if (g.bands.size() > kMaxScreenFrameBands)
     throw std::runtime_error("shared screen frame exceeds 32 bar tracks on one output");
-  std::array<GLfloat, kMaxScreenFrameBands * 4> shapes{}, meta{}, bandSpans{}, fills{}, borders{}, necks{};
+  std::array<GLfloat, kMaxScreenFrameBands * 4> shapes{}, meta{}, bandSpans{}, fills{}, borders{},
+      necks{};
   std::array<GLfloat, kMaxScreenFrameBands * 2> chamfers{};
   for (std::size_t i = 0; i < g.bands.size(); ++i) {
     const auto& b = g.bands[i];

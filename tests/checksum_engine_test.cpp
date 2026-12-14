@@ -10,8 +10,15 @@ int main() {
     const nythera::test::ScopedTestEnv env({.prefix = "nythera-checksum-engine"});
     const auto file = env.root() / "input";
     std::ofstream(file) << "abc";
-    constexpr std::array algorithms{Algorithm::Sha256,   Algorithm::Sha384, Algorithm::Sha512, Algorithm::Blake3,
-                                    Algorithm::Xxh3_128, Algorithm::Md5,    Algorithm::Sha1};
+    constexpr std::array algorithms{
+        Algorithm::Sha256,
+        Algorithm::Sha384,
+        Algorithm::Sha512,
+        Algorithm::Blake3,
+        Algorithm::Xxh3_128,
+        Algorithm::Md5,
+        Algorithm::Sha1
+    };
     for (const auto algorithm : algorithms) {
       Hasher incremental(algorithm);
       incremental.update("a");

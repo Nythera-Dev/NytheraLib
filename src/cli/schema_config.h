@@ -8,7 +8,14 @@
 namespace nythera::cli {
 
   inline constexpr std::array kConfigValidatePositionals{
-      Positional{"path", "Config file or directory; defaults to the active config", {}, false, false, false},
+      Positional{
+          "path",
+          "Config file or directory; defaults to the active config",
+          {},
+          false,
+          false,
+          false
+      },
   };
   inline constexpr Command kConfigValidateCmd{
       "validate",
@@ -28,7 +35,11 @@ namespace nythera::cli {
   };
 
   inline constexpr std::array<std::string_view, 2> kConfigExportModeChoices{"merged", "full"};
-  inline constexpr std::array<std::string_view, 3> kConfigExportCredentialChoices{"keep", "omit", "blank"};
+  inline constexpr std::array<std::string_view, 3> kConfigExportCredentialChoices{
+      "keep",
+      "omit",
+      "blank"
+  };
   inline constexpr std::array kConfigExportFlags{
       Flag{
           "--credentials",
@@ -42,7 +53,14 @@ namespace nythera::cli {
       },
   };
   inline constexpr std::array kConfigExportPositionals{
-      Positional{"mode", "Export mode (default: merged)", kConfigExportModeChoices, false, false, false},
+      Positional{
+          "mode",
+          "Export mode (default: merged)",
+          kConfigExportModeChoices,
+          false,
+          false,
+          false
+      },
   };
   inline constexpr Command kConfigExportCmd{
       "export",
@@ -79,9 +97,36 @@ namespace nythera::cli {
   };
 
   inline constexpr std::array kConfigReplayFlags{
-      Flag{"--target", {}, "<dir>", "Directory where replay files are written", {}, {}, false, true},
-      Flag{"--flattened", {}, {}, "Write only merged_config.content as config.toml", {}, {}, false, false},
-      Flag{"--force", {}, {}, "Remove an existing target directory before writing", {}, {}, false, false},
+      Flag{
+          "--target",
+          {},
+          "<dir>",
+          "Directory where replay files are written",
+          {},
+          {},
+          false,
+          true
+      },
+      Flag{
+          "--flattened",
+          {},
+          {},
+          "Write only merged_config.content as config.toml",
+          {},
+          {},
+          false,
+          false
+      },
+      Flag{
+          "--force",
+          {},
+          {},
+          "Remove an existing target directory before writing",
+          {},
+          {},
+          false,
+          false
+      },
   };
   inline constexpr std::array kConfigReplayPositionals{
       Positional{"report.toml", "Support report to replay", {}, true, false, false},
@@ -90,7 +135,8 @@ namespace nythera::cli {
       "replay-report",
       "Reconstruct config and state from a support report",
       "Reconstruct config-home/nythera and state-home/nythera from a support report.\n\n"
-      "With --flattened, reconstruct a single config-home/nythera/config.toml from the report's merged config.",
+      "With --flattened, reconstruct a single config-home/nythera/config.toml from the report's "
+      "merged config.",
       {},
       kConfigReplayFlags,
       kConfigReplayPositionals,
@@ -113,8 +159,10 @@ namespace nythera::cli {
   inline constexpr Command kConfigMigrateLegacyCmd{
       "migrate-legacy",
       "Copy the isolated legacy fork profile into Nythera",
-      "Copies cyberpunk-shell/noctalia under each XDG root by default. Never selects packaged Noctalia automatically.\n"
-      "Existing destination files and original sources are preserved. Explicit source directories may be selected.",
+      "Copies cyberpunk-shell/noctalia under each XDG root by default. Never selects packaged "
+      "Noctalia automatically.\n"
+      "Existing destination files and original sources are preserved. Explicit source directories "
+      "may be selected.",
       {},
       kConfigMigrateFlags,
       {},
@@ -122,10 +170,21 @@ namespace nythera::cli {
       false,
   };
   inline constexpr std::array kConfigSubcommands{
-      kConfigMigrateLegacyCmd, kConfigExportCmd, kConfigReplayReportCmd, kConfigSettingsCountCmd, kConfigValidateCmd,
+      kConfigMigrateLegacyCmd,
+      kConfigExportCmd,
+      kConfigReplayReportCmd,
+      kConfigSettingsCountCmd,
+      kConfigValidateCmd,
   };
   inline constexpr Command kConfigCmd{
-      "config", "Validate config and support/replay helpers", {}, {}, {}, {}, kConfigSubcommands, false,
+      "config",
+      "Validate config and support/replay helpers",
+      {},
+      {},
+      {},
+      {},
+      kConfigSubcommands,
+      false,
   };
 
 } // namespace nythera::cli

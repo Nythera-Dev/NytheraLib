@@ -26,7 +26,11 @@ SelectDropdownPopup::~SelectDropdownPopup() = default;
 
 void SelectDropdownPopup::setTextScale(std::optional<float> scale) { m_textScale = scale; }
 
-void SelectDropdownPopup::setParent(PopupParentAttach attach, wl_surface* parentWlSurface, wl_output* output) {
+void SelectDropdownPopup::setParent(
+    PopupParentAttach attach,
+    wl_surface* parentWlSurface,
+    wl_output* output
+) {
   m_parentAttach = std::move(attach);
   m_parentLayerSurface = nullptr;
   m_parentXdgSurface = nullptr;
@@ -35,7 +39,9 @@ void SelectDropdownPopup::setParent(PopupParentAttach attach, wl_surface* parent
 }
 
 void SelectDropdownPopup::setParent(
-    zwlr_layer_surface_v1* layerSurface, wl_surface* parentWlSurface, wl_output* output
+    zwlr_layer_surface_v1* layerSurface,
+    wl_surface* parentWlSurface,
+    wl_output* output
 ) {
   m_parentAttach = {};
   m_parentLayerSurface = layerSurface;
@@ -44,7 +50,11 @@ void SelectDropdownPopup::setParent(
   m_parentOutput = output;
 }
 
-void SelectDropdownPopup::setParent(xdg_surface* xdgSurface, wl_surface* parentWlSurface, wl_output* output) {
+void SelectDropdownPopup::setParent(
+    xdg_surface* xdgSurface,
+    wl_surface* parentWlSurface,
+    wl_output* output
+) {
   m_parentAttach = {};
   m_parentLayerSurface = nullptr;
   m_parentXdgSurface = xdgSurface;
@@ -52,9 +62,14 @@ void SelectDropdownPopup::setParent(xdg_surface* xdgSurface, wl_surface* parentW
   m_parentOutput = output;
 }
 
-void SelectDropdownPopup::setShadowConfig(const ShellConfig::ShadowConfig& shadow) { m_popup.setShadowConfig(shadow); }
+void SelectDropdownPopup::setShadowConfig(const ShellConfig::ShadowConfig& shadow) {
+  m_popup.setShadowConfig(shadow);
+}
 
-void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, DropdownCallbacks callbacks) {
+void SelectDropdownPopup::openSelectDropdown(
+    const DropdownRequest& request,
+    DropdownCallbacks callbacks
+) {
   // Close first so a previously open dropdown delivers its dismiss to its own owner before the
   // callbacks are rebound to the new one.
   m_popup.close();
@@ -76,15 +91,18 @@ void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, Dro
             .label = request.options[i],
             .checkmark = true,
             .toggleState = i == request.selectedIndex ? 1 : 0,
-            .indicatorColor = i < request.indicatorColors.size() ? std::optional<ColorSpec>(request.indicatorColors[i])
-                                                                 : std::nullopt,
-            .swatchPreview =
-                i < request.optionSwatchPreviews.size() ? request.optionSwatchPreviews[i] : ColorSwatchPreview{},
+            .indicatorColor = i < request.indicatorColors.size()
+                ? std::optional<ColorSpec>(request.indicatorColors[i])
+                : std::nullopt,
+            .swatchPreview = i < request.optionSwatchPreviews.size()
+                ? request.optionSwatchPreviews[i]
+                : ColorSwatchPreview{},
         }
     );
   }
 
-  m_popup.setOnActivate([onSelect = std::move(callbacks.onSelect)](const ContextMenuControlEntry& entry) {
+  m_popup.setOnActivate([onSelect =
+                             std::move(callbacks.onSelect)](const ContextMenuControlEntry& entry) {
     if (onSelect) {
       onSelect(static_cast<std::size_t>(std::max<std::int32_t>(0, entry.id)));
     }
@@ -97,7 +115,8 @@ void SelectDropdownPopup::openSelectDropdown(const DropdownRequest& request, Dro
 
   // The menu row font is kMenuFontSize == fontSizeCaption, so scaling by fontSize/fontSizeCaption
   // renders options at exactly the requested (pre-scaled) font size, with row metrics to match.
-  const float contentScale = request.fontSize > 0.0F ? request.fontSize / Style::fontSizeCaption : 1.0F;
+  const float contentScale =
+      request.fontSize > 0.0F ? request.fontSize / Style::fontSizeCaption : 1.0F;
 
   m_popup.open(
       ContextMenuPopupRequest{
@@ -153,7 +172,9 @@ bool SelectDropdownPopup::onPointerEvent(const PointerEvent& event) {
   return false;
 }
 
-void SelectDropdownPopup::onKeyboardEvent(const KeyboardEvent& event) { m_popup.onKeyboardEvent(event); }
+void SelectDropdownPopup::onKeyboardEvent(const KeyboardEvent& event) {
+  m_popup.onKeyboardEvent(event);
+}
 
 wl_surface* SelectDropdownPopup::wlSurface() const noexcept { return m_popup.wlSurface(); }
 

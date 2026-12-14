@@ -106,11 +106,18 @@ void DragDropController::arm(DragSource& source, float localX, float localY) {
   m_payload = source.payload();
   m_previewTarget = safePreviewTarget(source, source.previewTarget(), m_overlayRoot);
   m_previewTargetOpacity = m_previewTarget != nullptr ? m_previewTarget->opacity() : 1.0F;
-  m_previewTargetParticipatesInLayout = m_previewTarget == nullptr || m_previewTarget->participatesInLayout();
+  m_previewTargetParticipatesInLayout =
+      m_previewTarget == nullptr || m_previewTarget->participatesInLayout();
   scenePosition(source, localX, localY, m_startSceneX, m_startSceneY);
   float sourceSceneX = 0.0F;
   float sourceSceneY = 0.0F;
-  Node::mapToScene(m_previewTarget != nullptr ? m_previewTarget : &source, 0.0F, 0.0F, sourceSceneX, sourceSceneY);
+  Node::mapToScene(
+      m_previewTarget != nullptr ? m_previewTarget : &source,
+      0.0F,
+      0.0F,
+      sourceSceneX,
+      sourceSceneY
+  );
   m_pointerOffsetX = m_startSceneX - sourceSceneX;
   m_pointerOffsetY = m_startSceneY - sourceSceneY;
 }
@@ -144,7 +151,8 @@ void DragDropController::release(DragSource& source, float localX, float localY)
     // Released before the drag threshold: a tap on the source, not a drag,
     // provided the release is still inside it (the InputArea click contract);
     // a press that slides off the edge is an abort, not an activation.
-    const bool inside = localX >= 0.0F && localY >= 0.0F && localX < source.width() && localY < source.height();
+    const bool inside =
+        localX >= 0.0F && localY >= 0.0F && localX < source.width() && localY < source.height();
     cancel();
     if (inside) {
       source.fireClick();
@@ -238,13 +246,19 @@ void DragDropController::cancelIfParticipantIn(const Node* subtree) {
     }
     return false;
   };
-  if (belongsToSubtree(m_source) || belongsToSubtree(m_target) || belongsToSubtree(m_previewTarget)) {
+  if (belongsToSubtree(m_source)
+      || belongsToSubtree(m_target)
+      || belongsToSubtree(m_previewTarget)) {
     cancel();
   }
 }
 
 void DragDropController::scenePosition(
-    const DragSource& source, float localX, float localY, float& sceneX, float& sceneY
+    const DragSource& source,
+    float localX,
+    float localY,
+    float& sceneX,
+    float& sceneY
 ) const {
   Node::mapToScene(source.inputArea(), localX, localY, sceneX, sceneY);
 }
@@ -281,7 +295,9 @@ DropZone* DragDropController::targetAt(float sceneX, float sceneY) const {
     std::size_t depth = 0;
     for (Node* ancestor = zone->parent(); ancestor != nullptr; ancestor = ancestor->parent()) {
       ++depth;
-      if (!ancestor->visible() || !ancestor->hitTestVisible() || !ancestor->containsScenePoint(sceneX, sceneY)) {
+      if (!ancestor->visible()
+          || !ancestor->hitTestVisible()
+          || !ancestor->containsScenePoint(sceneX, sceneY)) {
         insideAncestors = false;
         break;
       }
@@ -294,7 +310,10 @@ DropZone* DragDropController::targetAt(float sceneX, float sceneY) const {
     float localY = 0.0F;
     (void)Node::mapFromScene(zone, sceneX, sceneY, localX, localY);
     const float slop = zone->hitSlop();
-    if (localX < -slop || localX >= zone->width() + slop || localY < -slop || localY >= zone->height() + slop) {
+    if (localX < -slop
+        || localX >= zone->width() + slop
+        || localY < -slop
+        || localY >= zone->height() + slop) {
       continue;
     }
 
@@ -311,9 +330,13 @@ DropZone* DragDropController::targetAt(float sceneX, float sceneY) const {
     return closest;
   }
 
-  for (Node* node = Node::hitTestStrict(root, sceneX, sceneY); node != nullptr; node = node->parent()) {
+  for (Node* node = Node::hitTestStrict(root, sceneX, sceneY); node != nullptr;
+       node = node->parent()) {
     auto* zone = dynamic_cast<DropZone*>(node);
-    if (zone != nullptr && zone->controller() == this && zone->enabled() && zone->accepts(m_dragType)) {
+    if (zone != nullptr
+        && zone->controller() == this
+        && zone->enabled()
+        && zone->accepts(m_dragType)) {
       return zone;
     }
   }
@@ -345,7 +368,10 @@ void DragDropController::clearTarget() {
 }
 
 void DragDropController::createPreview(float sceneX, float sceneY) {
-  if (m_preview != nullptr || m_overlayRoot == nullptr || m_source == nullptr || m_previewTarget == nullptr) {
+  if (m_preview != nullptr
+      || m_overlayRoot == nullptr
+      || m_source == nullptr
+      || m_previewTarget == nullptr) {
     return;
   }
   auto preview = std::make_unique<RenderProxyNode>(m_previewTarget);
@@ -371,7 +397,13 @@ void DragDropController::updatePreview(float sceneX, float sceneY) {
   float localY = 0.0F;
   // Pointer capture can deliver positions outside the overlay. mapFromScene still
   // provides the transformed coordinates when its containment result is false.
-  (void)Node::mapFromScene(m_overlayRoot, sceneX - m_pointerOffsetX, sceneY - m_pointerOffsetY, localX, localY);
+  (void)Node::mapFromScene(
+      m_overlayRoot,
+      sceneX - m_pointerOffsetX,
+      sceneY - m_pointerOffsetY,
+      localX,
+      localY
+  );
   m_preview->setPosition(
       clampPreviewPosition({
           .position = localX,

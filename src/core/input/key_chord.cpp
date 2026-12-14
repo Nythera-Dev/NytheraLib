@@ -200,7 +200,8 @@ std::string keyChordDisplayLabel(const KeyChord& chord) {
   const std::uint32_t cp = xkb_keysym_to_utf32(static_cast<xkb_keysym_t>(chord.sym));
   if (cp > 0x20 && cp != 0x7F) {
     std::array<char, 8> utf8Buf{};
-    const int n = xkb_keysym_to_utf8(static_cast<xkb_keysym_t>(chord.sym), utf8Buf.data(), utf8Buf.size());
+    const int n =
+        xkb_keysym_to_utf8(static_cast<xkb_keysym_t>(chord.sym), utf8Buf.data(), utf8Buf.size());
     if (n > 1) {
       keyName.assign(utf8Buf.data(), static_cast<std::size_t>(n - 1));
       if (keyName.size() == 1 && keyName[0] >= 'a' && keyName[0] <= 'z') {
@@ -294,7 +295,8 @@ bool isPrintableKey(std::uint32_t sym) {
 }
 
 bool isTextKeyChord(const KeyChord& chord) {
-  return isPrintableKey(chord.sym) && (chord.modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0;
+  return isPrintableKey(chord.sym)
+      && (chord.modifiers & (KeyMod::Ctrl | KeyMod::Alt | KeyMod::Super)) == 0;
 }
 
 bool isPlainPrintableKey(std::uint32_t utf32, std::uint32_t modifiers, bool preedit) noexcept {

@@ -29,19 +29,39 @@ namespace {
   class StubTextures final : public TextureManager {
   public:
     TextureHandle loadFromFile(const std::string&, int, bool) override { return {}; }
-    TextureHandle loadFromEncodedBytes(const std::uint8_t*, std::size_t, bool) override { return {}; }
-    TextureHandle loadFromRgba(const std::uint8_t*, int, int, bool) override { return {}; }
-    TextureHandle loadFromRaw(const std::uint8_t*, std::size_t, int, int, int, PixmapFormat, bool) override {
+    TextureHandle loadFromEncodedBytes(const std::uint8_t*, std::size_t, bool) override {
       return {};
     }
-    TextureHandle loadFromPixels(const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
+    TextureHandle loadFromRgba(const std::uint8_t*, int, int, bool) override { return {}; }
+    TextureHandle
+    loadFromRaw(const std::uint8_t*, std::size_t, int, int, int, PixmapFormat, bool) override {
+      return {};
+    }
+    TextureHandle
+    loadFromPixels(const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
       return {};
     }
     TextureHandle createEmpty(int, int, TextureDataFormat, TextureFilter) override { return {}; }
-    bool replace(TextureHandle&, const std::uint8_t*, int, int, TextureDataFormat, TextureFilter, bool) override {
+    bool replace(
+        TextureHandle&,
+        const std::uint8_t*,
+        int,
+        int,
+        TextureDataFormat,
+        TextureFilter,
+        bool
+    ) override {
       return false;
     }
-    bool updateSubImage(TextureHandle&, const std::uint8_t*, int, int, int, int, TextureDataFormat) override {
+    bool updateSubImage(
+        TextureHandle&,
+        const std::uint8_t*,
+        int,
+        int,
+        int,
+        int,
+        TextureDataFormat
+    ) override {
       return false;
     }
     void unload(TextureHandle& handle) override { handle = {}; }
@@ -55,7 +75,14 @@ namespace {
     bool actionGlyphAvailable = true;
 
     TextMetrics measureText(
-        std::string_view text, float size, const TextFont&, float maxWidth, int, TextAlign, TextEllipsize, bool
+        std::string_view text,
+        float size,
+        const TextFont&,
+        float maxWidth,
+        int,
+        TextAlign,
+        TextEllipsize,
+        bool
     ) override {
       const float natural = static_cast<float>(text.size()) * size * 0.5F;
       const float width = maxWidth > 0.0F ? std::min(natural, maxWidth) : natural;
@@ -63,13 +90,23 @@ namespace {
     }
     TextMetrics measureFont(float size, const TextFont&) override { return {.bottom = size}; }
     TextMetrics measureGlyph(char32_t, float size) override {
-      return actionGlyphAvailable ? TextMetrics{.width = size, .right = size, .bottom = size} : TextMetrics{};
+      return actionGlyphAvailable ? TextMetrics{.width = size, .right = size, .bottom = size}
+                                  : TextMetrics{};
     }
     void measureTextCursorStops(
-        std::string_view, float, const std::vector<std::size_t>&, std::vector<float>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        std::vector<float>&,
+        const TextFont&
     ) override {}
     void measureTextCursorStopsWrapped(
-        std::string_view, float, const std::vector<std::size_t>&, float, std::vector<TextCursorStop>&, const TextFont&
+        std::string_view,
+        float,
+        const std::vector<std::size_t>&,
+        float,
+        std::vector<TextCursorStop>&,
+        const TextFont&
     ) override {}
     TextureManager& textureManager() override { return m_textures; }
     float renderScale() const noexcept override { return 1.0F; }
@@ -105,7 +142,11 @@ int main(int argc, char** argv) {
   }
   using filemanager::FileColumn;
   {
-    const FileEntry entry{.name = "needle.txt", .absPath = "/scope/folder/needle.txt", .type = "text/plain"};
+    const FileEntry entry{
+        .name = "needle.txt",
+        .absPath = "/scope/folder/needle.txt",
+        .type = "text/plain"
+    };
     const auto metrics = filemanager::fileViewMetrics(1.0F);
     FileEntryRow row(1.0F, metrics.listIcon);
     row.setAllowThumbnailsAndMetadata(false);
@@ -115,8 +156,10 @@ int main(int argc, char** argv) {
     row.setSearchLocation("/scope/folder");
     row.layout(renderer);
     const auto& cells = row.children()[1]->children();
-    const auto& name = dynamic_cast<const Label&>(*cells[cells.size() - columns.size()]->children()[2]);
-    const auto& location = dynamic_cast<const Label&>(*cells[cells.size() - columns.size() + 1]->children()[0]);
+    const auto& name =
+        dynamic_cast<const Label&>(*cells[cells.size() - columns.size()]->children()[2]);
+    const auto& location =
+        dynamic_cast<const Label&>(*cells[cells.size() - columns.size() + 1]->children()[0]);
     assert(name.text() == "needle.txt");
     assert(
         location.text() == "/scope/folder"
@@ -126,7 +169,16 @@ int main(int argc, char** argv) {
 
     FileEntryTile tile(1.0F, nullptr, metrics.gridIcon);
     tile.setAllowThumbnailsAndMetadata(false);
-    tile.bind(renderer, entry, 0, metrics.gridCellWidth, metrics.gridCellHeight + 18.0F, false, false, false);
+    tile.bind(
+        renderer,
+        entry,
+        0,
+        metrics.gridCellWidth,
+        metrics.gridCellHeight + 18.0F,
+        false,
+        false,
+        false
+    );
     tile.setSearchLocation("/scope/folder");
     tile.layout(renderer);
     const auto& subtitle = dynamic_cast<const Label&>(*tile.children().back());
@@ -207,7 +259,8 @@ int main(int argc, char** argv) {
     auto* accessedCell = flex.children()[5].get();
     filemanager::FileColumns widths;
     widths[FileColumn::Name] = 220.0F;
-    const std::array order{FileColumn::Type, FileColumn::Name, FileColumn::Accessed, FileColumn::Created};
+    const std::array
+        order{FileColumn::Type, FileColumn::Name, FileColumn::Accessed, FileColumn::Created};
     row.setColumns(order, widths);
     const FileEntry entry{
         .name = "fixture.txt",
@@ -276,7 +329,12 @@ int main(int argc, char** argv) {
 
   ContextMenuControl menu;
   menu.setMenuWidth(200.0F);
-  menu.setEntries({{.label = "Disabled", .enabled = false}, {.label = "Open"}, {.separator = true}, {.label = "Copy"}});
+  menu.setEntries(
+      {{.label = "Disabled", .enabled = false},
+       {.label = "Open"},
+       {.separator = true},
+       {.label = "Copy"}}
+  );
   assert(menu.highlightedIndex() == 1);
   menu.setHighlightedIndex(ContextMenuControl::NoHighlight);
   menu.layout(renderer);
@@ -290,12 +348,16 @@ int main(int argc, char** argv) {
   {
     InputDispatcher pointer;
     pointer.setSceneRoot(&menu);
-    const auto rowCenter = [&](std::size_t index) { return (menu.rowTop(index) + menu.rowBottom(index)) * 0.5F; };
+    const auto rowCenter = [&](std::size_t index) {
+      return (menu.rowTop(index) + menu.rowBottom(index)) * 0.5F;
+    };
     const auto checkPointerHighlight = [&](std::size_t index) {
       assert(menu.highlightedIndex() == index);
       const auto& children = menu.children().at(index)->children();
       assert(dynamic_cast<const Box&>(*children.at(0)).style().fill == clearColor());
-      assert(dynamic_cast<const Label&>(*children.at(1)).color() == colorForRole(ColorRole::Primary));
+      assert(
+          dynamic_cast<const Label&>(*children.at(1)).color() == colorForRole(ColorRole::Primary)
+      );
     };
     pointer.pointerEnter(60, rowCenter(1), 1);
     pointer.pointerMotion(60, rowCenter(2), 1);
@@ -379,7 +441,8 @@ int main(int argc, char** argv) {
   splitMenu.setEntries({split});
   splitMenu.layout(renderer);
 
-  const auto* fallbackIcon = dynamic_cast<const FileIcon*>(splitMenu.children().front()->children().at(1).get());
+  const auto* fallbackIcon =
+      dynamic_cast<const FileIcon*>(splitMenu.children().front()->children().at(1).get());
   assert(fallbackIcon != nullptr);
   const auto* fallbackGlyph = dynamic_cast<const Glyph*>(fallbackIcon->children().front().get());
   assert(fallbackGlyph && fallbackGlyph->visible());
@@ -488,7 +551,11 @@ int main(int argc, char** argv) {
     constexpr float kRowWidth = 760.0F;
     float expectedSizeX = -1.0F;
     float expectedDateX = -1.0F;
-    const std::array names{std::string("a"), std::string("medium_name.txt"), std::string(120, 'w') + ".tar.gz"};
+    const std::array names{
+        std::string("a"),
+        std::string("medium_name.txt"),
+        std::string(120, 'w') + ".tar.gz"
+    };
     for (const bool isDir : {false, true}) {
       for (const auto& name : names) {
         const FileEntry entry{
@@ -528,9 +595,17 @@ int main(int argc, char** argv) {
     assert(nythera::files::formatByteSize(1'000'000, SizeUnitFormat::Decimal, true) == "1.0 MB");
 
     const auto scaledBin = nythera::files::scaleByteSize(1536, SizeUnitFormat::Binary);
-    assert(scaledBin.unit == "KiB" && scaledBin.unitIndex == 1 && std::abs(scaledBin.value - 1.5) < 0.001);
+    assert(
+        scaledBin.unit == "KiB"
+        && scaledBin.unitIndex == 1
+        && std::abs(scaledBin.value - 1.5) < 0.001
+    );
     const auto scaledDec = nythera::files::scaleByteSize(1500, SizeUnitFormat::Decimal);
-    assert(scaledDec.unit == "kB" && scaledDec.unitIndex == 1 && std::abs(scaledDec.value - 1.5) < 0.001);
+    assert(
+        scaledDec.unit == "kB"
+        && scaledDec.unitIndex == 1
+        && std::abs(scaledDec.value - 1.5) < 0.001
+    );
     assert(nythera::files::formatCompactByteSize(1536, SizeUnitFormat::Binary) == "1.5 KiB");
     assert(nythera::files::formatCompactByteSize(1024, SizeUnitFormat::Binary) == "1 KiB");
     assert(nythera::files::formatCompactByteSize(1500, SizeUnitFormat::Decimal) == "1.5 kB");
@@ -568,16 +643,28 @@ int main(int argc, char** argv) {
     const FileDisplayFormat adaptive{.dateFormat = DateTimeFormat::Adaptive};
     assert(nythera::files::formatUnixTimestamp(nowSec - 15, adaptive, nowSec) == "Just now");
     assert(nythera::files::formatUnixTimestamp(nowSec - 90, adaptive, nowSec) == "1 minute ago");
-    assert(nythera::files::formatUnixTimestamp(nowSec - 42 * 60, adaptive, nowSec) == "42 minutes ago");
-    assert(nythera::files::formatUnixTimestamp(nowSec - 3 * 3600, adaptive, nowSec) == "Today at 09:00");
-    assert(nythera::files::formatUnixTimestamp(nowSec - 24 * 3600, adaptive, nowSec) == "Yesterday at 12:00");
-    assert(nythera::files::formatUnixTimestamp(nowSec - 10 * 86400, adaptive, nowSec) == "2026-06-05 12:00");
+    assert(
+        nythera::files::formatUnixTimestamp(nowSec - 42 * 60, adaptive, nowSec) == "42 minutes ago"
+    );
+    assert(
+        nythera::files::formatUnixTimestamp(nowSec - 3 * 3600, adaptive, nowSec) == "Today at 09:00"
+    );
+    assert(
+        nythera::files::formatUnixTimestamp(nowSec - 24 * 3600, adaptive, nowSec)
+        == "Yesterday at 12:00"
+    );
+    assert(
+        nythera::files::formatUnixTimestamp(nowSec - 10 * 86400, adaptive, nowSec)
+        == "2026-06-05 12:00"
+    );
 
     const FileDisplayFormat relative{.dateFormat = DateTimeFormat::Relative};
     assert(nythera::files::formatUnixTimestamp(nowSec - 20, relative, nowSec) == "Just now");
     assert(nythera::files::formatUnixTimestamp(nowSec - 120, relative, nowSec) == "2 minutes ago");
     assert(nythera::files::formatUnixTimestamp(nowSec - 7200, relative, nowSec) == "2 hours ago");
-    assert(nythera::files::formatUnixTimestamp(nowSec - 5 * 86400, relative, nowSec) == "5 days ago");
+    assert(
+        nythera::files::formatUnixTimestamp(nowSec - 5 * 86400, relative, nowSec) == "5 days ago"
+    );
     assert(nythera::files::formatUnixTimestamp(nowSec + 180, relative, nowSec) == "In 3 minutes");
 
     const FileDisplayFormat iso{.dateFormat = DateTimeFormat::Iso};
@@ -586,11 +673,19 @@ int main(int argc, char** argv) {
     const FileDisplayFormat locale{.dateFormat = DateTimeFormat::Locale};
     assert(!nythera::files::formatUnixTimestamp(nowSec, locale, nowSec).empty());
 
-    const FileDisplayFormat custom{.dateFormat = DateTimeFormat::Custom, .customDateFormat = "%Y/%m/%d"};
+    const FileDisplayFormat custom{
+        .dateFormat = DateTimeFormat::Custom,
+        .customDateFormat = "%Y/%m/%d"
+    };
     assert(nythera::files::formatUnixTimestamp(nowSec, custom, nowSec) == "2026/06/15");
 
-    const FileDisplayFormat customInvalid{.dateFormat = DateTimeFormat::Custom, .customDateFormat = "   "};
-    assert(nythera::files::formatUnixTimestamp(nowSec, customInvalid, nowSec) == "2026-06-15 12:00");
+    const FileDisplayFormat customInvalid{
+        .dateFormat = DateTimeFormat::Custom,
+        .customDateFormat = "   "
+    };
+    assert(
+        nythera::files::formatUnixTimestamp(nowSec, customInvalid, nowSec) == "2026-06-15 12:00"
+    );
 
     FileEntry entry{
         .name = "sample.bin",
@@ -604,7 +699,13 @@ int main(int argc, char** argv) {
         .dateFormat = DateTimeFormat::Custom,
         .customDateFormat = "%Y/%m/%d",
     };
-    assert(FileEntryRow::columnText(entry, FileColumn::Size, std::nullopt, {}, true, decimalCustom) == "1.5 kB");
-    assert(FileEntryRow::columnText(entry, FileColumn::Created, std::nullopt, {}, true, decimalCustom) == "2026/06/15");
+    assert(
+        FileEntryRow::columnText(entry, FileColumn::Size, std::nullopt, {}, true, decimalCustom)
+        == "1.5 kB"
+    );
+    assert(
+        FileEntryRow::columnText(entry, FileColumn::Created, std::nullopt, {}, true, decimalCustom)
+        == "2026/06/15"
+    );
   }
 }

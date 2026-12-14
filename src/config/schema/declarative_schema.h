@@ -39,7 +39,8 @@ namespace nythera::config {
     [[nodiscard]] const std::string& displayName() const noexcept { return m_displayName; }
     [[nodiscard]] const std::string& errorLabel() const noexcept { return m_errorLabel; }
 
-    [[nodiscard]] std::optional<ConfigurationProblem> validate(const SourcedMergeResult& loaded) const;
+    [[nodiscard]] std::optional<ConfigurationProblem>
+    validate(const SourcedMergeResult& loaded) const;
     [[nodiscard]] const toml::node* defaultValue(const ConfigKeyPath& path) const;
     [[nodiscard]] std::vector<ConfigKeyPath>
     keysForCategory(std::string_view category, bool resettableOnly = false) const;
@@ -47,7 +48,8 @@ namespace nythera::config {
 
     struct LoadResult;
     [[nodiscard]] static LoadResult loadFromFile(const std::filesystem::path& path);
-    [[nodiscard]] static LoadResult parseJson(std::string_view jsonText, const std::filesystem::path& originPath = {});
+    [[nodiscard]] static LoadResult
+    parseJson(std::string_view jsonText, const std::filesystem::path& originPath = {});
 
   private:
     friend class DeclarativeSchemaParser;
@@ -66,7 +68,9 @@ namespace nythera::config {
     std::filesystem::path path;
     std::string error;
 
-    [[nodiscard]] bool ok() const noexcept { return status == SchemaLoadStatus::Ok && schema.has_value(); }
+    [[nodiscard]] bool ok() const noexcept {
+      return status == SchemaLoadStatus::Ok && schema.has_value();
+    }
   };
 
   using SchemaLoadResult = DeclarativeConfigSchema::LoadResult;
@@ -77,7 +81,8 @@ namespace nythera::config {
   [[nodiscard]] std::filesystem::path discoverAppConfigSchemaPath(std::string_view appId);
 
   [[nodiscard]] bool isExecutableInstalled(
-      std::string_view executableName, std::string_view pathEnv = {},
+      std::string_view executableName,
+      std::string_view pathEnv = {},
       const std::vector<std::filesystem::path>& extraDirs = {}
   );
 

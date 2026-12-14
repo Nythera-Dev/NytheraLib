@@ -33,7 +33,9 @@ public:
   void setHoverChangeCallback(HoverChangeCallback callback);
   void setFocusChangeCallback(FocusChangeCallback callback);
   void setTextInputContext(
-      wl_surface* surface, TextInputService* service, bool keyboardFocusActivation = false,
+      wl_surface* surface,
+      TextInputService* service,
+      bool keyboardFocusActivation = false,
       wl_surface* keyboardFocusParentSurface = nullptr
   );
 
@@ -44,17 +46,34 @@ public:
   void syncPointerHover();
   // Returns true if the event was consumed by a scene widget
   bool pointerButton(
-      float x, float y, std::uint32_t button, bool pressed, std::uint32_t serial, std::uint32_t time, bool touch
+      float x,
+      float y,
+      std::uint32_t button,
+      bool pressed,
+      std::uint32_t serial,
+      std::uint32_t time,
+      bool touch
   );
   bool pointerAxis(
-      float x, float y, std::uint32_t axis, std::uint32_t axisSource, double value, std::int32_t discrete,
-      std::int32_t value120, float lines, std::uint32_t axisGestureSerial = 0
+      float x,
+      float y,
+      std::uint32_t axis,
+      std::uint32_t axisSource,
+      double value,
+      std::int32_t discrete,
+      std::int32_t value120,
+      float lines,
+      std::uint32_t axisGestureSerial = 0
   );
   void cancelPointerCapture();
 
   // Dispatch keyboard events to the focused area
   void keyEvent(
-      std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool pressed, bool preedit = false,
+      std::uint32_t sym,
+      std::uint32_t utf32,
+      std::uint32_t modifiers,
+      bool pressed,
+      bool preedit = false,
       bool repeat = false
   );
 

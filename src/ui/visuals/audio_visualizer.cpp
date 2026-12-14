@@ -11,7 +11,8 @@ AudioVisualizer::AudioVisualizer() {
 }
 
 bool AudioVisualizer::setValues(const std::vector<float>& values) {
-  if (m_targetValues.size() == values.size() && std::equal(values.begin(), values.end(), m_targetValues.begin())) {
+  if (m_targetValues.size() == values.size()
+      && std::equal(values.begin(), values.end(), m_targetValues.begin())) {
     return false;
   }
 
@@ -47,7 +48,8 @@ void AudioVisualizer::tick(float deltaMs) {
     m_displayValues.resize(m_targetValues.size(), 0.0F);
   }
 
-  const float alpha = m_smoothingTauMs > 0.0F ? 1.0F - std::exp(-std::max(0.0F, deltaMs) / m_smoothingTauMs) : 1.0F;
+  const float alpha =
+      m_smoothingTauMs > 0.0F ? 1.0F - std::exp(-std::max(0.0F, deltaMs) / m_smoothingTauMs) : 1.0F;
 
   constexpr float kEpsilon = 1.0F / 512.0F;
   bool changed = false;

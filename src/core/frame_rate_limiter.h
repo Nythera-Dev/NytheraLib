@@ -29,9 +29,11 @@ public:
     const auto since = now - m_lastStepAt;
     if (since < m_interval) {
       if (!m_revive.active()) {
-        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(m_interval - since);
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(m_interval - since);
         m_revive.start(
-            remaining < std::chrono::milliseconds{1} ? std::chrono::milliseconds{1} : remaining, std::move(reviveCb)
+            remaining < std::chrono::milliseconds{1} ? std::chrono::milliseconds{1} : remaining,
+            std::move(reviveCb)
         );
       }
       return false;

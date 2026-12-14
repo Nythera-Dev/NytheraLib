@@ -36,7 +36,10 @@ TextureId CachedLayer::texture() const noexcept {
 }
 
 RenderFramebuffer* CachedLayer::scratch() {
-  if (m_scratch != nullptr && m_scratch->valid() && m_scratch->width() == m_width && m_scratch->height() == m_height) {
+  if (m_scratch != nullptr
+      && m_scratch->valid()
+      && m_scratch->width() == m_width
+      && m_scratch->height() == m_height) {
     return m_scratch.get();
   }
 

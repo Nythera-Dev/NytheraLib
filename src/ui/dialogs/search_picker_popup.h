@@ -32,8 +32,8 @@ struct SearchPickerPopupRequest {
   std::string placeholder;
   std::string emptyText;
   float scale = 1.0F;
-  // Keep the popup open after a pick and mark the picked option as selected, so several options can be tried in a
-  // row; Escape, the close button, or a click outside dismisses it.
+  // Keep the popup open after a pick and mark the picked option as selected, so several options can
+  // be tried in a row; Escape, the close button, or a click outside dismisses it.
   bool keepOpenOnSelect = false;
   std::string optionToggleLabel;
   bool optionToggleChecked = false;
@@ -52,14 +52,17 @@ struct SearchPickerPopupRequest {
 class SearchPickerPopup final : public DialogPopupHost {
 public:
   using SelectCallback = std::function<void(const std::string& value)>;
-  using SelectWithOptionCallback = std::function<void(const std::string& value, bool optionChecked)>;
+  using SelectWithOptionCallback =
+      std::function<void(const std::string& value, bool optionChecked)>;
 
   SearchPickerPopup() = default;
   ~SearchPickerPopup() override;
 
   void initialize(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext);
   void initialize(
-      WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext,
+      WaylandConnection& wayland,
+      ConfigService& config,
+      RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
   );
 
@@ -69,7 +72,9 @@ public:
 
   void open(SearchPickerPopupRequest request);
   void close();
-  [[nodiscard]] bool isOpen() const noexcept { return m_nativeWindow != nullptr || DialogPopupHost::isOpen(); }
+  [[nodiscard]] bool isOpen() const noexcept {
+    return m_nativeWindow != nullptr || DialogPopupHost::isOpen();
+  }
   [[nodiscard]] wl_surface* wlSurface() const noexcept;
   [[nodiscard]] bool ownsSurface(wl_surface* surface) const noexcept;
   [[nodiscard]] bool onPointerEvent(const PointerEvent& event);
@@ -85,8 +90,11 @@ protected:
   void buildNativeScene(std::uint32_t width, std::uint32_t height);
   void layoutNativeScene(std::uint32_t width, std::uint32_t height);
   void closeNativeWindow(bool restoreParent);
-  [[nodiscard]] bool
-  openNativeWindow(const SearchPickerPopupRequest& request, std::uint32_t width, std::uint32_t height);
+  [[nodiscard]] bool openNativeWindow(
+      const SearchPickerPopupRequest& request,
+      std::uint32_t width,
+      std::uint32_t height
+  );
 
 private:
   // Guard token for deferred callbacks that run on the next main-loop tick.

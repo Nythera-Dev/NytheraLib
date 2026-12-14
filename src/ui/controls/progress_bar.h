@@ -32,8 +32,8 @@ public:
   void setSoftness(float softness);
   void setOrientation(ProgressBarOrientation orientation);
 
-  // Reference line drawn above the fill at a 0-1 position along the track axis (0 = left, or bottom when vertical),
-  // independent of how the fill grows. Negative or NaN hides it.
+  // Reference line drawn above the fill at a 0-1 position along the track axis (0 = left, or bottom
+  // when vertical), independent of how the fill grows. Negative or NaN hides it.
   void setMarker(float marker);
   void clearMarker();
   void setMarkerColor(const ColorSpec& color);

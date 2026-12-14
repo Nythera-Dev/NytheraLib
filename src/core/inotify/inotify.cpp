@@ -24,7 +24,8 @@ Inotify::~Inotify() {
   ::close(m_inotifyFd);
 }
 
-std::optional<int> Inotify::watch(const std::filesystem::path& path, Inotify::WatchMask mask) noexcept {
+std::optional<int>
+Inotify::watch(const std::filesystem::path& path, Inotify::WatchMask mask) noexcept {
   if (m_inotifyFd < 0)
     return std::nullopt;
 
@@ -65,7 +66,8 @@ void Inotify::drain(std::optional<Callback> global_callback) noexcept {
         // watch was removed somehow => remove watch id
         m_watchDescriptors.erase(event->wd);
       } else if (
-          global_callback.has_value() && ((event->mask & IN_Q_OVERFLOW) != 0 || m_watchDescriptors.contains(event->wd))
+          global_callback.has_value()
+          && ((event->mask & IN_Q_OVERFLOW) != 0 || m_watchDescriptors.contains(event->wd))
       ) {
         (*global_callback)(event);
       }

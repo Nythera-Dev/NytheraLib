@@ -16,7 +16,11 @@ namespace nythera::config::schema {
   // the struct default. Replaces a hand-written parseConfigTable section.
   template <typename Struct>
   void readInto(
-      const toml::table& tbl, Struct& out, const Schema<Struct>& schema, std::string_view parentPath, Diagnostics& diag
+      const toml::table& tbl,
+      Struct& out,
+      const Schema<Struct>& schema,
+      std::string_view parentPath,
+      Diagnostics& diag
   ) {
     for (const auto& f : schema) {
       f.read(tbl, out, parentPath, diag);
@@ -25,7 +29,8 @@ namespace nythera::config::schema {
 
   // Serialize `in` into a fresh table by running every field's writer, in schema
   // order. Replaces a hand-written config_export::serialize section.
-  template <typename Struct> toml::table writeTable(const Struct& in, const Schema<Struct>& schema) {
+  template <typename Struct>
+  toml::table writeTable(const Struct& in, const Schema<Struct>& schema) {
     toml::table tbl;
     for (const auto& f : schema) {
       f.write(tbl, in);
@@ -33,8 +38,8 @@ namespace nythera::config::schema {
     return tbl;
   }
 
-  // Serialize only the field named `key`; the table is empty when the schema has no such field or the
-  // field does not emit (e.g. an unset optional).
+  // Serialize only the field named `key`; the table is empty when the schema has no such field or
+  // the field does not emit (e.g. an unset optional).
   template <typename Struct>
   toml::table writeField(const Struct& in, const Schema<Struct>& schema, std::string_view key) {
     toml::table tbl;
@@ -48,7 +53,9 @@ namespace nythera::config::schema {
   // recursing through fields that carry a child-validator (sub-tables).
   template <typename Struct>
   void collectUnknownKeys(
-      const toml::table& tbl, const Schema<Struct>& schema, std::string_view parentPath,
+      const toml::table& tbl,
+      const Schema<Struct>& schema,
+      std::string_view parentPath,
       std::vector<std::string>& unknown
   ) {
     std::unordered_set<std::string_view> known;
@@ -76,14 +83,21 @@ namespace nythera::config::schema {
   // readSkipEmptyName drops empty-identity elements on read (e.g. battery.device).
   template <typename Parent, typename Elem>
   Field<Parent> namedMap(
-      std::vector<Elem> Parent::* member, std::string_view key, const Schema<Elem>& subSchema,
+      std::vector<Elem> Parent::* member,
+      std::string_view key,
+      const Schema<Elem>& subSchema,
       const std::function<void(Elem&, std::string_view name)>& setName,
-      const std::function<std::string(const Elem&)>& getName, bool readSkipEmptyName = false
+      const std::function<std::string(const Elem&)>& getName,
+      bool readSkipEmptyName = false
   ) {
     return Field<Parent>{
         key,
-        [member, key, &subSchema, setName, getName,
-         readSkipEmptyName](const toml::table& tbl, Parent& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, &subSchema, setName, getName, readSkipEmptyName](
+            const toml::table& tbl,
+            Parent& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           const auto* map = tbl[key].as_table();
           if (map == nullptr) {
             warnWrongType(tbl, key, parentPath, diag, "a table");
@@ -118,11 +132,20 @@ namespace nythera::config::schema {
           }
           tbl.insert_or_assign(key, std::move(map));
         },
-        [key, &subSchema](const toml::table& tbl, std::string_view parentPath, std::vector<std::string>& unknown) {
+        [key, &subSchema](
+            const toml::table& tbl,
+            std::string_view parentPath,
+            std::vector<std::string>& unknown
+        ) {
           if (const auto* map = tbl[key].as_table()) {
             for (const auto& [name, node] : *map) {
               if (const auto* sub = node.as_table()) {
-                collectUnknownKeys(*sub, subSchema, joinPath(joinPath(parentPath, key), name.str()), unknown);
+                collectUnknownKeys(
+                    *sub,
+                    subSchema,
+                    joinPath(joinPath(parentPath, key), name.str()),
+                    unknown
+                );
               }
             }
           }
@@ -136,13 +159,19 @@ namespace nythera::config::schema {
   // array key is always written (possibly empty), matching the legacy emitters.
   template <typename Parent, typename Elem>
   Field<Parent> arrayOf(
-      std::vector<Elem> Parent::* member, std::string_view key, const Schema<Elem>& subSchema,
+      std::vector<Elem> Parent::* member,
+      std::string_view key,
+      const Schema<Elem>& subSchema,
       const std::function<bool(const Elem&)>& keep
   ) {
     return Field<Parent>{
         key,
-        [member, key, &subSchema,
-         keep](const toml::table& tbl, Parent& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, &subSchema, keep](
+            const toml::table& tbl,
+            Parent& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           const auto* arr = tbl[key].as_array();
           if (arr == nullptr) {
             warnWrongType(tbl, key, parentPath, diag, "an array of tables");
@@ -153,7 +182,12 @@ namespace nythera::config::schema {
           for (const auto& node : *arr) {
             const auto* sub = node.as_table();
             if (sub == nullptr) {
-              warnWrongType(diag, joinPath(parentPath, key) + '[' + std::to_string(index++) + ']', node, "a table");
+              warnWrongType(
+                  diag,
+                  joinPath(parentPath, key) + '[' + std::to_string(index++) + ']',
+                  node,
+                  "a table"
+              );
               continue;
             }
             ++index;
@@ -174,7 +208,11 @@ namespace nythera::config::schema {
           }
           tbl.insert_or_assign(key, std::move(arr));
         },
-        [key, &subSchema](const toml::table& tbl, std::string_view parentPath, std::vector<std::string>& unknown) {
+        [key, &subSchema](
+            const toml::table& tbl,
+            std::string_view parentPath,
+            std::vector<std::string>& unknown
+        ) {
           if (const auto* arr = tbl[key].as_array()) {
             for (const auto& node : *arr) {
               if (const auto* sub = node.as_table()) {
@@ -192,7 +230,12 @@ namespace nythera::config::schema {
   Field<Struct> subTable(Sub Struct::* member, std::string_view key, const Schema<Sub>& subSchema) {
     return Field<Struct>{
         key,
-        [member, key, &subSchema](const toml::table& tbl, Struct& out, std::string_view parentPath, Diagnostics& diag) {
+        [member, key, &subSchema](
+            const toml::table& tbl,
+            Struct& out,
+            std::string_view parentPath,
+            Diagnostics& diag
+        ) {
           if (const auto* sub = tbl[key].as_table()) {
             readInto(*sub, out.*member, subSchema, joinPath(parentPath, key), diag);
           } else {
@@ -202,7 +245,11 @@ namespace nythera::config::schema {
         [member, key, &subSchema](toml::table& tbl, const Struct& in) {
           tbl.insert_or_assign(key, writeTable(in.*member, subSchema));
         },
-        [key, &subSchema](const toml::table& tbl, std::string_view parentPath, std::vector<std::string>& unknown) {
+        [key, &subSchema](
+            const toml::table& tbl,
+            std::string_view parentPath,
+            std::vector<std::string>& unknown
+        ) {
           if (const auto* sub = tbl[key].as_table()) {
             collectUnknownKeys(*sub, subSchema, joinPath(parentPath, key), unknown);
           }

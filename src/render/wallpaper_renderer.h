@@ -33,13 +33,21 @@ public:
   void bind(GlSharedContext& shared, wl_surface* surface);
   void makeCurrent();
   void resize(
-      std::uint32_t bufferWidth, std::uint32_t bufferHeight, std::uint32_t logicalWidth, std::uint32_t logicalHeight
+      std::uint32_t bufferWidth,
+      std::uint32_t bufferHeight,
+      std::uint32_t logicalWidth,
+      std::uint32_t logicalHeight
   );
   void render();
-  void
-  renderBackdropFrame(RenderFramebuffer& target, RenderFramebuffer& scratch, const BackdropPostProcessOptions& options);
+  void renderBackdropFrame(
+      RenderFramebuffer& target,
+      RenderFramebuffer& scratch,
+      const BackdropPostProcessOptions& options
+  );
   void renderBackdropContent(
-      RenderFramebuffer& target, RenderFramebuffer& scratch, const BackdropPostProcessOptions& options
+      RenderFramebuffer& target,
+      RenderFramebuffer& scratch,
+      const BackdropPostProcessOptions& options
   );
   void renderBackdropContent(RenderFramebuffer& target, const BackdropPostProcessOptions& options);
   void presentTexture(TextureId texture);
@@ -47,14 +55,25 @@ public:
   void prepareForGraphicsReset() noexcept;
   void restoreAfterGraphicsReset(GlSharedContext& shared);
   void finishGraphicsResetRecovery() noexcept { m_graphicsResetPending = false; }
-  [[nodiscard]] std::unique_ptr<RenderFramebuffer> createFramebuffer(std::uint32_t width, std::uint32_t height);
+  [[nodiscard]] std::unique_ptr<RenderFramebuffer>
+  createFramebuffer(std::uint32_t width, std::uint32_t height);
 
   void setTransitionState(
-      TextureId tex1, TextureId tex2, float imgW1, float imgH1, float imgW2, float imgH2, float progress,
-      WallpaperTransition transition, WallpaperFillMode fillMode, const TransitionParams& params
+      TextureId tex1,
+      TextureId tex2,
+      float imgW1,
+      float imgH1,
+      float imgW2,
+      float imgH2,
+      float progress,
+      WallpaperTransition transition,
+      WallpaperFillMode fillMode,
+      const TransitionParams& params
   );
 
-  [[nodiscard]] RenderBackend* backend() const noexcept { return m_graphicsResetPending ? nullptr : m_backend.get(); }
+  [[nodiscard]] RenderBackend* backend() const noexcept {
+    return m_graphicsResetPending ? nullptr : m_backend.get();
+  }
   [[nodiscard]] RenderTarget* renderTarget() const noexcept { return m_target.get(); }
 
 private:

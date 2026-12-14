@@ -26,7 +26,10 @@
 namespace {
 
   bool validateImageDimensions(
-      std::uint64_t width, std::uint64_t height, const RasterDecodeLimits& limits, std::string& errorOut,
+      std::uint64_t width,
+      std::uint64_t height,
+      const RasterDecodeLimits& limits,
+      std::string& errorOut,
       const char* decoderName
   ) {
     if (width == 0
@@ -63,7 +66,10 @@ namespace {
       return wuffs_base__make_pixel_format(WUFFS_BASE__PIXEL_FORMAT__RGBA_NONPREMUL);
     }
 
-    AllocPixbufResult AllocPixbuf(const wuffs_base__image_config& imageConfig, bool allowUninitializedMemory) override {
+    AllocPixbufResult AllocPixbuf(
+        const wuffs_base__image_config& imageConfig,
+        bool allowUninitializedMemory
+    ) override {
       const std::uint64_t w = imageConfig.pixcfg.width();
       const std::uint64_t h = imageConfig.pixcfg.height();
       std::string err;
@@ -77,9 +83,11 @@ namespace {
       return wuffs_aux::DecodeImageCallbacks::AllocPixbuf(imageConfig, allowUninitializedMemory);
     }
 
-    AllocWorkbufResult AllocWorkbuf(wuffs_base__range_ii_u64 lenRange, bool allowUninitializedMemory) override {
-      const std::uint64_t cap = m_limits.maxDecodedBytes > 0 ? static_cast<std::uint64_t>(m_limits.maxDecodedBytes)
-                                                             : (256ULL * 1024ULL * 1024ULL);
+    AllocWorkbufResult
+    AllocWorkbuf(wuffs_base__range_ii_u64 lenRange, bool allowUninitializedMemory) override {
+      const std::uint64_t cap = m_limits.maxDecodedBytes > 0
+          ? static_cast<std::uint64_t>(m_limits.maxDecodedBytes)
+          : (256ULL * 1024ULL * 1024ULL);
       if (lenRange.min_incl > cap) {
         return AllocWorkbufResult("wuffs: work buffer exceeds decoder limit");
       }
@@ -139,7 +147,9 @@ namespace {
         && data[7] == 0x0A;
   }
 
-  std::uint16_t readU16LE(const std::uint8_t* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); }
+  std::uint16_t readU16LE(const std::uint8_t* p) {
+    return static_cast<std::uint16_t>(p[0] | (p[1] << 8));
+  }
 
   std::uint32_t readU32LE(const std::uint8_t* p) {
     return static_cast<std::uint32_t>(p[0])
@@ -216,7 +226,11 @@ namespace {
     }
     std::string limitError;
     if (!validateImageDimensions(
-            static_cast<std::uint64_t>(width), static_cast<std::uint64_t>(height), limits, limitError, "ICO"
+            static_cast<std::uint64_t>(width),
+            static_cast<std::uint64_t>(height),
+            limits,
+            limitError,
+            "ICO"
         )) {
       return std::unexpected(std::move(limitError));
     }
@@ -240,8 +254,8 @@ namespace {
       for (int y = 0; y < height; ++y) {
         const int srcRow = bottomUp ? (height - 1 - y) : y;
         const std::uint8_t* srcLine = pixels + static_cast<std::size_t>(srcRow) * rowStride;
-        std::uint8_t* dstLine =
-            decoded.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
+        std::uint8_t* dstLine = decoded.pixels.data()
+            + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
         for (int x = 0; x < width; ++x) {
           dstLine[x * 4 + 0] = srcLine[x * 4 + 2]; // R
           dstLine[x * 4 + 1] = srcLine[x * 4 + 1]; // G
@@ -298,8 +312,8 @@ namespace {
       for (int y = 0; y < height; ++y) {
         const int maskRow = bottomUp ? (height - 1 - y) : y;
         const std::uint8_t* maskLine = andMask + static_cast<std::size_t>(maskRow) * andRowStride;
-        std::uint8_t* dstLine =
-            decoded->pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
+        std::uint8_t* dstLine = decoded->pixels.data()
+            + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 4;
         for (int x = 0; x < width; ++x) {
           if (maskLine[x / 8] & (0x80 >> (x % 8)))
             dstLine[x * 4 + 3] = 0;
@@ -312,8 +326,11 @@ namespace {
 
   // libwebp's still decoder rejects an animated bitstream outright, so animated cover art is
   // shown as its first frame.
-  std::expected<DecodedRasterImage, std::string>
-  decodeWebPFirstFrame(const std::uint8_t* data, std::size_t size, const RasterDecodeLimits& limits) {
+  std::expected<DecodedRasterImage, std::string> decodeWebPFirstFrame(
+      const std::uint8_t* data,
+      std::size_t size,
+      const RasterDecodeLimits& limits
+  ) {
     WebPAnimDecoderOptions options;
     if (!WebPAnimDecoderOptionsInit(&options)) {
       return std::unexpected("libwebp: failed to init animation decoder");
@@ -333,7 +350,13 @@ namespace {
     }
 
     std::string limitError;
-    if (!validateImageDimensions(info.canvas_width, info.canvas_height, limits, limitError, "libwebp")) {
+    if (!validateImageDimensions(
+            info.canvas_width,
+            info.canvas_height,
+            limits,
+            limitError,
+            "libwebp"
+        )) {
       WebPAnimDecoderDelete(decoder);
       return std::unexpected(std::move(limitError));
     }
@@ -364,7 +387,10 @@ namespace {
     std::string limitError;
     if (!validateImageDimensions(
             static_cast<std::uint64_t>(features.width > 0 ? features.width : 0),
-            static_cast<std::uint64_t>(features.height > 0 ? features.height : 0), limits, limitError, "libwebp"
+            static_cast<std::uint64_t>(features.height > 0 ? features.height : 0),
+            limits,
+            limitError,
+            "libwebp"
         )) {
       return std::unexpected(std::move(limitError));
     }
@@ -378,7 +404,13 @@ namespace {
     const std::size_t stride = static_cast<std::size_t>(features.width) * 4;
     const std::size_t bytes = stride * static_cast<std::size_t>(features.height);
     decoded.pixels.resize(bytes);
-    if (WebPDecodeRGBAInto(data, size, decoded.pixels.data(), decoded.pixels.size(), static_cast<int>(stride))
+    if (WebPDecodeRGBAInto(
+            data,
+            size,
+            decoded.pixels.data(),
+            decoded.pixels.size(),
+            static_cast<int>(stride)
+        )
         == nullptr) {
       return std::unexpected("libwebp: failed to decode WebP image");
     }
@@ -390,7 +422,8 @@ namespace {
     return signature == JXL_SIG_CODESTREAM || signature == JXL_SIG_CONTAINER;
   }
 
-  std::expected<RasterImageExtent, std::string> probeJxlExtent(const std::uint8_t* data, std::size_t size) {
+  std::expected<RasterImageExtent, std::string>
+  probeJxlExtent(const std::uint8_t* data, std::size_t size) {
     auto decoder = JxlDecoderMake(nullptr);
     if (decoder == nullptr) {
       return std::unexpected("libjxl: failed to create decoder");
@@ -414,7 +447,10 @@ namespace {
             || info.ysize > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
           return std::unexpected("libjxl: invalid image dimensions");
         }
-        return RasterImageExtent{.width = static_cast<int>(info.xsize), .height = static_cast<int>(info.ysize)};
+        return RasterImageExtent{
+            .width = static_cast<int>(info.xsize),
+            .height = static_cast<int>(info.ysize)
+        };
       }
       case JXL_DEC_SUCCESS:
         return std::unexpected("libjxl: missing image header");
@@ -434,10 +470,12 @@ namespace {
       return std::unexpected("libjxl: failed to create decoder");
     }
 
-    if (JxlDecoderSubscribeEvents(decoder.get(), JXL_DEC_BASIC_INFO | JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS
-        || JxlDecoderSetParallelRunner(decoder.get(), JxlResizableParallelRunner, runner.get()) != JXL_DEC_SUCCESS
-        // Codestreams flagged alpha_premultiplied decode premultiplied; the pipeline wants straight alpha.
-        // No-op for straight-alpha and alpha-less images.
+    if (JxlDecoderSubscribeEvents(decoder.get(), JXL_DEC_BASIC_INFO | JXL_DEC_FULL_IMAGE)
+            != JXL_DEC_SUCCESS
+        || JxlDecoderSetParallelRunner(decoder.get(), JxlResizableParallelRunner, runner.get())
+            != JXL_DEC_SUCCESS
+        // Codestreams flagged alpha_premultiplied decode premultiplied; the pipeline wants straight
+        // alpha. No-op for straight-alpha and alpha-less images.
         || JxlDecoderSetUnpremultiplyAlpha(decoder.get(), JXL_TRUE) != JXL_DEC_SUCCESS
         || JxlDecoderSetInput(decoder.get(), data, size) != JXL_DEC_SUCCESS) {
       return std::unexpected("libjxl: failed to configure decoder");
@@ -460,8 +498,10 @@ namespace {
         // Orientation is already applied; xsize/ysize are the display dimensions.
         decoded.width = static_cast<int>(info.xsize);
         decoded.height = static_cast<int>(info.ysize);
-        const auto threads =
-            std::min<std::uint32_t>(JxlResizableParallelRunnerSuggestThreads(info.xsize, info.ysize), 4U);
+        const auto threads = std::min<std::uint32_t>(
+            JxlResizableParallelRunnerSuggestThreads(info.xsize, info.ysize),
+            4U
+        );
         JxlResizableParallelRunnerSetThreads(runner.get(), threads);
         break;
       }
@@ -474,7 +514,12 @@ namespace {
           return std::unexpected("libjxl: decoded image size exceeds decoder limit");
         }
         decoded.pixels.resize(needed);
-        if (JxlDecoderSetImageOutBuffer(decoder.get(), &kFormat, decoded.pixels.data(), decoded.pixels.size())
+        if (JxlDecoderSetImageOutBuffer(
+                decoder.get(),
+                &kFormat,
+                decoded.pixels.data(),
+                decoded.pixels.size()
+            )
             != JXL_DEC_SUCCESS) {
           return std::unexpected("libjxl: failed to bind output buffer");
         }
@@ -494,7 +539,8 @@ namespace {
     }
   }
 
-  std::expected<RasterImageExtent, std::string> probeIcoExtent(const std::uint8_t* data, std::size_t size) {
+  std::expected<RasterImageExtent, std::string>
+  probeIcoExtent(const std::uint8_t* data, std::size_t size) {
     const std::uint16_t count = readU16LE(data + 4);
     if (count == 0) {
       return std::unexpected("ICO file has no images");
@@ -568,7 +614,8 @@ namespace {
 
 } // namespace
 
-std::expected<RasterImageExtent, std::string> probeRasterImageExtent(const std::uint8_t* data, std::size_t size) {
+std::expected<RasterImageExtent, std::string>
+probeRasterImageExtent(const std::uint8_t* data, std::size_t size) {
   if ((data == nullptr) || (size == 0)) {
     return std::unexpected("empty image buffer");
   }
@@ -580,7 +627,9 @@ std::expected<RasterImageExtent, std::string> probeRasterImageExtent(const std::
   }
   if (isWebP(data, size)) {
     WebPBitstreamFeatures features;
-    if (WebPGetFeatures(data, size, &features) != VP8_STATUS_OK || features.width <= 0 || features.height <= 0) {
+    if (WebPGetFeatures(data, size, &features) != VP8_STATUS_OK
+        || features.width <= 0
+        || features.height <= 0) {
       return std::unexpected("libwebp: failed to read WebP header");
     }
     return RasterImageExtent{.width = features.width, .height = features.height};
@@ -597,10 +646,13 @@ std::expected<RasterImageExtent, std::string> probeRasterImageExtent(const std::
       || callbacks.probedHeight == 0
       || callbacks.probedWidth > static_cast<std::uint32_t>(std::numeric_limits<int>::max())
       || callbacks.probedHeight > static_cast<std::uint32_t>(std::numeric_limits<int>::max())) {
-    return std::unexpected(result.error_message.empty() ? "failed to read image dimensions" : result.error_message);
+    return std::unexpected(
+        result.error_message.empty() ? "failed to read image dimensions" : result.error_message
+    );
   }
   return RasterImageExtent{
-      .width = static_cast<int>(callbacks.probedWidth), .height = static_cast<int>(callbacks.probedHeight)
+      .width = static_cast<int>(callbacks.probedWidth),
+      .height = static_cast<int>(callbacks.probedHeight)
   };
 }
 
@@ -626,7 +678,12 @@ decodeRasterImage(const std::uint8_t* data, std::size_t size, RasterDecodeLimits
     return decoded;
   }
 
-  applyImageOrientation(decoded->pixels, decoded->width, decoded->height, exifOrientation(data, size));
+  applyImageOrientation(
+      decoded->pixels,
+      decoded->width,
+      decoded->height,
+      exifOrientation(data, size)
+  );
   return decoded;
 }
 
@@ -645,16 +702,24 @@ namespace {
   // GIF disposal applied to the persistent canvas BEFORE drawing the next
   // frame, given the previous frame's disposal code and bounds.
   void applyDisposal(
-      std::uint8_t* canvas, int canvasWidth, int canvasHeight, wuffs_base__animation_disposal disposal,
-      wuffs_base__rect_ie_u32 bounds, const std::uint8_t* previous
+      std::uint8_t* canvas,
+      int canvasWidth,
+      int canvasHeight,
+      wuffs_base__animation_disposal disposal,
+      wuffs_base__rect_ie_u32 bounds,
+      const std::uint8_t* previous
   ) {
     if (disposal == WUFFS_BASE__ANIMATION_DISPOSAL__NONE) {
       return;
     }
-    const std::uint32_t x0 = std::min<std::uint32_t>(bounds.min_incl_x, static_cast<std::uint32_t>(canvasWidth));
-    const std::uint32_t y0 = std::min<std::uint32_t>(bounds.min_incl_y, static_cast<std::uint32_t>(canvasHeight));
-    const std::uint32_t x1 = std::min<std::uint32_t>(bounds.max_excl_x, static_cast<std::uint32_t>(canvasWidth));
-    const std::uint32_t y1 = std::min<std::uint32_t>(bounds.max_excl_y, static_cast<std::uint32_t>(canvasHeight));
+    const std::uint32_t x0 =
+        std::min<std::uint32_t>(bounds.min_incl_x, static_cast<std::uint32_t>(canvasWidth));
+    const std::uint32_t y0 =
+        std::min<std::uint32_t>(bounds.min_incl_y, static_cast<std::uint32_t>(canvasHeight));
+    const std::uint32_t x1 =
+        std::min<std::uint32_t>(bounds.max_excl_x, static_cast<std::uint32_t>(canvasWidth));
+    const std::uint32_t y1 =
+        std::min<std::uint32_t>(bounds.max_excl_y, static_cast<std::uint32_t>(canvasHeight));
     if (x1 <= x0 || y1 <= y0) {
       return;
     }
@@ -664,7 +729,9 @@ namespace {
       for (std::uint32_t y = y0; y < y1; ++y) {
         std::memset(canvas + y * stride + x0 * 4, 0, rowBytes);
       }
-    } else if (disposal == WUFFS_BASE__ANIMATION_DISPOSAL__RESTORE_PREVIOUS && previous != nullptr) {
+    } else if (
+        disposal == WUFFS_BASE__ANIMATION_DISPOSAL__RESTORE_PREVIOUS && previous != nullptr
+    ) {
       for (std::uint32_t y = y0; y < y1; ++y) {
         std::memcpy(canvas + y * stride + x0 * 4, previous + y * stride + x0 * 4, rowBytes);
       }
@@ -682,8 +749,12 @@ namespace {
 
 } // namespace
 
-std::expected<DecodedRasterAnimation, std::string>
-decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std::size_t maxRgbaBytes) {
+std::expected<DecodedRasterAnimation, std::string> decodeAnimatedGif(
+    const std::uint8_t* data,
+    std::size_t size,
+    int maxFrames,
+    std::size_t maxRgbaBytes
+) {
   auto fail = [](const char* msg) -> std::expected<DecodedRasterAnimation, std::string> {
     return std::unexpected(msg);
   };
@@ -700,7 +771,8 @@ decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std
     return fail("failed to allocate GIF decoder");
   }
 
-  wuffs_base__io_buffer io = wuffs_base__ptr_u8__reader(const_cast<std::uint8_t*>(data), size, /*closed=*/true);
+  wuffs_base__io_buffer io =
+      wuffs_base__ptr_u8__reader(const_cast<std::uint8_t*>(data), size, /*closed=*/true);
 
   wuffs_base__image_config imgcfg{};
   {
@@ -723,7 +795,11 @@ decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std
 
   wuffs_base__pixel_config pixcfg{};
   wuffs_base__pixel_config__set(
-      &pixcfg, WUFFS_BASE__PIXEL_FORMAT__RGBA_NONPREMUL, WUFFS_BASE__PIXEL_SUBSAMPLING__NONE, width, height
+      &pixcfg,
+      WUFFS_BASE__PIXEL_FORMAT__RGBA_NONPREMUL,
+      WUFFS_BASE__PIXEL_SUBSAMPLING__NONE,
+      width,
+      height
   );
 
   std::vector<std::uint8_t> canvas(canvasBytes, 0);
@@ -731,8 +807,11 @@ decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std
 
   wuffs_base__pixel_buffer pb{};
   {
-    wuffs_base__status st =
-        wuffs_base__pixel_buffer__set_from_slice(&pb, &pixcfg, wuffs_base__make_slice_u8(canvas.data(), canvasBytes));
+    wuffs_base__status st = wuffs_base__pixel_buffer__set_from_slice(
+        &pb,
+        &pixcfg,
+        wuffs_base__make_slice_u8(canvas.data(), canvasBytes)
+    );
     if (st.repr != nullptr) {
       return fail(st.repr);
     }
@@ -765,7 +844,11 @@ decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std
     }
 
     applyDisposal(
-        canvas.data(), static_cast<int>(width), static_cast<int>(height), prevDisposal, prevBounds,
+        canvas.data(),
+        static_cast<int>(width),
+        static_cast<int>(height),
+        prevDisposal,
+        prevBounds,
         previous.empty() ? nullptr : previous.data()
     );
 
@@ -777,8 +860,9 @@ decodeAnimatedGif(const std::uint8_t* data, std::size_t size, int maxFrames, std
       std::memcpy(previous.data(), canvas.data(), canvasBytes);
     }
 
-    const wuffs_base__pixel_blend blend =
-        fc.overwrite_instead_of_blend() ? WUFFS_BASE__PIXEL_BLEND__SRC : WUFFS_BASE__PIXEL_BLEND__SRC_OVER;
+    const wuffs_base__pixel_blend blend = fc.overwrite_instead_of_blend()
+        ? WUFFS_BASE__PIXEL_BLEND__SRC
+        : WUFFS_BASE__PIXEL_BLEND__SRC_OVER;
 
     wuffs_base__status frameStatus = dec->decode_frame(&pb, &io, blend, workbufSlice, nullptr);
     if (frameStatus.repr != nullptr && frameStatus.repr != wuffs_base__note__end_of_data) {

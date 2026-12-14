@@ -11,6 +11,11 @@ namespace nythera::theme {
   // Binary-search the foreground's OKLCH lightness toward black or white until
   // its sRGB WCAG contrast ratio against `background` meets `minRatio`. Chroma
   // is reduced only when needed to keep the adjusted color inside the sRGB gamut.
-  Color ensureContrast(const Color& foreground, const Color& background, double minRatio = 4.5, int preferLight = 0);
+  Color ensureContrast(
+      const Color& foreground,
+      const Color& background,
+      double minRatio = 4.5,
+      int preferLight = 0
+  );
 
 } // namespace nythera::theme

@@ -71,7 +71,8 @@ struct WaylandOutput {
   std::int32_t configuredScaleNumerator = wayland::kScaleNumeratorBase;
 
   float configuredScale() const noexcept {
-    return static_cast<float>(configuredScaleNumerator) / static_cast<float>(wayland::kScaleNumeratorBase);
+    return static_cast<float>(configuredScaleNumerator)
+        / static_cast<float>(wayland::kScaleNumeratorBase);
   }
 
   std::int32_t effectiveTransform() const noexcept { return headTransform.value_or(transform); }
@@ -104,13 +105,20 @@ struct WaylandOutput {
   }
 
   // Displayed (post-transform) pixel size: what a full-output wallpaper buffer covers.
-  std::int32_t effectivePixelWidth() const noexcept { return toPixels(static_cast<float>(effectiveLogicalWidth())); }
-  std::int32_t effectivePixelHeight() const noexcept { return toPixels(static_cast<float>(effectiveLogicalHeight())); }
+  std::int32_t effectivePixelWidth() const noexcept {
+    return toPixels(static_cast<float>(effectiveLogicalWidth()));
+  }
+  std::int32_t effectivePixelHeight() const noexcept {
+    return toPixels(static_cast<float>(effectiveLogicalHeight()));
+  }
 
-  bool hasUsableGeometry() const noexcept { return effectiveLogicalWidth() > 0 && effectiveLogicalHeight() > 0; }
+  bool hasUsableGeometry() const noexcept {
+    return effectiveLogicalWidth() > 0 && effectiveLogicalHeight() > 0;
+  }
 };
 
-// Output metadata an extension publishes per connector name (e.g. from wlr-output-management heads).
+// Output metadata an extension publishes per connector name (e.g. from wlr-output-management
+// heads).
 struct WaylandOutputMetadata {
   std::string connectorName;
   std::string make;
@@ -123,8 +131,8 @@ struct WaylandOutputMetadata {
 
 class WaylandConnection {
 public:
-  // A sibling connection reaches the primary connection's compositor through connectUntil() and binds only
-  // wl_shm and wl_output itself; its extensions bind the rest.
+  // A sibling connection reaches the primary connection's compositor through connectUntil() and
+  // binds only wl_shm and wl_output itself; its extensions bind the rest.
   enum class Purpose : std::uint8_t {
     Primary,
     Sibling,
@@ -140,12 +148,18 @@ public:
   using OutputMetadataSource = std::function<std::span<const WaylandOutputMetadata>()>;
 
   bool connect();
-  bool
-  connectUntil(std::chrono::steady_clock::time_point deadline, WaylandConnection* eventConnection, std::string& error);
+  bool connectUntil(
+      std::chrono::steady_clock::time_point deadline,
+      WaylandConnection* eventConnection,
+      std::string& error
+  );
 
   // Delegate setters
   void setOutputChangeCallback(ChangeCallback callback);
-  void setOutputLifecycleCallbacks(std::function<void(wl_output*)> added, std::function<void(wl_output*)> removed);
+  void setOutputLifecycleCallbacks(
+      std::function<void(wl_output*)> added,
+      std::function<void(wl_output*)> removed
+  );
   void setPointerEventCallback(WaylandSeat::PointerEventCallback callback);
   void setKeyboardEventCallback(WaylandSeat::KeyboardEventCallback callback);
   // Application observer, independent of TextInputService registration. Seat queries and
@@ -160,17 +174,17 @@ public:
   // Hides the pointer over the surface it is in, until the next setCursorShape or pointer enter.
   void hideCursor(std::uint32_t serial);
 
-  // Installs an extension's live output metadata; pass {} to remove it. Entries apply to the output with the same
-  // connector name when that output reports its name and on applyOutputMetadata().
+  // Installs an extension's live output metadata; pass {} to remove it. Entries apply to the output
+  // with the same connector name when that output reports its name and on applyOutputMetadata().
   void setOutputMetadataSource(OutputMetadataSource source);
-  // Applies the source's entries to matching outputs, recomputing their configured scale, and fires the output change
-  // callback once if anything changed.
+  // Applies the source's entries to matching outputs, recomputing their configured scale, and fires
+  // the output change callback once if anything changed.
   void applyOutputMetadata();
 
-  // Returns this connection's instance of T, constructing it from the connection on first use. A new
-  // extension first receives every global advertised so far, in advertisement order, then each later
-  // announcement. Before disconnecting the display the connection calls releaseGlobals() on every
-  // extension, newest first.
+  // Returns this connection's instance of T, constructing it from the connection on first use. A
+  // new extension first receives every global advertised so far, in advertisement order, then each
+  // later announcement. Before disconnecting the display the connection calls releaseGlobals() on
+  // every extension, newest first.
   template <typename T> T& extension() {
     static_assert(std::is_base_of_v<WaylandExtension, T>);
     const std::type_index key(typeid(T));
@@ -179,7 +193,8 @@ public:
         return static_cast<T&>(*instance);
       }
     }
-    auto& created = static_cast<T&>(*m_extensions.emplace_back(key, std::make_unique<T>(*this)).second);
+    auto& created =
+        static_cast<T&>(*m_extensions.emplace_back(key, std::make_unique<T>(*this)).second);
     replayGlobals(created);
     return created;
   }
@@ -243,8 +258,13 @@ public:
   void notifyOutputReady(wl_output* output);
 
   // Registry listener entrypoints
-  static void
-  handleGlobal(void* data, wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version);
+  static void handleGlobal(
+      void* data,
+      wl_registry* registry,
+      std::uint32_t name,
+      const char* interface,
+      std::uint32_t version
+  );
   static void handleGlobalRemove(void* data, wl_registry* registry, std::uint32_t name);
 
   // Recompute out.configuredScaleNumerator from current metadata/mode/logical/wl-scale
@@ -258,7 +278,12 @@ private:
     std::uint32_t version = 0;
   };
 
-  void bindGlobal(wl_registry* registry, std::uint32_t name, const char* interface, std::uint32_t version);
+  void bindGlobal(
+      wl_registry* registry,
+      std::uint32_t name,
+      const char* interface,
+      std::uint32_t version
+  );
   void replayGlobals(WaylandExtension& extension);
   void bindNativeDataTransfer();
   void bindTextInputService();
@@ -324,7 +349,8 @@ namespace wayland {
   };
 
   DispatchResult dispatchUntil(
-      std::span<const DispatchTarget> targets, std::chrono::steady_clock::time_point deadline,
+      std::span<const DispatchTarget> targets,
+      std::chrono::steady_clock::time_point deadline,
       const std::function<bool()>& completed
   );
 

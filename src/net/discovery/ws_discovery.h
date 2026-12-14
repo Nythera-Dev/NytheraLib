@@ -22,7 +22,8 @@ namespace net::discovery {
   };
 
   [[nodiscard]] WsDiscoveryResult runWsDiscovery(
-      const std::atomic<bool>& cancel, const std::function<void(DiscoveryObservation)>& onObservation = {},
+      const std::atomic<bool>& cancel,
+      const std::function<void(DiscoveryObservation)>& onObservation = {},
       WsDiscoveryOptions options = {}
   );
 

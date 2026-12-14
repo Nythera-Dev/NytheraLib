@@ -104,9 +104,18 @@ namespace nythera::theme {
     }
 
     std::string renderColorToHex(const ::Color& color) {
-      auto toByte = [](float value) { return static_cast<int>(std::clamp(value, 0.0F, 1.0F) * 255.0F + 0.5F); };
+      auto toByte = [](float value) {
+        return static_cast<int>(std::clamp(value, 0.0F, 1.0F) * 255.0F + 0.5F);
+      };
       char buf[8];
-      std::snprintf(buf, sizeof(buf), "#%02x%02x%02x", toByte(color.r), toByte(color.g), toByte(color.b));
+      std::snprintf(
+          buf,
+          sizeof(buf),
+          "#%02x%02x%02x",
+          toByte(color.r),
+          toByte(color.g),
+          toByte(color.b)
+      );
       return std::string(buf);
     }
 
@@ -183,9 +192,16 @@ namespace nythera::theme {
 
     std::string shortSchemeTag(std::string_view scheme) {
       static constexpr std::pair<std::string_view, std::string_view> kTags[] = {
-          {"m3-tonal-spot", "ts"},  {"m3-content", "mc"}, {"m3-fruit-salad", "fs"}, {"m3-rainbow", "rb"},
-          {"m3-monochrome", "mo"},  {"vibrant", "vib"},   {"faithful", "fth"},      {"soft", "sft"},
-          {"dysfunctional", "dys"}, {"muted", "mut"},
+          {"m3-tonal-spot", "ts"},
+          {"m3-content", "mc"},
+          {"m3-fruit-salad", "fs"},
+          {"m3-rainbow", "rb"},
+          {"m3-monochrome", "mo"},
+          {"vibrant", "vib"},
+          {"faithful", "fth"},
+          {"soft", "sft"},
+          {"dysfunctional", "dys"},
+          {"muted", "mut"},
       };
       for (const auto& [full, tag] : kTags) {
         if (scheme == full) {
@@ -229,7 +245,9 @@ namespace nythera::theme {
       auto meta = paletteMetadataFromFile(path);
       out.push_back(
           AvailablePalette{
-              .name = path.stem().string(), .base = std::move(meta.base), .preview = std::move(meta.preview)
+              .name = path.stem().string(),
+              .base = std::move(meta.base),
+              .preview = std::move(meta.preview)
           }
       );
     }
@@ -277,7 +295,11 @@ namespace nythera::theme {
     return {};
   }
 
-  bool saveCustomPaletteFromGenerated(std::string_view name, const GeneratedPalette& palette, std::string* errorOut) {
+  bool saveCustomPaletteFromGenerated(
+      std::string_view name,
+      const GeneratedPalette& palette,
+      std::string* errorOut
+  ) {
     auto fail = [errorOut](std::string message) {
       if (errorOut != nullptr) {
         *errorOut = std::move(message);

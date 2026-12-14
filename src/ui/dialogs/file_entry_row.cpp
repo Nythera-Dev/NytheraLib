@@ -34,8 +34,11 @@ namespace {
 
 FileEntryRow::FileEntryRow(float scale, float iconSize, ThumbnailService* thumbnails)
     : m_scale(scale),
-      m_rowHeight(std::max(32.0F * scale, (iconSize > 0.0F ? iconSize : 22.0F * scale) + 10.0F * scale)),
-      m_iconSize(iconSize > 0.0F ? iconSize : 22.0F * scale), m_thumbnails(thumbnails) {
+      m_rowHeight(
+          std::max(32.0F * scale, (iconSize > 0.0F ? iconSize : 22.0F * scale) + 10.0F * scale)
+      ),
+      m_iconSize(iconSize > 0.0F ? iconSize : 22.0F * scale),
+      m_thumbnails(thumbnails) {
   setPropagateEvents(true);
   setOnClick([this](const InputArea::PointerData&) {
     if (m_boundIndex != static_cast<std::size_t>(-1) && m_onClick) {
@@ -66,7 +69,9 @@ FileEntryRow::FileEntryRow(float scale, float iconSize, ThumbnailService* thumbn
   auto row = ui::row({
       .align = FlexAlign::Center,
       .gap = Style::spaceSm * scale,
-      .configure = [scale](Flex& container) { container.setPadding(Style::spaceXs * scale, Style::spaceSm * scale); },
+      .configure = [scale](Flex& container) {
+        container.setPadding(Style::spaceXs * scale, Style::spaceSm * scale);
+      },
   });
   m_row = static_cast<Flex*>(addChild(std::move(row)));
 
@@ -147,7 +152,10 @@ void FileEntryRow::showThumbnail(Renderer& renderer, TextureHandle handle) {
 }
 
 void FileEntryRow::setCallbacks(
-    IndexCallback onClick, IndexCallback onMotion, IndexCallback onEnter, IndexCallback onLeave
+    IndexCallback onClick,
+    IndexCallback onMotion,
+    IndexCallback onEnter,
+    IndexCallback onLeave
 ) {
   m_onClick = std::move(onClick);
   m_onMotion = std::move(onMotion);
@@ -155,14 +163,19 @@ void FileEntryRow::setCallbacks(
   m_onLeave = std::move(onLeave);
 }
 
-void FileEntryRow::setColumns(std::span<const FileColumn> columns, const filemanager::FileColumns& widths) {
+void FileEntryRow::setColumns(
+    std::span<const FileColumn> columns,
+    const filemanager::FileColumns& widths
+) {
   if (!m_columnsConfigured) {
     const auto leftAlign = Style::rtl() ? TextAlign::End : TextAlign::Start;
     m_name->setTextAlign(leftAlign);
     for (const auto column : filemanager::kFileColumns) {
       m_cells[columnIndex(column)]->setMirrorInRtl(false);
       if (auto* label = m_columnLabels[columnIndex(column)]) {
-        label->setFontSize((Style::fontSizeCaption + filemanager::kMetadataFontSizeIncrease) * m_scale);
+        label->setFontSize(
+            (Style::fontSizeCaption + filemanager::kMetadataFontSizeIncrease) * m_scale
+        );
         label->setTextAlign(leftAlign);
       }
     }
@@ -186,7 +199,8 @@ void FileEntryRow::setColumns(std::span<const FileColumn> columns, const fileman
     cell->setMinWidth(width);
     cell->setMaxWidth(width);
     if ((orderChanged || !m_columnsConfigured) && column != FileColumn::Name) {
-      const float inset = filemanager::fileColumnTextInset(column == columns.back(), Style::spaceSm) * m_scale;
+      const float inset =
+          filemanager::fileColumnTextInset(column == columns.back(), Style::spaceSm) * m_scale;
       cell->setPadding(0.0F, 0.0F, 0.0F, inset);
     }
   }
@@ -238,7 +252,8 @@ void FileEntryRow::setColumns(std::span<const Cell> columns) {
   for (const auto& column : columns) {
     auto* cell = column.column ? m_cells[columnIndex(*column.column)] : extra[nextExtra++];
     if (column.column != FileColumn::Name) {
-      const auto inset = filemanager::fileColumnTextInset(&column == &columns.back(), Style::spaceSm) * m_scale;
+      const auto inset =
+          filemanager::fileColumnTextInset(&column == &columns.back(), Style::spaceSm) * m_scale;
       cell->setPadding(0.0F, 0.0F, 0.0F, inset);
     }
     if (!column.column) {
@@ -272,8 +287,12 @@ void FileEntryRow::setColumnViewport(Renderer& renderer, float contentWidth, flo
 }
 
 std::string FileEntryRow::columnText(
-    const FileEntry& entry, FileColumn column, std::optional<std::uint64_t> folderItems,
-    std::string_view searchLocation, bool configuredColumns, const nythera::files::FileDisplayFormat& displayFormat
+    const FileEntry& entry,
+    FileColumn column,
+    std::optional<std::uint64_t> folderItems,
+    std::string_view searchLocation,
+    bool configuredColumns,
+    const nythera::files::FileDisplayFormat& displayFormat
 ) {
   switch (column) {
   case FileColumn::Name:
@@ -283,30 +302,47 @@ std::string FileEntryRow::columnText(
       return nythera::files::formatByteSize(entry.size, displayFormat.sizeUnits, false);
     if (!configuredColumns)
       return i18n::tr("ui.dialogs.file.entry.folder");
-    return folderItems ? i18n::trp("ui.dialogs.file.entry.folder-items", static_cast<long>(*folderItems)) : "—";
+    return folderItems
+        ? i18n::trp("ui.dialogs.file.entry.folder-items", static_cast<long>(*folderItems))
+        : "—";
   case FileColumn::Modified:
     return nythera::files::formatFileTimestamp(entry.mtime, displayFormat);
   case FileColumn::Type: {
-    g_autofree char* description = entry.type.empty() ? nullptr : g_content_type_get_description(entry.type.c_str());
+    g_autofree char* description =
+        entry.type.empty() ? nullptr : g_content_type_get_description(entry.type.c_str());
     return description ? description : (entry.type.empty() ? "—" : entry.type);
   }
   case FileColumn::Created:
     if (!searchLocation.empty())
       return std::string(searchLocation);
     if (entry.hasCreated)
-      return nythera::files::formatUnixTimestamp(static_cast<std::int64_t>(entry.created), displayFormat);
+      return nythera::files::formatUnixTimestamp(
+          static_cast<std::int64_t>(entry.created),
+          displayFormat
+      );
     return "—";
   case FileColumn::Accessed:
     if (entry.hasAccessed)
-      return nythera::files::formatUnixTimestamp(static_cast<std::int64_t>(entry.accessed), displayFormat);
+      return nythera::files::formatUnixTimestamp(
+          static_cast<std::int64_t>(entry.accessed),
+          displayFormat
+      );
     return "—";
   }
   return {};
 }
 
 void FileEntryRow::bind(
-    Renderer& renderer, const FileEntry& entry, std::size_t index, float width, bool selected, bool hovered,
-    bool disabled, std::optional<std::uint64_t> folderItems, bool cut, std::optional<std::string> protectedThumbnail,
+    Renderer& renderer,
+    const FileEntry& entry,
+    std::size_t index,
+    float width,
+    bool selected,
+    bool hovered,
+    bool disabled,
+    std::optional<std::uint64_t> folderItems,
+    bool cut,
+    std::optional<std::string> protectedThumbnail,
     bool focused
 ) {
   m_boundIndex = index;
@@ -328,8 +364,9 @@ void FileEntryRow::bind(
       && !entry.isDir
       && DirectoryScanner::isThumbnailPath(entry.absPath);
   const bool thumbnailDiskCache = !protectedThumbnail.has_value();
-  const std::string nextPath =
-      thumbnailEligible ? std::move(protectedThumbnail).value_or(entry.absPath.string()) : std::string();
+  const std::string nextPath = thumbnailEligible
+      ? std::move(protectedThumbnail).value_or(entry.absPath.string())
+      : std::string();
   if (m_thumbnailPath != nextPath) {
     releaseThumbnail();
     m_thumbnailDiskCache = thumbnailDiskCache;
@@ -349,8 +386,12 @@ void FileEntryRow::bind(
   for (auto column : m_columns) {
     if (auto* label = m_columnLabels[columnIndex(column)]) {
       if (m_columnsConfigured)
-        label->setFontFeatures(filemanager::fileColumnUsesTabularNumerals(column, false) ? "tnum" : "");
-      label->setText(columnText(entry, column, folderItems, {}, m_columnsConfigured, m_displayFormat));
+        label->setFontFeatures(
+            filemanager::fileColumnUsesTabularNumerals(column, false) ? "tnum" : ""
+        );
+      label->setText(
+          columnText(entry, column, folderItems, {}, m_columnsConfigured, m_displayFormat)
+      );
     }
   }
 
@@ -359,8 +400,11 @@ void FileEntryRow::bind(
 }
 
 InputArea* FileEntryRow::beginInlineEdit(
-    const std::string& path, const std::string& name, std::function<void(const std::string&)> submit,
-    std::function<void()> cancel, bool isDir
+    const std::string& path,
+    const std::string& name,
+    std::function<void(const std::string&)> submit,
+    std::function<void()> cancel,
+    bool isDir
 ) {
   m_editPath = path;
   m_name->setVisible(false);
@@ -370,9 +414,11 @@ InputArea* FileEntryRow::beginInlineEdit(
   m_editor->setValue(name);
   m_editor->setOnSubmit(submit);
   // The standalone file manager does not install the shell's Validate matcher.
-  m_editor->setOnKeyEvent([this, submit = std::move(submit),
+  m_editor->setOnKeyEvent([this,
+                           submit = std::move(submit),
                            cancel = std::move(cancel)](std::uint32_t sym, std::uint32_t modifiers) {
-    const std::uint32_t activeMods = modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
+    const std::uint32_t activeMods =
+        modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super);
     if ((sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) && activeMods == 0U) {
       const auto value = m_editor->value();
       submit(value);
@@ -414,7 +460,13 @@ void FileEntryRow::clear() {
   setVisible(false);
 }
 
-void FileEntryRow::setVisualState(bool selected, bool hovered, bool disabled, bool cut, bool focused) {
+void FileEntryRow::setVisualState(
+    bool selected,
+    bool hovered,
+    bool disabled,
+    bool cut,
+    bool focused
+) {
   if (m_selected == selected
       && m_hovered == hovered
       && m_disabled == disabled
@@ -459,11 +511,13 @@ void FileEntryRow::applyVisualState() {
       : m_hovered              ? colorForRole(ColorRole::OnHover)
                                : colorForRole(ColorRole::OnSurfaceVariant);
   const float alpha = m_cut ? 0.5F : (m_disabled ? 0.55F : 1.0F);
-  const float iconNameAlpha = filemanager::fileEntryIconNameAlpha(m_hidden, m_selected, m_hovered, m_disabled, m_cut);
+  const float iconNameAlpha =
+      filemanager::fileEntryIconNameAlpha(m_hidden, m_selected, m_hovered, m_disabled, m_cut);
 
   m_background->setFill(bg);
   m_background->setBorder(
-      m_focused ? focusRingColorSpec() : clearColorSpec(), m_focused ? Style::focusRingWidth : 0.0F
+      m_focused ? focusRingColorSpec() : clearColorSpec(),
+      m_focused ? Style::focusRingWidth : 0.0F
   );
   m_icon->setColor(withAlpha(fg, iconNameAlpha));
   if (m_image)

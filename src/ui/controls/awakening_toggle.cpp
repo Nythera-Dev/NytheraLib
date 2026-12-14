@@ -22,7 +22,8 @@ namespace {
   };
 } // namespace
 
-AwakeningToggle::AwakeningToggle(AwakeningVariant variant) : Node(NodeType::Base), m_variant(variant) {
+AwakeningToggle::AwakeningToggle(AwakeningVariant variant)
+    : Node(NodeType::Base), m_variant(variant) {
   const bool horizontal = variant == AwakeningVariant::Horizontal;
   if (horizontal) {
     m_duration = 350.0F;
@@ -93,8 +94,13 @@ void AwakeningToggle::setChecked(bool checked) {
     // Animate the raw phase at a constant speed. The same smoothstep maps
     // movement, rotation and contours in either direction, including reversal.
     m_animation = manager->animate(
-        m_progress, target, m_duration * std::abs(target - m_progress), Easing::Linear,
-        [this](float progress) { applyProgress(progress); }, {}, this
+        m_progress,
+        target,
+        m_duration * std::abs(target - m_progress),
+        Easing::Linear,
+        [this](float progress) { applyProgress(progress); },
+        {},
+        this
     );
     markPaintDirty();
   } else {
@@ -116,7 +122,9 @@ void AwakeningToggle::setEnabled(bool enabled) {
 }
 
 void AwakeningToggle::setDimensions(AwakeningDimensions dimensions) {
-  if (!std::isfinite(dimensions.height) || !std::isfinite(dimensions.travel) || !std::isfinite(dimensions.glyphSize)) {
+  if (!std::isfinite(dimensions.height)
+      || !std::isfinite(dimensions.travel)
+      || !std::isfinite(dimensions.glyphSize)) {
     return;
   }
   dimensions.height = std::max(1.0F, dimensions.height);
@@ -146,7 +154,9 @@ void AwakeningToggle::setAnimationDuration(float milliseconds) {
   }
 }
 
-void AwakeningToggle::setOnChange(std::function<void(bool)> callback) { m_onChange = std::move(callback); }
+void AwakeningToggle::setOnChange(std::function<void(bool)> callback) {
+  m_onChange = std::move(callback);
+}
 
 void AwakeningToggle::setTabFocusKey(std::string key) { m_input->setTabFocusKey(std::move(key)); }
 
@@ -168,7 +178,8 @@ void AwakeningToggle::doLayout(Renderer& renderer) {
   Node::doLayout(renderer);
 }
 
-LayoutSize AwakeningToggle::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
+LayoutSize
+AwakeningToggle::doMeasure(Renderer& /*renderer*/, const LayoutConstraints& constraints) {
   return constraints.constrain(preferredSize());
 }
 
@@ -189,7 +200,8 @@ void AwakeningToggle::updateGeometry() {
   const float glyphSize = m_dimensions.glyphSize * (diameter / m_dimensions.height);
   constexpr AwakeningDimensions defaults;
   // Give an overflowing glyph its own raster bounds, with the original margin for the halo.
-  const float glyphFrame = glyphSize > diameter ? glyphSize * (defaults.height / defaults.glyphSize) : diameter;
+  const float glyphFrame =
+      glyphSize > diameter ? glyphSize * (defaults.height / defaults.glyphSize) : diameter;
   m_glyph->setFrameSize(glyphFrame, glyphFrame);
   m_glyph->setGlyphSize(glyphSize);
   applyProgress(m_progress);
@@ -199,14 +211,19 @@ void AwakeningToggle::updateGeometry() {
 void AwakeningToggle::updateStyle() {
   auto style = m_housing->style();
   style.fill = colorForRole(ColorRole::SurfaceContainerLow);
-  const bool showFocus = focused() && !static_cast<const AwakeningInputArea*>(m_input)->pointerFocus;
+  const bool showFocus =
+      focused() && !static_cast<const AwakeningInputArea*>(m_input)->pointerFocus;
   style.border = showFocus ? resolveColorSpec(focusRingColorSpec())
       : hovered()          ? colorForRole(ColorRole::Hover)
                            : colorForRole(ColorRole::OutlineVariant);
   style.borderWidth = showFocus ? Style::focusRingWidth : Style::borderWidth;
   style.radius = m_housing->height() * .5F;
   m_housing->setStyle(style);
-  m_glyph->setColors(colorForRole(ColorRole::Primary), style.fill, colorForRole(ColorRole::OutlineVariant));
+  m_glyph->setColors(
+      colorForRole(ColorRole::Primary),
+      style.fill,
+      colorForRole(ColorRole::OutlineVariant)
+  );
   setOpacity(enabled() ? 1.0F : .55F);
 }
 

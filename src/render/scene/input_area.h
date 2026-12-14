@@ -82,7 +82,8 @@ public:
   ~InputArea() override;
 
   [[nodiscard]] static std::uint32_t buttonMask(std::uint32_t button) noexcept;
-  [[nodiscard]] static std::uint32_t buttonMask(std::initializer_list<std::uint32_t> buttons) noexcept;
+  [[nodiscard]] static std::uint32_t
+  buttonMask(std::initializer_list<std::uint32_t> buttons) noexcept;
 
   // InputArea is a transparent hit-test wrapper with no layout semantics of its
   // own; its internal layout hook forwards to visible children so callers can
@@ -114,7 +115,9 @@ public:
   [[nodiscard]] TextInputClient* textInputClient() const noexcept { return m_textInputClient; }
   // Keyboard-capturing controls (e.g. keybind recorder) keep focus after a pointer release.
   void setRetainsFocusOnPointerRelease(bool retain);
-  [[nodiscard]] bool retainsFocusOnPointerRelease() const noexcept { return m_retainsFocusOnPointerRelease; }
+  [[nodiscard]] bool retainsFocusOnPointerRelease() const noexcept {
+    return m_retainsFocusOnPointerRelease;
+  }
   // While set, the focused area receives every key first, including chords hosts
   // would otherwise intercept (Cancel, Tab): a recording keybind recorder must be
   // able to record Escape.
@@ -141,8 +144,12 @@ public:
         | scrollDirectionMask(ScrollDirection::Left)
         | scrollDirectionMask(ScrollDirection::Right);
   }
-  void setAcceptedScrollDirections(std::uint32_t mask) noexcept { m_acceptedScrollDirections = mask; }
-  [[nodiscard]] std::uint32_t acceptedScrollDirections() const noexcept { return m_acceptedScrollDirections; }
+  void setAcceptedScrollDirections(std::uint32_t mask) noexcept {
+    m_acceptedScrollDirections = mask;
+  }
+  [[nodiscard]] std::uint32_t acceptedScrollDirections() const noexcept {
+    return m_acceptedScrollDirections;
+  }
 
   // Marks a scroll-view viewport as a touch drag-to-scroll target on one axis.
   // The dispatcher hands a touch drag past child areas to the nearest marked ancestor.
@@ -172,10 +179,14 @@ public:
   [[nodiscard]] Node* tooltipAnchorNode() const noexcept { return m_tooltipAnchorNode; }
   [[nodiscard]] TooltipPlacement tooltipPlacement() const noexcept { return m_tooltipPlacement; }
   [[nodiscard]] bool hasTooltipAnchorInsets() const noexcept { return m_hasTooltipAnchorInsets; }
-  [[nodiscard]] TooltipAnchorInsets tooltipAnchorInsets() const noexcept { return m_tooltipAnchorInsets; }
+  [[nodiscard]] TooltipAnchorInsets tooltipAnchorInsets() const noexcept {
+    return m_tooltipAnchorInsets;
+  }
   [[nodiscard]] bool hasTooltip() const noexcept;
   [[nodiscard]] TooltipContent tooltipContent() const;
-  [[nodiscard]] std::chrono::milliseconds tooltipRefreshInterval() const noexcept { return m_tooltipRefreshInterval; }
+  [[nodiscard]] std::chrono::milliseconds tooltipRefreshInterval() const noexcept {
+    return m_tooltipRefreshInterval;
+  }
 
   // Auto-tracked state (read-only)
   [[nodiscard]] bool hovered() const noexcept { return m_hovered; }
@@ -189,23 +200,41 @@ public:
   void dispatchLeave();
   void dispatchMotion(float localX, float localY);
   void dispatchPress(
-      float localX, float localY, std::uint32_t button, bool isPressed, float sceneX = 0.0F, float sceneY = 0.0F,
-      std::uint32_t serial = 0, std::uint32_t time = 0
+      float localX,
+      float localY,
+      std::uint32_t button,
+      bool isPressed,
+      float sceneX = 0.0F,
+      float sceneY = 0.0F,
+      std::uint32_t serial = 0,
+      std::uint32_t time = 0
   );
   void dispatchCancel();
   [[nodiscard]] bool dispatchAxis(
-      float localX, float localY, std::uint32_t axis, std::uint32_t axisSource, double axisValue,
-      std::int32_t axisDiscrete, std::int32_t axisValue120, float axisLines, std::uint32_t axisGestureSerial = 0
+      float localX,
+      float localY,
+      std::uint32_t axis,
+      std::uint32_t axisSource,
+      double axisValue,
+      std::int32_t axisDiscrete,
+      std::int32_t axisValue120,
+      float axisLines,
+      std::uint32_t axisGestureSerial = 0
   );
   void dispatchKey(
-      std::uint32_t sym, std::uint32_t utf32, std::uint32_t modifiers, bool pressed, bool preedit = false,
+      std::uint32_t sym,
+      std::uint32_t utf32,
+      std::uint32_t modifiers,
+      bool pressed,
+      bool preedit = false,
       bool repeat = false
   );
   void dispatchFocusGain();
   void dispatchFocusLoss();
 
 protected:
-  [[nodiscard]] bool containsLocalPoint(float localX, float localY, bool includeHitOutset) const override;
+  [[nodiscard]] bool
+  containsLocalPoint(float localX, float localY, bool includeHitOutset) const override;
   // Invoked whenever tooltip content is set, cleared, or refreshed.
   virtual void onTooltipChanged() {}
 

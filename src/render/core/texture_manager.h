@@ -42,21 +42,45 @@ public:
   [[nodiscard]] virtual TextureHandle
   loadFromRgba(const std::uint8_t* data, int width, int height, bool mipmap = false) = 0;
   [[nodiscard]] virtual TextureHandle loadFromRaw(
-      const std::uint8_t* data, std::size_t size, int width, int height, int stride, PixmapFormat format,
+      const std::uint8_t* data,
+      std::size_t size,
+      int width,
+      int height,
+      int stride,
+      PixmapFormat format,
       bool mipmap = false
   ) = 0;
   [[nodiscard]] virtual TextureHandle loadFromPixels(
-      const std::uint8_t* data, int width, int height, TextureDataFormat format,
-      TextureFilter filter = TextureFilter::Linear, bool mipmap = false
+      const std::uint8_t* data,
+      int width,
+      int height,
+      TextureDataFormat format,
+      TextureFilter filter = TextureFilter::Linear,
+      bool mipmap = false
   ) = 0;
-  [[nodiscard]] virtual TextureHandle
-  createEmpty(int width, int height, TextureDataFormat format, TextureFilter filter = TextureFilter::Linear) = 0;
+  [[nodiscard]] virtual TextureHandle createEmpty(
+      int width,
+      int height,
+      TextureDataFormat format,
+      TextureFilter filter = TextureFilter::Linear
+  ) = 0;
   virtual bool replace(
-      TextureHandle& handle, const std::uint8_t* data, int width, int height, TextureDataFormat format,
-      TextureFilter filter = TextureFilter::Linear, bool mipmap = false
+      TextureHandle& handle,
+      const std::uint8_t* data,
+      int width,
+      int height,
+      TextureDataFormat format,
+      TextureFilter filter = TextureFilter::Linear,
+      bool mipmap = false
   ) = 0;
   virtual bool updateSubImage(
-      TextureHandle& handle, const std::uint8_t* data, int x, int y, int width, int height, TextureDataFormat format
+      TextureHandle& handle,
+      const std::uint8_t* data,
+      int x,
+      int y,
+      int width,
+      int height,
+      TextureDataFormat format
   ) = 0;
   virtual void unload(TextureHandle& handle) = 0;
   virtual void cleanup() = 0;

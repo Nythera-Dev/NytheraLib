@@ -67,7 +67,8 @@ namespace nythera::theme {
       return std::move(*generated);
     }
 
-    ResolvedTheme resolveBuiltin(const ThemeConfig& cfg, std::string_view mode, std::string_view shellMode) {
+    ResolvedTheme
+    resolveBuiltin(const ThemeConfig& cfg, std::string_view mode, std::string_view shellMode) {
       const auto* palette = findBuiltinPalette(cfg.builtinPalette);
       if (palette == nullptr) {
         kLog.warn("unknown builtin palette '{}', falling back to Nythera", cfg.builtinPalette);
@@ -76,14 +77,18 @@ namespace nythera::theme {
       const GeneratedPalette generated = expandBuiltinPalette(*palette);
       return {
           .generated = generated,
-          .palette = mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
+          .palette =
+              mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
           .mode = std::string(mode),
           .shellMode = std::string(shellMode),
       };
     }
 
-    ResolvedTheme
-    makeResolvedFromParsed(const ParsedPaletteFile& parsed, std::string_view mode, std::string_view shellMode) {
+    ResolvedTheme makeResolvedFromParsed(
+        const ParsedPaletteFile& parsed,
+        std::string_view mode,
+        std::string_view shellMode
+    ) {
       BuiltinPalette bp{
           .name = "community",
           .dark = parsed.dark,
@@ -92,7 +97,8 @@ namespace nythera::theme {
       const GeneratedPalette generated = expandBuiltinPalette(bp);
       return {
           .generated = generated,
-          .palette = mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
+          .palette =
+              mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
           .mode = std::string(mode),
           .shellMode = std::string(shellMode),
       };
@@ -132,7 +138,10 @@ namespace nythera::theme {
     }
   }
 
-  void ThemeService::setAutoCoordinates(std::optional<double> latitude, std::optional<double> longitude) {
+  void ThemeService::setAutoCoordinates(
+      std::optional<double> latitude,
+      std::optional<double> longitude
+  ) {
     if (latitude.has_value() && !std::isfinite(*latitude)) {
       latitude.reset();
     }
@@ -153,15 +162,24 @@ namespace nythera::theme {
 
   bool ThemeService::isLightMode() const noexcept { return m_isShellLightMode; }
 
-  std::string_view ThemeService::resolvedShellMode() const noexcept { return m_isShellLightMode ? "light" : "dark"; }
+  std::string_view ThemeService::resolvedShellMode() const noexcept {
+    return m_isShellLightMode ? "light" : "dark";
+  }
 
-  std::string_view ThemeService::resolvedMode() const noexcept { return m_isLightMode ? "light" : "dark"; }
+  std::string_view ThemeService::resolvedMode() const noexcept {
+    return m_isLightMode ? "light" : "dark";
+  }
 
-  void ThemeService::setChangeCallback(ChangeCallback callback) { m_changeCallback = std::move(callback); }
+  void ThemeService::setChangeCallback(ChangeCallback callback) {
+    m_changeCallback = std::move(callback);
+  }
 
-  void ThemeService::setResolvedCallback(ResolvedCallback callback) { m_resolvedCallback = std::move(callback); }
+  void ThemeService::setResolvedCallback(ResolvedCallback callback) {
+    m_resolvedCallback = std::move(callback);
+  }
 
-  void ThemeService::queueResolvedCallback(const GeneratedPalette& generated, std::string_view mode) {
+  void
+  ThemeService::queueResolvedCallback(const GeneratedPalette& generated, std::string_view mode) {
     if (!m_resolvedCallback) {
       return;
     }
@@ -182,11 +200,13 @@ namespace nythera::theme {
     m_pendingResolvedMode.clear();
 
     if (defer) {
-      DeferredCall::callLater([this, generation, generated = std::move(generated), mode = std::move(mode)] mutable {
-        if (generation == m_resolvedCallbackGeneration && m_resolvedCallback) {
-          m_resolvedCallback(generated, mode);
-        }
-      });
+      DeferredCall::callLater(
+          [this, generation, generated = std::move(generated), mode = std::move(mode)] mutable {
+            if (generation == m_resolvedCallbackGeneration && m_resolvedCallback) {
+              m_resolvedCallback(generated, mode);
+            }
+          }
+      );
       return;
     }
 
@@ -222,8 +242,10 @@ namespace nythera::theme {
     });
   }
 
-  std::optional<ThemeService::WallpaperPaletteKey>
-  ThemeService::wallpaperPaletteKey(const ThemeConfig& cfg, const std::string& wallpaperPath) const {
+  std::optional<ThemeService::WallpaperPaletteKey> ThemeService::wallpaperPaletteKey(
+      const ThemeConfig& cfg,
+      const std::string& wallpaperPath
+  ) const {
     if (wallpaperPath.empty()) {
       kLog.warn("wallpaper theme requested but no wallpaper path set");
       return std::nullopt;
@@ -247,7 +269,10 @@ namespace nythera::theme {
     return key.mtimeNs != 0 && m_wallpaperCacheGenerated.has_value() && m_wallpaperCacheKey == key;
   }
 
-  void ThemeService::storeWallpaperCache(const WallpaperPaletteKey& key, const GeneratedPalette& generated) {
+  void ThemeService::storeWallpaperCache(
+      const WallpaperPaletteKey& key,
+      const GeneratedPalette& generated
+  ) {
     if (key.mtimeNs == 0) {
       return;
     }
@@ -255,8 +280,10 @@ namespace nythera::theme {
     m_wallpaperCacheKey = key;
   }
 
-  std::optional<GeneratedPalette>
-  ThemeService::resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath) {
+  std::optional<GeneratedPalette> ThemeService::resolveWallpaperGenerated(
+      const ThemeConfig& cfg,
+      const std::string& wallpaperPath
+  ) {
     const auto key = wallpaperPaletteKey(cfg, wallpaperPath);
     if (!key) {
       return std::nullopt;
@@ -313,7 +340,9 @@ namespace nythera::theme {
       WallpaperPaletteKey key;
       {
         std::unique_lock lock(m_wallpaperWorkerMutex);
-        m_wallpaperWorkerCv.wait(lock, [this] { return m_wallpaperWorkerShutdown || m_wallpaperQueued.has_value(); });
+        m_wallpaperWorkerCv.wait(lock, [this] {
+          return m_wallpaperWorkerShutdown || m_wallpaperQueued.has_value();
+        });
         if (m_wallpaperWorkerShutdown) {
           return;
         }
@@ -321,17 +350,21 @@ namespace nythera::theme {
         m_wallpaperQueued.reset();
       }
       auto generated = decodeWallpaperPalette(key.path, key.scheme);
-      DeferredCall::callLater([this, alive, key = std::move(key), generated = std::move(generated)] mutable {
-        if (alive.expired()) {
-          return;
-        }
-        onWallpaperPaletteDecoded(key, std::move(generated));
-      });
+      DeferredCall::callLater(
+          [this, alive, key = std::move(key), generated = std::move(generated)] mutable {
+            if (alive.expired()) {
+              return;
+            }
+            onWallpaperPaletteDecoded(key, std::move(generated));
+          }
+      );
     }
   }
 
-  void
-  ThemeService::onWallpaperPaletteDecoded(const WallpaperPaletteKey& key, std::optional<GeneratedPalette> generated) {
+  void ThemeService::onWallpaperPaletteDecoded(
+      const WallpaperPaletteKey& key,
+      std::optional<GeneratedPalette> generated
+  ) {
     if (m_wallpaperRequested != key) {
       return; // superseded by a newer wallpaper or scheme
     }
@@ -357,7 +390,12 @@ namespace nythera::theme {
         return themeMode == ThemeMode::Light ? "light" : "dark";
       }
       if (!scheduleNight.has_value()) {
-        scheduleNight = day_night_schedule::evaluate(m_config.config().location, m_autoLatitude, m_autoLongitude).night;
+        scheduleNight = day_night_schedule::evaluate(
+                            m_config.config().location,
+                            m_autoLatitude,
+                            m_autoLongitude
+        )
+                            .night;
       }
       return *scheduleNight ? "dark" : "light";
     };
@@ -373,14 +411,18 @@ namespace nythera::theme {
         }
       }
       if (!resolved.has_value()) {
-        kLog.warn("custom palette '{}' not found or invalid; falling back to builtin", cfg.customPalette);
+        kLog.warn(
+            "custom palette '{}' not found or invalid; falling back to builtin",
+            cfg.customPalette
+        );
       }
     } else if (cfg.source == PaletteSource::Wallpaper) {
       // Startup snaps synchronously so the first frame never shows a different palette.
       // Afterwards a multi-second decode of a huge image must not block the event loop.
       const std::string wallpaperPath = m_config.getPaletteWallpaperPath();
-      WallpaperLookup lookup = animate ? lookupWallpaperGenerated(cfg, wallpaperPath)
-                                       : WallpaperLookup{.generated = resolveWallpaperGenerated(cfg, wallpaperPath)};
+      WallpaperLookup lookup = animate
+          ? lookupWallpaperGenerated(cfg, wallpaperPath)
+          : WallpaperLookup{.generated = resolveWallpaperGenerated(cfg, wallpaperPath)};
       if (lookup.pending) {
         rescheduleAutoTimer();
         return;
@@ -392,7 +434,8 @@ namespace nythera::theme {
         const GeneratedPalette& generated = *lookup.generated;
         resolved = ResolvedTheme{
             .generated = generated,
-            .palette = mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
+            .palette =
+                mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
             .mode = mode,
             .shellMode = shellMode,
         };
@@ -407,7 +450,8 @@ namespace nythera::theme {
           // cached copy. An empty catalog md5 means "freshness unknown": keep
           // the cached palette rather than re-downloading on every resolve.
           const std::string expectedMd5 = communityPaletteCatalogMd5(cfg.communityPalette);
-          stale = !expectedMd5.empty() && util::fileMd5Hex(cachePath) != StringUtils::toLower(expectedMd5);
+          stale = !expectedMd5.empty()
+              && util::fileMd5Hex(cachePath) != StringUtils::toLower(expectedMd5);
         } else {
           std::error_code rmEc;
           std::filesystem::remove(cachePath, rmEc);
@@ -478,9 +522,12 @@ namespace nythera::theme {
     }
     constexpr auto kAutoRecheckInterval = std::chrono::minutes(1);
     const auto nextBoundary =
-        day_night_schedule::evaluate(m_config.config().location, m_autoLatitude, m_autoLongitude).untilBoundary;
-    const auto delay =
-        std::min(nextBoundary, std::chrono::duration_cast<std::chrono::milliseconds>(kAutoRecheckInterval));
+        day_night_schedule::evaluate(m_config.config().location, m_autoLatitude, m_autoLongitude)
+            .untilBoundary;
+    const auto delay = std::min(
+        nextBoundary,
+        std::chrono::duration_cast<std::chrono::milliseconds>(kAutoRecheckInterval)
+    );
     m_autoTimer.start(delay, [this] { onAutoSchemeChanged(); });
   }
 
@@ -508,7 +555,10 @@ namespace nythera::theme {
     m_targetPalette = target;
     m_transitionResolvedCallbackFlushed = false;
     m_transitionAnimId = m_animations.animate(
-        0.0F, 1.0F, kTransitionDurationMs, Easing::EaseOutCubic,
+        0.0F,
+        1.0F,
+        kTransitionDurationMs,
+        Easing::EaseOutCubic,
         [this](float t) {
           setPalette(lerpPalette(m_fromPalette, m_targetPalette, t));
           if (m_changeCallback) {

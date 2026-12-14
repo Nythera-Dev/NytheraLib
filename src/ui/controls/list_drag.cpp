@@ -43,7 +43,11 @@ namespace {
   }
 
   void updateDropIndicator(
-      Box& indicator, const Flex& list, const std::vector<Flex*>& itemNodes, std::size_t insertionIndex, float scale
+      Box& indicator,
+      const Flex& list,
+      const std::vector<Flex*>& itemNodes,
+      std::size_t insertionIndex,
+      float scale
   ) {
     if (insertionIndex > itemNodes.size()) {
       indicator.setVisible(false);
@@ -70,12 +74,22 @@ namespace {
   }
 
   void wireListRowDrag(
-      Button& handle, Flex& row, Flex& list, Box& indicator, std::shared_ptr<std::vector<Flex*>> itemNodes,
-      std::size_t itemIndex, float scale, std::string tooltip,
+      Button& handle,
+      Flex& row,
+      Flex& list,
+      Box& indicator,
+      std::shared_ptr<std::vector<Flex*>> itemNodes,
+      std::size_t itemIndex,
+      float scale,
+      std::string tooltip,
       std::function<void(std::size_t from, std::size_t insertion)> onMove
   ) {
     auto dragState = std::make_shared<ListDragState>();
-    handle.setOnPress([dragState, handlePtr = &handle, rowPtr = &row, indicatorPtr = &indicator, itemIndex,
+    handle.setOnPress([dragState,
+                       handlePtr = &handle,
+                       rowPtr = &row,
+                       indicatorPtr = &indicator,
+                       itemIndex,
                        tooltip = std::move(tooltip),
                        onMove = std::move(onMove)](float localX, float localY, bool pressed) {
       if (pressed) {
@@ -101,8 +115,13 @@ namespace {
       }
       onMove(itemIndex, *dragState->targetInsertionIndex);
     });
-    handle.setOnPointerMotion([dragState, handlePtr = &handle, listPtr = &list, indicatorPtr = &indicator,
-                               itemNodes = std::move(itemNodes), itemIndex, scale](float localX, float localY) {
+    handle.setOnPointerMotion([dragState,
+                               handlePtr = &handle,
+                               listPtr = &list,
+                               indicatorPtr = &indicator,
+                               itemNodes = std::move(itemNodes),
+                               itemIndex,
+                               scale](float localX, float localY) {
       if (!dragState->active) {
         return;
       }
@@ -143,8 +162,14 @@ std::unique_ptr<Box> makeListDropIndicator(float scale, Box** out) {
 }
 
 std::unique_ptr<Button> makeListDragHandle(
-    Flex& row, Flex& list, Box& indicator, std::shared_ptr<std::vector<Flex*>> itemNodes, std::size_t itemIndex,
-    float scale, const std::string& tooltip, std::function<void(std::size_t from, std::size_t insertion)> onMove
+    Flex& row,
+    Flex& list,
+    Box& indicator,
+    std::shared_ptr<std::vector<Flex*>> itemNodes,
+    std::size_t itemIndex,
+    float scale,
+    const std::string& tooltip,
+    std::function<void(std::size_t from, std::size_t insertion)> onMove
 ) {
   auto handle = ui::button({
       .glyph = "menu-2",
@@ -156,8 +181,20 @@ std::unique_ptr<Button> makeListDragHandle(
       .padding = Style::spaceXs * scale,
       .styleRadius = Style::radiusSm,
       .styleRadiusScale = scale,
-      .configure = [](Button& button) { button.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_MOVE); },
+      .configure = [](Button& button) {
+        button.setCursorShape(WP_CURSOR_SHAPE_DEVICE_V1_SHAPE_MOVE);
+      },
   });
-  wireListRowDrag(*handle, row, list, indicator, std::move(itemNodes), itemIndex, scale, tooltip, std::move(onMove));
+  wireListRowDrag(
+      *handle,
+      row,
+      list,
+      indicator,
+      std::move(itemNodes),
+      itemIndex,
+      scale,
+      tooltip,
+      std::move(onMove)
+  );
   return handle;
 }

@@ -75,7 +75,9 @@ namespace {
     return state;
   }
 
-  std::string trimAndUnquote(std::string_view value) { return StringUtils::unquote(StringUtils::trim(value)); }
+  std::string trimAndUnquote(std::string_view value) {
+    return StringUtils::unquote(StringUtils::trim(value));
+  }
 
   void pushUnique(std::vector<std::string>& values, std::string value) {
     if (value.empty()) {
@@ -122,7 +124,8 @@ namespace {
     std::size_t start = 0;
     while (start <= value.size()) {
       const auto next = value.find(separator, start);
-      const auto part = next == std::string_view::npos ? value.substr(start) : value.substr(start, next - start);
+      const auto part =
+          next == std::string_view::npos ? value.substr(start) : value.substr(start, next - start);
       const std::string trimmed = trimAndUnquote(part);
       if (!trimmed.empty()) {
         parts.push_back(trimmed);
@@ -259,7 +262,8 @@ namespace {
         return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
       }
 
-      GSettingsSchema* schema = g_settings_schema_source_lookup(source, "org.gnome.desktop.interface", TRUE);
+      GSettingsSchema* schema =
+          g_settings_schema_source_lookup(source, "org.gnome.desktop.interface", TRUE);
       if (schema == nullptr) {
         return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
       }
@@ -270,7 +274,9 @@ namespace {
         return std::unique_ptr<GSettings, GSettingsDeleter>{nullptr};
       }
 
-      return std::unique_ptr<GSettings, GSettingsDeleter>{g_settings_new("org.gnome.desktop.interface")};
+      return std::unique_ptr<GSettings, GSettingsDeleter>{
+          g_settings_new("org.gnome.desktop.interface")
+      };
     }();
     return settings.get();
   }
@@ -313,16 +319,24 @@ namespace {
         const auto parsed = freedesktop::parseKeyFile(path);
         if (!parsed) {
           if (parsed.error().reason != freedesktop::ParseFailure::NOT_FOUND) {
-            kLog.warn("failed to parse GTK settings '{}': {}", path.string(), parsed.error().message);
+            kLog.warn(
+                "failed to parse GTK settings '{}': {}",
+                path.string(),
+                parsed.error().message
+            );
           }
           continue;
         }
         for (const auto& diagnostic : parsed->diagnostics) {
           kLog.debug(
-              "ignoring malformed GTK settings entry '{}:{}: {}'", path.string(), diagnostic.line, diagnostic.message
+              "ignoring malformed GTK settings entry '{}:{}: {}'",
+              path.string(),
+              diagnostic.line,
+              diagnostic.message
           );
         }
-        if (const auto value = parsed->file.value("Settings", "gtk-icon-theme-name"); value.has_value()) {
+        if (const auto value = parsed->file.value("Settings", "gtk-icon-theme-name");
+            value.has_value()) {
           const std::string theme = trimAndUnquote(*value);
           if (!theme.empty()) {
             candidates.emplace_back(theme);
@@ -336,18 +350,26 @@ namespace {
 
   // Parse index.theme and return (subdir paths sorted by preference, parent theme names).
   // Preference: scalable/large dirs first so we get crisp icons at any size.
-  std::pair<std::vector<IconSearchDir>, std::vector<std::string>> parseIndexTheme(const std::string& themeRoot) {
+  std::pair<std::vector<IconSearchDir>, std::vector<std::string>>
+  parseIndexTheme(const std::string& themeRoot) {
     const fs::path indexPath = fs::path(themeRoot) / "index.theme";
     const auto parsed = freedesktop::parseKeyFile(indexPath);
     if (!parsed) {
       if (parsed.error().reason != freedesktop::ParseFailure::NOT_FOUND) {
-        kLog.warn("failed to parse icon theme metadata '{}': {}", indexPath.string(), parsed.error().message);
+        kLog.warn(
+            "failed to parse icon theme metadata '{}': {}",
+            indexPath.string(),
+            parsed.error().message
+        );
       }
       return {};
     }
     for (const auto& diagnostic : parsed->diagnostics) {
       kLog.debug(
-          "ignoring malformed index.theme entry '{}:{}: {}'", indexPath.string(), diagnostic.line, diagnostic.message
+          "ignoring malformed index.theme entry '{}:{}: {}'",
+          indexPath.string(),
+          diagnostic.line,
+          diagnostic.message
       );
     }
 
@@ -365,13 +387,15 @@ namespace {
     std::vector<std::string> inherits;
     std::unordered_map<std::string, DirEntry> dirMap;
 
-    if (const auto directories = parsed->file.value("Icon Theme", "Directories"); directories.has_value()) {
+    if (const auto directories = parsed->file.value("Icon Theme", "Directories");
+        directories.has_value()) {
       for (auto name : splitList(*directories, ',')) {
         dirNames.emplace_back(name);
         dirMap[std::move(name)].path = dirNames.back();
       }
     }
-    if (const auto inherited = parsed->file.value("Icon Theme", "Inherits"); inherited.has_value()) {
+    if (const auto inherited = parsed->file.value("Icon Theme", "Inherits");
+        inherited.has_value()) {
       for (auto name : splitList(*inherited, ',')) {
         inherits.emplace_back(std::move(name));
       }
@@ -414,7 +438,8 @@ namespace {
       }
     }
 
-    // Sort dirs: scalable first, then by size descending (MaxSize first, then use Size as a tiebreaker)
+    // Sort dirs: scalable first, then by size descending (MaxSize first, then use Size as a
+    // tiebreaker)
     std::ranges::stable_sort(dirNames, [&](const std::string& a, const std::string& b) {
       const auto& da = dirMap[a];
       const auto& db = dirMap[b];
@@ -454,8 +479,11 @@ namespace {
   }
 
   void buildThemeSearchPaths(
-      const std::string& themeName, const std::vector<std::string>& baseDirs, std::set<std::string>& visited,
-      std::vector<std::string>& themeRoots, std::vector<IconSearchDir>& searchDirs
+      const std::string& themeName,
+      const std::vector<std::string>& baseDirs,
+      std::set<std::string>& visited,
+      std::vector<std::string>& themeRoots,
+      std::vector<IconSearchDir>& searchDirs
   ) {
     if (visited.contains(themeName)) {
       return;
@@ -490,8 +518,14 @@ namespace {
       if (dirs.empty()) {
         // No index.theme — fall back to common paths so the theme isn't silently skipped
         for (const char* path :
-             {"/scalable/apps/", "/512x512/apps/", "/256x256/apps/", "/128x128/apps/", "/64x64/apps/", "/48x48/apps/",
-              "/32x32/apps/", "/"}) {
+             {"/scalable/apps/",
+              "/512x512/apps/",
+              "/256x256/apps/",
+              "/128x128/apps/",
+              "/64x64/apps/",
+              "/48x48/apps/",
+              "/32x32/apps/",
+              "/"}) {
           const std::string_view name(path);
           pushUniqueDir(
               searchDirs,
@@ -540,7 +574,9 @@ namespace {
     }
     auto gtkCandidates = readGtkThemeCandidates();
     candidates.insert(
-        candidates.end(), std::make_move_iterator(gtkCandidates.begin()), std::make_move_iterator(gtkCandidates.end())
+        candidates.end(),
+        std::make_move_iterator(gtkCandidates.begin()),
+        std::make_move_iterator(gtkCandidates.end())
     );
 
     // Use the first candidate theme that actually exists on disk
@@ -675,7 +711,8 @@ std::vector<std::string> IconResolver::availableThemes() {
   std::vector<std::string> themes;
   for (const auto& base : iconBaseDirs(xdgDataDirs())) {
     std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(base, fs::directory_options::skip_permission_denied, ec)) {
+    for (const auto& entry :
+         fs::directory_iterator(base, fs::directory_options::skip_permission_denied, ec)) {
       if (!entry.is_directory(ec)) {
         continue;
       }
@@ -772,7 +809,8 @@ ResolvedIcon IconResolver::resolveSymbolicPreferred(const std::string& iconName,
     if (const std::string& resolved = resolve(iconName, normalizedSize); !resolved.empty()) {
       result = ResolvedIcon{.path = resolved, .symbolic = explicitSymbolic};
     } else if (explicitSymbolic && cacheable && iconName.ends_with("-symbolic")) {
-      const std::string regularName = iconName.substr(0, iconName.size() - std::string_view("-symbolic").size());
+      const std::string regularName =
+          iconName.substr(0, iconName.size() - std::string_view("-symbolic").size());
       if (const std::string& regular = resolve(regularName, normalizedSize); !regular.empty()) {
         result = ResolvedIcon{.path = regular, .symbolic = false};
       }
@@ -809,10 +847,13 @@ std::string IconResolver::resolveVectorForSize(const std::string& resolvedPath, 
         || !pathExists(dir.path + filename)) {
       continue;
     }
-    const int distance = dir.size > 0 ? std::max({0, dir.minSize - targetSize, targetSize - dir.maxSize})
-                                      : std::numeric_limits<int>::max();
-    const int nominalDistance = dir.size > 0 ? std::abs(dir.size - targetSize) : std::numeric_limits<int>::max();
-    if (distance < bestDistance || (distance == bestDistance && nominalDistance < bestNominalDistance)) {
+    const int distance = dir.size > 0
+        ? std::max({0, dir.minSize - targetSize, targetSize - dir.maxSize})
+        : std::numeric_limits<int>::max();
+    const int nominalDistance =
+        dir.size > 0 ? std::abs(dir.size - targetSize) : std::numeric_limits<int>::max();
+    if (distance < bestDistance
+        || (distance == bestDistance && nominalDistance < bestNominalDistance)) {
       best = dir.path + filename;
       bestDistance = distance;
       bestNominalDistance = nominalDistance;
@@ -858,10 +899,13 @@ std::string IconResolver::resolveStatusVector(const std::string& iconName, int t
 
     // Prefer the allowed range, then its nominal artwork size. Equal candidates
     // retain the existing directory and base-root order.
-    const int distance = dir.size > 0 ? std::max({0, dir.minSize - targetSize, targetSize - dir.maxSize})
-                                      : std::numeric_limits<int>::max();
-    const int nominalDistance = dir.size > 0 ? std::abs(dir.size - targetSize) : std::numeric_limits<int>::max();
-    if (distance < bestDistance || (distance == bestDistance && nominalDistance < bestNominalDistance)) {
+    const int distance = dir.size > 0
+        ? std::max({0, dir.minSize - targetSize, targetSize - dir.maxSize})
+        : std::numeric_limits<int>::max();
+    const int nominalDistance =
+        dir.size > 0 ? std::abs(dir.size - targetSize) : std::numeric_limits<int>::max();
+    if (distance < bestDistance
+        || (distance == bestDistance && nominalDistance < bestNominalDistance)) {
       best = path;
       bestDistance = distance;
       bestNominalDistance = nominalDistance;

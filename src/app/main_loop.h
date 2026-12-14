@@ -13,8 +13,11 @@ public:
   using PollSourcesProvider = std::function<std::vector<PollSource*>()>;
 
   MainLoop(
-      WaylandConnection& wayland, PollSourcesProvider sourcesProvider, std::function<bool()> shouldStop,
-      std::function<void()> onShutdown, std::function<void()> requestShutdown
+      WaylandConnection& wayland,
+      PollSourcesProvider sourcesProvider,
+      std::function<bool()> shouldStop,
+      std::function<void()> onShutdown,
+      std::function<void()> requestShutdown
   );
 
   void run();

@@ -47,15 +47,21 @@ public:
     ConfigService& m_config;
   };
 
-  using MergedConfigValidator = std::function<
-      nythera::config::schema::Diagnostics(const toml::table&, const nythera::config::ConfigOriginIndex&)>;
+  using MergedConfigValidator =
+      std::function<nythera::config::schema::
+                        Diagnostics(const toml::table&, const nythera::config::ConfigOriginIndex&)>;
   using OverrideEffectivenessChecker =
       std::function<bool(const std::vector<std::string>&, const Config&, const Config&)>;
-  explicit ConfigService(MergedConfigValidator validator = {}, OverrideEffectivenessChecker effectiveness = {});
+  explicit ConfigService(
+      MergedConfigValidator validator = {},
+      OverrideEffectivenessChecker effectiveness = {}
+  );
   struct ActiveConfigLocation {
     std::string configDir;
-    std::string sharedThemePath;    // ~/.config/nythera/shared/theme.toml when running on split config layout
-    std::string legacySettingsPath; // non-empty only when using unmigrated legacy config and settings.toml exists
+    std::string
+        sharedThemePath; // ~/.config/nythera/shared/theme.toml when running on split config layout
+    std::string legacySettingsPath; // non-empty only when using unmigrated legacy config and
+                                    // settings.toml exists
     bool usingLegacy = false;
   };
   [[nodiscard]] static ActiveConfigLocation resolveActiveConfigLocation();
@@ -63,7 +69,8 @@ public:
 
   // Read Shell settings without persisting migrations. App state
   // remains writable through the existing owner-scoped state API.
-  // InheritanceOnly opens the Shell StateStore read-only without creating directories or tightening permissions.
+  // InheritanceOnly opens the Shell StateStore read-only without creating directories or tightening
+  // permissions.
   enum class SettingsAccess { ReadOnly, ReadWrite, InheritanceOnly };
   explicit ConfigService(SettingsAccess access);
   ~ConfigService() = default;
@@ -72,40 +79,68 @@ public:
   ConfigService& operator=(const ConfigService&) = delete;
 
   [[nodiscard]] const std::string& activeConfigDir() const noexcept { return m_configDir; }
-  [[nodiscard]] const std::string& sharedThemeConfigPath() const noexcept { return m_sharedThemePath; }
-  [[nodiscard]] const nythera::config::ConfigSourceMap& sourceMap() const noexcept { return m_sourceMap; }
+  [[nodiscard]] const std::string& sharedThemeConfigPath() const noexcept {
+    return m_sharedThemePath;
+  }
+  [[nodiscard]] const nythera::config::ConfigSourceMap& sourceMap() const noexcept {
+    return m_sourceMap;
+  }
   [[nodiscard]] const Config& config() const noexcept { return m_config; }
-  [[nodiscard]] std::shared_ptr<const toml::table> configTable() const noexcept { return m_configTable; }
-  [[nodiscard]] bool isLockScreenEnabled() const noexcept { return ::isLockScreenEnabled(m_config.lockscreen); }
-  [[nodiscard]] bool shouldLockBeforeSuspend() const noexcept { return ::shouldLockBeforeSuspend(m_config.lockscreen); }
+  [[nodiscard]] std::shared_ptr<const toml::table> configTable() const noexcept {
+    return m_configTable;
+  }
+  [[nodiscard]] bool isLockScreenEnabled() const noexcept {
+    return ::isLockScreenEnabled(m_config.lockscreen);
+  }
+  [[nodiscard]] bool shouldLockBeforeSuspend() const noexcept {
+    return ::shouldLockBeforeSuspend(m_config.lockscreen);
+  }
   // Which sections changed in the reload currently being dispatched. Valid while
   // reload callbacks run; subscribers consult it to skip unaffected work.
   [[nodiscard]] const ConfigChangeSet& lastChange() const noexcept { return m_lastChange; }
-  [[nodiscard]] const std::string& lastMutationError() const noexcept { return m_lastMutationError; }
-  [[nodiscard]] bool matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const;
+  [[nodiscard]] const std::string& lastMutationError() const noexcept {
+    return m_lastMutationError;
+  }
+  [[nodiscard]] bool
+  matchesKeybind(KeybindAction action, std::uint32_t sym, std::uint32_t modifiers) const;
   [[nodiscard]] int watchFd() const noexcept { return m_inotify.fd(); }
   [[nodiscard]] std::string buildSupportReport() const;
-  [[nodiscard]] std::string buildMergedUserConfig(nythera::config::CredentialExportMode credentials) const;
-  [[nodiscard]] std::string buildEffectiveConfig(nythera::config::CredentialExportMode credentials) const;
+  [[nodiscard]] std::string
+  buildMergedUserConfig(nythera::config::CredentialExportMode credentials) const;
+  [[nodiscard]] std::string
+  buildEffectiveConfig(nythera::config::CredentialExportMode credentials) const;
   [[nodiscard]] static std::string buildMergedUserConfigFromSources(
-      std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
-      nythera::config::CredentialExportMode credentials = nythera::config::CredentialExportMode::Keep,
+      std::string_view configDir,
+      std::string_view settingsPath,
+      std::string* error = nullptr,
+      nythera::config::CredentialExportMode credentials =
+          nythera::config::CredentialExportMode::Keep,
       std::string_view sharedThemePath = {}
   );
   [[nodiscard]] static std::string buildEffectiveConfigFromSources(
-      std::string_view configDir, std::string_view settingsPath, std::string* error = nullptr,
-      nythera::config::CredentialExportMode credentials = nythera::config::CredentialExportMode::Keep,
+      std::string_view configDir,
+      std::string_view settingsPath,
+      std::string* error = nullptr,
+      nythera::config::CredentialExportMode credentials =
+          nythera::config::CredentialExportMode::Keep,
       std::string_view sharedThemePath = {}
   );
   [[nodiscard]] bool shouldRunSetupWizard() const;
   [[nodiscard]] std::optional<bool> stateBool(std::string_view owner, std::string_view key) const;
   [[nodiscard]] bool stateOwnerValid(std::string_view owner) const;
   [[nodiscard]] bool stateContains(std::string_view owner, std::string_view key) const;
-  [[nodiscard]] const std::string& stateParseError() const noexcept { return m_stateStore.parseError(); }
+  [[nodiscard]] const std::string& stateParseError() const noexcept {
+    return m_stateStore.parseError();
+  }
   [[nodiscard]] std::optional<std::vector<std::string>>
   stateStringArray(std::string_view owner, std::string_view key) const;
-  bool setStateStringArray(std::string_view owner, std::string_view key, const std::vector<std::string>& value);
-  [[nodiscard]] std::optional<std::string> stateString(std::string_view owner, std::string_view key) const;
+  bool setStateStringArray(
+      std::string_view owner,
+      std::string_view key,
+      const std::vector<std::string>& value
+  );
+  [[nodiscard]] std::optional<std::string>
+  stateString(std::string_view owner, std::string_view key) const;
   [[nodiscard]] const nythera::config::LegacyConfigIssues& legacyConfigIssues() const noexcept {
     return m_legacyConfigIssues;
   }
@@ -136,13 +171,19 @@ public:
   [[nodiscard]] const std::vector<WallpaperFavorite>& wallpaperFavorites() const noexcept;
   [[nodiscard]] bool isWallpaperFavorite(std::string_view path) const;
   [[nodiscard]] const WallpaperFavorite* wallpaperFavorite(std::string_view path) const;
-  void addWallpaperFavorite(std::string path, const std::optional<WallpaperFavorite>& preset = std::nullopt);
+  void addWallpaperFavorite(
+      std::string path,
+      const std::optional<WallpaperFavorite>& preset = std::nullopt
+  );
   void removeWallpaperFavorite(std::string_view path);
   void setWallpaperFavoriteThemeMode(std::string_view path, ThemeMode themeMode);
-  void setWallpaperFavoritePaletteSource(std::string_view path, std::optional<PaletteSource> source);
+  void
+  setWallpaperFavoritePaletteSource(std::string_view path, std::optional<PaletteSource> source);
   void setWallpaperFavoritePaletteSelection(std::string_view path, std::string_view value);
   void applyWallpaperSelection(
-      const std::optional<std::string>& connectorName, const std::string& path, const WallpaperFavorite* applyTheme,
+      const std::optional<std::string>& connectorName,
+      const std::string& path,
+      const WallpaperFavorite* applyTheme,
       const std::vector<std::string>& allConnectors
   );
 
@@ -186,14 +227,19 @@ public:
   [[nodiscard]] bool isOverrideOnlyCalendarAccount(std::string_view id) const;
   [[nodiscard]] bool canMoveBarOverride(std::string_view name, int direction) const;
   [[nodiscard]] bool canDeleteBarOverride(std::string_view name) const;
-  [[nodiscard]] bool isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const;
+  [[nodiscard]] bool
+  isOverrideOnlyMonitorOverride(std::string_view barName, std::string_view match) const;
   [[nodiscard]] bool isOverrideOnlyDockMonitorOverride(std::string_view tableName) const;
   bool createBarOverride(std::string_view name);
   bool moveBarOverride(std::string_view name, int direction);
   bool renameBarOverride(std::string_view oldName, std::string_view newName);
   bool deleteBarOverride(std::string_view name);
   bool createMonitorOverride(std::string_view barName, std::string_view match);
-  bool renameMonitorOverride(std::string_view barName, std::string_view oldMatch, std::string_view newMatch);
+  bool renameMonitorOverride(
+      std::string_view barName,
+      std::string_view oldMatch,
+      std::string_view newMatch
+  );
   bool deleteMonitorOverride(std::string_view barName, std::string_view match);
   bool createDockMonitorOverride(std::string_view match);
   bool renameDockMonitorOverride(std::string_view oldTableName, std::string_view newMatch);
@@ -202,28 +248,41 @@ public:
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value);
   bool setOverride(const std::vector<std::string>& path, ConfigOverrideValue value, bool* changed);
   [[nodiscard]] bool validateOverride(
-      const std::vector<std::string>& path, const ConfigOverrideValue& value, std::string* error = nullptr
+      const std::vector<std::string>& path,
+      const ConfigOverrideValue& value,
+      std::string* error = nullptr
   );
-  bool setOverrides(const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides);
-  bool
-  setOverrides(const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides, bool* changed);
-  // Sets and clears in one commit. Callers that both write new keys and retire keys the new shape no
-  // longer owns must use this: two separate commits publish an intermediate config that fails schema
-  // validation and raises a config-error notification.
+  bool setOverrides(
+      const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides
+  );
+  bool setOverrides(
+      const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides,
+      bool* changed
+  );
+  // Sets and clears in one commit. Callers that both write new keys and retire keys the new shape
+  // no longer owns must use this: two separate commits publish an intermediate config that fails
+  // schema validation and raises a config-error notification.
   bool mutateOverrides(
       const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& overrides,
-      const std::vector<std::vector<std::string>>& clearPaths, bool* changed
+      const std::vector<std::vector<std::string>>& clearPaths,
+      bool* changed
   );
   bool clearOverride(const std::vector<std::string>& path);
   bool clearOverrides(const std::vector<std::vector<std::string>>& paths, bool* changed);
-  bool renameOverrideTable(const std::vector<std::string>& oldPath, const std::vector<std::string>& newPath);
   bool renameOverrideTable(
-      const std::vector<std::string>& oldPath, const std::vector<std::string>& newPath,
+      const std::vector<std::string>& oldPath,
+      const std::vector<std::string>& newPath
+  );
+  bool renameOverrideTable(
+      const std::vector<std::string>& oldPath,
+      const std::vector<std::string>& newPath,
       const std::vector<std::pair<std::vector<std::string>, ConfigOverrideValue>>& extraOverrides
   );
 
-  [[nodiscard]] static BarConfig resolveForOutput(const BarConfig& base, const WaylandOutput& output);
-  [[nodiscard]] static DockConfig resolveForOutput(const DockConfig& base, const WaylandOutput& output);
+  [[nodiscard]] static BarConfig
+  resolveForOutput(const BarConfig& base, const WaylandOutput& output);
+  [[nodiscard]] static DockConfig
+  resolveForOutput(const DockConfig& base, const WaylandOutput& output);
 
   // Recursively overlays `overlay` onto `base` (tables merge, everything else
   // replaces). Public so `config validate` can reproduce loadAll's merge order.
@@ -235,7 +294,8 @@ public:
 private:
   struct DirectEdit {
     nythera::config::ConfigKeyPath path;
-    std::optional<std::string> value; // nullopt removes across all contributing files (or destination if set)
+    std::optional<std::string>
+        value; // nullopt removes across all contributing files (or destination if set)
     std::optional<std::filesystem::path> destination;
   };
 
@@ -254,8 +314,11 @@ private:
 
     [[nodiscard]] bool empty() const { return message.empty(); }
     // Single-line form for logs and the settings status banner.
-    [[nodiscard]] std::string flatten(std::string_view baseDir) const { return origin.prefixedShort(baseDir, message); }
-    [[nodiscard]] static ConfigProblem from(const nythera::config::schema::Diagnostics::Entry& entry) {
+    [[nodiscard]] std::string flatten(std::string_view baseDir) const {
+      return origin.prefixedShort(baseDir, message);
+    }
+    [[nodiscard]] static ConfigProblem
+    from(const nythera::config::schema::Diagnostics::Entry& entry) {
       return ConfigProblem{entry.origin, entry.path + ": " + entry.message};
     }
   };
@@ -263,25 +326,40 @@ private:
   void loadAll();
   void applyPendingWatchReload();
   [[nodiscard]] static Config makeDefaultConfig();
-  static void
-  parseConfigTable(const toml::table& tbl, Config& config, bool logSummary, bool logSchemaDiagnostics = true);
-  [[nodiscard]] std::filesystem::path defaultDestinationForPath(const nythera::config::ConfigKeyPath& path) const;
+  static void parseConfigTable(
+      const toml::table& tbl,
+      Config& config,
+      bool logSummary,
+      bool logSchemaDiagnostics = true
+  );
+  [[nodiscard]] std::filesystem::path
+  defaultDestinationForPath(const nythera::config::ConfigKeyPath& path) const;
   [[nodiscard]] bool persistDirectEdits(
-      std::span<const DirectEdit> edits, bool* changed = nullptr, bool rejectWarnings = false,
+      std::span<const DirectEdit> edits,
+      bool* changed = nullptr,
+      bool rejectWarnings = false,
       bool reloadOnSuccess = true
   );
   [[nodiscard]] bool overlayLegacySidecar(
-      toml::table& merged, nythera::config::ConfigOriginIndex& origins, toml::table& sidecar, bool& hasSidecar,
+      toml::table& merged,
+      nythera::config::ConfigOriginIndex& origins,
+      toml::table& sidecar,
+      bool& hasSidecar,
       ConfigProblem* errorOut = nullptr
   ) const;
   [[nodiscard]] nythera::config::schema::Diagnostics diagnosticsForTable(
-      const toml::table& merged, const nythera::config::ConfigOriginIndex& origins,
+      const toml::table& merged,
+      const nythera::config::ConfigOriginIndex& origins,
       const toml::table* legacySidecar = nullptr
   ) const;
-  [[nodiscard]] std::optional<Config>
-  parseMergedConfig(const toml::table& normalized, const toml::table* legacySidecar = nullptr) const;
+  [[nodiscard]] std::optional<Config> parseMergedConfig(
+      const toml::table& normalized,
+      const toml::table* legacySidecar = nullptr
+  ) const;
   [[nodiscard]] bool pathEffectiveInUserTable(
-      const std::vector<std::string>& path, const toml::table& userTable, const Config* parsedWith = nullptr
+      const std::vector<std::string>& path,
+      const toml::table& userTable,
+      const Config* parsedWith = nullptr
   ) const;
   [[nodiscard]] static std::size_t
   preserveDepthForPath(const std::vector<std::string>& path, const toml::table& userTable);
@@ -295,7 +373,11 @@ private:
   [[nodiscard]] std::string firstRunWallpaperPath() const;
 
   Config m_config;
-  ConfigService(SettingsAccess access, MergedConfigValidator validator, OverrideEffectivenessChecker effectiveness);
+  ConfigService(
+      SettingsAccess access,
+      MergedConfigValidator validator,
+      OverrideEffectivenessChecker effectiveness
+  );
 
   SettingsAccess m_settingsAccess = SettingsAccess::ReadWrite;
   MergedConfigValidator m_validator;
@@ -304,9 +386,11 @@ private:
 
   std::shared_ptr<const toml::table> m_configTable;
 
-  // Authoritative Shell config directory (~/.config/nythera/shell, or legacy ~/.config/nythera while unmigrated).
+  // Authoritative Shell config directory (~/.config/nythera/shell, or legacy ~/.config/nythera
+  // while unmigrated).
   std::string m_configDir;
-  // Shared global theme configuration (~/.config/nythera/shared/theme.toml when not in legacy mode).
+  // Shared global theme configuration (~/.config/nythera/shared/theme.toml when not in legacy
+  // mode).
   std::string m_sharedThemePath;
   // Read-only legacy state-dir settings.toml overlay when running on unmigrated live configuration.
   std::string m_legacySettingsPath;
@@ -327,7 +411,8 @@ private:
   std::vector<WallpaperFavorite> m_wallpaperFavorites;
   mutable std::unordered_map<std::string, bool> m_effectiveOverrideCache;
 
-  ConfigProblem m_pendingError;             // parse error from initial load, notified once the manager is wired up
+  ConfigProblem
+      m_pendingError; // parse error from initial load, notified once the manager is wired up
   uint32_t m_configErrorNotificationId = 0; // ID of the active config-error notification, 0 if none
   nythera::config::LegacyConfigIssues m_legacyConfigIssues;
   std::string m_loggedLegacyIssueFingerprint;

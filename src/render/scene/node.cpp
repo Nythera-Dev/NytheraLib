@@ -66,9 +66,13 @@ void LayoutConstraints::setExactHeight(float height) noexcept {
   setMaxHeight(minHeight);
 }
 
-bool LayoutConstraints::hasExactWidth() const noexcept { return hasMaxWidth && minWidth == maxWidth; }
+bool LayoutConstraints::hasExactWidth() const noexcept {
+  return hasMaxWidth && minWidth == maxWidth;
+}
 
-bool LayoutConstraints::hasExactHeight() const noexcept { return hasMaxHeight && minHeight == maxHeight; }
+bool LayoutConstraints::hasExactHeight() const noexcept {
+  return hasMaxHeight && minHeight == maxHeight;
+}
 
 float LayoutConstraints::constrainWidth(float width) const noexcept {
   float constrained = std::max(width, minWidth);
@@ -176,7 +180,12 @@ bool Node::containsLocalPoint(float localX, float localY, bool includeHitOutset)
 }
 
 bool Node::pointInsideNode(
-    const Node* node, float sceneX, float sceneY, float& localX, float& localY, bool includeHitOutset
+    const Node* node,
+    float sceneX,
+    float sceneY,
+    float& localX,
+    float& localY,
+    bool includeHitOutset
 ) {
   if (node == nullptr) {
     return false;
@@ -329,7 +338,9 @@ void Node::setZIndex(std::int32_t zIndex) {
   markPaintDirty();
 }
 
-void Node::setExcludeSubtreeFromTabOrder(bool exclude) noexcept { m_excludeSubtreeFromTabOrder = exclude; }
+void Node::setExcludeSubtreeFromTabOrder(bool exclude) noexcept {
+  m_excludeSubtreeFromTabOrder = exclude;
+}
 
 void Node::setAnimationManager(AnimationManager* mgr) {
   m_animationManager = mgr;
@@ -385,7 +396,8 @@ Node* Node::insertChildAt(std::size_t index, std::unique_ptr<Node> child) {
 
 std::unique_ptr<Node> Node::removeChild(Node* child) {
   uiAssertSceneMutationAllowed("Node::removeChild");
-  auto it = std::ranges::find_if(m_children, [child](const auto& ptr) { return ptr.get() == child; });
+  auto it =
+      std::ranges::find_if(m_children, [child](const auto& ptr) { return ptr.get() == child; });
 
   if (it == m_children.end()) {
     return nullptr;
@@ -445,11 +457,21 @@ void Node::clearDirty() {
   }
 }
 
-Node* Node::hitTest(Node* root, float x, float y) { return hitTestImpl(root, x, y, true, Mat3::identity()); }
+Node* Node::hitTest(Node* root, float x, float y) {
+  return hitTestImpl(root, x, y, true, Mat3::identity());
+}
 
-Node* Node::hitTestStrict(Node* root, float x, float y) { return hitTestImpl(root, x, y, false, Mat3::identity()); }
+Node* Node::hitTestStrict(Node* root, float x, float y) {
+  return hitTestImpl(root, x, y, false, Mat3::identity());
+}
 
-Node* Node::hitTestImpl(Node* node, float px, float py, bool allowOverflow, const Mat3& parentTransform) {
+Node* Node::hitTestImpl(
+    Node* node,
+    float px,
+    float py,
+    bool allowOverflow,
+    const Mat3& parentTransform
+) {
   if (node == nullptr || !node->m_visible || !node->m_hitTestVisible) {
     return nullptr;
   }
@@ -490,7 +512,9 @@ Node* Node::hitTestImpl(Node* node, float px, float py, bool allowOverflow, cons
     for (auto& child : children) {
       orderedChildren.push_back(child.get());
     }
-    std::ranges::stable_sort(orderedChildren, [](const Node* a, const Node* b) { return a->zIndex() < b->zIndex(); });
+    std::ranges::stable_sort(orderedChildren, [](const Node* a, const Node* b) {
+      return a->zIndex() < b->zIndex();
+    });
     for (Node* child : std::views::reverse(orderedChildren)) {
       auto* hit = hitTestImpl(child, px, py, allowOverflow, worldTransform);
       if (hit != nullptr) {
@@ -508,13 +532,25 @@ void Node::absolutePosition(const Node* node, float& outX, float& outY) {
   outY = topLeft.y;
 }
 
-void Node::mapToScene(const Node* node, float localX, float localY, float& outSceneX, float& outSceneY) {
+void Node::mapToScene(
+    const Node* node,
+    float localX,
+    float localY,
+    float& outSceneX,
+    float& outSceneY
+) {
   const Vec2 scenePoint = computeWorldTransform(node).transformPoint(localX, localY);
   outSceneX = scenePoint.x;
   outSceneY = scenePoint.y;
 }
 
-bool Node::mapFromScene(const Node* node, float sceneX, float sceneY, float& outLocalX, float& outLocalY) {
+bool Node::mapFromScene(
+    const Node* node,
+    float sceneX,
+    float sceneY,
+    float& outLocalX,
+    float& outLocalY
+) {
   if (node == nullptr) {
     outLocalX = 0.0F;
     outLocalY = 0.0F;
@@ -525,7 +561,12 @@ bool Node::mapFromScene(const Node* node, float sceneX, float sceneY, float& out
 }
 
 void Node::transformedBounds(
-    const Node* node, const Mat3& world, float& outLeft, float& outTop, float& outRight, float& outBottom
+    const Node* node,
+    const Mat3& world,
+    float& outLeft,
+    float& outTop,
+    float& outRight,
+    float& outBottom
 ) {
   const Vec2 corners[] = {
       world.transformPoint(0.0F, 0.0F),
@@ -547,6 +588,12 @@ void Node::transformedBounds(
   }
 }
 
-void Node::transformedBounds(const Node* node, float& outLeft, float& outTop, float& outRight, float& outBottom) {
+void Node::transformedBounds(
+    const Node* node,
+    float& outLeft,
+    float& outTop,
+    float& outRight,
+    float& outBottom
+) {
   transformedBounds(node, computeWorldTransform(node), outLeft, outTop, outRight, outBottom);
 }

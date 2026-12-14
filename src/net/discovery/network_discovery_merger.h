@@ -20,7 +20,9 @@ namespace net::discovery {
     void addObservations(std::span<const DiscoveryObservation> observations);
 
     [[nodiscard]] NetworkDiscoverySnapshot buildSnapshot(
-        bool scanning = false, bool nmapAvailable = false, bool avahiAvailable = false,
+        bool scanning = false,
+        bool nmapAvailable = false,
+        bool avahiAvailable = false,
         std::vector<std::string> warnings = {}
     ) const;
 
@@ -50,7 +52,8 @@ namespace net::discovery {
     static bool passiveMatchesActive(const DeviceRecord& active, const DeviceRecord& passive);
     static DeviceRecord normalizeObservation(const DiscoveryObservation& observation);
     static DeviceKind classifyDevice(const DeviceRecord& record);
-    static std::optional<std::string> resolveManagementUrl(const DeviceRecord& record, DeviceKind kind);
+    static std::optional<std::string>
+    resolveManagementUrl(const DeviceRecord& record, DeviceKind kind);
     static std::string computeStableId(const DeviceRecord& record);
     static std::string computeDisplayName(const DeviceRecord& record);
 

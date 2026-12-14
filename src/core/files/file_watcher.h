@@ -26,8 +26,11 @@ public:
   FileWatcher(const FileWatcher&) = delete;
   FileWatcher& operator=(const FileWatcher&) = delete;
 
-  WatchId
-  watch(const std::filesystem::path& filePath, Callback callback, WatchTrigger trigger = WatchTrigger::Modified);
+  WatchId watch(
+      const std::filesystem::path& filePath,
+      Callback callback,
+      WatchTrigger trigger = WatchTrigger::Modified
+  );
   void unwatch(WatchId id);
 
   [[nodiscard]] int fd() const noexcept { return inotify.fd(); }

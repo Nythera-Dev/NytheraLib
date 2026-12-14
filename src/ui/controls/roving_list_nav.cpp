@@ -108,7 +108,8 @@ void RovingListNavController::handleKey(std::uint32_t sym, std::uint32_t modifie
     }
     return;
   }
-  if (m_options.mode == RovingListNavMode::Roving && KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)) {
+  if (m_options.mode == RovingListNavMode::Roving
+      && KeybindMatcher::matches(KeybindAction::Validate, sym, modifiers)) {
     activateKeyboardIndex();
   }
 }
@@ -133,7 +134,8 @@ std::optional<std::size_t> RovingListNavController::firstNavigableIndex() const 
   return std::nullopt;
 }
 
-std::optional<std::size_t> RovingListNavController::findNavigableIndex(std::size_t from, int direction) const {
+std::optional<std::size_t>
+RovingListNavController::findNavigableIndex(std::size_t from, int direction) const {
   if (m_items.empty() || direction == 0) {
     return std::nullopt;
   }
@@ -276,7 +278,9 @@ void RovingListNavHost::registerItem(Button* button, std::function<void()> activ
 
 void RovingListNavHost::clearItems() { m_controller.clearItems(); }
 
-void RovingListNavHost::notifyExternalSelectionChanged() { m_controller.notifyExternalSelectionChanged(); }
+void RovingListNavHost::notifyExternalSelectionChanged() {
+  m_controller.notifyExternalSelectionChanged();
+}
 
 void RovingListNavHost::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);

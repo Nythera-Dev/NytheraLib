@@ -75,7 +75,8 @@ public:
   void setOnMiddleClick(std::function<void()> callback);
   void setOnRightClick(std::function<void()> callback);
   void setOnRightClickWithPointer(
-      std::function<void(float sceneX, float sceneY, std::uint32_t serial, std::uint32_t time)> callback
+      std::function<void(float sceneX, float sceneY, std::uint32_t serial, std::uint32_t time)>
+          callback
   );
   void setOnPress(std::function<void(float localX, float localY, bool pressed)> callback);
   void setOnMotion(std::function<void()> callback);
@@ -193,11 +194,18 @@ private:
 class Renderer;
 
 // returns rows of buttons packed to fit maxWidth, gap between buttons
-std::vector<std::vector<std::unique_ptr<Button>>>
-wrapButtonsIntoRows(Renderer& renderer, std::vector<std::unique_ptr<Button>>& buttons, float maxWidth, float gap);
+std::vector<std::vector<std::unique_ptr<Button>>> wrapButtonsIntoRows(
+    Renderer& renderer,
+    std::vector<std::unique_ptr<Button>>& buttons,
+    float maxWidth,
+    float gap
+);
 
 // Populates a container column with row sub-containers, applying layout alignment,
 // gaps, setFlexGrow(1.0F), and setMaxWidth for single-button rows.
 void populateRowContainer(
-    Flex& container, std::vector<std::vector<std::unique_ptr<Button>>> rows, float maxWidth, float gap
+    Flex& container,
+    std::vector<std::vector<std::unique_ptr<Button>>> rows,
+    float maxWidth,
+    float gap
 );

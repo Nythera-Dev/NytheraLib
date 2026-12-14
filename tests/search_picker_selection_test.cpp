@@ -9,7 +9,9 @@
 int main() {
   SearchPicker picker;
   picker.setExplicitSelectionMode(true);
-  picker.setOptions({{.value = "a", .label = "Alpha"}, {.value = "b", .label = "Beta", .compatible = false}});
+  picker.setOptions(
+      {{.value = "a", .label = "Alpha"}, {.value = "b", .label = "Beta", .compatible = false}}
+  );
   std::string selected;
   picker.setOnSelectionChanged([&](const std::string& value) { selected = value; });
   InputDispatcher dispatcher;
@@ -21,7 +23,9 @@ int main() {
   dispatcher.keyEvent('b', 'b', 0, true);
   assert(picker.filter() == "b" && selected.empty() && picker.highlightedOption() == nullptr);
   assert(dispatcher.focusedArea() == picker.filterInputArea());
-  KeybindMatcher::setMatcher(KeybindAction::Down, [](std::uint32_t sym, std::uint32_t) { return sym == XKB_KEY_Down; });
+  KeybindMatcher::setMatcher(KeybindAction::Down, [](std::uint32_t sym, std::uint32_t) {
+    return sym == XKB_KEY_Down;
+  });
   dispatcher.keyEvent(XKB_KEY_Down, 0, 0, true);
   assert(selected == "b" && picker.highlightedOption()->value == "b");
   assert(dispatcher.focusedArea() == picker.filterInputArea());

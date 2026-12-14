@@ -28,10 +28,18 @@ namespace {
     PangoRenderer() { m_text.initialize(nullptr, nullptr); }
 
     TextMetrics measureText(
-        std::string_view text, float fontSize, const TextFont& font, float maxWidth, int maxLines, TextAlign align,
-        TextEllipsize ellipsize, bool useMarkup
+        std::string_view text,
+        float fontSize,
+        const TextFont& font,
+        float maxWidth,
+        int maxLines,
+        TextAlign align,
+        TextEllipsize ellipsize,
+        bool useMarkup
     ) override {
-      const auto m = m_text.measure(1.0F, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
+      const auto m =
+          m_text
+              .measure(1.0F, text, fontSize, font, maxWidth, maxLines, align, ellipsize, useMarkup);
       return TextMetrics{
           .width = m.width,
           .left = m.left,
@@ -49,27 +57,39 @@ namespace {
     }
 
     void measureTextCursorStops(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-        std::vector<float>& outStops, const TextFont& font
+        std::string_view text,
+        float fontSize,
+        const std::vector<std::size_t>& byteOffsets,
+        std::vector<float>& outStops,
+        const TextFont& font
     ) override {
       m_text.measureCursorStops(1.0F, text, fontSize, byteOffsets, outStops, font);
     }
 
     void measureTextCursorStopsWrapped(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets, float maxWidth,
-        std::vector<TextCursorStop>& outStops, const TextFont& font
+        std::string_view text,
+        float fontSize,
+        const std::vector<std::size_t>& byteOffsets,
+        float maxWidth,
+        std::vector<TextCursorStop>& outStops,
+        const TextFont& font
     ) override {
       m_text.measureCursorStopsWrapped(1.0F, text, fontSize, byteOffsets, maxWidth, outStops, font);
     }
 
     void measureTextCharSpans(
-        std::string_view text, float fontSize, const std::vector<std::size_t>& byteOffsets,
-        std::vector<TextCharSpan>& outSpans, const TextFont& font
+        std::string_view text,
+        float fontSize,
+        const std::vector<std::size_t>& byteOffsets,
+        std::vector<TextCharSpan>& outSpans,
+        const TextFont& font
     ) override {
       m_text.measureCharSpans(1.0F, text, fontSize, byteOffsets, outSpans, font);
     }
 
-    TextMetrics measureGlyph(char32_t, float fontSize) override { return TextMetrics{.width = fontSize}; }
+    TextMetrics measureGlyph(char32_t, float fontSize) override {
+      return TextMetrics{.width = fontSize};
+    }
     TextureManager& textureManager() override { std::abort(); }
     [[nodiscard]] float renderScale() const noexcept override { return 1.0F; }
 
@@ -133,7 +153,9 @@ namespace {
     return view;
   }
 
-  float caretX(const Input& input) { return static_cast<float>(input.textInputState().cursorRectX); }
+  float caretX(const Input& input) {
+    return static_cast<float>(input.textInputState().cursorRectX);
+  }
 
   // The highlighted span of a one-line selection, from the visible selection rects.
   bool selectionSpan(const Input& input, float& left, float& right) {
@@ -234,7 +256,8 @@ int main() {
     TEST_CHECK(viewportWidth - right < 2.0F);
   }
 
-  // Arrows follow the screen: in RTL text Left moves toward the logical end, Right toward the start.
+  // Arrows follow the screen: in RTL text Left moves toward the logical end, Right toward the
+  // start.
   {
     Input input;
     layOut(renderer, input, kArabic);
@@ -247,7 +270,8 @@ int main() {
   }
 
   // Ctrl+arrows also follow the screen inside an LTR run of an RTL paragraph. Pango draws the run's
-  // edges on the paragraph's side: the logical end sits left of "Hello" and its start right of "world".
+  // edges on the paragraph's side: the logical end sits left of "Hello" and its start right of
+  // "world".
   {
     Input input;
     layOut(renderer, input, "مرحبا Hello big world");
@@ -275,8 +299,8 @@ int main() {
     TEST_CHECK(pressKey(input, XKB_KEY_Right, KeyMod::Ctrl) == 11);
   }
 
-  // Multiline: an RTL paragraph in an LTR UI is drawn flush with the viewport's right edge, where its
-  // caret stops are: the logical start on the right, the end on the left.
+  // Multiline: an RTL paragraph in an LTR UI is drawn flush with the viewport's right edge, where
+  // its caret stops are: the logical start on the right, the end on the left.
   {
     Input input;
     const MultilineView view = layOutMultiline(renderer, input, kArabic);
@@ -311,10 +335,12 @@ int main() {
     TEST_CHECK(near(caretX(input), view.viewportRight));
   }
 
-  // An RTL paragraph above an LTR one: the block spans the viewport, each paragraph on its own side.
+  // An RTL paragraph above an LTR one: the block spans the viewport, each paragraph on its own
+  // side.
   {
     Input input;
-    const MultilineView view = layOutMultiline(renderer, input, std::string(kArabic) + "\nHello world");
+    const MultilineView view =
+        layOutMultiline(renderer, input, std::string(kArabic) + "\nHello world");
     TEST_CHECK(near(view.labelLeft, view.viewportLeft));
     TEST_CHECK(near(view.labelRight, view.viewportRight));
     pressKey(input, XKB_KEY_Home, KeyMod::Ctrl);
@@ -344,7 +370,8 @@ int main() {
     const auto end = static_cast<std::int32_t>(kArabic.size());
     TEST_CHECK(clickAt(input, view.labelRight - 1.0F, view.firstLineY) == 0);
     TEST_CHECK(clickAt(input, view.labelLeft + 1.0F, view.firstLineY) == end);
-    const std::int32_t middle = clickAt(input, (view.labelLeft + view.labelRight) * 0.5F, view.firstLineY);
+    const std::int32_t middle =
+        clickAt(input, (view.labelLeft + view.labelRight) * 0.5F, view.firstLineY);
     TEST_CHECK(middle > 0 && middle < end);
   }
 
@@ -356,7 +383,8 @@ int main() {
     TEST_CHECK(near(view.labelRight, view.viewportRight));
     pressKey(input, XKB_KEY_Home, KeyMod::Ctrl);
     TEST_CHECK(near(caretX(input), view.labelRight));
-    const std::int32_t middle = clickAt(input, (view.labelLeft + view.labelRight) * 0.5F, view.firstLineY);
+    const std::int32_t middle =
+        clickAt(input, (view.labelLeft + view.labelRight) * 0.5F, view.firstLineY);
     TEST_CHECK(middle > 0 && middle < static_cast<std::int32_t>(kMixed.size()));
   }
 

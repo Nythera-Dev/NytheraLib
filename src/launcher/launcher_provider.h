@@ -8,9 +8,14 @@
 #include <vector>
 
 namespace launcher {
-  inline constexpr std::array kBuiltinProviders = {std::string_view("calculator"), std::string_view("emoji"),
-                                                   std::string_view("panels"),     std::string_view("session"),
-                                                   std::string_view("wallpaper"),  std::string_view("windows")};
+  inline constexpr std::array kBuiltinProviders = {
+      std::string_view("calculator"),
+      std::string_view("emoji"),
+      std::string_view("panels"),
+      std::string_view("session"),
+      std::string_view("wallpaper"),
+      std::string_view("windows")
+  };
 } // namespace launcher
 
 struct LauncherCategory {
@@ -20,7 +25,8 @@ struct LauncherCategory {
 
 struct LauncherResult {
   std::string id;
-  std::string providerId; // Set by LauncherPanel after query; used for activation dispatch and usage tracking
+  std::string providerId; // Set by LauncherPanel after query; used for activation dispatch and
+                          // usage tracking
   std::string title;
   // Optional source label for application-origin indicators and tooltips.
   std::string origin;
@@ -35,7 +41,8 @@ struct LauncherResult {
   std::string badge;
   // AppProvider source desktop file path; empty for other providers.
   std::string desktopEntryPath;
-  // When launching an application via AppProvider, matches DesktopAction::id (primary Exec leaves this empty).
+  // When launching an application via AppProvider, matches DesktopAction::id (primary Exec leaves
+  // this empty).
   std::string desktopActionId;
   std::string category;
   std::string presentation;
@@ -54,7 +61,9 @@ public:
   }
   [[nodiscard]] virtual std::string_view defaultPrefix() const = 0;
 
-  virtual void setCustomPrefix(std::optional<std::string> prefix) { m_customPrefix = std::move(prefix); }
+  virtual void setCustomPrefix(std::optional<std::string> prefix) {
+    m_customPrefix = std::move(prefix);
+  }
   [[nodiscard]] virtual bool allowCustomPrefix() const { return true; }
 
   // Stable opaque identity. Keys usage-tracking persistence and activation dispatch,
@@ -79,10 +88,13 @@ public:
   // Prefixed providers (non-empty prefix()) normally only respond when their prefix is typed.
   // Return true to also contribute results to the general (non-prefixed) search.
   [[nodiscard]] virtual bool includeInGlobalSearch() const {
-    return m_customGlobalSearch.has_value() ? *m_customGlobalSearch : defaultIncludeInGlobalSearch();
+    return m_customGlobalSearch.has_value() ? *m_customGlobalSearch
+                                            : defaultIncludeInGlobalSearch();
   }
   [[nodiscard]] virtual bool defaultIncludeInGlobalSearch() const { return false; }
-  virtual void setCustomIncludeInGlobalSearch(std::optional<bool> value) { m_customGlobalSearch = value; }
+  virtual void setCustomIncludeInGlobalSearch(std::optional<bool> value) {
+    m_customGlobalSearch = value;
+  }
 
   [[nodiscard]] virtual std::vector<LauncherCategory> categories() const { return {}; }
 
@@ -126,7 +138,9 @@ public:
 
   [[nodiscard]] virtual std::vector<LauncherResult> query(std::string_view text) const = 0;
   // Query after this provider's prefix was explicitly matched.
-  [[nodiscard]] virtual std::vector<LauncherResult> queryPrefixed(std::string_view text) const { return query(text); }
+  [[nodiscard]] virtual std::vector<LauncherResult> queryPrefixed(std::string_view text) const {
+    return query(text);
+  }
 
   virtual bool activate(const LauncherResult& result) = 0;
 

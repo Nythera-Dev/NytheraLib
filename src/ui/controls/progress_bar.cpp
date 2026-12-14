@@ -102,7 +102,8 @@ void ProgressBar::setOrientation(ProgressBarOrientation orientation) {
 
 void ProgressBar::setMarker(float marker) {
   // Negative or NaN positions hide the marker; valid positions clamp to 0-1.
-  m_markerPos = marker >= 0.0F ? std::optional<float>{std::clamp(marker, 0.0F, 1.0F)} : std::nullopt;
+  m_markerPos =
+      marker >= 0.0F ? std::optional<float>{std::clamp(marker, 0.0F, 1.0F)} : std::nullopt;
   updateGeometry();
 }
 
@@ -145,7 +146,8 @@ void ProgressBar::updateGeometry() {
   const float h = height();
   m_track->setFrameSize(w, h);
 
-  // The marker crosses the track with a 3/4-thickness overhang on each side; 0 is the left (or bottom) edge.
+  // The marker crosses the track with a 3/4-thickness overhang on each side; 0 is the left (or
+  // bottom) edge.
   if (m_markerPos.has_value()) {
     const float overscan = m_markerWidth * 0.75F;
     if (m_orientation == ProgressBarOrientation::Vertical) {

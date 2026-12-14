@@ -31,7 +31,9 @@ namespace {
 
 } // namespace
 
-ToplevelSurface::ToplevelSurface(WaylandConnection& connection) : Surface(connection) { setHazeProfile("windows"); }
+ToplevelSurface::ToplevelSurface(WaylandConnection& connection) : Surface(connection) {
+  setHazeProfile("windows");
+}
 
 ToplevelSurface::~ToplevelSurface() {
   m_connection.unregisterSurface(m_surface);
@@ -84,24 +86,34 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
 
   xdg_toplevel_add_listener(m_toplevel, &kToplevelListener, this);
   xdg_toplevel_set_title(m_toplevel, config.title.empty() ? "Nythera" : config.title.c_str());
-  xdg_toplevel_set_app_id(m_toplevel, config.appId != nullptr ? config.appId : "dev.nythera.Nythera");
+  xdg_toplevel_set_app_id(
+      m_toplevel,
+      config.appId != nullptr ? config.appId : "dev.nythera.Nythera"
+  );
   if (config.parent != nullptr)
     xdg_toplevel_set_parent(m_toplevel, config.parent);
   if (config.minWidth > 0 || config.minHeight > 0) {
     xdg_toplevel_set_min_size(
-        m_toplevel, static_cast<std::int32_t>(config.minWidth), static_cast<std::int32_t>(config.minHeight)
+        m_toplevel,
+        static_cast<std::int32_t>(config.minWidth),
+        static_cast<std::int32_t>(config.minHeight)
     );
   }
   if (config.maxWidth > 0 || config.maxHeight > 0) {
     xdg_toplevel_set_max_size(
-        m_toplevel, static_cast<std::int32_t>(config.maxWidth), static_cast<std::int32_t>(config.maxHeight)
+        m_toplevel,
+        static_cast<std::int32_t>(config.maxWidth),
+        static_cast<std::int32_t>(config.maxHeight)
     );
   }
   if (config.maximized) {
     xdg_toplevel_set_maximized(m_toplevel);
   }
   if (config.enableDecorationNegotiation && m_connection.xdgDecorationManager() != nullptr) {
-    m_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(m_connection.xdgDecorationManager(), m_toplevel);
+    m_decoration = zxdg_decoration_manager_v1_get_toplevel_decoration(
+        m_connection.xdgDecorationManager(),
+        m_toplevel
+    );
     if (m_decoration != nullptr) {
       zxdg_toplevel_decoration_v1_add_listener(m_decoration, &kDecorationListener, this);
       if (config.decorationPreference != ToplevelDecorationPreference::Unset) {
@@ -123,7 +135,9 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   return true;
 }
 
-void ToplevelSurface::setClosedCallback(std::function<void()> callback) { m_closedCallback = std::move(callback); }
+void ToplevelSurface::setClosedCallback(std::function<void()> callback) {
+  m_closedCallback = std::move(callback);
+}
 
 void ToplevelSurface::setCloseRequestCallback(std::function<bool()> callback) {
   m_closeRequestCallback = std::move(callback);
@@ -133,7 +147,9 @@ void ToplevelSurface::setSuspendedCallback(std::function<void(bool)> callback) {
   m_suspendedCallback = std::move(callback);
 }
 
-void ToplevelSurface::setDecorationModeCallback(std::function<void(ToplevelDecorationMode)> callback) {
+void ToplevelSurface::setDecorationModeCallback(
+    std::function<void(ToplevelDecorationMode)> callback
+) {
   m_decorationModeCallback = std::move(callback);
 }
 
@@ -147,7 +163,11 @@ void ToplevelSurface::setTitle(std::string_view title) {
 
 void ToplevelSurface::setMinSize(std::uint32_t minWidth, std::uint32_t minHeight) {
   if (m_toplevel != nullptr) {
-    xdg_toplevel_set_min_size(m_toplevel, static_cast<std::int32_t>(minWidth), static_cast<std::int32_t>(minHeight));
+    xdg_toplevel_set_min_size(
+        m_toplevel,
+        static_cast<std::int32_t>(minWidth),
+        static_cast<std::int32_t>(minHeight)
+    );
   }
 }
 
@@ -172,7 +192,8 @@ void ToplevelSurface::setDecorationPreference(ToplevelDecorationPreference prefe
   if (m_decoration == nullptr) {
     return;
   }
-  if (m_requestedDecorationPreference.has_value() && *m_requestedDecorationPreference == preference) {
+  if (m_requestedDecorationPreference.has_value()
+      && *m_requestedDecorationPreference == preference) {
     return;
   }
   m_requestedDecorationPreference = preference;
@@ -181,16 +202,25 @@ void ToplevelSurface::setDecorationPreference(ToplevelDecorationPreference prefe
     zxdg_toplevel_decoration_v1_unset_mode(m_decoration);
     break;
   case ToplevelDecorationPreference::ClientSide:
-    zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+    zxdg_toplevel_decoration_v1_set_mode(
+        m_decoration,
+        ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE
+    );
     break;
   case ToplevelDecorationPreference::ServerSide:
-    zxdg_toplevel_decoration_v1_set_mode(m_decoration, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+    zxdg_toplevel_decoration_v1_set_mode(
+        m_decoration,
+        ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE
+    );
     break;
   }
 }
 
 void ToplevelSurface::resizeClient(std::uint32_t width, std::uint32_t height) {
-  if (!isRunning() || width == 0 || height == 0 || (this->width() == width && this->height() == height)) {
+  if (!isRunning()
+      || width == 0
+      || height == 0
+      || (this->width() == width && this->height() == height)) {
     return;
   }
   m_pendingWidth = width;
@@ -200,7 +230,9 @@ void ToplevelSurface::resizeClient(std::uint32_t width, std::uint32_t height) {
   Surface::onConfigure(width, height);
 }
 
-void ToplevelSurface::ModalHintDeleter::operator()(xdg_dialog_v1* dialog) const { xdg_dialog_v1_destroy(dialog); }
+void ToplevelSurface::ModalHintDeleter::operator()(xdg_dialog_v1* dialog) const {
+  xdg_dialog_v1_destroy(dialog);
+}
 
 void ToplevelSurface::ModalHintDeleter::operator()(xdg_wm_dialog_v1* manager) const {
   xdg_wm_dialog_v1_destroy(manager);
@@ -224,11 +256,17 @@ ToplevelSurface::ModalManager ToplevelSurface::bindModalManager(WaylandConnectio
   ModalManager manager;
   constexpr wl_registry_listener listener{
       .global =
-          [](void* data, wl_registry* source, std::uint32_t name, const char* interface, std::uint32_t) {
+          [](void* data,
+             wl_registry* source,
+             std::uint32_t name,
+             const char* interface,
+             std::uint32_t) {
             auto& bound = *static_cast<ModalManager*>(data);
             if (!bound && std::string_view(interface) == xdg_wm_dialog_v1_interface.name)
               bound.reset(
-                  static_cast<xdg_wm_dialog_v1*>(wl_registry_bind(source, name, &xdg_wm_dialog_v1_interface, 1))
+                  static_cast<xdg_wm_dialog_v1*>(
+                      wl_registry_bind(source, name, &xdg_wm_dialog_v1_interface, 1)
+                  )
               );
           },
       .global_remove = [](void*, wl_registry*, std::uint32_t) {},
@@ -262,10 +300,19 @@ void ToplevelSurface::beginMove(std::uint32_t serial) {
 
 void ToplevelSurface::beginResize(std::uint32_t serial) {
   if (m_toplevel != nullptr)
-    xdg_toplevel_resize(m_toplevel, m_connection.seat(), serial, XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT);
+    xdg_toplevel_resize(
+        m_toplevel,
+        m_connection.seat(),
+        serial,
+        XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT
+    );
 }
 
-void ToplevelSurface::handleXdgSurfaceConfigure(void* data, xdg_surface* surface, std::uint32_t serial) {
+void ToplevelSurface::handleXdgSurfaceConfigure(
+    void* data,
+    xdg_surface* surface,
+    std::uint32_t serial
+) {
   auto* self = static_cast<ToplevelSurface*>(data);
   xdg_surface_ack_configure(surface, serial);
 
@@ -294,14 +341,21 @@ void ToplevelSurface::handleXdgSurfaceConfigure(void* data, xdg_surface* surface
 }
 
 void ToplevelSurface::handleToplevelConfigure(
-    void* data, xdg_toplevel* /*toplevel*/, std::int32_t width, std::int32_t height, wl_array* states
+    void* data,
+    xdg_toplevel* /*toplevel*/,
+    std::int32_t width,
+    std::int32_t height,
+    wl_array* states
 ) {
   auto* self = static_cast<ToplevelSurface*>(data);
   bool suspended = false;
   bool maximized = false;
   bool floating = true;
   if (states) {
-    const std::span values{static_cast<const std::uint32_t*>(states->data), states->size / sizeof(std::uint32_t)};
+    const std::span values{
+        static_cast<const std::uint32_t*>(states->data),
+        states->size / sizeof(std::uint32_t)
+    };
     suspended = std::ranges::find(values, XDG_TOPLEVEL_STATE_SUSPENDED) != values.end();
     maximized = std::ranges::find(values, XDG_TOPLEVEL_STATE_MAXIMIZED) != values.end();
     floating = !maximized && std::ranges::none_of(values, [](std::uint32_t state) {
@@ -347,14 +401,22 @@ void ToplevelSurface::handleToplevelClose(void* data, xdg_toplevel* /*toplevel*/
 }
 
 void ToplevelSurface::handleToplevelConfigureBounds(
-    void* /*data*/, xdg_toplevel* /*toplevel*/, std::int32_t /*width*/, std::int32_t /*height*/
+    void* /*data*/,
+    xdg_toplevel* /*toplevel*/,
+    std::int32_t /*width*/,
+    std::int32_t /*height*/
 ) {}
 
-void ToplevelSurface::
-    handleToplevelWmCapabilities(void* /*data*/, xdg_toplevel* /*toplevel*/, wl_array* /*capabilities*/) {}
+void ToplevelSurface::handleToplevelWmCapabilities(
+    void* /*data*/,
+    xdg_toplevel* /*toplevel*/,
+    wl_array* /*capabilities*/
+) {}
 
 void ToplevelSurface::handleDecorationConfigure(
-    void* data, zxdg_toplevel_decoration_v1* /*decoration*/, std::uint32_t mode
+    void* data,
+    zxdg_toplevel_decoration_v1* /*decoration*/,
+    std::uint32_t mode
 ) {
   auto* self = static_cast<ToplevelSurface*>(data);
   switch (mode) {

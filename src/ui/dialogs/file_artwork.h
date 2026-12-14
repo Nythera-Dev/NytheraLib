@@ -28,17 +28,19 @@ inline bool isBoundedDirectoryMetadataFile(GFileInfo* info) {
 // Query without following first so the displayed identity remains the link.
 // Following is only used to describe its target, never for file operations.
 inline std::string queryFileTypeDescription(const std::filesystem::path& path) {
-  GFile* file =
-      path.string().starts_with("trash:/") ? g_file_new_for_uri(path.c_str()) : g_file_new_for_path(path.c_str());
+  GFile* file = path.string().starts_with("trash:/") ? g_file_new_for_uri(path.c_str())
+                                                     : g_file_new_for_path(path.c_str());
   constexpr const char* attributes =
       "standard::type,standard::is-symlink,standard::symlink-target,standard::content-type";
-  GFileInfo* info = g_file_query_info(file, attributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, nullptr, nullptr);
+  GFileInfo* info =
+      g_file_query_info(file, attributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, nullptr, nullptr);
   const bool symlink = info != nullptr
       && g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK)
       && g_file_info_get_is_symlink(info);
   std::string target;
   if (symlink) {
-    if (const char* value = g_file_info_get_symlink_target(info); value != nullptr && *value != '\0') {
+    if (const char* value = g_file_info_get_symlink_target(info);
+        value != nullptr && *value != '\0') {
       const std::filesystem::path raw(value);
       // Lexical resolution retains useful target spelling without requiring the
       // destination to exist or accidentally following a symlink loop.
@@ -47,11 +49,13 @@ inline std::string queryFileTypeDescription(const std::filesystem::path& path) {
     g_clear_object(&info);
     info = g_file_query_info(file, attributes, G_FILE_QUERY_INFO_NONE, nullptr, nullptr);
   }
-  const bool broken = symlink && (info == nullptr || gFileInfoTypeOrUnknown(info) == G_FILE_TYPE_SYMBOLIC_LINK);
+  const bool broken =
+      symlink && (info == nullptr || gFileInfoTypeOrUnknown(info) == G_FILE_TYPE_SYMBOLIC_LINK);
   std::string description = broken ? "Broken symbolic link" : "File";
   if (info != nullptr && !broken) {
     const char* contentType = g_file_info_get_content_type(info);
-    gchar* typeName = contentType == nullptr ? nullptr : g_content_type_get_description(contentType);
+    gchar* typeName =
+        contentType == nullptr ? nullptr : g_content_type_get_description(contentType);
     description = gFileInfoTypeOrUnknown(info) == G_FILE_TYPE_DIRECTORY ? "Folder"
         : typeName != nullptr                                           ? typeName
                                                                         : "File";
@@ -81,8 +85,11 @@ inline FileArtwork guessFileArtwork(const std::filesystem::path& path, bool dire
   return result;
 }
 
-inline std::string
-guessFileTypeDescription(const std::filesystem::path& path, bool directory, const std::string& contentType = {}) {
+inline std::string guessFileTypeDescription(
+    const std::filesystem::path& path,
+    bool directory,
+    const std::string& contentType = {}
+) {
   if (directory)
     return "Folder";
   if (!contentType.empty()) {
@@ -102,8 +109,13 @@ guessFileTypeDescription(const std::filesystem::path& path, bool directory, cons
   return "File";
 }
 
-inline FileArtwork
-artworkFromFileInfo(GFileInfo* info, const std::filesystem::path& path, bool directory, bool symlink, bool broken) {
+inline FileArtwork artworkFromFileInfo(
+    GFileInfo* info,
+    const std::filesystem::path& path,
+    bool directory,
+    bool symlink,
+    bool broken
+) {
   FileArtwork result;
   result.symlink = symlink;
   result.broken = broken;
@@ -133,10 +145,12 @@ artworkFromFileInfo(GFileInfo* info, const std::filesystem::path& path, bool dir
 }
 
 inline FileArtwork queryFileArtwork(const std::filesystem::path& path, bool directory) {
-  GFile* file =
-      path.string().starts_with("trash:/") ? g_file_new_for_uri(path.c_str()) : g_file_new_for_path(path.c_str());
-  constexpr const char* attributes = "standard::icon,standard::type,standard::is-symlink,standard::content-type";
-  GFileInfo* info = g_file_query_info(file, attributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, nullptr, nullptr);
+  GFile* file = path.string().starts_with("trash:/") ? g_file_new_for_uri(path.c_str())
+                                                     : g_file_new_for_path(path.c_str());
+  constexpr const char* attributes =
+      "standard::icon,standard::type,standard::is-symlink,standard::content-type";
+  GFileInfo* info =
+      g_file_query_info(file, attributes, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, nullptr, nullptr);
   const bool symlink = info != nullptr
       && g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK)
       && g_file_info_get_is_symlink(info);

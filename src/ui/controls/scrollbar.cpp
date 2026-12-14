@@ -33,7 +33,8 @@ namespace {
 
   bool acceptsScrollAxis(const InputArea::PointerData& data, ScrollOrientation orientation) {
     return data.axis == WL_POINTER_AXIS_VERTICAL_SCROLL
-        || (orientation == ScrollOrientation::Horizontal && data.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL);
+        || (orientation == ScrollOrientation::Horizontal
+            && data.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL);
   }
 
 } // namespace
@@ -52,7 +53,9 @@ Scrollbar::Scrollbar() {
     if (!acceptsScrollAxis(data, m_orientation) || !m_onScrollChanged) {
       return false;
     }
-    m_onScrollChanged(std::clamp(currentOffset() + data.scrollDelta(Style::scrollWheelStep), 0.0F, m_maxScroll));
+    m_onScrollChanged(
+        std::clamp(currentOffset() + data.scrollDelta(Style::scrollWheelStep), 0.0F, m_maxScroll)
+    );
     return true;
   });
   trackArea->setOnEnter([this](const InputArea::PointerData&) { updateExpanded(); });
@@ -67,18 +70,23 @@ Scrollbar::Scrollbar() {
     }
     if (data.pressed) {
       const float localPosition = primaryPosition(data, m_orientation);
-      const float thumbPosition = m_orientation == ScrollOrientation::Horizontal ? m_thumbArea->x() : m_thumbArea->y();
+      const float thumbPosition =
+          m_orientation == ScrollOrientation::Horizontal ? m_thumbArea->x() : m_thumbArea->y();
       m_dragStartPosition = localPosition + thumbPosition;
       m_dragStartOffset = currentOffset();
     }
     updateExpanded();
   });
   thumbArea->setOnMotion([this](const InputArea::PointerData& data) {
-    if (m_thumbTravel <= 0.0F || !m_onScrollChanged || m_thumbArea == nullptr || !m_thumbArea->pressed()) {
+    if (m_thumbTravel <= 0.0F
+        || !m_onScrollChanged
+        || m_thumbArea == nullptr
+        || !m_thumbArea->pressed()) {
       return;
     }
     const float localPosition = primaryPosition(data, m_orientation);
-    const float thumbPosition = m_orientation == ScrollOrientation::Horizontal ? m_thumbArea->x() : m_thumbArea->y();
+    const float thumbPosition =
+        m_orientation == ScrollOrientation::Horizontal ? m_thumbArea->x() : m_thumbArea->y();
     const float delta = localPosition + thumbPosition - m_dragStartPosition;
     const float offsetPerPx = m_maxScroll / m_thumbTravel;
     m_onScrollChanged(std::clamp(m_dragStartOffset + delta * offsetPerPx, 0.0F, m_maxScroll));
@@ -87,7 +95,9 @@ Scrollbar::Scrollbar() {
     if (!acceptsScrollAxis(data, m_orientation) || !m_onScrollChanged) {
       return false;
     }
-    m_onScrollChanged(std::clamp(currentOffset() + data.scrollDelta(Style::scrollWheelStep), 0.0F, m_maxScroll));
+    m_onScrollChanged(
+        std::clamp(currentOffset() + data.scrollDelta(Style::scrollWheelStep), 0.0F, m_maxScroll)
+    );
     return true;
   });
   thumbArea->setOnEnter([this](const InputArea::PointerData&) { updateExpanded(); });
@@ -105,7 +115,9 @@ void Scrollbar::setOrientation(ScrollOrientation orientation) {
   markLayoutDirty();
 }
 
-void Scrollbar::setOnScrollChanged(std::function<void(float)> callback) { m_onScrollChanged = std::move(callback); }
+void Scrollbar::setOnScrollChanged(std::function<void(float)> callback) {
+  m_onScrollChanged = std::move(callback);
+}
 
 void Scrollbar::setTrackInset(float inset) { m_trackInset = std::max(0.0F, inset); }
 
@@ -120,10 +132,14 @@ void Scrollbar::setContentScale(float scale) {
 }
 
 float Scrollbar::currentOffset() const noexcept {
-  const float thumbPosition = m_orientation == ScrollOrientation::Horizontal ? m_thumb->x() : m_thumb->y();
-  return m_thumbTravel > 0.0F
-      ? std::clamp(((thumbPosition - m_trackInset) / m_thumbTravel) * m_maxScroll, 0.0F, m_maxScroll)
-      : 0.0F;
+  const float thumbPosition =
+      m_orientation == ScrollOrientation::Horizontal ? m_thumb->x() : m_thumb->y();
+  return m_thumbTravel > 0.0F ? std::clamp(
+                                    ((thumbPosition - m_trackInset) / m_thumbTravel) * m_maxScroll,
+                                    0.0F,
+                                    m_maxScroll
+                                )
+                              : 0.0F;
 }
 
 float Scrollbar::thickness() const noexcept {
@@ -186,7 +202,10 @@ void Scrollbar::applyGeometry() {
   const float minThumbExtent = std::max(Style::scrollbarMinThumbHeight * m_contentScale, thick);
   const float thumbExtent = std::min(
       trackExtent,
-      std::max(minThumbExtent, (m_viewportExtent * m_viewportExtent) / std::max(m_viewportExtent, m_contentExtent))
+      std::max(
+          minThumbExtent,
+          (m_viewportExtent * m_viewportExtent) / std::max(m_viewportExtent, m_contentExtent)
+      )
   );
   m_thumbTravel = std::max(0.0F, trackExtent - thumbExtent);
   if (m_orientation == ScrollOrientation::Horizontal) {
@@ -202,8 +221,8 @@ void Scrollbar::applyGeometry() {
 }
 
 void Scrollbar::updateExpanded() {
-  const bool hovered =
-      (m_trackArea != nullptr && m_trackArea->hovered()) || (m_thumbArea != nullptr && m_thumbArea->hovered());
+  const bool hovered = (m_trackArea != nullptr && m_trackArea->hovered())
+      || (m_thumbArea != nullptr && m_thumbArea->hovered());
   const bool dragging = m_thumbArea != nullptr && m_thumbArea->pressed();
   setExpanded(m_shown && (hovered || dragging));
 }
@@ -222,8 +241,13 @@ void Scrollbar::setExpanded(bool expanded) {
     animations->cancel(m_expandAnim);
   }
   m_expandAnim = animations->animate(
-      m_expansion, target, static_cast<float>(Style::animNormal), Easing::EaseOutCubic,
-      [this](float value) { applyExpansion(value); }, [this] { m_expandAnim = 0; }, this
+      m_expansion,
+      target,
+      static_cast<float>(Style::animNormal),
+      Easing::EaseOutCubic,
+      [this](float value) { applyExpansion(value); },
+      [this] { m_expandAnim = 0; },
+      this
   );
   // Starting an animation mutates nothing yet, so the surface has no reason to schedule a frame
   // and would never tick it. Ask for the repaint that starts the frame loop.

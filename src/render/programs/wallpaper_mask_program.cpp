@@ -106,7 +106,18 @@ void WallpaperMaskProgram::draw(const WallpaperMaskDrawParams& params) const {
   }
 
   constexpr std::array<GLfloat, 12> kQuad = {
-      0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 1.0F, 1.0F, 0.0F, 1.0F, 1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      0.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
+      0.0F,
+      1.0F,
+      1.0F,
   };
 
   glUseProgram(m_program.id());
@@ -121,8 +132,8 @@ void WallpaperMaskProgram::draw(const WallpaperMaskDrawParams& params) const {
   glUniform2f(m_spanMonitorSizeLoc, params.span.monitorWidth, params.span.monitorHeight);
   glUniform2f(m_spanTotalSizeLoc, params.span.totalWidth, params.span.totalHeight);
 
-  // Repeat wraps in the sampler so tile edges keep continuous UV derivatives (mip level) and filter across the seam.
-  // The texture is shared, so other fill modes keep the clamp set at upload.
+  // Repeat wraps in the sampler so tile edges keep continuous UV derivatives (mip level) and filter
+  // across the seam. The texture is shared, so other fill modes keep the clamp set at upload.
   const bool repeat = params.fillMode > 3.5F && params.fillMode < 4.5F;
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(params.texture.value()));

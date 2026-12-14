@@ -39,7 +39,9 @@ public:
 
   // Thickness the host reserves for the bar. The hover expansion overlays the content instead
   // of widening this, so the reserved gutter never changes while the pointer moves.
-  [[nodiscard]] float reservedThickness() const noexcept { return Style::scrollbarWidth * m_contentScale; }
+  [[nodiscard]] float reservedThickness() const noexcept {
+    return Style::scrollbarWidth * m_contentScale;
+  }
 
 private:
   [[nodiscard]] float currentOffset() const noexcept;

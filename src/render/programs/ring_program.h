@@ -17,7 +17,12 @@ public:
 
   // pixelScale is buffer pixels per logical pixel; it sets the anti-aliasing width.
   void draw(
-      float surfaceWidth, float surfaceHeight, float width, float height, float pixelScale, const RingStyle& style,
+      float surfaceWidth,
+      float surfaceHeight,
+      float width,
+      float height,
+      float pixelScale,
+      const RingStyle& style,
       const Mat3& transform = Mat3::identity()
   ) const;
 

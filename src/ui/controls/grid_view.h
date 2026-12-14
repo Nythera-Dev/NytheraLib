@@ -14,10 +14,12 @@ public:
   void setPadding(float vertical, float horizontal);
   void setStretchItems(bool stretch);
   void setUniformCellSize(bool uniform);
-  // When true with uniform + stretch + fixed height, cells are square (min of slot W/H when width is fixed).
+  // When true with uniform + stretch + fixed height, cells are square (min of slot W/H when width
+  // is fixed).
   void setSquareCells(bool square);
-  // When true (default), square grids with no fixed width shrink-wrap to the tile block; when false, width fills the
-  // flex slot (wider tiles; leftover space stays on the right of left-aligned tiles).
+  // When true (default), square grids with no fixed width shrink-wrap to the tile block; when
+  // false, width fills the flex slot (wider tiles; leftover space stays on the right of
+  // left-aligned tiles).
   void setSquareGridShrinkWrap(bool shrinkWrap);
   void setMinCellWidth(float width);
   void setMinCellHeight(float height);

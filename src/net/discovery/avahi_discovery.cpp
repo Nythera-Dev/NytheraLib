@@ -53,7 +53,9 @@ namespace net::discovery {
       return entries;
     }
 
-    std::string formatUriHost(const std::string& ip, bool isIpv6) { return isIpv6 ? ("[" + ip + "]") : ip; }
+    std::string formatUriHost(const std::string& ip, bool isIpv6) {
+      return isIpv6 ? ("[" + ip + "]") : ip;
+    }
 
     std::optional<std::uint16_t> parsePort(std::string_view text) {
       if (text.empty())
@@ -73,8 +75,12 @@ namespace net::discovery {
       return uri;
     }
 
-    std::string
-    buildNfsUri(const std::string& ip, bool isIpv6, std::optional<std::uint16_t> port, std::string_view exportPath) {
+    std::string buildNfsUri(
+        const std::string& ip,
+        bool isIpv6,
+        std::optional<std::uint16_t> port,
+        std::string_view exportPath
+    ) {
       std::string path = exportPath.empty() ? std::string("/") : std::string(exportPath);
       if (!path.starts_with('/'))
         path.insert(path.begin(), '/');
@@ -121,8 +127,8 @@ namespace net::discovery {
     std::size_t pos = 0;
     while (pos < output.size()) {
       const std::size_t lineEnd = output.find('\n', pos);
-      std::string_view line =
-          lineEnd == std::string_view::npos ? output.substr(pos) : output.substr(pos, lineEnd - pos);
+      std::string_view line = lineEnd == std::string_view::npos ? output.substr(pos)
+                                                                : output.substr(pos, lineEnd - pos);
       pos = lineEnd == std::string_view::npos ? output.size() : lineEnd + 1;
 
       if (!line.empty() && line.back() == '\r')
@@ -141,7 +147,8 @@ namespace net::discovery {
       const std::string rawHostname = unescapeAvahiText(fields[6]);
       const std::string rawAddress(fields[7]);
       const auto port = parsePort(fields[8]);
-      const auto txtEntries = fields.size() >= 10 ? parseTxtEntries(fields[9]) : std::vector<std::string>{};
+      const auto txtEntries =
+          fields.size() >= 10 ? parseTxtEntries(fields[9]) : std::vector<std::string>{};
 
       bool isIpv6 = false;
       const std::string normIp = normalizeIpAddress(rawAddress, &isIpv6);
@@ -180,7 +187,8 @@ namespace net::discovery {
         }
       }
 
-      const std::string destLabel = !serviceName.empty() ? serviceName : (!normHost.empty() ? normHost : normIp);
+      const std::string destLabel =
+          !serviceName.empty() ? serviceName : (!normHost.empty() ? normHost : normIp);
       if (serviceType == "_smb._tcp" && !normIp.empty()) {
         obs.destinations.push_back(
             FilesystemDestination{
@@ -213,7 +221,8 @@ namespace net::discovery {
   }
 
   AvahiDiscoveryResult runAvahiDiscovery(
-      const std::shared_ptr<std::atomic<bool>>& cancel, const std::function<void(DiscoveryObservation)>& onObservation,
+      const std::shared_ptr<std::atomic<bool>>& cancel,
+      const std::function<void(DiscoveryObservation)>& onObservation,
       std::chrono::milliseconds timeout
   ) {
     AvahiDiscoveryResult result;
@@ -227,7 +236,14 @@ namespace net::discovery {
     opts.cancel = cancel;
 
     const auto run = process::runSync(
-        {"avahi-browse", "--all", "--resolve", "--parsable", "--terminate", "--no-db-lookup", "--ignore-local"}, opts
+        {"avahi-browse",
+         "--all",
+         "--resolve",
+         "--parsable",
+         "--terminate",
+         "--no-db-lookup",
+         "--ignore-local"},
+        opts
     );
     if (cancel && cancel->load(std::memory_order_relaxed))
       return result;
@@ -237,7 +253,9 @@ namespace net::discovery {
       return result;
     }
     if (run.exitCode != 0) {
-      result.warnings.push_back("Avahi discovery failed (exit " + std::to_string(run.exitCode) + ")");
+      result.warnings.push_back(
+          "Avahi discovery failed (exit " + std::to_string(run.exitCode) + ")"
+      );
       return result;
     }
 

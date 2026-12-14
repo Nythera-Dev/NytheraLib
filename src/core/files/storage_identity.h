@@ -18,12 +18,17 @@ namespace nythera::files {
 
   [[nodiscard]] bool isRemoteFilesystemType(std::string_view fsType) noexcept;
 
-  [[nodiscard]] StorageKey identifyStorageForDevice(dev_t device, const std::filesystem::path& sysfsRoot = "/sys");
-
   [[nodiscard]] StorageKey
-  identifyStorageForPath(const std::string& location, const std::filesystem::path& sysfsRoot = "/sys");
+  identifyStorageForDevice(dev_t device, const std::filesystem::path& sysfsRoot = "/sys");
 
-  [[nodiscard]] std::vector<std::string>
-  identifyContentionDrives(std::span<const std::string> locations, const std::filesystem::path& sysfsRoot = "/sys");
+  [[nodiscard]] StorageKey identifyStorageForPath(
+      const std::string& location,
+      const std::filesystem::path& sysfsRoot = "/sys"
+  );
+
+  [[nodiscard]] std::vector<std::string> identifyContentionDrives(
+      std::span<const std::string> locations,
+      const std::filesystem::path& sysfsRoot = "/sys"
+  );
 
 } // namespace nythera::files

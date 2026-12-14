@@ -70,7 +70,8 @@ namespace nythera::theme {
       double tone = hct.get_tone();
 
       if (key == "outline" || key == "outline_variant") {
-        // Force borders to be highly visible: extremely light in dark mode, extremely dark in light mode
+        // Force borders to be highly visible: extremely light in dark mode, extremely dark in light
+        // mode
         tone = isDark ? std::max(tone, 80.0) : std::min(tone, 20.0);
       } else {
         // Aggressive contrast stretch for everything else:
