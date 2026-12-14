@@ -2,46 +2,17 @@
 #include "core/files/resource_paths.h"
 #include "render/core/color.h"
 #include "test_check.h"
+#include "test_isolation.h"
 #include "theme/fixed_palette_json.h"
 
-#include <algorithm>
-#include <array>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <string>
-#include <unistd.h>
 
 namespace {
 
   using nythera::theme::parsePaletteFile;
-
-  class TempDir {
-  public:
-    TempDir() {
-      std::string pattern =
-          (std::filesystem::temp_directory_path() / "nythera-fixed-palette-json-XXXXXX").string();
-      std::array<char, 4096> buffer{};
-      TEST_CHECK(pattern.size() < buffer.size());
-      std::ranges::copy(pattern, buffer.begin());
-      const char* result = ::mkdtemp(buffer.data());
-      TEST_CHECK(result != nullptr);
-      m_path = result;
-    }
-
-    ~TempDir() {
-      std::error_code ec;
-      std::filesystem::remove_all(m_path, ec);
-    }
-
-    TempDir(const TempDir&) = delete;
-    TempDir& operator=(const TempDir&) = delete;
-
-    [[nodiscard]] const std::filesystem::path& path() const { return m_path; }
-
-  private:
-    std::filesystem::path m_path;
-  };
 
   // A format 1 dark mode with every role except the two whose names changed meaning between
   // formats.
@@ -105,9 +76,12 @@ namespace {
     TEST_CHECK(mode.terminal.normal.black == hex("#131313"));
   }
 
-  std::filesystem::path
-  writePalette(const TempDir& dir, std::string_view name, const nlohmann::json& root) {
-    const auto path = dir.path() / (std::string(name) + ".json");
+  std::filesystem::path writePalette(
+      const std::filesystem::path& dir,
+      std::string_view name,
+      const nlohmann::json& root
+  ) {
+    const auto path = dir / (std::string(name) + ".json");
     std::ofstream out(path);
     TEST_CHECK(out.good());
     out << root.dump(2) << '\n';
@@ -116,12 +90,13 @@ namespace {
 
 } // namespace
 
-int main() {
-  TempDir dir;
+static void runChecks() {
+  const nythera::test::ScopedTestEnv env({.prefix = "nythera-fixed-palette-json"});
+  const auto& dir = env.work();
 
-  // Format 1 (no "version"): `m`-prefixed camelCase keys, with mSurfaceVariant and mOutline feeding
-  // the container and outline variant roles. An mOutlineVariant that meant nothing in format 1 is
-  // ignored.
+  // Format 1 (no "version"): `m`-prefixed camelCase keys, with mSurfaceVariant and mOutline
+  // feeding the container and outline variant roles. An mOutlineVariant that meant nothing in
+  // format 1 is ignored.
   {
     nlohmann::json dark = version1Mode();
     dark["mSurfaceVariant"] = "#111111";
@@ -202,7 +177,7 @@ int main() {
          {ColorRole::SurfaceContainerHigh, hex("#12345690")}}
     );
     const auto light = nythera::theme::mapGeneratedPaletteMode(generated.light);
-    const auto exported = dir.path() / "exported.json";
+    const auto exported = dir / "exported.json";
     TEST_CHECK(nythera::theme::writePaletteFile(exported, dark, light));
     const auto fixed = parsePaletteFile(exported);
     TEST_CHECK(fixed.has_value());
@@ -215,3 +190,5 @@ int main() {
     );
   }
 }
+
+int main() { return nythera::test::runTest(runChecks); }

@@ -15,6 +15,7 @@
 #include "ui/controls/virtual_grid_view.h"
 #include "ui/style.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -24,6 +25,8 @@
 #include <print>
 #include <string_view>
 #include <thread>
+#include <tuple>
+#include <utility>
 #include <vector>
 #include <wayland-client-protocol.h>
 
@@ -85,9 +88,13 @@ namespace {
   class RecordingAdapter final : public VirtualGridAdapter {
   public:
     int bindings = 0;
+    int created = 0;
     std::size_t count = 4;
     [[nodiscard]] std::size_t itemCount() const override { return count; }
-    [[nodiscard]] std::unique_ptr<Node> createTile() override { return std::make_unique<Node>(); }
+    [[nodiscard]] std::unique_ptr<Node> createTile() override {
+      ++created;
+      return std::make_unique<Node>();
+    }
     void bindTile(Node&, std::size_t, bool, bool) override { ++bindings; }
 
     bool onPointerPress(std::size_t index, float, float, float, float) override {
@@ -188,6 +195,56 @@ int main() {
     expect(
         visible == std::vector<std::size_t>{1, 2, 3},
         "thumbnail viewport excluded partially visible rows"
+    );
+  }
+
+  {
+    RecordingAdapter poolAdapter;
+    poolAdapter.count = 10000;
+    VirtualGridView pool;
+    pool.setAdapter(&poolAdapter);
+    pool.setColumns(1);
+    pool.setSquareCells(false);
+    pool.setCellHeight(kCellHeight);
+    pool.setRowGap(0.0F);
+    pool.setOverscanRows(1);
+    pool.setSize(100.0F, 80.0F);
+    pool.layout(renderer);
+    pool.scrollToIndex(500);
+    pool.layout(renderer);
+
+    const auto visibleLayout = [&] {
+      std::vector<std::tuple<std::size_t, float, float>> visible;
+      pool.visitVisibleTiles([&](Node& tile, std::size_t index) {
+        visible.emplace_back(index, tile.x(), tile.y());
+      });
+      return visible;
+    };
+    const auto initialLayout = visibleLayout();
+    const int initialTileCount = poolAdapter.created;
+    expect(!initialLayout.empty(), "grid did not expose visible tiles");
+    expect(
+        initialTileCount < static_cast<int>(poolAdapter.count),
+        "large data set was materialized instead of virtualized"
+    );
+
+    pool.layout(renderer);
+    expect(visibleLayout() == initialLayout, "unchanged layout moved visible items");
+    expect(poolAdapter.created == initialTileCount, "unchanged layout created additional tiles");
+
+    pool.scrollToIndex(600);
+    pool.layout(renderer);
+    const auto scrolledLayout = visibleLayout();
+    expect(
+        std::ranges::any_of(
+            scrolledLayout,
+            [](const auto& tile) { return std::get<0>(tile) == 600; }
+        ),
+        "scrollToIndex did not reveal its requested item"
+    );
+    expect(
+        poolAdapter.created == initialTileCount,
+        "scrolling to a distant item grew the tile pool instead of recycling"
     );
   }
 

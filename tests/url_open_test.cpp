@@ -1,5 +1,6 @@
 #include "net/url_open.h"
 #include "tests/test_check.h"
+#include "tests/test_isolation.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -11,7 +12,6 @@
 #include <sdbus-c++/sdbus-c++.h>
 #include <string>
 #include <thread>
-#include <unistd.h>
 
 namespace {
   using namespace std::chrono_literals;
@@ -33,19 +33,19 @@ namespace {
   }
 } // namespace
 
-int main() {
-  const auto root =
-      std::filesystem::temp_directory_path() / ("nythera-url-open-" + std::to_string(::getpid()));
-  std::filesystem::create_directories(root / "data/applications");
-  std::filesystem::create_directories(root / "config");
-  ::setenv("XDG_DATA_HOME", (root / "data").c_str(), 1);
-  ::setenv("XDG_DATA_DIRS", (root / "data").c_str(), 1);
-  ::setenv("XDG_CONFIG_HOME", (root / "config").c_str(), 1);
-  ::setenv("XDG_CONFIG_DIRS", (root / "config").c_str(), 1);
-  ::setenv("GIO_USE_PORTALS", "1", 1);
-  ::setenv("NIXOS_XDG_OPEN_USE_PORTAL", "1", 1);
-  ::setenv("XDG_ACTIVATION_TOKEN", "parent-token", 1);
-  ::setenv("DESKTOP_STARTUP_ID", "parent-startup-id", 1);
+static void runChecks() {
+  const nythera::test::ScopedTestEnv env({
+      .prefix = "nythera-url-open",
+      .isolateDbusSession = false,
+      .requirePrivateDbusSession = true,
+      .setXdgDirs = true,
+  });
+  const auto& root = env.work();
+  std::filesystem::create_directories(env.data() / "applications");
+  const nythera::test::ScopedEnvVar usePortals("GIO_USE_PORTALS", "1");
+  const nythera::test::ScopedEnvVar useNixPortal("NIXOS_XDG_OPEN_USE_PORTAL", "1");
+  const nythera::test::ScopedEnvVar activationToken("XDG_ACTIVATION_TOKEN", "parent-token");
+  const nythera::test::ScopedEnvVar startupId("DESKTOP_STARTUP_ID", "parent-startup-id");
 
   const auto output = root / "launch.txt";
   const auto script = root / "browser.sh";
@@ -58,14 +58,14 @@ int main() {
         << "'\n";
   }
   {
-    std::ofstream file(root / "data/applications/nythera-url-test.desktop");
+    std::ofstream file(env.data() / "applications/nythera-url-test.desktop");
     file
         << "[Desktop Entry]\nType=Application\nName=URL test browser\nExec=/bin/sh "
         << script.string()
         << " %u\nStartupNotify=true\nMimeType=x-scheme-handler/https;\n";
   }
   {
-    std::ofstream file(root / "config/mimeapps.list");
+    std::ofstream file(env.config() / "mimeapps.list");
     file << "[Default Applications]\nx-scheme-handler/https=nythera-url-test.desktop\n";
   }
 
@@ -93,6 +93,7 @@ int main() {
       )
       .forInterface("org.freedesktop.portal.OpenURI");
   connection->enterEventLoopAsync();
+  auto leaveEventLoop = nythera::test::makeScopeExit([&] { connection->leaveEventLoop(); });
 
   // An unregistered scheme exercises GIO's portal route on the private test bus.
   const std::string portalUri = "nythera-url-test://template/readme";
@@ -116,7 +117,6 @@ int main() {
 
   TEST_CHECK(net::openInBrowser(directUri));
   TEST_CHECK(waitUntil([&] { return readFile(output) == "\n\n" + directUri; }));
-
-  connection->leaveEventLoop();
-  std::filesystem::remove_all(root);
 }
+
+int main() { return nythera::test::runTest(runChecks); }

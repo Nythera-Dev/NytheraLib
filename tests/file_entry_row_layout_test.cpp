@@ -330,10 +330,10 @@ int main(int argc, char** argv) {
   ContextMenuControl menu;
   menu.setMenuWidth(200.0F);
   menu.setEntries(
-      {{.label = "Disabled", .enabled = false},
-       {.label = "Open"},
+      {{.id = 10, .label = "Disabled", .enabled = false},
+       {.id = 20, .label = "Open"},
        {.separator = true},
-       {.label = "Copy"}}
+       {.id = 30, .label = "Copy"}}
   );
   assert(menu.highlightedIndex() == 1);
   menu.setHighlightedIndex(ContextMenuControl::NoHighlight);
@@ -344,6 +344,13 @@ int main(int argc, char** argv) {
   assert(menu.moveHighlight(1) && menu.highlightedIndex() == 3);
   menu.setHighlightedIndex(ContextMenuControl::NoHighlight);
   assert(menu.moveHighlight(-1) && menu.highlightedIndex() == 3);
+  int activatedEntry = -1;
+  menu.setOnActivate([&](const ContextMenuControlEntry& entry) { activatedEntry = entry.id; });
+  menu.setHighlightedIndex(0);
+  assert(menu.highlightedIndex() == 1);
+  assert(menu.activateHighlighted() && activatedEntry == 20);
+  menu.setHighlightedIndex(ContextMenuControl::NoHighlight);
+  assert(!menu.activateHighlighted() && activatedEntry == 20);
 
   {
     InputDispatcher pointer;

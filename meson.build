@@ -1215,12 +1215,14 @@ if build_tests
     'ico_decoder',
     'icon_resolver',
     'image_file_loader_data_uri',
+    'image_resize',
     'image_source_log',
     'inotify',
     'input_area',
     'input_bidi',
     'input_dispatcher',
     'input_password_mode',
+    'input_paste',
     'input_read_only',
     'input_readline_shortcuts',
     'jxl_decoder',
@@ -1240,6 +1242,7 @@ if build_tests
     'single_instance_lock',
     'standard_toggle',
     'state_store',
+    'stepper_input',
     'string_utils',
     'surface_blur_region',
     'surface_haze_render',
@@ -1288,7 +1291,10 @@ if build_tests
       dependencies: [nythera_lib_test_dep, sdbus_cpp_test_dep],
       override_options: ['b_ndebug=false'],
     )
-    test('url_open', dbus_run_session, args: ['--', url_open_test_exe], env: _lib_test_env)
+    url_open_test_env = environment()
+    url_open_test_env.set('NYTHERA_LIB_ASSETS_DIR', meson.project_source_root() / 'assets')
+    url_open_test_env.set('NYTHERA_TEST_PRIVATE_DBUS', '1')
+    test('url_open', dbus_run_session, args: ['--', url_open_test_exe], env: url_open_test_env)
   endif
 
   wayland_server_dep = dependency('wayland-server')

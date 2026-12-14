@@ -93,6 +93,13 @@ namespace {
     return true;
   }
 
+  // The lifetime token also identifies the editing session. Focus or preedit
+  // transitions can restore an identical snapshot before a clipboard reply arrives.
+  int advancePasteRevision(int& revision) {
+    revision = revision == std::numeric_limits<int>::max() ? 0 : revision + 1;
+    return revision;
+  }
+
   std::optional<std::string> sanitizeClipboardPaste(std::string_view raw, bool multiline) {
     if (raw.empty() || !isValidUtf8WithoutNul(raw)) {
       return std::nullopt;
@@ -294,6 +301,7 @@ Input::Input() {
     }
   });
   area->setOnFocusLoss([this] {
+    advancePasteRevision(*m_aliveToken);
     const bool removedPreedit = removePreeditText();
     stopCursorBlink();
     updateCursorVisibility();
@@ -500,6 +508,7 @@ Input::~Input() {
 }
 
 void Input::setValue(std::string_view value) {
+  advancePasteRevision(*m_aliveToken);
   m_value = std::string(value);
   m_cursorPos = m_value.size();
   m_selectionAnchor = m_cursorPos;
@@ -663,6 +672,7 @@ void Input::setReadOnly(bool readOnly) {
   if (m_readOnly == readOnly)
     return;
   m_readOnly = readOnly;
+  advancePasteRevision(*m_aliveToken);
   m_inputArea->setTextInputClient(readOnly ? nullptr : this);
   m_inputArea->setRetainsFocusOnPointerRelease(readOnly);
   if (readOnly) {
@@ -771,6 +781,7 @@ void Input::setEnabled(bool enabled) {
     return;
   }
   m_enabled = enabled;
+  advancePasteRevision(*m_aliveToken);
   if (m_inputArea != nullptr) {
     m_inputArea->setEnabled(enabled);
   }
@@ -796,6 +807,7 @@ void Input::setPasswordMaskStyle(PasswordMaskStyle style) noexcept { g_passwordM
 void Input::setReadlineShortcutsEnabled(bool enabled) noexcept { g_readlineShortcuts = enabled; }
 
 void Input::selectAll() {
+  textInputResetPreedit();
   resetUndoCoalescing();
   m_selectionAnchor = 0;
   m_cursorPos = m_value.size();
@@ -805,6 +817,7 @@ void Input::selectAll() {
 }
 
 void Input::selectRange(std::size_t start, std::size_t end) {
+  textInputResetPreedit();
   resetUndoCoalescing();
   start = std::min(start, m_value.size());
   end = std::clamp(end, start, m_value.size());
@@ -1007,6 +1020,7 @@ void Input::textInputApplyEdit(const TextInputEdit& edit) {
   }
 
   if (displayChanged || edit.submit) {
+    advancePasteRevision(*m_aliveToken);
     updateDisplayText();
     markTextContentChanged();
     updateInteractiveGeometry();
@@ -1037,10 +1051,14 @@ void Input::textInputResetPreedit() {
   markPaintDirty();
 }
 
-void Input::textInputActivated(TextInputService& service) { m_textInputService = &service; }
+void Input::textInputActivated(TextInputService& service) {
+  advancePasteRevision(*m_aliveToken);
+  m_textInputService = &service;
+}
 
 void Input::textInputDeactivated(TextInputService& service) {
   if (m_textInputService == &service) {
+    advancePasteRevision(*m_aliveToken);
     m_textInputService = nullptr;
   }
 }
@@ -1642,11 +1660,12 @@ void Input::handleKey(
         revealCursor();
         notifyTextInputStateChanged(TextInputChangeCause::Other);
       }
+      const auto revision = advancePasteRevision(*m_aliveToken);
       const EditSnapshot snapshot = currentEditSnapshot();
       const bool wasFocused = (m_inputArea != nullptr && m_inputArea->focused());
       g_clipboard->requestClipboardText(
-          [this, alive, snapshot, wasFocused](std::optional<std::string> rawText) {
-            if (alive.expired() || m_readOnly || !m_enabled) {
+          [this, alive, revision, snapshot, wasFocused](std::optional<std::string> rawText) {
+            if (alive.expired() || revision != *m_aliveToken || m_readOnly || !m_enabled) {
               return;
             }
             if (wasFocused && (m_inputArea == nullptr || !m_inputArea->focused())) {
@@ -1674,8 +1693,10 @@ void Input::handleKey(
             markTextContentChanged();
             revealCursor();
             notifyTextInputStateChanged(TextInputChangeCause::Other);
-            if (m_onChange) {
-              m_onChange(m_value);
+            // The handler may destroy this field while processing the change.
+            if (const auto onChange = m_onChange) {
+              const auto value = m_value;
+              onChange(value);
             }
           }
       );
@@ -1814,6 +1835,7 @@ void Input::handleKey(
 
   updateDisplayText();
   if (changed || removedPreedit) {
+    advancePasteRevision(*m_aliveToken);
     markTextContentChanged();
     revealCursor();
     notifyTextInputStateChanged(TextInputChangeCause::Other);

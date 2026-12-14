@@ -1,4 +1,5 @@
 #include "system/icon_resolver.h"
+#include "test_isolation.h"
 
 #include <array>
 #include <cstdio>
@@ -22,14 +23,9 @@ namespace {
 
 } // namespace
 
-int main() {
-  char tempDir[] = "/tmp/nythera-icon-resolver-test-XXXXXX";
-  if (mkdtemp(tempDir) == nullptr) {
-    std::perror("mkdtemp");
-    return 1;
-  }
-
-  const fs::path root(tempDir);
+static void runChecks() {
+  const nythera::test::ScopedTestEnv env({.prefix = "nythera-icon-resolver-test"});
+  const fs::path& root = env.home();
   const fs::path iconThemeRoot = root / "icons/hicolor";
   const fs::path iconDir = iconThemeRoot / "scalable/apps";
   const fs::path app16Dir = iconThemeRoot / "16x16/apps";
@@ -162,16 +158,16 @@ int main() {
   std::ofstream(root / "icons/regular-only.png") << "png";
   std::ofstream(root / "icons/fallback-order.png") << "png";
   std::ofstream(root / "pixmaps/fallback-order.png") << "png";
-  setenv("HOME", tempDir, 1);
-  setenv("XDG_DATA_HOME", deniedDataHome.c_str(), 1);
-  setenv("XDG_DATA_DIRS", (root.string() + ":" + extraData.string()).c_str(), 1);
+  const nythera::test::ScopedEnvVar dataHome("XDG_DATA_HOME", deniedDataHome.string());
+  const nythera::test::ScopedEnvVar dataDirs(
+      "XDG_DATA_DIRS",
+      root.string() + ":" + extraData.string()
+  );
 
   bool ok = true;
 
   std::array<int, 2> logPipe{-1, -1};
-  if (!expect(::pipe(logPipe.data()) == 0, "failed to create stderr capture pipe")) {
-    return 1;
-  }
+  TEST_CHECK(expect(::pipe(logPipe.data()) == 0, "failed to create stderr capture pipe"));
   std::fflush(stderr);
   const int savedStderr = ::dup(STDERR_FILENO);
   if (!expect(
@@ -183,7 +179,7 @@ int main() {
     if (savedStderr >= 0) {
       ::close(savedStderr);
     }
-    return 1;
+    TEST_CHECK(false);
   }
 
   IconResolver resolver(true);
@@ -203,10 +199,6 @@ int main() {
           "vector artwork selection must leave bitmap sources unchanged"
       )
       && sizedVectorOk;
-  if (!sizedVectorOk) {
-    fs::remove_all(root);
-    return 1;
-  }
   const auto initialGeneration = IconResolver::themeGeneration();
   std::ofstream(iconThemeRoot / "index.theme") << indexContents;
   ok = expect(
@@ -231,6 +223,7 @@ int main() {
     startupLogs.append(logBuffer.data(), static_cast<std::size_t>(count));
   }
   ::close(logPipe[0]);
+  TEST_CHECK(sizedVectorOk);
 
   ok = expect(
            resolver.resolveStatusVector("test-status-symbolic", 16) == status16.string(),
@@ -564,6 +557,7 @@ int main() {
        )
       && ok;
 
-  fs::remove_all(root, ec);
-  return ok ? 0 : 1;
+  TEST_CHECK(ok);
 }
+
+int main() { return nythera::test::runTest(runChecks); }
