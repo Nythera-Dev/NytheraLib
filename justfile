@@ -27,10 +27,10 @@ _validate-mode m:
             ;;
     esac
 
-configure m=mode install_prefix=prefix: (_validate-mode m)
+configure m=mode install_prefix=prefix tests="auto": (_validate-mode m)
     #!/usr/bin/env bash
     set -euo pipefail
-    args=(--buildtype={{ if m == "release" { "release" } else if m == "asan" { "debug" } else { debug-buildtype } }} -Dcpp_std={{cpp-std}} -Dtests=auto --libdir={{libdir}})
+    args=(--buildtype={{ if m == "release" { "release" } else if m == "asan" { "debug" } else { debug-buildtype } }} -Dcpp_std={{cpp-std}} -Dtests={{tests}} --libdir={{libdir}})
     [[ "{{m}}" == "release" ]] && args+=(-Db_lto=true)
     [[ "{{m}}" == "asan"    ]] && args+=(-Db_sanitize=address,undefined)
     if [[ -d "build-{{m}}" ]]; then
@@ -43,11 +43,11 @@ configure m=mode install_prefix=prefix: (_validate-mode m)
 build m=mode: (_ensure-configured m)
     meson compile -C build-{{m}} nythera_lib
 
-_ensure-configured m=mode: (_validate-mode m)
+_ensure-configured m=mode tests="auto": (_validate-mode m)
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ ! -f "build-{{m}}/build.ninja" ]]; then
-        just configure {{m}}
+        just configure {{m}} "{{prefix}}" "{{tests}}"
         exit 0
     fi
     configure_output="$(meson configure "build-{{m}}")"
@@ -58,18 +58,15 @@ _ensure-configured m=mode: (_validate-mode m)
     args=()
     [[ "$current_buildtype" != "$desired_buildtype" ]] && args+=(-Dbuildtype="$desired_buildtype")
     [[ "$current_cpp_std" != "{{cpp-std}}" ]] && args+=(-Dcpp_std={{cpp-std}})
-    [[ "$current_tests" != "auto" ]] && args+=(-Dtests=auto)
+    [[ "$current_tests" != "{{tests}}" ]] && args+=(-Dtests={{tests}})
     if (( ${#args[@]} > 0 )); then
-        meson configure "build-{{m}}" "${args[@]}"
+        meson setup "build-{{m}}" --reconfigure "${args[@]}" >/dev/null
     fi
 
 # Build and run the unit tests, enabling their targets when auto mode omits them.
-test m=mode *args: (_ensure-configured m)
+test m=mode *args: (_ensure-configured m if m == "debug" { "auto" } else { "enabled" })
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ "{{m}}" == "release" || "{{m}}" == "asan" ]]; then
-        meson setup "build-{{m}}" -Dtests=enabled --reconfigure >/dev/null
-    fi
     meson test -C build-{{m}} --print-errorlogs {{args}}
 
 install m: (_validate-mode m)

@@ -1184,96 +1184,65 @@ if build_tests
   _lib_test_env = environment()
   _lib_test_env.set('NYTHERA_LIB_ASSETS_DIR', meson.project_source_root() / 'assets')
 
-  _cpp_test_names = [
-    'animation_manager',
-    'application_paths',
-    'avahi_discovery',
-    'awakening_toggle',
-    'button_layout',
-    'cairo_glyph_renderer',
-    'cairo_text_renderer',
-    'calendar_view_passed_event',
-    'capsule_group_reconcile',
-    'checksum_engine',
-    'cli_help',
-    'cli_parse',
-    'cli_schema',
-    'color_picker_measure',
-    'config_migration',
-    'config_monitor',
-    'config_path_resolution',
-    'config_sources',
-    'config_widget',
-    'declarative_schema',
-    'file_dialog_mode',
-    'file_entry_row_layout',
-    'fixed_palette_json',
-    'freedesktop_key_file',
-    'grid_item_cursor',
-    'i18n_catalog',
-    'i18n_language_tag',
-    'ico_decoder',
-    'icon_resolver',
-    'image_file_loader_data_uri',
-    'image_resize',
-    'image_source_log',
-    'inotify',
-    'input_area',
-    'input_bidi',
-    'input_dispatcher',
-    'input_password_mode',
-    'input_paste',
-    'input_read_only',
-    'input_readline_shortcuts',
-    'jxl_decoder',
-    'log',
-    'monitor_selector',
-    'network_discovery_merger',
-    'network_discovery_service',
-    'network_interfaces',
-    'nmap_discovery',
-    'notification_filter',
-    'process',
-    'resource_paths',
-    'scheme',
-    'scrollbar_geometry',
-    'search_picker_selection',
-    'settings_layout',
-    'single_instance_lock',
-    'standard_toggle',
-    'state_store',
-    'stepper_input',
-    'string_utils',
-    'surface_blur_region',
-    'surface_haze_render',
-    'theme_shell_mode',
-    'thumbnail_service',
-    'metadata_service',
-    'time_format',
-    'toml_persistence',
-    'virtual_grid_view_gesture',
-    'wayland_output_scale',
-    'wayland_seat_keyboard',
-    'webp_decoder',
-    'work_scheduler',
-    'ws_discovery_protocol',
-  ]
+  _cpp_tests_by_suite = {
+    'services': [
+      'animation_manager', 'log', 'notification_filter', 'process',
+      'single_instance_lock', 'string_utils', 'time_format', 'work_scheduler',
+    ],
+    'filesystem': [
+      'application_paths', 'checksum_engine', 'file_dialog_mode', 'inotify',
+      'resource_paths', 'thumbnail_service', 'metadata_service',
+    ],
+    'network': [
+      'avahi_discovery', 'network_discovery_merger', 'network_discovery_service', 'network_interfaces',
+      'nmap_discovery', 'ws_discovery_protocol',
+    ],
+    'controls': [
+      'awakening_toggle', 'button_layout', 'color_picker_measure', 'config_widget',
+      'grid_item_cursor', 'scrollbar_geometry', 'standard_toggle', 'stepper_input',
+    ],
+    'rendering': [
+      'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
+      'icon_resolver', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
+      'jxl_decoder', 'scheme', 'surface_blur_region', 'surface_haze_render',
+      'theme_shell_mode', 'webp_decoder',
+    ],
+    'layout': [
+      'calendar_view_passed_event', 'capsule_group_reconcile', 'file_entry_row_layout', 'monitor_selector',
+      'search_picker_selection', 'settings_layout', 'virtual_grid_view_gesture',
+    ],
+    'configuration': [
+      'cli_help', 'cli_parse', 'cli_schema', 'config_migration',
+      'config_monitor', 'config_path_resolution', 'config_sources', 'declarative_schema',
+      'freedesktop_key_file', 'i18n_catalog', 'i18n_language_tag', 'state_store',
+      'toml_persistence',
+    ],
+    'input': [
+      'input_area', 'input_bidi', 'input_dispatcher', 'input_password_mode',
+      'input_paste', 'input_read_only', 'input_readline_shortcuts', 'wayland_seat_keyboard',
+    ],
+    'wayland': [
+      'wayland_output_scale',
+    ],
+  }
 
-  foreach test_name : _cpp_test_names
-    test_exe = executable(test_name + '_test',
-      sources: files('tests' / (test_name + '_test.cpp')),
-      dependencies: nythera_lib_test_dep,
-      override_options: ['b_ndebug=false'],
-    )
-    test_args = []
-    if test_name == 'file_entry_row_layout'
-      test_args = [meson.project_source_root() / 'assets']
-    elif test_name == 'cairo_glyph_renderer'
-      test_args = [meson.project_source_root() / 'assets' / 'fonts' / 'nythera-tabler.ttf',
-                   meson.project_source_root() / 'assets' / 'fonts' / 'NytheraDisplay-Regular.ttf',
-                   meson.project_source_root() / 'assets' / 'fonts' / 'tabler.json']
-    endif
-    test(test_name, test_exe, args: test_args, env: _lib_test_env)
+  foreach suite_name, suite_test_names : _cpp_tests_by_suite
+    foreach test_name : suite_test_names
+      test_exe = executable(test_name + '_test',
+        sources: files('tests' / (test_name + '_test.cpp')),
+        dependencies: nythera_lib_test_dep,
+        override_options: ['b_ndebug=false'],
+      )
+      test_args = []
+      if test_name == 'file_entry_row_layout'
+        test_args = [meson.project_source_root() / 'assets']
+      elif test_name == 'cairo_glyph_renderer'
+        test_args = [meson.project_source_root() / 'assets' / 'fonts' / 'nythera-tabler.ttf',
+                     meson.project_source_root() / 'assets' / 'fonts' / 'NytheraDisplay-Regular.ttf',
+                     meson.project_source_root() / 'assets' / 'fonts' / 'tabler.json']
+      endif
+      test(test_name, test_exe, args: test_args, env: _lib_test_env, suite: suite_name)
+    endforeach
   endforeach
 
   tooltip_manager_test_exe = executable('tooltip_manager_test',
@@ -1281,7 +1250,7 @@ if build_tests
     dependencies: nythera_lib_test_dep,
     override_options: ['b_ndebug=false'],
   )
-  test('tooltip_manager', tooltip_manager_test_exe, env: _lib_test_env, timeout: 10)
+  test('tooltip_manager', tooltip_manager_test_exe, env: _lib_test_env, timeout: 10, suite: 'controls')
 
   dbus_run_session = find_program('dbus-run-session', required: false)
   sdbus_cpp_test_dep = dependency('sdbus-c++', required: false)
@@ -1294,7 +1263,7 @@ if build_tests
     url_open_test_env = environment()
     url_open_test_env.set('NYTHERA_LIB_ASSETS_DIR', meson.project_source_root() / 'assets')
     url_open_test_env.set('NYTHERA_TEST_PRIVATE_DBUS', '1')
-    test('url_open', dbus_run_session, args: ['--', url_open_test_exe], env: url_open_test_env)
+    test('url_open', dbus_run_session, args: ['--', url_open_test_exe], env: url_open_test_env, suite: 'services')
   endif
 
   wayland_server_dep = dependency('wayland-server')
@@ -1313,14 +1282,14 @@ if build_tests
     dependencies: [nythera_lib_test_dep, wayland_server_dep],
     override_options: ['b_ndebug=false'],
   )
-  test('toplevel_decoration', toplevel_decoration_test_exe, env: _lib_test_env, timeout: 15)
+  test('toplevel_decoration', toplevel_decoration_test_exe, env: _lib_test_env, timeout: 15, suite: 'wayland')
 
   native_data_transfer_test_exe = executable('native_data_transfer_test',
     sources: files('tests/native_data_transfer_test.cpp'),
     dependencies: [nythera_lib_test_dep, wayland_server_dep],
     override_options: ['b_ndebug=false'],
   )
-  test('native_data_transfer', native_data_transfer_test_exe, env: _lib_test_env, timeout: 15)
+  test('native_data_transfer', native_data_transfer_test_exe, env: _lib_test_env, timeout: 15, suite: 'wayland')
 
   wlroots_test_dep = dependency('wlroots-0.20', required: false)
   if wlroots_test_dep.found()
@@ -1330,6 +1299,6 @@ if build_tests
       cpp_args: ['-DWLR_USE_UNSTABLE'],
       override_options: ['b_ndebug=false'],
     )
-    test('native_data_transfer_wlroots', native_data_transfer_wlroots_test_exe, env: _lib_test_env, timeout: 15)
+    test('native_data_transfer_wlroots', native_data_transfer_wlroots_test_exe, env: _lib_test_env, timeout: 15, suite: 'wayland')
   endif
 endif

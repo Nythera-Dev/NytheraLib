@@ -172,6 +172,8 @@ int main() {
   g_object_unref(layout);
   g_object_unref(context);
   g_object_unref(map);
+  // Release the application font registered by this test before renderer teardown.
+  FcConfigAppFontClear(FcConfigGetCurrent());
   if (wordmarkFamily.empty() || resolvedFamily != wordmarkFamily || wordmark.width < 135.0F) {
     std::println(
         stderr,
