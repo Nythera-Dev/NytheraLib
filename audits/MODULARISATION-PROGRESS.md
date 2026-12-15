@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 6 and follow-up accepted. Phase 7 implemented and validated locally. Stopped for maintainer review before live and visual acceptance.
+15 December 2026 · Phase 8 accepted on Theraxis. Phase 9 finalisation in progress.
 
 ## Phase 1 · 14 December 2026
 
@@ -179,3 +179,30 @@ The complete debug prefix contained 423 regular files totalling 83,102,178 bytes
 - All 70 Lib, 72 Files, 189 Shell and 90 automation tests passed on final runs. Shell’s separately declared integration executables now share the test identity fixture. This restored private translations in Polkit and UPower tests. The Files archive-content assertion at `tests/file_manager_search_filters_test.cpp:303` failed once, then passed five repetitions, ten fresh fixtures with the original allocator perturbation and a full suite rerun. Cause unconfirmed. No search code, assertions or timeouts changed.
 - `just validate-changes` passed on the isolated changes in each code repository. Checked Shell Markdown, resolver ShellCheck, package coordination, documentation links and diff hygiene. The accepted Phase 6 Arch builds cover the unchanged recipes. No new package build, hosted workflow or publication was performed.
 - The live development prefix and both running applications still use the aggregate. Keep the old runtime available until the authorised coordinated installation, rebuild and switch. Maintainer review should cover Files standalone and inherited appearance, preferences, previews and helpers, Shell themes, controls, shortcuts and file picker integration. Follow the Shell restart safety checks. No merge, push or release.
+
+## Phase 8 · 15 December 2026
+
+- Built the accepted `modularisation` revisions Lib `2b5269a`, Shell `0a8185091` and Files `d08cee0`. Private mounts excluded unrelated edits and let both Dev builds use the staged installation at its final path. Switched the prefix and both build directories together. The previous prefix and Dev trees are retained under `~/.local/opt/nythera-phase8.MMKw8r9R/rollback/` (4.8 GiB).
+- The first Shell restart followed the moved build directory and attempted to load the retired aggregate. Recovered through the approved unrestricted systemd user manager. A second normal `nythera restart` succeeded at the final paths. Checked unlocked state and launcher permissions before restart. Both live processes have `NoNewPrivs: 0`. The transient user units are `nythera-phase8-shell` and `nythera-phase8-files`.
+- Verified the Dev launchers, executable and module inodes, 15 pkg-config interfaces and all relocations at the shared prefix. No aggregate remains there. Shell loads nine modules (39 direct dependencies, 118 recursive external libraries). Files loads all 14 (34 and 176). PAM and both Files helpers remain independent of Lib. System helpers were unchanged.
+- All 21 focused tests passed in isolated fixtures (6 Lib, 5 Shell, 10 Files). Shell IPC responded and all 48 Nythera layer entries matched across four outputs. Umbriel reported the new Files window. No live authentication, privileged operation or visual acceptance was performed.
+
+### Live memory
+
+Median of five one-second samples per process from `smaps_rollup`, in KiB.
+
+| Application | Aggregate RSS | Aggregate PSS | Aggregate SwapPss | Modular RSS | Modular PSS | Modular SwapPss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shell | 93,420 | 73,340 | 385,576 | 275,000 | 206,839 | 0 |
+| Files | 42,876 | 29,913 | 54,692 | 272,100 | 206,621 | 0 |
+
+The old processes had run for approximately 74 and 20 hours and were heavily swapped. The new processes were freshly started. Phase 1 recorded only a single Shell PSS of 249,366 KiB. These samples cannot establish an effect on steady-state memory.
+
+Maintainer acceptance remains open for Shell appearance, shortcuts, settings and picker integration, Files theme inheritance, standalone preferences, previews, metadata and helper workflows. Stop before Phase 9. No promotion or publication.
+
+### Phase 8 live follow-up · Files
+
+- Properties now refreshes Metadata availability after asynchronous file information arrives. For Administrator selections, Files verifies user read access and matching device/inode before extraction. The test exercises an initially disabled tab and checks dimensions for a 7 × 3 PNG.
+- Private, user-owned rclone mounts reject the root helper. Directory browsing, selection and capacity information, and Properties use the ordinary user route there. The Administrator session stays active for other directories. Mount permissions and privileged mutation policies are unchanged.
+- Verified the mount decision for CapsuleCorp, the Pictures symlink, a nested directory and local controls. All 15 focused Files tests passed with isolated fixtures and normal supplementary groups. The build namespace mapped those groups to nobody, which prevented the group-change fixture from passing inside it.
+- Rebuilt and launched the Files Dev executable. Verified the mapped window, initial enumeration and 14 installed module inodes. The Properties tab strip now uses shared foreground hover and retains its separate active underline. The maintainer confirmed Metadata and accepted Phase 8.
