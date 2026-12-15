@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 4 complete. Stopped for maintainer review.
+15 December 2026 · Phase 5 complete. Stopped for maintainer review.
 
 ## Phase 1 · 14 December 2026
 
@@ -80,3 +80,37 @@ Against Lib `0bc2d00` in a disposable debug installation, `just validate-changes
 - External sets are unchanged for both apps and the remaining library. Network avoids libxml2. Imaging runs headlessly but still pulls in X11 libraries via its graphics dependencies. Shell loads neither Discovery nor Metadata. PAM, admin and properties helpers remain independent of Nythera shared libraries.
 - Isolated debug builds, the preview link and `just validate-changes` passed. Lib passed 69 tests, Files 72 and Shell 13 focused tests. Four external probes compiled all 31 service headers and ran with just Core and one service installed apiece. No Phase 3 strong dynamic symbol names were lost across the libraries.
 - GCC warnings in Files’ archive code and settings test and Shell’s Umbriel JSON conversions also reproduced against Phase 3. The settings warning was confirmed as an inlining-related false positive during Phase 3 review. No live install, restart or visual acceptance. Stopped for maintainer review before Phase 5.
+
+## Phase 5 · Graphical module boundaries
+
+- Continued from accepted Phase 4 (Lib `d2503b2`, Shell `588caf66f`, Files `55ffa37`). Shell `72429a2a1` and Files `65d4fcd` select the four graphical modules. The build now produces 14 shared libraries. Theme, GUI, Widgets and File Dialogs each start at SONAME major 1. The aggregate binary and pkg-config interface are retired. Project version remains 0.7.0.
+- Theme owns local appearance, palette generation, colourisation, animation timing and reduced motion. GUI owns Wayland, rendering, the scene graph and the wallpaper decoder. Shell, Files and the picker supply the decoder and HTTP download callback. Shell retains theme actions and IPC. Config reads neutral colour roles and date validation without including presentation headers.
+- Widgets owns general themed icons and glyph fallback. File Dialogs adds file artwork, directory metadata, symlink emblems, file selection and thumbnail integration. Shell private WebP and Files freedesktop PNG caching are unchanged. Imaging retains Cairo and librsvg.
+- Core supplies the GIO URL launcher so calendar links do not require HTTP. Filesystem owns the shared checksum implementation and exports its GIO requirement. The standalone checksum archive remains available for helpers.
+
+### Dependency measurements
+
+Direct / distinct recursive external ELF dependencies measured as in Phase 2. Phase 4 application figures are from the accepted record above. The old aggregate was also rebuilt locally. Module counts overlap.
+
+| Binary | Phase 4 | Phase 5 |
+| --- | ---: | ---: |
+| Remaining nythera-lib | 30 / 86 | retired |
+| Shell | 36 / 118 | 39 / 118 |
+| Files | 31 / 176 | 34 / 176 |
+| nythera-core | 8 / 15 | 8 / 15 |
+| nythera-filesystem | 8 / 15 | 10 / 18 |
+| nythera-network | 9 / 37 | 6 / 37 |
+| nythera-theme | — | 10 / 20 |
+| nythera-gui | — | 23 / 66 |
+| nythera-widgets | — | 13 / 67 |
+| nythera-filedialogs | — | 16 / 67 |
+
+Both applications still use Network. Each replaces one direct link with four. Shell still omits Discovery and Metadata. PAM, admin and properties helpers load no Nythera shared libraries. No runtime performance or memory savings were measured.
+
+### Validation and handoff
+
+- Four external consumers compiled and ran with only the installed headers, pkg-config files and shared objects of their selected module and its prerequisites. Theme resolved a local palette without Network, Imaging or GUI. GUI and Widgets constructed disconnected toplevels. Widgets used a button and themed icon without File Dialogs. The dialog probe constructed a file view and file icon. No module required Shell symbols.
+- The strong dynamic symbol comparison against Phase 4 found only the expected replacements of the two HTTP-bound constructors and the private wallpaper worker signature. Use matching builds together.
+- Isolated debug builds and `just validate-changes` passed in all three repositories. The preview linked. Lib passed 70 tests, Files passed 72 and Shell passed 14 focused tests. The narrower links exposed a missing public GIO requirement for the checksum header. A menu fallback assertion still expected FileIcon. The updated test checks the general component, excludes FileIcon and retains geometry and glyph checks. A new Theme test covers fallback, injected decoding, caching and late downloads.
+- Previously recorded GCC warnings recurred in Files archive code, its stage 2 settings test and Shell Umbriel conversions. No new validation blockers. Existing working edits were excluded. The local Lib suite grouping also configured with all 70 tests registered.
+- Disposable installation only. The live prefix and Dev launchers were untouched. Visual acceptance and live integration remain with the maintainer. Stop here before Phase 6. Packaging and publication automation have not been migrated. No merge, push or release.

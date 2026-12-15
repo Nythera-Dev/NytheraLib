@@ -4,7 +4,9 @@
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
 #include "theme/palette.h"
+#include "theme/palette_download.h"
 #include "theme/scheme.h"
+#include "theme/wallpaper_palette_decoder.h"
 #include "ui/palette.h"
 
 #include <condition_variable>
@@ -18,7 +20,6 @@
 #include <thread>
 
 class AppearanceProvider;
-class HttpClient;
 
 namespace nythera::theme {
 
@@ -29,7 +30,11 @@ namespace nythera::theme {
     // scheme run in. Shell-facing consumers read resolvedShellMode()/isLightMode().
     using ResolvedCallback = std::function<void(const GeneratedPalette&, std::string_view)>;
 
-    ThemeService(AppearanceProvider& config, HttpClient& httpClient);
+    explicit ThemeService(
+        AppearanceProvider& config,
+        PaletteDownload download = {},
+        WallpaperPaletteDecoder decode = {}
+    );
     ~ThemeService();
 
     ThemeService(const ThemeService&) = delete;
@@ -87,7 +92,7 @@ namespace nythera::theme {
     WallpaperLookup
     lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
     void requestWallpaperPalette(const WallpaperPaletteKey& key);
-    void wallpaperWorkerLoop();
+    void wallpaperWorkerLoop(const std::weak_ptr<bool>& alive);
     void onWallpaperPaletteDecoded(
         const WallpaperPaletteKey& key,
         std::optional<GeneratedPalette> generated
@@ -102,7 +107,8 @@ namespace nythera::theme {
     [[nodiscard]] bool hasAutoMode() const noexcept;
 
     AppearanceProvider& m_config;
-    HttpClient& m_httpClient;
+    PaletteDownload m_download;
+    WallpaperPaletteDecoder m_decode;
     std::string m_inflightCommunityName;
 
     // Memoized wallpaper palette (see resolveWallpaperGenerated); any key mismatch re-decodes.

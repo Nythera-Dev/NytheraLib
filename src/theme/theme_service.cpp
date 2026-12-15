@@ -4,15 +4,12 @@
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/scoped_timer.h"
-#include "net/http_client.h"
 #include "system/day_night_schedule.h"
 #include "theme/builtin_palettes.h"
 #include "theme/community_palettes.h"
 #include "theme/custom_palettes.h"
 #include "theme/fixed_palette.h"
 #include "theme/fixed_palette_json.h"
-#include "theme/image_loader.h"
-#include "theme/palette_generator.h"
 #include "theme/palette_transform.h"
 #include "theme/scheme.h"
 #include "ui/app_icon_colorization.h"
@@ -43,29 +40,6 @@ namespace nythera::theme {
       std::string mode;
       std::string shellMode;
     };
-
-    // Pure and thread-safe: runs on the wallpaper palette worker as well as the main thread.
-    std::optional<GeneratedPalette> decodeWallpaperPalette(const std::string& path, Scheme scheme) {
-      profiling::StopWatch loadWatch;
-      auto image = loadAndResize(path, scheme);
-      if (profiling::enabled()) {
-        kLog.info("theme: wallpaper load+resize: {:.1F} ms", loadWatch.elapsedMs());
-      }
-      if (!image) {
-        kLog.warn("failed to load wallpaper '{}': {}", path, image.error());
-        return std::nullopt;
-      }
-      profiling::StopWatch genWatch;
-      auto generated = generate(image->rgb, scheme);
-      if (profiling::enabled()) {
-        kLog.info("theme: wallpaper palette generate: {:.1F} ms", genWatch.elapsedMs());
-      }
-      if (!generated) {
-        kLog.warn("failed to generate palette from wallpaper: {}", generated.error());
-        return std::nullopt;
-      }
-      return std::move(*generated);
-    }
 
     ResolvedTheme
     resolveBuiltin(const ThemeConfig& cfg, std::string_view mode, std::string_view shellMode) {
@@ -106,8 +80,12 @@ namespace nythera::theme {
 
   } // namespace
 
-  ThemeService::ThemeService(AppearanceProvider& config, HttpClient& httpClient)
-      : m_config(config), m_httpClient(httpClient) {}
+  ThemeService::ThemeService(
+      AppearanceProvider& config,
+      PaletteDownload download,
+      WallpaperPaletteDecoder decode
+  )
+      : m_config(config), m_download(std::move(download)), m_decode(std::move(decode)) {}
 
   ThemeService::~ThemeService() {
     m_alive.reset();
@@ -200,13 +178,15 @@ namespace nythera::theme {
     m_pendingResolvedMode.clear();
 
     if (defer) {
-      DeferredCall::callLater(
-          [this, generation, generated = std::move(generated), mode = std::move(mode)] mutable {
-            if (generation == m_resolvedCallbackGeneration && m_resolvedCallback) {
-              m_resolvedCallback(generated, mode);
-            }
-          }
-      );
+      DeferredCall::callLater([this,
+                               alive = std::weak_ptr<bool>(m_alive),
+                               generation,
+                               generated = std::move(generated),
+                               mode = std::move(mode)] mutable {
+        if (!alive.expired() && generation == m_resolvedCallbackGeneration && m_resolvedCallback) {
+          m_resolvedCallback(generated, mode);
+        }
+      });
       return;
     }
 
@@ -214,7 +194,7 @@ namespace nythera::theme {
   }
 
   void ThemeService::startCommunityDownload(const std::string& name) {
-    if (m_inflightCommunityName == name) {
+    if (!m_download || m_inflightCommunityName == name) {
       return;
     }
     m_inflightCommunityName = name;
@@ -223,23 +203,33 @@ namespace nythera::theme {
     std::filesystem::create_directories(cachePath.parent_path(), ec);
     const std::string url = communityPaletteDownloadUrl(name);
     kLog.info("fetching community palette '{}' from {}", name, url);
-    m_httpClient.download(url, cachePath, [this, name, cachePath](bool success) {
-      if (m_inflightCommunityName == name) {
-        m_inflightCommunityName.clear();
-      }
-      if (!success) {
-        kLog.warn("community palette download failed for '{}'", name);
-        return;
-      }
-      // Validate the just-downloaded file. If it parses, trigger a re-resolve.
-      if (!parsePaletteFile(cachePath).has_value()) {
-        kLog.warn("community palette '{}' downloaded but failed to parse; removing cache", name);
-        std::error_code rmEc;
-        std::filesystem::remove(cachePath, rmEc);
-        return;
-      }
-      resolveAndSet(/*animate=*/true);
-    });
+    m_download(
+        url,
+        cachePath,
+        [this, alive = std::weak_ptr<bool>(m_alive), name, cachePath](bool success) {
+          if (alive.expired()) {
+            return;
+          }
+          if (m_inflightCommunityName == name) {
+            m_inflightCommunityName.clear();
+          }
+          if (!success) {
+            kLog.warn("community palette download failed for '{}'", name);
+            return;
+          }
+          // Validate the just-downloaded file. If it parses, trigger a re-resolve.
+          if (!parsePaletteFile(cachePath).has_value()) {
+            kLog.warn(
+                "community palette '{}' downloaded but failed to parse; removing cache",
+                name
+            );
+            std::error_code rmEc;
+            std::filesystem::remove(cachePath, rmEc);
+            return;
+          }
+          resolveAndSet(/*animate=*/true);
+        }
+    );
   }
 
   std::optional<ThemeService::WallpaperPaletteKey> ThemeService::wallpaperPaletteKey(
@@ -285,13 +275,13 @@ namespace nythera::theme {
       const std::string& wallpaperPath
   ) {
     const auto key = wallpaperPaletteKey(cfg, wallpaperPath);
-    if (!key) {
+    if (!key || !m_decode) {
       return std::nullopt;
     }
     if (wallpaperCacheMatches(*key)) {
       return m_wallpaperCacheGenerated;
     }
-    auto generated = decodeWallpaperPalette(key->path, key->scheme);
+    auto generated = m_decode(key->path, key->scheme);
     if (generated) {
       storeWallpaperCache(*key, *generated);
     }
@@ -301,7 +291,7 @@ namespace nythera::theme {
   ThemeService::WallpaperLookup
   ThemeService::lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath) {
     const auto key = wallpaperPaletteKey(cfg, wallpaperPath);
-    if (!key) {
+    if (!key || !m_decode) {
       return {};
     }
     if (wallpaperCacheMatches(*key)) {
@@ -310,7 +300,7 @@ namespace nythera::theme {
     // An unstat-able file cannot be cached, so a background result could never be served;
     // reading it fails fast anyway.
     if (key->mtimeNs == 0) {
-      return {.generated = decodeWallpaperPalette(key->path, key->scheme)};
+      return {.generated = m_decode(key->path, key->scheme)};
     }
     if (m_wallpaperFailed == key) {
       return {};
@@ -329,13 +319,13 @@ namespace nythera::theme {
       m_wallpaperQueued = key;
     }
     if (!m_wallpaperWorker.joinable()) {
-      m_wallpaperWorker = std::thread([this] { wallpaperWorkerLoop(); });
+      m_wallpaperWorker =
+          std::thread([this, alive = std::weak_ptr<bool>(m_alive)] { wallpaperWorkerLoop(alive); });
     }
     m_wallpaperWorkerCv.notify_one();
   }
 
-  void ThemeService::wallpaperWorkerLoop() {
-    const std::weak_ptr<bool> alive = m_alive;
+  void ThemeService::wallpaperWorkerLoop(const std::weak_ptr<bool>& alive) {
     while (true) {
       WallpaperPaletteKey key;
       {
@@ -349,7 +339,7 @@ namespace nythera::theme {
         key = std::move(*m_wallpaperQueued);
         m_wallpaperQueued.reset();
       }
-      auto generated = decodeWallpaperPalette(key.path, key.scheme);
+      auto generated = m_decode(key.path, key.scheme);
       DeferredCall::callLater(
           [this, alive, key = std::move(key), generated = std::move(generated)] mutable {
             if (alive.expired()) {

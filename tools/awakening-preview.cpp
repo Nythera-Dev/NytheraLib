@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <exception>
 #include <memory>
+#include <print>
 #include <string_view>
 #include <utility>
 
@@ -111,8 +112,8 @@ namespace {
       if (event.surface != surface.wlSurface()) {
         return;
       }
-      const float x = static_cast<float>(event.sx);
-      const float y = static_cast<float>(event.sy);
+      const auto x = static_cast<float>(event.sx);
+      const auto y = static_cast<float>(event.sy);
       switch (event.type) {
       case PointerEvent::Type::Enter:
         input.pointerEnter(x, y, event.serial);
@@ -177,7 +178,7 @@ namespace {
             return closed;
           });
       if (result.status != wayland::DispatchStatus::Completed && result.status != wayland::DispatchStatus::TimedOut) {
-        std::fprintf(stderr, "%s\n", result.error.c_str());
+        std::println(stderr, "{}", result.error);
         return 1;
       }
     }
@@ -198,7 +199,7 @@ int main(int argc, char** argv) {
   try {
     return preview(startChecked);
   } catch (const std::exception& error) {
-    std::fprintf(stderr, "%s\n", error.what());
+    std::println(stderr, "{}", error.what());
     return 1;
   }
 }

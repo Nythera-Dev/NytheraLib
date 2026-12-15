@@ -10,7 +10,9 @@ pixbuf_dep = dependency('gdk-pixbuf-2.0')
 
 _modules = {
   'core': {
+    'parents': [],
     'sources': files(
+      'net/url_open.cpp',
       'app/single_instance_lock.cpp',
       'app/application_identity.cpp',
       'cli/help.cpp',
@@ -37,6 +39,7 @@ _modules = {
     ) + (sanitize ? files('core/lsan_suppressions.cpp') : []),
     'private_headers': files('core/files/image_path.h'),
     'public_headers': files(
+      'net/url_open.h',
       'app/poll_source.h',
       'app/application_identity.h',
       'app/single_instance_lock.h',
@@ -64,6 +67,8 @@ _modules = {
       'i18n/language_tag.h',
       'ipc/ipc_invocation_context.h',
       'render/core/color.h',
+      'render/core/color_role.h',
+      'core/files/date_format_validation.h',
       'time/time_format.h',
       'util/base64.h',
       'util/clamp.h',
@@ -110,6 +115,7 @@ _modules = {
   },
   'filesystem': {
     'sources': files(
+      'util/checksum.cpp',
       'core/files/directory_scanner.cpp',
       'core/files/file_display_format.cpp',
       'core/files/file_watcher.cpp',
@@ -129,21 +135,22 @@ _modules = {
       'system/icon_resolver.h',
       'system/internal_app_metadata.h',
       'system/window_state.h',
+      'util/checksum.h',
+      'util/checksum_engine.h',
     ),
-    'dependencies': [gio_dep, gio_unix_dep, gobject_dep],
+    'public_dependencies': [gio_dep],
+    'dependencies': [gio_unix_dep, gobject_dep],
   },
   'network': {
     'public_dependencies': [curl_dep],
     'sources': files(
       'net/http_client.cpp',
       'net/uri.cpp',
-      'net/url_open.cpp',
     ),
     'public_headers': files(
       'net/http_client.h',
       'net/http_client_poll_source.h',
       'net/uri.h',
-      'net/url_open.h',
     ),
     'dependencies': [gio_dep, gobject_dep],
   },
@@ -221,23 +228,31 @@ _modules = {
     'dependencies': [gio_dep, gio_unix_dep, gobject_dep, sqlite_dep, nlohmann_dep],
   },
   'metadata_documents': {
+    'parents': ['metadata_core'],
     'sources': files(
       'core/files/metadata/document.cpp',
     ),
     'dependencies': [gio_dep, archive_dep, xml_dep, dependency('poppler-glib')],
   },
   'metadata_media': {
+    'parents': ['metadata_core'],
     'sources': files(
       'core/files/metadata/media.cpp',
     ),
     'dependencies': [gio_dep, dependency('libavformat'), dependency('libavcodec'), dependency('libavutil')],
   },
   'metadata_images': {
+    'parents': ['metadata_core'],
     'sources': files('core/files/metadata/image.cpp'),
     'dependencies': [gio_dep, exiv2_dep, pixbuf_dep],
   },
   'theme': {
     'sources': files(
+      'render/animation/animation.cpp',
+      'render/animation/animation_manager.cpp',
+      'render/animation/motion_service.cpp',
+      'core/input/key_chord.cpp',
+      'ui/app_icon_colorization.cpp',
       'system/day_night_schedule.cpp',
       'theme/builtin_palettes.cpp',
       'config/appearance.cpp',
@@ -250,7 +265,6 @@ _modules = {
       'theme/custom_schemes.cpp',
       'theme/fixed_palette.cpp',
       'theme/fixed_palette_json.cpp',
-      'theme/image_loader.cpp',
       'theme/m3_schemes.cpp',
       'theme/palette_generator.cpp',
       'theme/palette_transform.cpp',
@@ -260,6 +274,16 @@ _modules = {
       'ui/style.cpp',
     ),
     'public_headers': files(
+      'theme/wallpaper_palette_decoder.h',
+      'theme/palette_download.h',
+      'render/animation/animation.h',
+      'render/animation/animation_manager.h',
+      'render/animation/motion_service.h',
+      'core/input/keybind_action.h',
+      'core/input/key_modifiers.h',
+      'core/input/key_chord.h',
+      'ui/app_icon_colorization.h',
+      'ui/signal.h',
       'system/day_night_schedule.h',
       'theme/builtin_palettes.h',
       'theme/color.h',
@@ -268,7 +292,6 @@ _modules = {
       'theme/custom_palettes.h',
       'theme/fixed_palette.h',
       'theme/fixed_palette_json.h',
-      'theme/image_loader.h',
       'theme/palette.h',
       'theme/palette_generator.h',
       'theme/palette_transform.h',
@@ -281,17 +304,19 @@ _modules = {
       'ui/palette.h',
       'ui/style.h',
     ),
-    'dependencies': [mcu_dep, nlohmann_dep],
+    'parents': ['config', 'filesystem'],
+    'public_dependencies': [xkbcommon_dep, nlohmann_dep],
+    'dependencies': [mcu_dep],
   },
   'gui': {
+    'parents': ['theme', 'imaging'],
+    'public_dependencies': [wayland_client_dep, egl_dep, gles2_dep, cairo_dep, pango_dep, gio_dep],
     'sources': files(
+      'render/wallpaper_palette_decoder.cpp',
+      'theme/image_loader.cpp',
       'app/main_loop.cpp',
-      'core/input/key_chord.cpp',
       'core/input/keybind_matcher.cpp',
       'core/ui_phase.cpp',
-      'render/animation/animation.cpp',
-      'render/animation/animation_manager.cpp',
-      'render/animation/motion_service.cpp',
       'render/animation/surface_haze.cpp',
       'render/backend/gles_framebuffer.cpp',
       'render/backend/gles_render_backend.cpp',
@@ -302,7 +327,6 @@ _modules = {
       'render/core/cached_layer.cpp',
       'render/core/shader_program.cpp',
       'render/core/shared_texture_cache.cpp',
-      'render/core/thumbnail_service.cpp',
       'render/gl_shared_context.cpp',
       'render/programs/audio_spectrum_program.cpp',
       'render/programs/blur_program.cpp',
@@ -349,18 +373,16 @@ _modules = {
       'wayland/wayland_seat.cpp',
     ),
     'public_headers': files(
+      'render/wallpaper_palette_decoder.h',
+      'ui/tooltip/tooltip_content.h',
+      'ui/text_input_client.h',
+      'theme/image_loader.h',
       'app/main_loop.h',
-      'core/input/key_chord.h',
-      'core/input/key_modifiers.h',
       'core/input/key_symbols.h',
-      'core/input/keybind_action.h',
       'core/input/keybind_matcher.h',
       'core/input/shortcut_keysym.h',
       'core/text_clipboard.h',
       'core/ui_phase.h',
-      'render/animation/animation.h',
-      'render/animation/animation_manager.h',
-      'render/animation/motion_service.h',
       'render/animation/surface_haze.h',
       'render/backend/gles_framebuffer.h',
       'render/backend/gles_render_backend.h',
@@ -381,7 +403,6 @@ _modules = {
       'render/core/surface_haze.h',
       'render/core/texture_handle.h',
       'render/core/texture_manager.h',
-      'render/core/thumbnail_service.h',
       'render/core/wallpaper_types.h',
       'render/gl_shared_context.h',
       'render/programs/audio_spectrum_program.h',
@@ -452,16 +473,16 @@ _modules = {
       'render/scene/standard_toggle_visual.h',
     ),
     'dependencies': [
-      wayland_client_dep, egl_dep, gles2_dep, wayland_egl_dep, xkbcommon_dep,
-      freetype2_dep, fontconfig_dep, cairo_dep, cairo_ft_dep, pango_dep,
+      wayland_egl_dep,
+      freetype2_dep, fontconfig_dep, cairo_ft_dep,
       pangocairo_dep, pangoft2_dep, harfbuzz_dep,
-      gio_dep, gobject_dep, glib_dep, libwebp_dep,
+      gobject_dep, glib_dep,
     ] + dynamic_loader_deps,
   },
   'widgets': {
+    'parents': ['gui', 'filesystem'],
     'sources': files(
       'shell/surface/shadow.cpp',
-      'ui/app_icon_colorization.cpp',
       'ui/builders.cpp',
       'ui/controls/action_reveal.cpp',
       'ui/controls/awakening_toggle.cpp',
@@ -532,8 +553,8 @@ _modules = {
       'ui/visuals/fancy_audio_visualizer.cpp',
     ),
     'public_headers': files(
+      'ui/controls/icon_presentation.h',
       'shell/surface/shadow.h',
-      'ui/app_icon_colorization.h',
       'ui/builders.h',
       'ui/controls/action_reveal.h',
       'ui/controls/awakening_toggle.h',
@@ -603,10 +624,7 @@ _modules = {
       'ui/popup_parent.h',
       'ui/scroll_into_view.h',
       'ui/settings_layout.h',
-      'ui/signal.h',
       'ui/split_pane_focus.h',
-      'ui/text_input_client.h',
-      'ui/tooltip/tooltip_content.h',
       'ui/tooltip/tooltip_manager.h',
       'ui/visuals/audio_visualizer.h',
       'ui/visuals/fancy_audio_visualizer.h',
@@ -614,7 +632,9 @@ _modules = {
     'dependencies': [glib_dep, xkbcommon_dep, md4c_dep],
   },
   'filedialogs': {
+    'parents': ['widgets', 'filesystem', 'imaging'],
     'sources': files(
+      'render/core/thumbnail_service.cpp',
       'ui/dialogs/file_dialog.cpp',
       'ui/dialogs/file_dialog_popup.cpp',
       'ui/dialogs/file_dialog_view.cpp',
@@ -622,6 +642,7 @@ _modules = {
       'ui/dialogs/file_entry_tile.cpp',
     ),
     'public_headers': files(
+      'render/core/thumbnail_service.h',
       'filemanager/directory_metadata.h',
       'filemanager/file_columns.h',
       'ui/dialogs/file_artwork.h',
@@ -634,25 +655,11 @@ _modules = {
       'ui/dialogs/file_icon.h',
       'ui/dialogs/file_view_metrics.h',
     ),
-    'dependencies': [gio_dep, gobject_dep, xkbcommon_dep],
+    'dependencies': [gio_dep, gobject_dep, xkbcommon_dep, libwebp_dep],
   },
 }
 
-# The checksum wrapper uses the existing link_whole engine.
-install_headers(files(
-  'util/checksum.h', 'util/checksum_engine.h',
-), subdir: 'nythera-lib', preserve_path: true)
-extracted_modules = [
-  'core', 'config', 'filesystem', 'network', 'discovery', 'imaging',
-  'metadata_core', 'metadata_documents', 'metadata_media', 'metadata_images',
-]
-_nythera_lib_sources = files('util/checksum.cpp')
-_nythera_lib_dependencies = []
 foreach name, module : _modules
-  if name not in extracted_modules
-    _nythera_lib_sources += module['sources'] + module.get('private_headers', [])
-    _nythera_lib_dependencies += module['dependencies']
-  endif
   if module.has_key('public_headers')
     install_headers(module['public_headers'], subdir: 'nythera-lib', preserve_path: true)
   endif

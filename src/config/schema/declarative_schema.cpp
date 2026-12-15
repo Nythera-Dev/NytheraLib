@@ -2,10 +2,10 @@
 
 #include "config/application_paths.h"
 #include "config/schema/diagnostics.h"
-#include "core/files/file_display_format.h"
+#include "core/files/date_format_validation.h"
 #include "core/files/resource_paths.h"
 #include "render/core/color.h"
-#include "ui/palette.h"
+#include "render/core/color_role.h"
 #include "util/string_utils.h"
 
 #include <algorithm>

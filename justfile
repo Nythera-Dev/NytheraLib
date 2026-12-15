@@ -75,8 +75,8 @@ test m=mode *args: (_ensure-configured m)
 install m: (_validate-mode m)
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -e "build-{{m}}/libnythera_lib.so" ]]; then
-        echo "error: build-{{m}}/libnythera_lib.so is missing; run 'just build {{m}}' before installing" >&2
+    if [[ ! -e "build-{{m}}/libnythera_filedialogs.so" ]]; then
+        echo "error: build-{{m}}/libnythera_filedialogs.so is missing; run 'just build {{m}}' before installing" >&2
         exit 1
     fi
     meson install --no-rebuild -C build-{{m}}

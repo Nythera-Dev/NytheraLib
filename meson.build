@@ -285,13 +285,6 @@ _protocol_headers += _wlr_ls_h
 
 subdir('src')
 
-# Preserve the installed pkg-config interface. Tests and the preview use this
-# same surface, with additional direct dependencies only where needed.
-_nythera_public_dependencies = [
-  wayland_client_dep, egl_dep, gles2_dep, cairo_dep, pango_dep,
-  xkbcommon_dep, gio_dep, nlohmann_dep,
-]
-
 _nythera_compile_definitions = [
   '-DNYTHERA_INSTALL_PREFIX="' + get_option('prefix') + '"',
   '-DNYTHERA_INSTALL_DATADIR="' + get_option('datadir') + '"',
@@ -341,74 +334,6 @@ awakening_glyph_data = custom_target('awakening-glyph-data',
 alias_target('generated-headers', _protocol_headers + [awakening_glyph_data])
 
 pkg = import('pkgconfig')
-# Extracted services have their own SONAME and pkg-config interface.
-# Discovery uses curl directly and has no dependency on the HTTP client.
-module_deps = {}
-module_targets = []
-foreach name : extracted_modules
-  module = _modules[name]
-  pc_name = 'nythera-' + name.replace('_', '-')
-  public_deps = module.get('public_dependencies', [])
-  requirements = []
-  internal = []
-  if name != 'core'
-    parent = name in ['metadata_documents', 'metadata_media', 'metadata_images'] ? 'metadata_core' : 'core'
-    internal = [module_deps[parent]]
-    requirements = ['nythera-' + parent.replace('_', '-')]
-  endif
-  target = shared_library('nythera_' + name,
-    sources: module['sources'] + module.get('private_headers', []),
-    dependencies: public_deps + module['dependencies'] + internal,
-    link_whole: name == 'config' ? [toml_editor] : [],
-    include_directories: [include_directories('src')] + module.get('includes', []),
-    cpp_args: _nythera_cpp_args,
-    version: meson.project_version(),
-    soversion: '1',
-    install_rpath: '$ORIGIN',
-    install: true,
-  )
-  module_targets += target
-  pkg.generate(target,
-    filebase: pc_name,
-    name: pc_name,
-    description: 'Nythera ' + name.replace('_', ' '),
-    subdirs: 'nythera-lib',
-    requires: requirements + public_deps,
-  )
-  module_deps += {name: declare_dependency(link_with: target, dependencies: internal + public_deps)}
-endforeach
-
-# Shared UI still uses these services. Discovery is selected by Files alone.
-ui_modules = ['core', 'config', 'filesystem', 'network', 'imaging']
-ui_deps = []
-ui_requires = []
-foreach name : ui_modules
-  ui_deps += module_deps[name]
-  ui_requires += 'nythera-' + name
-endforeach
-
-nythera_lib = shared_library('nythera_lib',
-  sources: _nythera_lib_sources + _protocol_sources + _protocol_headers + [awakening_glyph_data],
-  dependencies: _nythera_lib_dependencies + checksum_dependencies + ui_deps,
-  link_whole: [checksum_engine],
-  include_directories: [include_directories('src', '.')],
-  cpp_args: _nythera_cpp_args,
-  version: meson.project_version(),
-  soversion: '2',
-  install_rpath: '$ORIGIN',
-  install: true,
-)
-alias_target('nythera-modules', nythera_lib, module_targets)
-
-executable('awakening-preview',
-  'tools/awakening-preview.cpp',
-  link_with: nythera_lib,
-  dependencies: _nythera_public_dependencies + ui_deps,
-  include_directories: include_directories('src'),
-  cpp_args: _nythera_cpp_args,
-  build_by_default: false,
-)
-
 # Shell's template renderer also uses the library's Material Color Utilities.
 # Install its headers with the implementation it was linked against.
 pkg_extra_cflags = []
@@ -451,25 +376,69 @@ else
   pkg_extra_libraries += [mcu_dep]
 endif
 
+# Extracted services have their own SONAME and pkg-config interface.
+# Discovery uses curl directly and has no dependency on the HTTP client.
+module_deps = {}
+module_targets = []
+foreach name, module : _modules
+  pc_name = 'nythera-' + name.replace('_', '-')
+  public_deps = module.get('public_dependencies', [])
+  requirements = []
+  internal = []
+  foreach parent : module.get('parents', ['core'])
+    internal += module_deps[parent]
+    requirements += 'nythera-' + parent.replace('_', '-')
+  endforeach
+  sources = module['sources'] + module.get('private_headers', [])
+  archives = []
+  if name == 'config'
+    archives += toml_editor
+  elif name == 'filesystem'
+    archives += checksum_engine
+  elif name == 'gui'
+    sources += _protocol_sources + _protocol_headers + [awakening_glyph_data]
+  endif
+  target = shared_library('nythera_' + name,
+    sources: sources,
+    dependencies: public_deps + module['dependencies'] + internal,
+    link_whole: archives,
+    include_directories: [include_directories('src')] + module.get('includes', []),
+    cpp_args: _nythera_cpp_args,
+    version: meson.project_version(),
+    soversion: '1',
+    install_rpath: '$ORIGIN',
+    install: true,
+  )
+  module_targets += target
+  pkg.generate(target,
+    filebase: pc_name,
+    name: pc_name,
+    description: 'Nythera ' + name.replace('_', ' '),
+    subdirs: 'nythera-lib',
+    requires: requirements + public_deps,
+    extra_cflags: name == 'theme' ? pkg_extra_cflags : [],
+    libraries: name == 'theme' ? pkg_extra_libraries : [],
+    variables: name == 'core' ? ['assetsdir=${datadir}/nythera-lib/assets'] : [],
+  )
+  module_deps += {name: declare_dependency(link_with: target, dependencies: internal + public_deps)}
+endforeach
+
+alias_target('nythera-modules', module_targets)
+
+executable('awakening-preview',
+  'tools/awakening-preview.cpp',
+  dependencies: module_deps['widgets'],
+  include_directories: include_directories('src'),
+  cpp_args: _nythera_cpp_args,
+  build_by_default: false,
+)
+
 pkg.generate(checksum_engine,
   filebase: 'nythera-checksum',
   name: 'Nythera checksum engine',
   description: 'Checksum engine for consumers that cannot load NytheraLib at runtime',
   subdirs: 'nythera-lib',
   requires: checksum_dependencies,
-)
-
-pkg.generate(nythera_lib,
-  filebase: 'nythera-lib',
-  name: 'NytheraLib',
-  description: 'Shared infrastructure for Nythera Shell and Files',
-  subdirs: 'nythera-lib',
-  requires: _nythera_public_dependencies + ui_requires,
-  extra_cflags: pkg_extra_cflags,
-  libraries: pkg_extra_libraries,
-  variables: [
-    'assetsdir=${datadir}/nythera-lib/assets',
-  ],
 )
 
 install_data('src/core/files/metadata/LICENSE.luciole', install_dir: get_option('datadir') / 'licenses' / 'nythera-lib')
@@ -495,15 +464,16 @@ if not get_option('system_libraries')
 endif
 
 if build_tests
-  nythera_lib_test_dep = declare_dependency(
-    link_with: nythera_lib,
-    dependencies: _nythera_public_dependencies + ui_deps,
-    include_directories: [include_directories('src', '.', 'tests')],
-    compile_args: _nythera_compile_definitions,
-    sources: _protocol_headers,
-  )
+  test_deps = {}
+  foreach name : ['theme', 'gui', 'widgets', 'filedialogs']
+    test_deps += {name: declare_dependency(
+      dependencies: module_deps[name],
+      include_directories: include_directories('src', '.', 'tests'),
+      compile_args: _nythera_compile_definitions,
+      sources: name == 'theme' ? [] : _protocol_headers,
+    )}
+  endforeach
 
-  # Exercise extracted modules without the remaining UI library on the link line.
   core_test_dep = declare_dependency(
     dependencies: module_deps['core'],
     include_directories: include_directories('src', 'tests'),
@@ -527,15 +497,25 @@ if build_tests
     'single_instance_lock': [core_test_dep],
     'string_utils': [core_test_dep],
     'work_scheduler': [core_test_dep],
-    'awakening_toggle': [nythera_lib_test_dep, librsvg_dep],
-    'cairo_text_renderer': [nythera_lib_test_dep, fontconfig_dep, pangocairo_dep, pangoft2_dep],
+    'awakening_toggle': [test_deps['widgets'], librsvg_dep],
+    'cairo_text_renderer': [test_deps['gui'], fontconfig_dep, pangocairo_dep, pangoft2_dep],
     'metadata_service': [
       core_test_dep, module_deps['metadata_documents'], module_deps['metadata_media'], module_deps['metadata_images'],
       archive_dep, exiv2_dep, pixbuf_dep, sqlite_dep, gio_dep,
     ],
-    'thumbnail_service': [nythera_lib_test_dep, zlib_dep],
+    'thumbnail_service': [test_deps['filedialogs'], zlib_dep],
+    'file_dialog_mode': [test_deps['filedialogs']],
+    'file_entry_row_layout': [test_deps['filedialogs']],
+    'checksum_engine': [core_test_dep, module_deps['filesystem']],
   }
 
+  foreach test_name : ['animation_manager', 'fixed_palette_json', 'scheme', 'theme_service']
+    _test_dependencies += {test_name: [test_deps['theme']]}
+  endforeach
+  foreach test_name : ['cairo_glyph_renderer', 'input_area', 'input_dispatcher', 'surface_blur_region',
+                       'surface_haze_render', 'wayland_output_scale', 'wayland_seat_keyboard']
+    _test_dependencies += {test_name: [test_deps['gui']]}
+  endforeach
   foreach test_name : ['avahi_discovery', 'network_discovery_merger', 'network_discovery_service',
                        'network_interfaces', 'nmap_discovery', 'ws_discovery_protocol']
     _test_dependencies += {test_name: [core_test_dep, module_deps['discovery']]}
@@ -603,6 +583,7 @@ if build_tests
     'string_utils',
     'surface_blur_region',
     'surface_haze_render',
+    'theme_service',
     'thumbnail_service',
     'metadata_service',
     'time_format',
@@ -618,7 +599,7 @@ if build_tests
   foreach test_name : _cpp_test_names
     test_exe = executable(test_name + '_test',
       sources: files('tests' / (test_name + '_test.cpp')),
-      dependencies: _test_dependencies.get(test_name, [nythera_lib_test_dep]),
+      dependencies: _test_dependencies.get(test_name, [test_deps['widgets']]),
       override_options: ['b_ndebug=false'],
     )
     test_args = []
@@ -634,7 +615,7 @@ if build_tests
 
   tooltip_manager_test_exe = executable('tooltip_manager_test',
     sources: files('tests/tooltip_manager_test.cpp'),
-    dependencies: nythera_lib_test_dep,
+    dependencies: test_deps['widgets'],
     override_options: ['b_ndebug=false'],
   )
   test('tooltip_manager', tooltip_manager_test_exe, env: _lib_test_env, timeout: 10)
@@ -644,7 +625,7 @@ if build_tests
   if dbus_run_session.found() and sdbus_cpp_test_dep.found()
     url_open_test_exe = executable('url_open_test',
       sources: files('tests/url_open_test.cpp'),
-      dependencies: [core_test_dep, module_deps['network'], sdbus_cpp_test_dep],
+      dependencies: [core_test_dep, gio_dep, sdbus_cpp_test_dep],
       override_options: ['b_ndebug=false'],
     )
     url_open_test_env = environment()
@@ -666,14 +647,14 @@ if build_tests
   )
   toplevel_decoration_test_exe = executable('toplevel_decoration_test',
     sources: [files('tests/toplevel_decoration_test.cpp'), xdg_shell_server_h, xdg_decoration_server_h],
-    dependencies: [nythera_lib_test_dep, wayland_server_dep],
+    dependencies: [test_deps['gui'], wayland_server_dep],
     override_options: ['b_ndebug=false'],
   )
   test('toplevel_decoration', toplevel_decoration_test_exe, env: _lib_test_env, timeout: 15)
 
   native_data_transfer_test_exe = executable('native_data_transfer_test',
     sources: files('tests/native_data_transfer_test.cpp'),
-    dependencies: [nythera_lib_test_dep, wayland_server_dep],
+    dependencies: [test_deps['gui'], wayland_server_dep],
     override_options: ['b_ndebug=false'],
   )
   test('native_data_transfer', native_data_transfer_test_exe, env: _lib_test_env, timeout: 15)
@@ -682,7 +663,7 @@ if build_tests
   if wlroots_test_dep.found()
     native_data_transfer_wlroots_test_exe = executable('native_data_transfer_wlroots_test',
       sources: files('tests/native_data_transfer_wlroots_test.cpp'),
-      dependencies: [nythera_lib_test_dep, wayland_server_dep, wlroots_test_dep],
+      dependencies: [test_deps['gui'], wayland_server_dep, wlroots_test_dep],
       cpp_args: ['-DWLR_USE_UNSTABLE'],
       override_options: ['b_ndebug=false'],
     )
