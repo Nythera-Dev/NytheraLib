@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 8 accepted on Theraxis. Phase 9 finalisation in progress.
+15 December 2026 · Phase 9 complete. Modular Lib and Files published to AUR. Shell remains development-only.
 
 ## Phase 1 · 14 December 2026
 
@@ -206,3 +206,11 @@ Maintainer acceptance remains open for Shell appearance, shortcuts, settings and
 - Private, user-owned rclone mounts reject the root helper. Directory browsing, selection and capacity information, and Properties use the ordinary user route there. The Administrator session stays active for other directories. Mount permissions and privileged mutation policies are unchanged.
 - Verified the mount decision for CapsuleCorp, the Pictures symlink, a nested directory and local controls. All 15 focused Files tests passed with isolated fixtures and normal supplementary groups. The build namespace mapped those groups to nobody, which prevented the group-change fixture from passing inside it.
 - Rebuilt and launched the Files Dev executable. Verified the mapped window, initial enumeration and 14 installed module inodes. The Properties tab strip now uses shared foreground hover and retains its separate active underline. The maintainer confirmed Metadata and accepted Phase 8.
+
+## Phase 9 · 15 December 2026
+
+- Accepted Phase 8 fixes in Files `9f9a6b9` and live record in Lib `55e7643`. Merged history into Lib `3a6e382`, Files `3017597`, Shell `fe9aae293` and Knowledge Base `main` `e67cbbc`. Retained the testing audit’s suite structure, fixtures and object reuse alongside module-specific dependencies and Shell test identity.
+- Files pre-commit validation checked 50 translation units. The merged trees passed 70 Lib, 79 Files, 189 Shell, 90 automation and three Release Please checks. Both applications resolved only the isolated modular installation (Files 14, Shell 9). The Phase 6 isolated Arch build and installation covered the unchanged package recipes. GCC emitted warnings in unchanged Files 7-Zip and Shell Umbriel code.
+- [Coordinated release](https://github.com/Nythera-Dev/NytheraLib/actions/runs/49653540240) merged Lib version PR #12 and Files version PR #50. The release trees differ from the tested merges only in version files and Lib’s exact Files coordination pin. Shell AUR publication remains disabled.
+- Verified [Lib 0.8.0-1](https://github.com/Nythera-Dev/NytheraLib/actions/runs/49653722027) at `25e841f` (AUR `dbef784`) before [Files 0.4.2-1](https://github.com/Nythera-Dev/Nythera-Files/actions/runs/49653926859) at `33aa527` (AUR `fc3d331`). Both AUR revision markers matched GitHub `testing`. All fourteen split outputs and Files dependency floors of `0.8.0-1` were verified. The release wrapper fast-forwarded both local development branches.
+- Existing aggregate users still need manual removal and reinstallation. Files patch notes remain pending because the provider reported depleted credits. Use the existing patch-note recovery workflow once credits are available. No package retry is needed.
