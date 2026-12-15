@@ -60,8 +60,6 @@ pkgname = nythera-lib-core-git
 	provides = libnythera_core.so=1-64
 	conflicts = nythera-lib
 	conflicts = nythera-lib-git
-	replaces = nythera-lib
-	replaces = nythera-lib-git
 
 pkgname = nythera-lib-config-git
 	pkgdesc = Nythera config module

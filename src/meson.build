@@ -10,6 +10,7 @@ pixbuf_dep = dependency('gdk-pixbuf-2.0')
 
 _modules = {
   'core': {
+    'soversion': '1',
     'parents': [],
     'sources': files(
       'net/url_open.cpp',
@@ -80,6 +81,7 @@ _modules = {
     'dependencies': [glib_dep, gio_dep, gio_unix_dep, nlohmann_dep, fzy_dep] + dynamic_loader_deps,
   },
   'config': {
+    'soversion': '1',
     'public_dependencies': [tomlplusplus_dep],
     'sources': files(
       'config/atomic_file.cpp',
@@ -114,6 +116,7 @@ _modules = {
     'dependencies': [nlohmann_dep, glib_dep],
   },
   'filesystem': {
+    'soversion': '1',
     'sources': files(
       'util/checksum.cpp',
       'core/files/directory_scanner.cpp',
@@ -142,6 +145,7 @@ _modules = {
     'dependencies': [gio_unix_dep, gobject_dep],
   },
   'network': {
+    'soversion': '1',
     'public_dependencies': [curl_dep],
     'sources': files(
       'net/http_client.cpp',
@@ -155,6 +159,7 @@ _modules = {
     'dependencies': [gio_dep, gobject_dep],
   },
   'discovery': {
+    'soversion': '1',
     'sources': files(
       'net/discovery/avahi_discovery.cpp',
       'net/discovery/network_discovery_merger.cpp',
@@ -179,6 +184,7 @@ _modules = {
     'dependencies': [gio_dep, gobject_dep, xml_dep, curl_dep],
   },
   'imaging': {
+    'soversion': '1',
     'includes': _wuffs_inc,
     'sources': files(
       'render/core/freedesktop_thumbnail.cpp',
@@ -212,6 +218,7 @@ _modules = {
     ] + dynamic_loader_deps,
   },
   'metadata_core': {
+    'soversion': '1',
     'sources': files(
       'core/files/metadata/cache.cpp',
       'core/files/metadata/extract.cpp',
@@ -228,6 +235,7 @@ _modules = {
     'dependencies': [gio_dep, gio_unix_dep, gobject_dep, sqlite_dep, nlohmann_dep],
   },
   'metadata_documents': {
+    'soversion': '1',
     'parents': ['metadata_core'],
     'sources': files(
       'core/files/metadata/document.cpp',
@@ -235,6 +243,7 @@ _modules = {
     'dependencies': [gio_dep, archive_dep, xml_dep, dependency('poppler-glib')],
   },
   'metadata_media': {
+    'soversion': '1',
     'parents': ['metadata_core'],
     'sources': files(
       'core/files/metadata/media.cpp',
@@ -242,11 +251,13 @@ _modules = {
     'dependencies': [gio_dep, dependency('libavformat'), dependency('libavcodec'), dependency('libavutil')],
   },
   'metadata_images': {
+    'soversion': '1',
     'parents': ['metadata_core'],
     'sources': files('core/files/metadata/image.cpp'),
     'dependencies': [gio_dep, exiv2_dep, pixbuf_dep],
   },
   'theme': {
+    'soversion': '1',
     'sources': files(
       'render/animation/animation.cpp',
       'render/animation/animation_manager.cpp',
@@ -309,6 +320,7 @@ _modules = {
     'dependencies': [mcu_dep],
   },
   'gui': {
+    'soversion': '1',
     'parents': ['theme', 'imaging'],
     'public_dependencies': [wayland_client_dep, egl_dep, gles2_dep, cairo_dep, pango_dep, gio_dep],
     'sources': files(
@@ -480,6 +492,7 @@ _modules = {
     ] + dynamic_loader_deps,
   },
   'widgets': {
+    'soversion': '1',
     'parents': ['gui', 'filesystem'],
     'sources': files(
       'shell/surface/shadow.cpp',
@@ -632,6 +645,7 @@ _modules = {
     'dependencies': [glib_dep, xkbcommon_dep, md4c_dep],
   },
   'filedialogs': {
+    'soversion': '1',
     'parents': ['widgets', 'filesystem', 'imaging'],
     'sources': files(
       'render/core/thumbnail_service.cpp',

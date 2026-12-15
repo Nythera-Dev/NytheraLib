@@ -356,7 +356,7 @@ def validate_metadata(
         depends = srcinfo.get("depends", [])
         for name in MODULES:
             if not any(dep.startswith(f"{module_package(name)}>=") for dep in depends) or not any(
-                dep in (module_soname(name), f"{module_soname(name)}=1") for dep in depends
+                re.fullmatch(rf"{re.escape(module_soname(name))}(?:=\d+(?:-64)?)?", dep) for dep in depends
             ):
                 raise ValueError(f"{srcinfo_path} missing required {name} minimum/SONAME depends: {depends}")
         if "cairo" not in depends:

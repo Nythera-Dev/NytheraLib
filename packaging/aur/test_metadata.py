@@ -77,6 +77,19 @@ class MetadataGenerationTests(unittest.TestCase):
         )
         return source
 
+    def test_files_module_sonames_support_independent_majors(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self.files_source(root, "0.7.0")
+            recipe = source / "packaging/aur/PKGBUILD"
+            recipe.write_text(recipe.read_text().replace("libnythera_core.so", "libnythera_core.so=3")
+                              .replace("libnythera_gui.so", "libnythera_gui.so=7-64"))
+            with patch.object(metadata, "git_head_revision", return_value="b" * 40):
+                metadata.generate("files", source, root / "output")
+                recipe.write_text(recipe.read_text().replace("gui.so=7-64", "gui.so=bad"))
+                with self.assertRaisesRegex(ValueError, "missing required gui"):
+                    metadata.generate("files", source, root / "output")
+
     def test_files_uses_full_published_lib_version_and_preserves_stricter_minimum(self):
         for source_min, lib_version, lib_pkgrel, expected in (
             ("0.1.1", "0.5.0-2", 2, "0.5.0-2"),

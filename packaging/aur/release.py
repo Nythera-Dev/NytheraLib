@@ -16,7 +16,7 @@ from metadata import compute_pkgrel, validate_version_transition
 from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
 from plan import (
     MODULES, REPOSITORIES, SHA, active_aur_state, coordination_pins, git,
-    module_minimums, module_package, module_soname, published,
+    module_minimums, module_package, module_soname, pkgver, published,
 )
 
 COORDINATION = "packaging/aur/coordination.json"
@@ -104,16 +104,18 @@ def version_pr(project, revision):
         raise ValueError(f"Unexpected Release Please PR for {project}: {pr['html_url']}")
     head = pr["head"]["sha"]
     expected = read(project, head, "VERSION")
-    if (semver(expected) <= semver(read(project, revision, "VERSION"))
+    if (semver(expected, source_only=True) <= semver(read(project, revision, "VERSION"), source_only=True)
             or json.loads(read(project, head, ".release-please-manifest.json")) != {".": expected}):
         raise ValueError(f"{project} version PR has inconsistent version files")
     return pr
 
 
-def semver(version):
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+def semver(version, *, source_only=False):
+    # Release Please uses source versions. Dependency floors may also pin pkgrel.
+    source = version if source_only else pkgver(version)
+    if not re.fullmatch(r"\d+\.\d+\.\d+", source):
         raise ValueError(f"Unexpected package version {version!r}")
-    return tuple(map(int, version.split(".")))
+    return tuple(map(int, source.split(".")))
 
 
 def needs_lib(project, revision, library, *, published_library=False):
@@ -210,23 +212,6 @@ def resolve(requested):
         lib_pr = targets["lib"]["pr"]
         version = read("lib", lib_pr["head"]["sha"] if lib_pr else library, "VERSION")
         successors = coordination(library, version)
-        # The first split cannot strand the installed aggregate consumer, even
-        # when Release Please changes VERSION after the successor was recorded.
-        if library != library_published and "package_nythera-lib-core-git()" in (
-                read("lib", library, "packaging/aur/PKGBUILD") or ""):
-            baseline = published("lib", "lib")
-            if not baseline["outputs"] or baseline["outputs"] == ["nythera-lib-git"]:
-                if not successors:
-                    # A version PR may already have merged in an interrupted prepare.
-                    raw = read("lib", library, COORDINATION, optional=True)
-                    if raw:
-                        successors = coordination_pins(raw, json.loads(raw)["version"])
-                if "files" not in pending_successors(successors):
-                    raise ValueError("The split Lib transition requires an unpublished Files successor")
-                pin = read("files", successors["files"], "packaging/aur/lib-revision", optional=True)
-                recipe = read("files", successors["files"], "packaging/aur/PKGBUILD")
-                if not pin or "nythera-lib-core-git" not in recipe:
-                    raise ValueError("The split Lib transition requires a pinned Files successor")
         if library != library_published and pending:
             raise ValueError("Complete the current Lib handoff before advancing Lib: " + ", ".join(pending))
         required = pending_successors(successors)

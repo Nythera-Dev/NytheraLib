@@ -49,24 +49,16 @@ class SelectionTests(unittest.TestCase):
                 release.prepare({"lib"})
         checkpoint.assert_not_called()
 
-    def test_first_split_requires_unpublished_modular_successor_even_after_version_change(self):
+    def test_first_split_uses_normal_version_scoped_coordination(self):
         release.read.side_effect = lambda project, revision, path, **kw: {
             "VERSION": "0.8.0",
             "packaging/aur/PKGBUILD": "package_nythera-lib-core-git()",
-            "packaging/aur/lib-revision": "c" * 40,
-            release.COORDINATION: json.dumps({"version": "0.7.0", "consumers": self.next}),
+            release.COORDINATION: json.dumps({"version": "0.7.0", "consumers": {"files": self.dev["files"]}}),
         }.get(path, "present")
         release.published.side_effect = lambda *_: {"outputs": ["nythera-lib-git"]}
-        release.coordination.side_effect = lambda *_: {}
-        self.next["files"] = self.testing["files"]
-        with self.assertRaisesRegex(ValueError, "unpublished Files successor"):
-            release.resolve({"lib"})
-        self.next["files"] = self.dev["files"]
-        with self.assertRaisesRegex(ValueError, "Explicitly authorise"):
-            release.resolve({"lib"})
-        targets, _, successors = release.resolve({"lib", "files"})
-        self.assertEqual(successors, self.next)
-        self.assertTrue(targets["files"]["coordinated"])
+        targets, _, successors = release.resolve({"lib"})
+        self.assertEqual(set(targets), {"lib"})
+        self.assertEqual(successors, {})
 
     def test_dormant_shell_cannot_be_added_to_a_release(self):
         for requested in ({"shell"}, {"lib", "shell"}, {"files", "shell"}):

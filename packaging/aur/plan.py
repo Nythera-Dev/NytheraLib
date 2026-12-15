@@ -78,12 +78,21 @@ def published_outputs(info):
     version = re.search(r"^\s*pkgver = (\S+)$", info, re.M)
     if not version:
         raise ValueError("Missing Lib package version")
-    providers = {f"nythera-lib-{m}={version[1]}": f"{module_soname(m)}=1-64" for m in MODULES}
+    # Collect every provider before checking edges so package order doesn't matter.
+    providers = {}
     for package, section in zip(outputs, sections[2::2]):
         identity = f"{package.removesuffix('-git')}={version[1]}"
+        module_name = package.removeprefix("nythera-lib-").removesuffix("-git")
         provides = re.findall(r"^\s*provides = (\S+)$", section, re.M)
-        if sorted(provides) != sorted([identity, providers[identity]]):
+        abi_provides = [value for value in provides if value.startswith("libnythera_")]
+        if (len(provides) != 2 or identity not in provides or len(abi_provides) != 1
+                or not re.fullmatch(rf"{re.escape(module_soname(module_name))}=\d+-64", abi_provides[0])):
             raise ValueError(f"Unexpected provides or SONAME for {package}")
+        providers[identity] = abi_provides[0]
+
+    for package, section in zip(outputs, sections[2::2]):
+        module = package.removesuffix('-git')
+        identity = f"{module}={version[1]}"
         deps = re.findall(r"^\s*depends = (\S+)$", section, re.M)
         names = [d for d in deps if d.startswith("nythera-lib")]
         sonames = [d for d in deps if d.startswith("libnythera_")]
@@ -253,16 +262,22 @@ def plan_release(raw, settings):
     write_plan(library, "", matrix, state, settings)
 
 
+def pkgver(version):
+    """Extract the source component of a pkgver or pkgver-pkgrel string."""
+    return re.sub(r"-[0-9]+$", "", version)
+
+
 def verify_recipe(source, fingerprint, published_version):
     repo = Path(source)
     if recipe_hash(repo / "packaging/aur/PKGBUILD") != fingerprint:
         sys.exit("The AUR recipe differs from the validated source recipe")
     version = (repo / "VERSION").read_text().strip()
-    if re.fullmatch(rf"{re.escape(version)}(?:-\d+)?", published_version):
+    published_pkgver = pkgver(published_version)
+    if published_pkgver == version:
         return
     count = git("-C", source, "rev-list", "--count", "HEAD")
     short_sha = git("-C", source, "rev-parse", "--short=12", "HEAD")
-    if f"{version}.r{count}.g{short_sha}" != published_version:
+    if f"{version}.r{count}.g{short_sha}" != published_pkgver:
         sys.exit("The checked out source does not match the AUR snapshot version")
 
 

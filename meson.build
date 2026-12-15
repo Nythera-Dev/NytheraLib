@@ -409,7 +409,7 @@ foreach name, module : _modules
     include_directories: [include_directories('src')] + module.get('includes', []),
     cpp_args: _nythera_cpp_args,
     version: meson.project_version(),
-    soversion: '1',
+    soversion: module['soversion'],
     install_rpath: '$ORIGIN',
     install: true,
     install_tag: name,

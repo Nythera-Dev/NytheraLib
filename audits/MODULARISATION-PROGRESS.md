@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 5 accepted. Phase 6 complete. Stopped for maintainer review.
+15 December 2026 · Phase 5 accepted. Phase 6 follow-up complete. Stopped for maintainer review.
 
 ## Phase 1 · 14 December 2026
 
@@ -131,3 +131,11 @@ Both applications still use Network. Each replaces one direct link with four. Sh
 - Packaged Files and Shell had 34 and 39 direct ELF dependencies respectively, including 14 and 9 Nythera modules. All installed module and application relocations resolved. Files directly needs libcairo.so.2. Admin and properties helpers loaded no Nythera shared objects. Checked pkg-config discovery, both Shell asset lookups, shared fonts and translations, policy paths, permissions and desktop validation (existing FileManager category hint).
 - All 86 local automation tests passed, including incomplete sets, wrong SONAME ownership, version changes, exact successor and retry checks. Generated Lib and Files metadata matched makepkg, including a simulated same-version pkgrel increment and retry. Checked workflow YAML and embedded Bash syntax, ShellCheck, isolated `just validate-changes` in all three repositories and diff whitespace. Unrelated working edits stayed outside the commits.
 - This was local validation, without a clean networked Arch build, hosted workflow, AUR publication, shared-prefix installation or launch. Old application binaries still require the aggregate. Switch installed applications and packages together. Live acceptance remains with the maintainer. Shell's existing manual CI references legacy reusable workflow inputs and was not run or enabled for publication. Stop for review before Phase 7. No merge, push or release.
+
+### Phase 6 follow-up · 15 December 2026
+
+- Supersedes the first-split upgrade instructions above. Existing AUR users remove dependent applications and the aggregate, then reinstall after coordinated publication. Removed Core’s automatic replacement and the special first-split successor lookup. Kept conflicts, ordinary version-scoped coordination, revision and output checks, retries, Meson 1.11, Shell versioning and dormant build and reuse tools. Shell publication remains disabled.
+- Each module declares its own Meson SONAME major. All actual majors remain 1. Metadata validation pairs dependencies with their individual providers. Package checks read the installed ELF SONAME. Source comparisons accept numeric package releases on dependency floors while Release Please still requires source versions. Package ordering and retry logic are unchanged.
+- Built the AUR recipes from local snapshots in separate disposable x86_64 Arch base-devel containers. Normal makepkg dependency resolution and pacman installation passed with all five previously missing GVfs backends. Lib installed 14 modules, Files used 14 and Shell used 9. Checked package contents, ownership, pkg-config, ELF relocations, assets, policies and helper isolation. Arch-generated Lib metadata matched the tracked file. An isolated Metadata Media ABI 7 rebuild passed repackaging, installation and validation alongside ABI 1 modules.
+- Also built and installed the checkout recipes for Lib, Files and Shell with the same module counts. The base image’s initial keyring upgrade hook lacked a local signing key. Initialised the disposable keyrings and reinstalled the keyring package. All four pacman databases passed integrity checks with signature verification enabled. Existing Shell conversion warnings and the Files desktop category hint remain.
+- All 90 automation tests, ShellCheck, isolated `just validate-changes` and diff checks passed. No live installation, launch, hosted workflow, merge, push or release. Stop for maintainer review before Phase 7.

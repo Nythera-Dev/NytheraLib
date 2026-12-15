@@ -130,7 +130,7 @@ check_owner() {
 }
 
 check_modules() {
-  local module name soname
+  local module name soname soname_version soname_major
   while IFS=$'\t' read -r module name soname; do
     # Shell deliberately does not use Discovery or the metadata modules.
     if [[ $project == shell && ( $module == discovery || $module == metadata-* ) ]]; then
@@ -138,13 +138,20 @@ check_modules() {
     fi
     pkgconf --exists "nythera-$module"
     check_owner "/usr/lib/$soname" "$name"
-    check_owner "/usr/lib/$soname.1" "$name"
     check_owner "/usr/lib/pkgconfig/nythera-$module.pc" "$name"
-    readelf -d "/usr/lib/$soname.1" | grep -Fq "[$soname.1]"
+    soname_version=$(readelf -d "/usr/lib/$soname" |
+      sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')
+    if [[ ! $soname_version =~ ^${soname//./\\.}\.([0-9]+)$ ]]; then
+      echo "Unexpected SONAME for $module: $soname_version" >&2
+      exit 1
+    fi
+    soname_major=${BASH_REMATCH[1]}
+    check_owner "/usr/lib/$soname_version" "$name"
+    readelf -d "/usr/lib/$soname_version" | grep -Fq "[$soname_version]"
     check_linkage "/usr/lib/$soname"
     if [[ $project == lib ]]; then
       bsdtar -xOf "${package_files[$name]}" .PKGINFO |
-        grep -Fxq "provides = $soname=1-64"
+        grep -Fxq "provides = $soname=$soname_major-64"
       case "$module" in
         metadata-documents|metadata-media|metadata-images) ;;
         *)
@@ -154,7 +161,7 @@ check_modules() {
     else
       local dependency
       dependency=$(bsdtar -xOf "${packages[0]}" .PKGINFO |
-        sed -n "s/^depend = \\(${soname//./\\.}=[^ ]*\\)$/\\1/p")
+        sed -n "s/^depend = \\(${soname//./\\.}=$soname_major\\(-64\\)\\?\\)$/\\1/p")
       test -n "$dependency"
       pacman -T "$dependency"
       bsdtar -xOf "${packages[0]}" .PKGINFO |

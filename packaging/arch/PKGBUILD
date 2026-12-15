@@ -51,7 +51,6 @@ package_nythera-lib-core() {
   )
   provides=('libnythera_core.so=1-64')
   conflicts=(nythera-lib nythera-lib-git)
-  replaces=(nythera-lib nythera-lib-git)
   _install_module 'core' 'nythera-core'
 }
 
