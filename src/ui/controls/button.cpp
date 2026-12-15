@@ -6,8 +6,8 @@
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
 #include "ui/controls/glyph.h"
+#include "ui/controls/icon_presentation.h"
 #include "ui/controls/label.h"
-#include "ui/dialogs/file_icon.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -835,7 +835,7 @@ void Button::applyColors(const Color& bg, const Color& border, const Color& labe
       lbl->setColor(label);
     } else if (auto* gl = dynamic_cast<Glyph*>(child.get())) {
       gl->setColor(label);
-    } else if (auto* icon = dynamic_cast<FileIcon*>(child.get())) {
+    } else if (auto* icon = dynamic_cast<IconPresentation*>(child.get())) {
       icon->setColor(label);
     }
   }

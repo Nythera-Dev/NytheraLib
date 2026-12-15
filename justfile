@@ -41,7 +41,7 @@ configure m=mode install_prefix=prefix tests="auto": (_validate-mode m)
     ln -sfn "build-{{m}}/compile_commands.json" compile_commands.json
 
 build m=mode: (_ensure-configured m)
-    meson compile -C build-{{m}} nythera_lib
+    meson compile -C build-{{m}} nythera-modules
 
 _ensure-configured m=mode tests="auto": (_validate-mode m)
     #!/usr/bin/env bash
@@ -72,8 +72,8 @@ test m=mode *args: (_ensure-configured m if m == "debug" { "auto" } else { "enab
 install m: (_validate-mode m)
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ ! -e "build-{{m}}/libnythera_lib.so" ]]; then
-        echo "error: build-{{m}}/libnythera_lib.so is missing; run 'just build {{m}}' before installing" >&2
+    if [[ ! -e "build-{{m}}/libnythera_filedialogs.so" ]]; then
+        echo "error: build-{{m}}/libnythera_filedialogs.so is missing; run 'just build {{m}}' before installing" >&2
         exit 1
     fi
     meson install --no-rebuild -C build-{{m}}

@@ -1,14 +1,12 @@
 # NytheraLib
 
-NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. The applications link to the installed shared library through the `nythera-lib` pkg-config module.
+NytheraLib provides fourteen independently linkable C++23 modules. Nythera Shell and Files use Core, Config, Filesystem, Network, Imaging, Theme, GUI, Widgets and File Dialogs. Files also selects Discovery, Metadata Core and all three metadata extractors. A new application can start with any module and its prerequisites.
 
 ## Build and install
 
-On Arch Linux, build the package from a checkout using `makepkg -si` in `packaging/arch`. Pacman tracks the installed package and the applications’ dependency on it. For the testing AUR package, see the [AUR installation and maintainer guide](packaging/aur/README.md).
+On Arch Linux, build the package from a checkout using `makepkg -si` in `packaging/arch`. The split recipe builds fourteen packages. Pacman tracks each installed module and its dependencies. For the testing AUR package, see the [AUR installation and maintainer guide](packaging/aur/README.md).
 
-Local builds require CMake and the system header-only toml11 development package (4.4 or newer within v4) for comment-preserving configuration writes. toml++ remains the parser used by configuration loading, schema validation and StateStore.
-
-Metadata extraction uses GdkPixbuf, Exiv2 (0.28 or newer), FFmpeg (libavformat, libavcodec and libavutil), Poppler GLib, libarchive and libxml2. SQLite stores extracted metadata in a caller-owned cache. The public service header keeps those dependency APIs private. Text normalization is adapted from [Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
+Local builds require Meson 1.11 or newer, CMake and the system header-only toml11 development package (4.4 or newer within v4) for comment-preserving configuration writes. toml++ remains the parser used by configuration loading, schema validation and StateStore.
 
 The checksum engine requires GLib, libblake3 and libxxhash. The `nythera-checksum` pkg-config module provides the same implementation as a static archive for the privileged Files helper, which does not load the user-local NytheraLib shared object.
 
@@ -36,15 +34,50 @@ meson compile -C build-debug
 meson install --no-rebuild -C build-debug
 ```
 
-Set `PKG_CONFIG_PATH` to the chosen library directory’s `pkgconfig` directory when invoking Meson or `pkg-config` directly if your system does not search it by default (`just` in Nythera Shell and Nythera Files discovers `$HOME/.local/opt/nythera-lib/lib/pkgconfig` automatically when `nythera-lib` is not found elsewhere). Meson records the discovered library directory in the applications' build-time RUNPATH.
+Set `PKG_CONFIG_PATH` to the chosen library directory’s `pkgconfig` directory when invoking Meson or `pkg-config` directly if your system does not search it by default (`just` in Nythera Shell and Nythera Files discovers `$HOME/.local/opt/nythera-lib/lib/pkgconfig` automatically when the graphical module set is unavailable on the current search path). Meson records the discovered library directory in the applications' build-time RUNPATH.
 
 Meson installs these files under the specified prefix:
 
-- `lib/libnythera_lib.so.0.2.0`, with SONAME `libnythera_lib.so.0`
-- `lib/libnythera_lib.so.0` and `lib/libnythera_lib.so` symlinks
-- `lib/pkgconfig/nythera-lib.pc` (including `assetsdir`)
+- One shared object per module in `lib/`, with a linker symlink and an independently versioned SONAME
+- One `lib/pkgconfig/nythera-<module>.pc` per module plus `nythera-checksum.pc`. Core exports `assetsdir`.
 - `include/nythera-lib/`, with shared C++ and Wayland protocol headers
 - `share/nythera-lib/assets/`, with shared fonts (`NytheraDisplay-Regular.ttf`, `nythera-tabler.ttf`), Tabler glyph metadata (`tabler.json`), and shared library component translations (`translations/*.json`)
+
+## Independently linkable modules
+
+The former aggregate library and pkg-config interface have been retired. Use a fresh prefix for the first modular build and rebuild both applications against that installation. Keep the previous prefix available to existing binaries until you switch both applications together.
+
+| pkg-config dependency | Provides |
+|---|---|
+| `nythera-core` | Non-graphical utilities, logging, application paths, work scheduling, storage identity and URL opening |
+| `nythera-config` | TOML editing, source merging and monitoring, declarative schemas and state storage. Applications own their settings and defaults. |
+| `nythera-filesystem` | Directory scanning, file watching, display formatting, desktop entries and icon resolution |
+| `nythera-network` | HTTP, downloads and URI handling |
+| `nythera-discovery` | Network interface enumeration, Avahi, WS-Discovery, Nmap and result merging |
+| `nythera-imaging` | CPU image decoding, encoding, resizing, effects, orientation and SVG loading |
+| `nythera-metadata-core` | Basic file attributes, request scheduling, cancellation, SQLite caching and capability queries |
+| `nythera-metadata-documents` | Text, PDF and office documents via Poppler GLib, libarchive and libxml2 |
+| `nythera-metadata-media` | Audio and video metadata via FFmpeg |
+| `nythera-metadata-images` | Image dimensions and EXIF via GdkPixbuf and Exiv2 (0.28 or newer) |
+| `nythera-theme` | Palette generation, appearance resolution and animation settings |
+| `nythera-gui` | Wayland, EGL/GLES, text, scene graph, input and wallpaper decoding |
+| `nythera-widgets` | Reusable controls, layouts, general icons and dialogs |
+| `nythera-filedialogs` | File selection, file artwork and thumbnail integration |
+
+Filesystem, Network, Discovery and Imaging each require only Core from Nythera. Network exposes libcurl through its HTTP header. Discovery uses curl and libxml2 internally. Imaging can run without a display or GPU context. For example, use `pkg-config --cflags --libs nythera-imaging` to build an image converter.
+
+Each extractor's pkg-config interface includes Metadata Core, which includes Core. Link the extractors you use and pass the same selection to the service and capability checks. For example, a consumer of `nythera-metadata-images` can use the following with its own cache path, file path and MIME type.
+
+```cpp
+#include "core/files/metadata/service.h"
+
+using namespace nythera::metadata;
+const Extractors selected{imageExtractor()};
+Service service(cachePath, {}, selected);
+const bool supported = supportsExtendedMetadata(path, mime, selected);
+```
+
+An empty selection provides only basic file attributes. Capability checks never open the file. The build still requires the full set of development dependencies. Text normalization is adapted from [Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
 
 ## Awakening preview
 
@@ -61,7 +94,7 @@ Consumers can include `ui/controls/awakening_toggle.h` and attach an `AwakeningT
 
 ## Coordinated development and rebuild discipline (`0.x`)
 
-See [VERSION](VERSION) and [meson.build](meson.build) for the current library release and SONAME. Shell and Files declare a minimum library version in their Meson and package files. Keep coordinated development on `dev`. AUR snapshots use `testing` and application `main` stays untouched. An incompatible binary interface outside coordinated `dev` iteration requires a version and SONAME change and compatibility coordination with affected consumers.
+See [VERSION](VERSION) for the shared project version and [src/meson.build](src/meson.build) for the SONAME major of each module. Shell and Files declare a minimum library version in their Meson and package files. Keep coordinated development on `dev`. AUR snapshots use `testing` and application `main` stays untouched. An incompatible binary interface outside coordinated `dev` iteration requires a version and SONAME change and compatibility coordination with affected consumers.
 
 NytheraLib exports a wide C++23 header surface. Follow these rebuild rules whenever a change can affect consumers.
 

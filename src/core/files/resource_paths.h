@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace paths {
 
@@ -11,6 +12,8 @@ namespace paths {
     std::filesystem::path executablePath;
     std::filesystem::path installPrefix;
     std::filesystem::path installDatadir;
+    std::filesystem::path bundleDirectory{"assets"};
+    std::vector<std::filesystem::path> markers;
   };
 
   struct SharedAssetResolutionContext {
@@ -25,9 +28,11 @@ namespace paths {
   [[nodiscard]] const std::filesystem::path& installPrefix() noexcept;
   [[nodiscard]] const std::filesystem::path& installDatadir() noexcept;
 
-  // Select before the standalone process first accesses any assets.
-  void selectFilesAssets() noexcept;
-  [[nodiscard]] bool usingFilesAssets() noexcept;
+  // Application supplies its private asset bundle directory and marker files.
+  void setPrivateAssets(
+      std::filesystem::path bundleDirectory,
+      std::vector<std::filesystem::path> markers
+  );
 
   [[nodiscard]] const std::filesystem::path& assetsRoot();
   [[nodiscard]] std::filesystem::path assetPath(std::string_view relativePath);
@@ -35,8 +40,8 @@ namespace paths {
   [[nodiscard]] const std::filesystem::path& sharedAssetsRoot();
   [[nodiscard]] std::filesystem::path sharedAssetPath(std::string_view relativePath);
 
-  [[nodiscard]] std::filesystem::path resolveShellAssetsRoot(const AssetResolutionContext& context);
-  [[nodiscard]] std::filesystem::path resolveFilesAssetsRoot(const AssetResolutionContext& context);
+  [[nodiscard]] std::filesystem::path
+  resolveApplicationAssetsRoot(const AssetResolutionContext& context);
   [[nodiscard]] std::filesystem::path
   resolveSharedAssetsRoot(const SharedAssetResolutionContext& context);
 

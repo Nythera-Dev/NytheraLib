@@ -11,7 +11,7 @@
 #include <string>
 
 class Box;
-class ConfigService;
+class AppearanceProvider;
 class InputArea;
 class Node;
 class RectNode;
@@ -75,11 +75,14 @@ protected:
   DialogPopupHost();
 
   // Called once during subclass `initialize` to capture the shared deps.
-  void
-  initializeBase(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext);
   void initializeBase(
       WaylandConnection& wayland,
-      ConfigService& config,
+      AppearanceProvider& config,
+      RenderContext& renderContext
+  );
+  void initializeBase(
+      WaylandConnection& wayland,
+      AppearanceProvider& config,
       RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
   );
@@ -111,7 +114,7 @@ protected:
   void cancel();
 
   // Effective UI scale (clamped to a safe minimum). Reads
-  // ConfigService::config().accessibility.uiScale.
+  // AppearanceProvider::config().accessibility.uiScale.
   [[nodiscard]] float uiScale() const;
 
   [[nodiscard]] InputDispatcher& inputDispatcher() noexcept { return m_inputDispatcher; }
@@ -120,7 +123,7 @@ protected:
   }
   [[nodiscard]] AnimationManager& animations() noexcept { return m_animations; }
   [[nodiscard]] WaylandConnection* wayland() const noexcept { return m_wayland; }
-  [[nodiscard]] ConfigService* config() const noexcept { return m_config; }
+  [[nodiscard]] AppearanceProvider* config() const noexcept { return m_config; }
   [[nodiscard]] RenderContext* renderContext() const noexcept { return m_renderContext; }
   // Stable Renderer view for this popup's own surface. Valid only while open.
   [[nodiscard]] Renderer& renderer() const noexcept;
@@ -188,7 +191,7 @@ protected:
   // Owned shared state. Subclasses don't manipulate these directly outside
   // of the `populateContent` / `layoutSheet` hooks where appropriate.
   WaylandConnection* m_wayland = nullptr;
-  ConfigService* m_config = nullptr;
+  AppearanceProvider* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
   LayerPopupHostRegistry* m_popupHosts = nullptr;
 

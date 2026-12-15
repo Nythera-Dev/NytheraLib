@@ -3,7 +3,6 @@
 #include "config/application_paths.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
-#include "net/http_client.h"
 #include "theme/fixed_palette_json.h"
 #include "util/file_utils.h"
 #include "util/string_utils.h"
@@ -127,24 +126,27 @@ namespace nythera::theme {
 
   } // namespace
 
-  CommunityPaletteService::CommunityPaletteService(HttpClient& httpClient)
-      : m_httpClient(httpClient) {}
+  CommunityPaletteService::CommunityPaletteService(PaletteDownload download)
+      : m_download(std::move(download)) {}
 
   void CommunityPaletteService::setReadyCallback(ReadyCallback callback) {
     m_readyCallback = std::move(callback);
   }
 
   void CommunityPaletteService::sync() {
-    const std::uint64_t generation = ++m_generation;
+    if (!m_download) {
+      return;
+    }
+    m_request = std::make_shared<bool>(true);
     const std::filesystem::path path = catalogCachePath();
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
 
-    m_httpClient.download(
+    m_download(
         std::format("{}?version={}", kCatalogUrl, kPaletteFormatVersion),
         path,
-        [this, generation, path](bool success) {
-          if (generation != m_generation) {
+        [this, request = std::weak_ptr<bool>(m_request), path](bool success) {
+          if (request.expired()) {
             return;
           }
           if (!success) {
@@ -157,7 +159,11 @@ namespace nythera::theme {
             kLog.warn("community palette catalog downloaded but contained no palettes");
           }
           if (m_readyCallback) {
-            DeferredCall::callLater([callback = m_readyCallback] { callback(); });
+            DeferredCall::callLater([request, callback = m_readyCallback] {
+              if (!request.expired()) {
+                callback();
+              }
+            });
           }
         }
     );

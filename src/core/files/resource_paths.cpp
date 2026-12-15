@@ -10,6 +10,7 @@
 #include <string>
 #include <system_error>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 namespace paths {
@@ -17,7 +18,8 @@ namespace paths {
   namespace {
 
     constexpr Logger kLog("paths");
-    bool s_usingFilesAssets = false;
+    std::filesystem::path s_privateBundleDirectory;
+    std::vector<std::filesystem::path> s_privateMarkers;
 
     struct InstallPaths {
       std::filesystem::path prefix{NYTHERA_INSTALL_PREFIX};
@@ -41,50 +43,11 @@ namespace paths {
       return prefix / datadir / appDir / bundleDir;
     }
 
-    std::filesystem::path
-    installedAssetsRoot(const std::filesystem::path& prefix, const std::filesystem::path& datadir) {
-      return joinInstalledSubdir(prefix, datadir, "nythera", "assets");
-    }
-
-    std::filesystem::path installedFilesAssetsRoot(
-        const std::filesystem::path& prefix,
-        const std::filesystem::path& datadir
-    ) {
-      return joinInstalledSubdir(prefix, datadir, "nythera", "files-assets");
-    }
-
     std::filesystem::path installedSharedAssetsRoot(
         const std::filesystem::path& prefix,
         const std::filesystem::path& datadir
     ) {
       return joinInstalledSubdir(prefix, datadir, "nythera-lib", "assets");
-    }
-
-    bool isAssetRoot(const std::filesystem::path& root) {
-      if (root.empty()) {
-        return false;
-      }
-
-      std::error_code ec;
-      return std::filesystem::exists(root / "emoji.json", ec)
-          && std::filesystem::exists(root / "templates" / "builtin.toml", ec)
-          && std::filesystem::exists(root / "translations" / "en.json", ec);
-    }
-
-    bool isFilesAssetRoot(const std::filesystem::path& root) {
-      if (root.empty()) {
-        return false;
-      }
-
-      std::error_code ec;
-      return std::filesystem::is_regular_file(
-                 root / "dialogue-window-artwork" / "top-left-diagonals.svg",
-                 ec
-             )
-          && std::filesystem::is_regular_file(
-                 root / "templates" / "filemanager" / "office" / "blank.odt",
-                 ec
-          );
     }
 
     bool isSharedAssetRoot(const std::filesystem::path& root) {
@@ -141,50 +104,6 @@ namespace paths {
       }
     }
 
-    std::vector<std::filesystem::path> shellAssetCandidates(const AssetResolutionContext& context) {
-      std::vector<std::filesystem::path> candidates;
-
-      if (!context.executablePath.empty()) {
-        const std::filesystem::path exeDir = context.executablePath.parent_path();
-        appendUnique(candidates, exeDir / "assets");
-        appendUnique(candidates, exeDir.parent_path() / "assets");
-
-        if (!context.installDatadir.empty() && !context.installDatadir.is_absolute()) {
-          appendUnique(
-              candidates,
-              exeDir.parent_path() / context.installDatadir / "nythera" / "assets"
-          );
-        }
-        appendUnique(candidates, exeDir.parent_path() / "share" / "nythera" / "assets");
-      }
-
-      appendUnique(candidates, installedAssetsRoot(context.installPrefix, context.installDatadir));
-      return candidates;
-    }
-
-    std::vector<std::filesystem::path> filesAssetCandidates(const AssetResolutionContext& context) {
-      std::vector<std::filesystem::path> candidates;
-
-      if (!context.executablePath.empty()) {
-        const std::filesystem::path exeDir = context.executablePath.parent_path();
-        appendUnique(candidates, exeDir / "files-assets");
-
-        if (!context.installDatadir.empty() && !context.installDatadir.is_absolute()) {
-          appendUnique(
-              candidates,
-              exeDir.parent_path() / context.installDatadir / "nythera" / "files-assets"
-          );
-        }
-        appendUnique(candidates, exeDir.parent_path() / "share" / "nythera" / "files-assets");
-      }
-
-      appendUnique(
-          candidates,
-          installedFilesAssetsRoot(context.installPrefix, context.installDatadir)
-      );
-      return candidates;
-    }
-
     std::vector<std::filesystem::path>
     sharedAssetCandidates(const SharedAssetResolutionContext& context) {
       std::vector<std::filesystem::path> candidates;
@@ -220,8 +139,10 @@ namespace paths {
           .executablePath = executablePath().value_or(std::filesystem::path{}),
           .installPrefix = installPaths().prefix,
           .installDatadir = installPaths().datadir,
+          .bundleDirectory = s_privateBundleDirectory,
+          .markers = s_privateMarkers,
       };
-      return s_usingFilesAssets ? resolveFilesAssetsRoot(context) : resolveShellAssetsRoot(context);
+      return resolveApplicationAssetsRoot(context);
     }
 
     std::filesystem::path resolveRuntimeSharedAssetsRoot() {
@@ -236,49 +157,72 @@ namespace paths {
 
   } // namespace
 
-  std::filesystem::path resolveShellAssetsRoot(const AssetResolutionContext& context) {
+  std::filesystem::path resolveApplicationAssetsRoot(const AssetResolutionContext& context) {
+    if (context.bundleDirectory.empty() || context.markers.empty()) {
+      kLog.warn("application private asset locations were not configured");
+      return {};
+    }
+    const auto valid = [&](const std::filesystem::path& root) {
+      if (root.empty() || context.markers.empty())
+        return false;
+      std::error_code ec;
+      for (const auto& marker : context.markers) {
+        if (!std::filesystem::is_regular_file(root / marker, ec) || ec)
+          return false;
+      }
+      return true;
+    };
     if (!context.envOverride.empty()) {
       const std::filesystem::path overridePath(context.envOverride);
-      if (isAssetRoot(overridePath)) {
-        kLog.debug("using assets from {}", overridePath.string());
+      if (valid(overridePath)) {
+        kLog.debug("using application assets from {}", overridePath.string());
         return overridePath;
       }
-      kLog.warn("NYTHERA_ASSETS_DIR is not a valid asset bundle: {}", overridePath.string());
+      kLog.warn(
+          "NYTHERA_ASSETS_DIR is not a valid application asset bundle: {}",
+          overridePath.string()
+      );
     }
-
-    for (const auto& candidate : shellAssetCandidates(context)) {
-      if (isAssetRoot(candidate)) {
-        kLog.debug("using assets from {}", candidate.string());
+    std::vector<std::filesystem::path> candidates;
+    if (!context.executablePath.empty()) {
+      const auto exeDir = context.executablePath.parent_path();
+      appendUnique(candidates, exeDir / context.bundleDirectory);
+      appendUnique(candidates, exeDir.parent_path() / context.bundleDirectory);
+      if (!context.installDatadir.empty() && !context.installDatadir.is_absolute())
+        appendUnique(
+            candidates,
+            exeDir.parent_path() / context.installDatadir / "nythera" / context.bundleDirectory
+        );
+      appendUnique(
+          candidates,
+          exeDir.parent_path() / "share" / "nythera" / context.bundleDirectory
+      );
+    }
+    appendUnique(
+        candidates,
+        joinInstalledSubdir(
+            context.installPrefix,
+            context.installDatadir,
+            "nythera",
+            context.bundleDirectory.string()
+        )
+    );
+    for (const auto& candidate : candidates) {
+      if (valid(candidate)) {
+        kLog.debug("using application assets from {}", candidate.string());
         return candidate;
       }
     }
-
-    const std::filesystem::path fallback =
-        installedAssetsRoot(context.installPrefix, context.installDatadir);
-    kLog.warn("could not locate a valid asset bundle; defaulting to {}", fallback.string());
-    return fallback;
-  }
-
-  std::filesystem::path resolveFilesAssetsRoot(const AssetResolutionContext& context) {
-    if (!context.envOverride.empty()) {
-      const std::filesystem::path overridePath(context.envOverride);
-      if (isFilesAssetRoot(overridePath)) {
-        kLog.debug("using Files assets from {}", overridePath.string());
-        return overridePath;
-      }
-      kLog.warn("NYTHERA_ASSETS_DIR is not a valid Files asset bundle: {}", overridePath.string());
-    }
-
-    for (const auto& candidate : filesAssetCandidates(context)) {
-      if (isFilesAssetRoot(candidate)) {
-        kLog.debug("using Files assets from {}", candidate.string());
-        return candidate;
-      }
-    }
-
-    const std::filesystem::path fallback =
-        installedFilesAssetsRoot(context.installPrefix, context.installDatadir);
-    kLog.warn("could not locate a valid Files asset bundle; defaulting to {}", fallback.string());
+    const auto fallback = joinInstalledSubdir(
+        context.installPrefix,
+        context.installDatadir,
+        "nythera",
+        context.bundleDirectory.string()
+    );
+    kLog.warn(
+        "could not locate a valid application asset bundle; defaulting to {}",
+        fallback.string()
+    );
     return fallback;
   }
 
@@ -319,9 +263,13 @@ namespace paths {
 
   const std::filesystem::path& installDatadir() noexcept { return installPaths().datadir; }
 
-  void selectFilesAssets() noexcept { s_usingFilesAssets = true; }
-
-  bool usingFilesAssets() noexcept { return s_usingFilesAssets; }
+  void setPrivateAssets(
+      std::filesystem::path bundleDirectory,
+      std::vector<std::filesystem::path> markers
+  ) {
+    s_privateBundleDirectory = std::move(bundleDirectory);
+    s_privateMarkers = std::move(markers);
+  }
 
   const std::filesystem::path& assetsRoot() {
     static const std::filesystem::path s_root = resolveRuntimeAssetsRoot();
@@ -329,7 +277,8 @@ namespace paths {
   }
 
   std::filesystem::path assetPath(std::string_view relativePath) {
-    return assetsRoot() / std::filesystem::path(std::string(relativePath));
+    const auto& root = assetsRoot();
+    return root.empty() ? root : root / relativePath;
   }
 
   const std::filesystem::path& sharedAssetsRoot() {

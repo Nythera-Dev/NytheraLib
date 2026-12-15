@@ -1,23 +1,299 @@
-# Build from a NytheraLib checkout: cd packaging/arch && makepkg -s
-pkgname=nythera-lib
+# Maintainer: Nythera Dev <https://github.com/Nythera-Dev>
+pkgbase=nythera-lib
+pkgname=(
+  nythera-lib-core
+  nythera-lib-config
+  nythera-lib-filesystem
+  nythera-lib-network
+  nythera-lib-discovery
+  nythera-lib-imaging
+  nythera-lib-metadata-core
+  nythera-lib-metadata-documents
+  nythera-lib-metadata-media
+  nythera-lib-metadata-images
+  nythera-lib-theme
+  nythera-lib-gui
+  nythera-lib-widgets
+  nythera-lib-filedialogs
+)
 pkgver=$(cat ../../VERSION)
 pkgrel=1
 pkgdesc='Shared infrastructure for Nythera Shell and Files'
 arch=(x86_64 aarch64)
 url='https://github.com/Nythera-Dev/NytheraLib'
 license=(MIT Apache-2.0)
-depends=(libblake3 xxhash exiv2 ffmpeg gdk-pixbuf2 libarchive libxml2 poppler-glib sqlite cairo curl fontconfig freetype2 glib2 glibc harfbuzz libgcc libglvnd libjxl
-         librsvg libstdc++ libwebp libxkbcommon md4c nlohmann-json pango
-         tomlplusplus wayland zlib)
-makedepends=(cmake meson ninja pkgconf stb 'toml11>=4.4' 'toml11<5' wayland-protocols)
-provides=(libnythera_lib.so)
-options=(!debug)
+# Split package dependencies do not satisfy makepkg's build requirements.
+makedepends=(cmake 'meson>=1.11' ninja pkgconf stb 'toml11>=4.4' 'toml11<5' wayland-protocols
+  libblake3 xxhash exiv2 ffmpeg gdk-pixbuf2 libarchive libxml2 poppler-glib sqlite cairo curl fontconfig
+  freetype2 glib2 glibc harfbuzz libgcc libglvnd libjxl librsvg libstdc++ libwebp libxkbcommon md4c
+  nlohmann-json pango tomlplusplus wayland zlib)
+options=(!debug staticlibs)
 
 build() {
   arch-meson "$startdir/../.." "$srcdir/build" -Dtests=disabled -Dnative_optimizations=false
   meson compile -C "$srcdir/build"
 }
 
-package() {
-  meson install -C "$srcdir/build" --no-rebuild --destdir "$pkgdir"
+_install_module() {
+  local module=$1 pc=$2
+  meson install -C "$srcdir/build" --no-rebuild --tags "$module" --destdir "$pkgdir"
+  install -Dm644 "$srcdir/build/meson-private/$pc.pc" "$pkgdir/usr/lib/pkgconfig/$pc.pc"
+}
+
+package_nythera-lib-core() {
+  pkgdesc='Nythera core module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'nlohmann-json'
+  )
+  provides=('libnythera_core.so=1-64')
+  conflicts=(nythera-lib nythera-lib-git)
+  _install_module 'core' 'nythera-core'
+}
+
+package_nythera-lib-config() {
+  pkgdesc='Nythera config module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'tomlplusplus'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_config.so=1-64')
+  _install_module 'config' 'nythera-config'
+}
+
+package_nythera-lib-filesystem() {
+  pkgdesc='Nythera filesystem module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'libblake3'
+    'xxhash'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_filesystem.so=1-64')
+  _install_module 'filesystem' 'nythera-filesystem'
+  install -Dm644 "$srcdir/build/meson-private/nythera-checksum.pc" "$pkgdir/usr/lib/pkgconfig/nythera-checksum.pc"
+}
+
+package_nythera-lib-network() {
+  pkgdesc='Nythera network module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'curl'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_network.so=1-64')
+  _install_module 'network' 'nythera-network'
+}
+
+package_nythera-lib-discovery() {
+  pkgdesc='Nythera discovery module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'libxml2'
+    'curl'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_discovery.so=1-64')
+  _install_module 'discovery' 'nythera-discovery'
+}
+
+package_nythera-lib-imaging() {
+  pkgdesc='Nythera imaging module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'cairo'
+    'librsvg'
+    'zlib'
+    'libwebp'
+    'libjxl'
+    'glib2'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_imaging.so=1-64')
+  _install_module 'imaging' 'nythera-imaging'
+}
+
+package_nythera-lib-metadata-core() {
+  pkgdesc='Nythera metadata-core module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'sqlite'
+    'nlohmann-json'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_metadata_core.so=1-64')
+  _install_module 'metadata_core' 'nythera-metadata-core'
+}
+
+package_nythera-lib-metadata-documents() {
+  pkgdesc='Nythera metadata-documents module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'libarchive'
+    'libxml2'
+    'poppler-glib'
+    "nythera-lib-metadata-core=${pkgver}"
+    'libnythera_metadata_core.so=1-64'
+  )
+  provides=('libnythera_metadata_documents.so=1-64')
+  _install_module 'metadata_documents' 'nythera-metadata-documents'
+}
+
+package_nythera-lib-metadata-media() {
+  pkgdesc='Nythera metadata-media module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'ffmpeg'
+    "nythera-lib-metadata-core=${pkgver}"
+    'libnythera_metadata_core.so=1-64'
+  )
+  provides=('libnythera_metadata_media.so=1-64')
+  _install_module 'metadata_media' 'nythera-metadata-media'
+}
+
+package_nythera-lib-metadata-images() {
+  pkgdesc='Nythera metadata-images module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'exiv2'
+    'gdk-pixbuf2'
+    "nythera-lib-metadata-core=${pkgver}"
+    'libnythera_metadata_core.so=1-64'
+  )
+  provides=('libnythera_metadata_images.so=1-64')
+  _install_module 'metadata_images' 'nythera-metadata-images'
+}
+
+package_nythera-lib-theme() {
+  pkgdesc='Nythera theme module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'libxkbcommon'
+    'tomlplusplus'
+    'nlohmann-json'
+    "nythera-lib-config=${pkgver}"
+    'libnythera_config.so=1-64'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+    "nythera-lib-filesystem=${pkgver}"
+    'libnythera_filesystem.so=1-64'
+  )
+  provides=('libnythera_theme.so=1-64')
+  _install_module 'theme' 'nythera-theme'
+}
+
+package_nythera-lib-gui() {
+  pkgdesc='Nythera gui module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'wayland'
+    'libglvnd'
+    'cairo'
+    'pango'
+    'harfbuzz'
+    'glib2'
+    'freetype2'
+    'fontconfig'
+    'libxkbcommon'
+    "nythera-lib-theme=${pkgver}"
+    'libnythera_theme.so=1-64'
+    "nythera-lib-imaging=${pkgver}"
+    'libnythera_imaging.so=1-64'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_gui.so=1-64')
+  _install_module 'gui' 'nythera-gui'
+}
+
+package_nythera-lib-widgets() {
+  pkgdesc='Nythera widgets module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'libxkbcommon'
+    'md4c'
+    'wayland'
+    "nythera-lib-gui=${pkgver}"
+    'libnythera_gui.so=1-64'
+    "nythera-lib-filesystem=${pkgver}"
+    'libnythera_filesystem.so=1-64'
+    "nythera-lib-theme=${pkgver}"
+    'libnythera_theme.so=1-64'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+    "nythera-lib-imaging=${pkgver}"
+    'libnythera_imaging.so=1-64'
+  )
+  provides=('libnythera_widgets.so=1-64')
+  _install_module 'widgets' 'nythera-widgets'
+}
+
+package_nythera-lib-filedialogs() {
+  pkgdesc='Nythera filedialogs module'
+  depends=(
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'glib2'
+    'libwebp'
+    'wayland'
+    'libxkbcommon'
+    "nythera-lib-widgets=${pkgver}"
+    'libnythera_widgets.so=1-64'
+    "nythera-lib-filesystem=${pkgver}"
+    'libnythera_filesystem.so=1-64'
+    "nythera-lib-imaging=${pkgver}"
+    'libnythera_imaging.so=1-64'
+    "nythera-lib-gui=${pkgver}"
+    'libnythera_gui.so=1-64'
+    "nythera-lib-theme=${pkgver}"
+    'libnythera_theme.so=1-64'
+    "nythera-lib-core=${pkgver}"
+    'libnythera_core.so=1-64'
+  )
+  provides=('libnythera_filedialogs.so=1-64')
+  _install_module 'filedialogs' 'nythera-filedialogs'
 }

@@ -12,34 +12,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from plan import LIB_MINIMUM, PACKAGES, published
+from plan import MODULES, PACKAGES, module_package, module_soname, published, published_outputs
 
 REVISION_COMMENT_RE = re.compile(r"^#\s*nythera-revision:\s*([0-9a-f]{7,40})\s*$", re.MULTILINE)
 LEGACY_GIT_SHA_RE = re.compile(r"\.g([0-9a-f]{7,40})$")
 LEGACY_PKGVER_RE = re.compile(r"^(\d+\.\d+\.\d+)\.r\d+\.g[0-9a-f]{7,40}(?:-\d+)?$")
 UPPER_LIB_LIMIT_RE = re.compile(r"^nythera-lib(?:-git)?<")
-LIB_MINIMUM_RE = re.compile(rf"""(['"]){LIB_MINIMUM}([^'"\s]+)\1""")
-
-SRCINFO_SCALARS = ("pkgdesc", "pkgver", "pkgrel", "url")
-SRCINFO_ARRAYS = (
-    "arch",
-    "license",
-    "groups",
-    "makedepends",
-    "checkdepends",
-    "depends",
-    "optdepends",
-    "provides",
-    "conflicts",
-    "replaces",
-    "backup",
-    "options",
-    "install",
-    "changelog",
-    "source",
-    "noextract",
-    "sha256sums",
-)
 
 
 def _rpmvercmp(a: str, b: str) -> int:
@@ -247,54 +225,69 @@ def render_pkgbuild(template_text: str, version: str, pkgrel: int, revision: str
 
 
 def generate_srcinfo(pkgbuild_path: Path) -> str:
-    """Evaluate a PKGBUILD in a clean bash shell and emit makepkg-compatible .SRCINFO."""
+    """Evaluate metadata assignments without requiring makepkg or network access.
+
+    Like makepkg, read package-specific assignments from package functions without
+    running the packaging functions themselves.
+    """
     bash_script = r"""
-set -euo pipefail
+set -e
 source "$1"
-printf 'pkgname\x1f%s\x1e' "${pkgname:-}"
-for key in pkgdesc pkgver pkgrel url; do
-  printf '%s\x1f%s\x1e' "$key" "${!key-}"
-done
-for key in arch license groups makedepends checkdepends depends optdepends provides conflicts replaces backup options install changelog source noextract sha256sums; do
-  if declare -p "$key" >/dev/null 2>&1; then
-    eval "vals=(\"\${${key}[@]}\")"
-    for v in "${vals[@]}"; do
-      printf '%s\x1f%s\x1e' "$key" "$v"
+_global_keys=(pkgdesc pkgver pkgrel epoch url install changelog arch groups license checkdepends
+              makedepends depends optdepends provides conflicts replaces noextract options backup
+              source validpgpkeys md5sums sha1sums sha224sums sha256sums sha384sums sha512sums b2sums)
+_package_keys=(pkgdesc url install changelog arch groups license checkdepends depends optdepends
+               provides conflicts replaces options backup)
+_emit() {
+  local _key=$1 _value
+  local -a _values=()
+  if ! declare -p "$_key" >/dev/null 2>&1; then return; fi
+  eval '_values=("${'"$_key"'[@]}")'
+  for _value in "${_values[@]}"; do
+    if [[ -n $_value ]]; then printf '%s\x1f%s\x1e' "$_key" "$_value"; fi
+  done
+}
+printf 'pkgbase\x1f%s\x1e' "${pkgbase:-${pkgname[0]}}"
+for _key in "${_global_keys[@]}"; do _emit "$_key"; done
+for _package in "${pkgname[@]}"; do
+  (
+    printf 'pkgname\x1f%s\x1e' "$_package"
+    declare -A _seen=()
+    _function=$(declare -f "package_$_package" || declare -f package || true)
+    while IFS= read -r _line; do
+      if [[ $_line =~ ^[[:space:]]*([a-z0-9_]+)(\+?=) ]]; then
+        _name=${BASH_REMATCH[1]}
+        for _key in "${_package_keys[@]}"; do
+          if [[ $_name == "$_key" ]]; then
+            eval "$_line"
+            _seen[$_key]=1
+            break
+          fi
+        done
+      fi
+    done <<< "$_function"
+    for _key in "${_package_keys[@]}"; do
+      if [[ ${_seen[$_key]+yes} ]]; then _emit "$_key"; fi
     done
-  fi
+  )
 done
 """
     result = subprocess.run(
-        ["env", "-i", "PATH=/usr/bin:/bin", "bash", "--noprofile", "--norc", "-c", bash_script, "bash", str(pkgbuild_path)],
+        ["env", "-i", "PATH=/usr/bin:/bin", "bash", "--noprofile", "--norc", "-c", bash_script, "bash", str(pkgbuild_path.resolve())],
         capture_output=True,
         check=True,
     )
-    raw_records = result.stdout.split(b"\x1e")
-    entries: list[tuple[str, str]] = []
-    for rec in raw_records:
-        if not rec:
+    lines: list[str] = []
+    for record in result.stdout.split(b"\x1e"):
+        if not record:
             continue
-        parts = rec.split(b"\x1f", 1)
-        if len(parts) != 2:
-            continue
-        entries.append((parts[0].decode("utf-8"), parts[1].decode("utf-8")))
-
-    pkgname = ""
-    attrs: list[tuple[str, str]] = []
-    for key, val in entries:
+        key, value = record.decode("utf-8").split("\x1f", 1)
         if key == "pkgname":
-            pkgname = val
-        elif val != "":
-            attrs.append((key, val))
-
-    if not pkgname:
+            lines.append("")
+        prefix = "" if key in ("pkgbase", "pkgname") else "\t"
+        lines.append(f"{prefix}{key} = {value}")
+    if not lines or not lines[0].startswith("pkgbase = "):
         raise ValueError(f"PKGBUILD {pkgbuild_path} did not define pkgname")
-
-    lines = [f"pkgbase = {pkgname}"]
-    for key, val in attrs:
-        lines.append(f"\t{key} = {val}")
-    lines.append("")
-    lines.append(f"pkgname = {pkgname}")
     return "\n".join(lines) + "\n"
 
 
@@ -331,10 +324,14 @@ def validate_metadata(
     if not rev_match or rev_match.group(1) != expected_revision:
         raise ValueError(f"{pkgbuild_path} missing expected '# nythera-revision: {expected_revision}'")
 
-    srcinfo = parse_srcinfo(srcinfo_path.read_text(encoding="utf-8"))
+    info = srcinfo_path.read_text(encoding="utf-8")
+    srcinfo = parse_srcinfo(info)
     expected_pkgname = PACKAGES[project]
-    if srcinfo.get("pkgbase") != [expected_pkgname] or srcinfo.get("pkgname") != [expected_pkgname]:
-        raise ValueError(f"{srcinfo_path} pkgbase/pkgname mismatch for {project}")
+    if srcinfo.get("pkgbase") != [expected_pkgname]:
+        raise ValueError(f"{srcinfo_path} pkgbase mismatch for {project}")
+    expected_names = [module_package(name) for name in MODULES] if project == "lib" else [expected_pkgname]
+    if srcinfo.get("pkgname") != expected_names:
+        raise ValueError(f"{srcinfo_path} pkgname mismatch for {project}")
     if srcinfo.get("pkgver") != [expected_version]:
         raise ValueError(f"{srcinfo_path} pkgver {srcinfo.get('pkgver')} != {expected_version}")
     if srcinfo.get("pkgrel") != [str(expected_pkgrel)]:
@@ -346,20 +343,24 @@ def validate_metadata(
     if srcinfo.get("sha256sums") != ["SKIP"]:
         raise ValueError(f"{srcinfo_path} sha256sums must be ['SKIP']: {srcinfo.get('sha256sums')}")
 
-    depends = srcinfo.get("depends", [])
-    for dep in depends:
-        if UPPER_LIB_LIMIT_RE.match(dep):
+    for dep in srcinfo.get("depends", []):
+        if UPPER_LIB_LIMIT_RE.match(dep) or re.match(r"^nythera-lib-[a-z0-9-]+<", dep):
             raise ValueError(f"{srcinfo_path} must not contain upper NytheraLib dependency limit: {dep}")
 
-    provides = srcinfo.get("provides", [])
     if project == "lib":
-        if f"nythera-lib={expected_version}" not in provides or "libnythera_lib.so" not in provides:
-            raise ValueError(f"{srcinfo_path} missing expected lib provides: {provides}")
+        published_outputs(info)
     elif project == "files":
+        provides = srcinfo.get("provides", [])
         if f"nythera-files={expected_version}" not in provides:
             raise ValueError(f"{srcinfo_path} missing expected files provides: {provides}")
-        if "libnythera_lib.so" not in depends or not any(d.startswith("nythera-lib-git>=") for d in depends):
-            raise ValueError(f"{srcinfo_path} missing required NytheraLib minimum/SONAME depends: {depends}")
+        depends = srcinfo.get("depends", [])
+        for name in MODULES:
+            if not any(dep.startswith(f"{module_package(name)}>=") for dep in depends) or not any(
+                re.fullmatch(rf"{re.escape(module_soname(name))}(?:=\d+(?:-64)?)?", dep) for dep in depends
+            ):
+                raise ValueError(f"{srcinfo_path} missing required {name} minimum/SONAME depends: {depends}")
+        if "cairo" not in depends:
+            raise ValueError(f"{srcinfo_path} missing cairo dependency")
 
 
 def git_head_revision(source_dir: Path) -> str:
@@ -393,25 +394,39 @@ def generate(
     pkgbuild_text = render_pkgbuild(template_path.read_text(encoding="utf-8"), version, pkgrel, revision)
 
     if project == "files" and from_aur:
-        minimums = list(LIB_MINIMUM_RE.finditer(pkgbuild_text))
-        if len(minimums) != 1:
-            raise ValueError(f"{template_path} must define one quoted {LIB_MINIMUM} dependency")
-        minimum = minimums[0]
-        if aur_state and _same_revision(aur_state["revision"], revision):
-            # Recreating metadata for a published revision must keep its dependency.
-            bound = aur_state.get("lib_minimum")
-            if not bound:
-                raise ValueError("Published Files metadata is missing its NytheraLib minimum")
+        # Pin each module to the published Lib version, preserving stricter
+        # template floors and the exact floors on a retry of the same revision.
+        patterns = {
+            name: re.compile(rf"""(['"]){re.escape(module_package(name))}>=(?P<version>[^'"\s]+)\1""")
+            for name in MODULES
+        }
+        matches = {name: list(pattern.finditer(pkgbuild_text)) for name, pattern in patterns.items()}
+        if any(len(found) != 1 for found in matches.values()):
+            raise ValueError(f"{template_path} must define one quoted minimum for each Lib module")
+        retry = bool(aur_state and _same_revision(str(aur_state.get("revision") or ""), revision))
+        if retry:
+            bounds = aur_state.get("lib_minimums") or {
+                name: aur_state.get("lib_minimum") for name in MODULES
+            }
         else:
             lib = published("lib", "files")
+            if not lib or set(lib.get("outputs", [])) != {module_package(name) for name in MODULES}:
+                raise ValueError("Modular NytheraLib must be published before Files")
             bound = lib["version"]
             if _split_evr(bound)[2] is None:
                 bound = f"{bound}-{lib['pkgrel']}"
-            if vercmp(minimum[2], bound) > 0:
-                bound = minimum[2]
-        if not re.fullmatch(r"[a-zA-Z0-9._+:-]+", bound):
-            raise ValueError(f"Invalid NytheraLib dependency version: {bound!r}")
-        pkgbuild_text = pkgbuild_text[:minimum.start(2)] + bound + pkgbuild_text[minimum.end(2):]
+            bounds = {name: bound for name in MODULES}
+        replacements = []
+        for name, found in matches.items():
+            match = found[0]
+            bound = bounds.get(name)
+            if not isinstance(bound, str) or not re.fullmatch(r"[a-zA-Z0-9._+:-]+", bound):
+                raise ValueError(f"Published Files metadata has invalid {name} minimum: {bound!r}")
+            if not retry and vercmp(match["version"], bound) > 0:
+                bound = match["version"]
+            replacements.append((*match.span("version"), bound))
+        for start, end, bound in sorted(replacements, reverse=True):
+            pkgbuild_text = pkgbuild_text[:start] + bound + pkgbuild_text[end:]
 
     output_dir.mkdir(parents=True, exist_ok=True)
     pkgbuild_out = output_dir / "PKGBUILD"
@@ -425,7 +440,8 @@ def generate(
 
     return {
         "project": project,
-        "pkgname": PACKAGES[project],
+        "pkgbase": PACKAGES[project],
+        "packages": parse_srcinfo(srcinfo_text)["pkgname"],
         "version": version,
         "pkgrel": pkgrel,
         "pkgver": f"{version}-{pkgrel}",

@@ -1,10 +1,6 @@
 # CLI and IPC
 
-NytheraLib provides shared typed CLI and IPC command descriptors under `src/cli/` and `src/ipc/`, along with shared configuration schema exports.
-
-## Typed command descriptors
-
-`src/cli/` and `src/ipc/` define the shared argument parsing, positional/option schemas, and socket IPC framing used by `nythera msg` and application CLI entry points. Keeping command descriptors in NytheraLib ensures consistent argument validation, completion generation, and IPC message handling without coupling Shell and Files to each other's runtime services.
+Core provides typed command descriptors, argument parsing, help and Bash, Fish and Zsh completion generation under `src/cli/`. It also provides an IPC invocation context. Applications define commands, runtime completion providers and IPC handlers. Shell owns the `nythera msg` interface.
 
 ## Shared configuration schemas
 

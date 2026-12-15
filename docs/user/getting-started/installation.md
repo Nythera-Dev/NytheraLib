@@ -1,10 +1,10 @@
 # Installation and Building
 
-NytheraLib is built with **Meson** (`>= 1.1`), **Ninja**, and a **C++23** compiler (`cpp_extensions = false`).
+NytheraLib is built with **Meson** (`>= 1.11`), **Ninja**, and a **C++23** compiler (`cpp_extensions = false`).
 
 ## Dependencies
 
-- **Build tools**: Meson (`>= 1.1`), Ninja, CMake (for `toml11` discovery), `pkg-config`.
+- **Build tools**: Meson (`>= 1.11`), Ninja, CMake (for `toml11` discovery), `pkg-config`.
 - **Configuration**: `tomlplusplus` (`toml++`) for loading/validation/state, and `toml11` (`>= 4.4`, `< 5`) for comment-preserving configuration writes.
 - **Wayland and rendering**: `wayland-client`, `wayland-protocols`, `wayland-egl`, `freetype2`, `fontconfig`, `cairo`, `cairo-ft`, `pango` (`>= 1.50`), `pangocairo`, `pangoft2`, `harfbuzz`, `librsvg-2.0`, `xkbcommon`.
 - **Core and networking**: `glib-2.0`, `gobject-2.0`, `gio-2.0`, `zlib`, `libcurl`, `md4c`, `nlohmann_json`.
@@ -38,7 +38,7 @@ meson install --no-rebuild -C build-debug
 
 ## Arch Linux packaging
 
-On Arch Linux, build and install from `packaging/arch` so `pacman` tracks the installed `nythera-lib` package and consumer version constraints:
+On Arch Linux, build and install from `packaging/arch` to produce fourteen split packages from one recipe. Building from source requires the full build dependency set.
 
 ```sh
 cd packaging/arch
@@ -49,7 +49,7 @@ makepkg -si
 
 Installing NytheraLib places the following under the chosen prefix:
 
-- `lib/libnythera_lib.so` (SONAME `libnythera_lib.so.0`)
-- `lib/pkgconfig/nythera-lib.pc` (including `assetsdir`) and `lib/pkgconfig/nythera-checksum.pc`
+- `lib/libnythera_<module>.so` and its versioned shared library for each module
+- `lib/pkgconfig/nythera-<module>.pc` for each module and `nythera-checksum.pc` for the static archive. Core exports `assetsdir`.
 - `include/nythera-lib/` — public C++23 and Wayland protocol headers (plus `include/nythera-lib/detail/`)
 - `share/nythera-lib/assets/` — shared fonts (`NytheraDisplay-Regular.ttf`, `nythera-tabler.ttf`), `tabler.json`, and shared library translations (`translations/*.json`)

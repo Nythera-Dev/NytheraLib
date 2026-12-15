@@ -49,6 +49,17 @@ class SelectionTests(unittest.TestCase):
                 release.prepare({"lib"})
         checkpoint.assert_not_called()
 
+    def test_first_split_uses_normal_version_scoped_coordination(self):
+        release.read.side_effect = lambda project, revision, path, **kw: {
+            "VERSION": "0.8.0",
+            "packaging/aur/PKGBUILD": "package_nythera-lib-core-git()",
+            release.COORDINATION: json.dumps({"version": "0.7.0", "consumers": {"files": self.dev["files"]}}),
+        }.get(path, "present")
+        release.published.side_effect = lambda *_: {"outputs": ["nythera-lib-git"]}
+        targets, _, successors = release.resolve({"lib"})
+        self.assertEqual(set(targets), {"lib"})
+        self.assertEqual(successors, {})
+
     def test_dormant_shell_cannot_be_added_to_a_release(self):
         for requested in ({"shell"}, {"lib", "shell"}, {"files", "shell"}):
             with self.subTest(requested=requested), patch.object(release, "checkpoint") as checkpoint:
@@ -175,6 +186,20 @@ class TransitionTests(unittest.TestCase):
             release.promote(release_plan, "files")
         publish.assert_not_called()
 
+    def test_exact_revision_without_all_outputs_cannot_promote_files(self):
+        release_plan = {
+            "validation": {"lib": "approved", "aur": {"files": {}, "lib": {}}},
+            "promotions": {"lib": {"sha": "approved"}, "files": {"sha": "files"}},
+        }
+        with (
+            patch.object(release, "state", return_value=("previous", "previous")),
+            patch.object(release, "published", side_effect=[{}, {"revision": "approved", "outputs": ["nythera-lib-git"]}]),
+            patch.object(release, "publish") as publish,
+            self.assertRaisesRegex(ValueError, "complete module set"),
+        ):
+            release.promote(release_plan, "files")
+        publish.assert_not_called()
+
     def test_consumer_promotion_uses_the_newly_published_exact_lib(self):
         baseline = {"files": {"revision": "previous"}, "lib": {"revision": "old-lib"}}
         promotion = {"sha": "files"}
@@ -182,7 +207,8 @@ class TransitionTests(unittest.TestCase):
             "validation": {"lib": "approved", "aur": baseline},
             "promotions": {"lib": {"sha": "approved"}, "files": promotion},
         }
-        approved = {"revision": "approved", "recipe": "current recipe"}
+        approved = {"revision": "approved", "recipe": "current recipe",
+                    "outputs": [plan.module_package(m) for m in plan.MODULES]}
         with (
             patch.object(release, "state", return_value=("previous", "previous")),
             patch.object(release, "published", side_effect=[baseline["files"], approved]),
@@ -323,6 +349,7 @@ class VersionMigrationGuardTests(unittest.TestCase):
             "pkgrel": 1,
         }
         lib_aur = {
+            "outputs": [plan.module_package(m) for m in plan.MODULES],
             "revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754",
             "version": "0.2.1.r104.ga02bac72cbc3",
             "base_version": "0.2.1",
@@ -365,6 +392,7 @@ class VersionMigrationGuardTests(unittest.TestCase):
             "pkgrel": 1,
         }
         lib_aur = {
+            "outputs": [plan.module_package(m) for m in plan.MODULES],
             "revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754",
             "version": "0.2.1.r104.ga02bac72cbc3",
             "base_version": "0.2.1",

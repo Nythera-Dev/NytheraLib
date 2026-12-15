@@ -37,7 +37,7 @@ namespace popup_chrome {
   Geometry computeGeometry(
       float contentWidth,
       float contentHeight,
-      const ShellConfig::ShadowConfig& shadow,
+      const ShadowConfig& shadow,
       bool componentShadow
   ) noexcept {
     Geometry geometry{
@@ -118,7 +118,7 @@ namespace popup_chrome {
   RectNode* addShadow(
       Node& parent,
       const Geometry& geometry,
-      const ShellConfig::ShadowConfig& shadow,
+      const ShadowConfig& shadow,
       float radius,
       float backgroundOpacity
   ) {

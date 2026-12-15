@@ -7,13 +7,14 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import zipfile
 
 from participation import ACTIVE_CONSUMERS, CONSUMERS
-from plan import REPOSITORIES
+from plan import MODULES, PACKAGES, REPOSITORIES, module_package
 
 LIB = REPOSITORIES["lib"]
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
@@ -62,6 +63,48 @@ def producer_jobs(run_id):
             time.sleep(delay)
 
 
+def validate_archive(bundle, project, revision=None):
+    """Check the complete package collection against its retained metadata."""
+    names = bundle.namelist()
+    metadata = {f"metadata/{project}/{name}" for name in ("PKGBUILD", ".SRCINFO")}
+    if len(names) != len(set(names)) or not metadata <= set(names):
+        raise ValueError("Unexpected package archive contents")
+    recipe = bundle.read(f"metadata/{project}/PKGBUILD").decode()
+    info = bundle.read(f"metadata/{project}/.SRCINFO").decode()
+    versions = re.findall(r"^pkgver=(.+)$", recipe, re.M)
+    releases = re.findall(r"^pkgrel=(.+)$", recipe, re.M)
+    if (len(versions) != 1 or len(releases) != 1
+            or not re.fullmatch(r"[A-Za-z0-9_.+]+", versions[0])
+            or not re.fullmatch(r"\d+(?:\.\d+)?", releases[0])
+            or re.findall(r"^\s*pkgver = (.+)$", info, re.M) != versions
+            or re.findall(r"^\s*pkgrel = (.+)$", info, re.M) != releases):
+        raise ValueError("Package archive version differs from its metadata")
+    if revision:
+        comments = re.findall(r"^#\s*nythera-revision:\s*([0-9a-f]{7,40})\s*$", recipe, re.M)
+        legacy = re.search(r"\.g([0-9a-f]{12})$", versions[0])
+        if (not legacy and comments != [revision]) or (
+            legacy and not revision.startswith(legacy.group(1))
+        ):
+            raise ValueError("Package archive revision differs from the requested revision")
+    outputs = re.findall(r"^\s*pkgname = (\S+)$", info, re.M)
+    expected = {PACKAGES[project]}
+    if project == "lib" and (set(outputs) != expected or ".r" not in versions[0]):
+        expected = {module_package(module) for module in MODULES}
+    if len(outputs) != len(expected) or set(outputs) != expected:
+        raise ValueError("Unexpected package names in archive metadata")
+    packages = set(names) - metadata
+    expected_files = {
+        name: {f"{name}-{versions[0]}-{releases[0]}-{arch}.pkg.tar.zst"
+               for arch in ("x86_64", "any")}
+        for name in expected
+    }
+    if len(packages) != len(expected) or any(
+        len(packages & candidates) != 1 for candidates in expected_files.values()
+    ):
+        raise ValueError("Unexpected package files in archive")
+    return packages
+
+
 def download(repo, artifact, key, destination):
     if artifact["expired"] or artifact["name"] != key:
         return False
@@ -77,14 +120,8 @@ def download(repo, artifact, key, destination):
     if digest and digest != f"sha256:{hashlib.sha256(archive).hexdigest()}":
         raise ValueError("Lib artifact checksum differs from GitHub's recorded digest")
     with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-        metadata = {"metadata/lib/.SRCINFO", "metadata/lib/PKGBUILD"}
+        validate_archive(bundle, "lib")
         names = set(bundle.namelist())
-        packages = names - metadata
-        if len(packages) != 1 or not metadata <= names or len(bundle.namelist()) != len(names):
-            raise ValueError("Unexpected Lib artifact contents")
-        package, = packages
-        if Path(package).name != package or not package.startswith("nythera-lib-git-") or not package.endswith(".pkg.tar.zst"):
-            raise ValueError("Unexpected Lib package name")
         for name in names:
             output = destination / name
             output.parent.mkdir(parents=True, exist_ok=True)

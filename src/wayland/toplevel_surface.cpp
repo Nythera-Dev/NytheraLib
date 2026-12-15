@@ -1,5 +1,6 @@
 #include "wayland/toplevel_surface.h"
 
+#include "app/application_identity.h"
 #include "core/log.h"
 #include "wayland/wayland_connection.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
@@ -85,10 +86,13 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   }
 
   xdg_toplevel_add_listener(m_toplevel, &kToplevelListener, this);
-  xdg_toplevel_set_title(m_toplevel, config.title.empty() ? "Nythera" : config.title.c_str());
+  xdg_toplevel_set_title(
+      m_toplevel,
+      config.title.empty() ? applicationIdentity().name.c_str() : config.title.c_str()
+  );
   xdg_toplevel_set_app_id(
       m_toplevel,
-      config.appId != nullptr ? config.appId : "dev.nythera.Nythera"
+      config.appId != nullptr ? config.appId : applicationIdentity().id.c_str()
   );
   if (config.parent != nullptr)
     xdg_toplevel_set_parent(m_toplevel, config.parent);
@@ -157,7 +161,7 @@ void ToplevelSurface::setTitle(std::string_view title) {
   if (m_toplevel == nullptr) {
     return;
   }
-  const std::string resolved = title.empty() ? "Nythera" : std::string(title);
+  const std::string resolved = title.empty() ? applicationIdentity().name : std::string(title);
   xdg_toplevel_set_title(m_toplevel, resolved.c_str());
 }
 

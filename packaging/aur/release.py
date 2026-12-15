@@ -14,7 +14,10 @@ from urllib.request import Request, urlopen
 
 from metadata import compute_pkgrel, validate_version_transition
 from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
-from plan import REPOSITORIES, SHA, active_aur_state, coordination_pins, git, published
+from plan import (
+    MODULES, REPOSITORIES, SHA, active_aur_state, coordination_pins, git,
+    module_minimums, module_package, module_soname, pkgver, published,
+)
 
 COORDINATION = "packaging/aur/coordination.json"
 VERSION_FILES = {"VERSION", ".release-please-manifest.json"}
@@ -101,16 +104,18 @@ def version_pr(project, revision):
         raise ValueError(f"Unexpected Release Please PR for {project}: {pr['html_url']}")
     head = pr["head"]["sha"]
     expected = read(project, head, "VERSION")
-    if (semver(expected) <= semver(read(project, revision, "VERSION"))
+    if (semver(expected, source_only=True) <= semver(read(project, revision, "VERSION"), source_only=True)
             or json.loads(read(project, head, ".release-please-manifest.json")) != {".": expected}):
         raise ValueError(f"{project} version PR has inconsistent version files")
     return pr
 
 
-def semver(version):
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+def semver(version, *, source_only=False):
+    # Release Please uses source versions. Dependency floors may also pin pkgrel.
+    source = version if source_only else pkgver(version)
+    if not re.fullmatch(r"\d+\.\d+\.\d+", source):
         raise ValueError(f"Unexpected package version {version!r}")
-    return tuple(map(int, version.split(".")))
+    return tuple(map(int, source.split(".")))
 
 
 def needs_lib(project, revision, library, *, published_library=False):
@@ -121,6 +126,15 @@ def needs_lib(project, revision, library, *, published_library=False):
         return True
     recipe = read(project, revision, "packaging/aur/PKGBUILD")
     version = semver(read("lib", library, "VERSION"))
+    if re.search(r"nythera-lib-[a-z-]+-git|libnythera_(?!lib\.)", recipe):
+        floors = module_minimums(re.findall(r"""['"](nythera-lib-[a-z-]+-git>=[^'"]+)['"]""", recipe))
+        if not floors or any(module_soname(name) not in recipe for name in MODULES):
+            raise ValueError(f"{project} requires module minimums and SONAMEs")
+        if any(version < semver(bound) for bound in floors.values()):
+            return True
+        library_recipe = read("lib", library, "packaging/aur/PKGBUILD")
+        if any(f"package_{module_package(name)}()" not in library_recipe for name in MODULES):
+            return True
     for operator, bound in re.findall(r"""['"]nythera-lib-git([<>=]+)([^'"]+)['"]""", recipe):
         # The package carries a .r<count>.g<sha> suffix after VERSION.
         before = version < semver(bound)
@@ -301,7 +315,7 @@ def prepare(requested):
         library = revisions["lib"]
         exact = {project: revisions[project] if targets.get(project, {}).get("coordinated") else pinned
                  for project, pinned in successors.items()}
-        if exact != successors:
+        if exact != successors or (exact and coordination(library) != exact):
             library = revisions["lib"] = record_successors(library, exact)
     consumers = []
     for project in ACTIVE_CONSUMERS:
@@ -377,6 +391,8 @@ def promote(release, project):
         if project != "lib" and key == "lib":
             if (aur["lib"] or {}).get("revision") != validated_lib:
                 raise ValueError("The validated Lib revision is not the current published Lib")
+            if set(aur["lib"].get("outputs", [])) != {module_package(m) for m in MODULES}:
+                raise ValueError("The published Lib does not provide the complete module set")
             if "lib" in release["promotions"]:
                 continue  # Lib just published the exact revision retained by this release.
         if aur[key] != expected:

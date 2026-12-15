@@ -1,6 +1,6 @@
 #include "render/core/image_file_loader.h"
 
-#include "core/files/directory_scanner.h"
+#include "core/files/image_path.h"
 #include "render/core/image_decoder.h"
 #include "render/core/image_resize.h"
 #include "render/core/svg_rasterizer.h"
@@ -397,7 +397,7 @@ loadImageFile(const std::string& path, int targetSize, bool centerSquareCrop) {
 
   return loadImageBytes(
       std::move(fileData),
-      DirectoryScanner::isSvgPath(path),
+      nythera::files::isSvgPath(path),
       targetSize,
       centerSquareCrop
   );

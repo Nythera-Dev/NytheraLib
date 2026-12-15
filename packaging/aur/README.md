@@ -1,21 +1,16 @@
 # Nythera AUR testing packages
 
-The AUR packages `nythera-lib-git`, `nythera-files-git` and `nythera-git` use approved snapshots from their GitHub `testing` branches. Published recipes track `#branch=testing` so Yay and Paru can continue checking for development updates. The recipes are adapted from the checkout builds under `packaging/arch` and target x86_64 Arch Linux and CachyOS.
+The `nythera-lib-git` AUR package base builds fourteen separately installable module packages from one approved `testing` snapshot. There is no aggregate runtime package. All outputs share the release version. Each module owns its headers, library and pkg-config metadata. Core owns shared resources and Filesystem includes the static checksum helper. Building even one module from source can require the full set of build dependencies.
 
 ## Install, update and remove
 
-After the packages have been registered, install both with an AUR helper. For example:
+After the coordinated publication, install `nythera-files-git` with an AUR helper to pull in all fourteen modules. For a library-only installation select the needed outputs, for example `nythera-lib-core-git`.
 
-```sh
-sudo pacman -Syu --needed base-devel git
-yay -S nythera-lib-git nythera-files-git
-```
-
-Files pulls in the library if you install Files alone. Use `yay -S nythera-lib-git` for a library-only installation. Paru can be used in place of Yay. If your helper did not track the packages when you originally installed them, run `yay -Y --gendb` or `paru --gendb` once. Use `yay -Syu` or `paru -Syu` to receive published testing versions during a normal system upgrade. Exit and reopen running Nythera apps after updating their library.
+If you have the old aggregate installed, close Files and any other local consumers. Remove those packages first, then uninstall the old `nythera-lib-git` package. Reinstall `nythera-files-git` after the modular packages and updated Files recipe are available. Your AUR helper will pull in the required modules. Rebuild any other consumers against the new modules before reinstalling them. Keep pacman dependency checks enabled.
 
 Files includes its own artwork, desktop entry, archive backend, image preview support and Polkit helpers. Install the optional packages listed by pacman for features such as network browsing, video/PDF previews and content search. Administrator Mode requires a running Polkit authentication agent in the desktop session. On a previously hand-installed system, follow the [Files installation conventions][files-install] before migrating. The development and packaged helpers use different binary paths and share the same policy filenames.
 
-Remove Files with `sudo pacman -Rns nythera-files-git`. To remove both packages together, run `sudo pacman -Rns nythera-files-git nythera-lib-git`. Keep the library installed while any other packaged consumer requires it.
+Remove Files with `sudo pacman -Rns nythera-files-git`. Keep any modules still required by other consumers.
 
 ## Lightweight AUR metadata publication
 
@@ -54,11 +49,11 @@ Release Please proposes independent `VERSION` updates on `dev`. Use Conventional
 
 Promote approved snapshots from `dev` to `testing` through `orchestrate-release.yml` (or directly on `testing`). A `testing` push runs unit tests, generates and validates `PKGBUILD` and `.SRCINFO` in `VERSION-pkgrel` format without `pkgver()`, and publishes changed metadata to the AUR. Files' changelog job reads `pkgver` and `pkgrel` from the `aur-metadata` artefact to publish `VERSION-pkgrel` patch notes.
 
-The published recipe continues to follow `#branch=testing`. Consumers declare only minimum-version and SONAME (`libnythera_lib.so`) dependencies on NytheraLib, with no upper-version dependency limits. Shell runs its own development checks and stays outside Lib and Files compatibility and publication decisions until its first AUR release is approved.
+The published recipe continues to follow `#branch=testing`. Consumers declare only minimum-version and per-module SONAME dependencies on NytheraLib, with no upper-version dependency limits. Shell runs its own development checks and stays outside Lib and Files compatibility and publication decisions until its first AUR release is approved.
 
 ## Coordinated releases
 
-1. Review compatibility with installed binaries as well as source. Rebuilding consumers does not establish ABI compatibility for old installations. Bump Lib's SONAME when the ABI changes and plan a paired upgrade of affected installed packages. Review minimum versions and SONAME dependencies as part of the coordinated change.
+1. Review compatibility with installed binaries as well as source. Rebuilding consumers does not establish ABI compatibility for old installations. When a module’s ABI changes, bump its `soversion` in `src/meson.build` and update that module’s SONAME provider and matching dependencies in both recipes. Regenerate `.SRCINFO` and plan a paired upgrade of affected installed packages. Review minimum versions and SONAME dependencies as part of the coordinated change.
 2. When a release needs coordinated successors, add `packaging/aur/coordination.json` to the Lib candidate. Specify Lib's candidate `version` and provide the full SHA of the reviewed Files successor as `consumers.files`. The successor must descend from the published Files revision. Any existing Shell entry is dormant.
 3. When a consumer needs a particular Lib change, put the minimum required full Lib commit SHA in its `packaging/aur/lib-revision`. The workflow checks the published Lib's history. Keep the package version and SONAME constraints accurate for users and pacman as well.
 4. Prevalidate the whole transition. Promote Lib first and wait for successful AUR publication before touching affected consumers' `testing` branches. Promote the exact consumer SHAs validated with Lib. The consumer's first publication while the plan applies checks for that exact SHA. Once AUR records that SHA or its descendant, later publications can proceed normally. Keep the plan in the Lib snapshot until the affected consumers are published. If a candidate needs correction, revalidate the new successor before promotion. The separate repositories do not have a shared publication transaction, so sequence the promotions and wait for the AUR baseline to settle.

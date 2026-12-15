@@ -1,6 +1,6 @@
 #pragma once
 
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "ui/controls/context_menu_popup.h"
 #include "ui/controls/select_popup_context.h"
 #include "wayland/popup_parent_attach.h"
@@ -29,7 +29,7 @@ public:
   void
   setParent(zwlr_layer_surface_v1* layerSurface, wl_surface* parentWlSurface, wl_output* output);
   void setParent(xdg_surface* xdgSurface, wl_surface* parentWlSurface, wl_output* output);
-  void setShadowConfig(const ShellConfig::ShadowConfig& shadow);
+  void setShadowConfig(const ShadowConfig& shadow);
   void setHighlightOnOpen(bool enabled) noexcept { m_popup.setHighlightOnOpen(enabled); }
 
   void openSelectDropdown(const DropdownRequest& request, DropdownCallbacks callbacks) override;

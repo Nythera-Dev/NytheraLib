@@ -37,8 +37,8 @@ struct ToplevelSurfaceConfig {
   std::uint32_t maxWidth = 0;
   std::uint32_t maxHeight = 0;
   xdg_toplevel* parent = nullptr;
-  std::string title = "Nythera";
-  const char* appId = "dev.nythera.Nythera";
+  std::string title;
+  const char* appId = nullptr;
   bool maximized = false;
   bool enableDecorationNegotiation = false;
   ToplevelDecorationPreference decorationPreference = ToplevelDecorationPreference::Unset;

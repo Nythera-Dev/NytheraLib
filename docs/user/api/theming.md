@@ -12,8 +12,7 @@ NytheraLib owns the shared colour palette model, theme resolution, wallpaper col
 
 ## Wallpaper colour extraction and `ThemeService`
 
-- **`palette_generator.h` & `scheme.h`** — extracts source colours from wallpaper images (`image_loader.h`) and generates tonal palettes for dark and light modes.
-- **`ThemeService`** (`theme_service.h`) — tracks `[theme]` configuration (`shared/theme.toml`), resolves the active palette, and notifies consumers on mode or palette changes.
+`nythera-theme` resolves palettes from an application’s `AppearanceProvider` and notifies consumers of changes. `ThemeService` accepts optional download and wallpaper decoding callbacks. Applications can use local palettes without linking Network or GUI. Shell owns mode-changing commands, wallpaper palette saving and IPC.
 
 ## Shared nebula haze
 

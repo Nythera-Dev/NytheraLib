@@ -1,4 +1,5 @@
 #include "config/config_merge.h"
+#include "config/config_poll_source.h"
 #include "config/toml_persistence.h"
 #include "core/log.h"
 #include "test_isolation.h"
@@ -47,8 +48,13 @@ host = true
 actions = "ignored"
 )");
 
-    const auto loaded = mergeConfigWithSources(config.string());
-    const auto legacy = mergeConfigWithIncludes(config.string());
+    constexpr ArrayMergeRule rule{"session", "actions", "action"};
+    const auto generic = mergeConfigWithSources(config.string());
+    TEST_CHECK(
+        generic.config.merged["shell"]["session"]["actions"].value<std::string>() == "ignored"
+    );
+    const auto loaded = mergeConfigWithSources(config.string(), {}, {}, {}, rule);
+    const auto legacy = mergeConfigWithIncludes(config.string(), {}, {}, rule);
     TEST_CHECK(loaded.config.firstError.empty());
     TEST_CHECK(loaded.config.merged == legacy.merged);
     TEST_CHECK(loaded.config.loadedFiles == legacy.loadedFiles);
@@ -180,6 +186,22 @@ actions = "ignored"
 int main() {
   return nythera::test::runTest([] {
     const nythera::test::ScopedTestEnv env({.prefix = "nythera-config-sources"});
+    struct Reader {
+      int fd = -1;
+      bool reloaded = false;
+      int watchFd() const { return fd; }
+      void checkReload() { reloaded = true; }
+    } reader;
+    ConfigPollSource source(reader);
+    std::vector<pollfd> fds(1);
+    source.dispatch(fds, source.addPollFds(fds));
+    TEST_CHECK(fds.size() == 1 && !reader.reloaded);
+    reader.fd = 42;
+    auto index = source.addPollFds(fds);
+    TEST_CHECK(index == 1 && fds.at(index).fd == reader.fd);
+    fds.at(index).revents = POLLIN;
+    source.dispatch(fds, index);
+    TEST_CHECK(reader.reloaded);
     checkSourcesAndWriteBack(env);
     checkGroupBoundaries(env);
     checkDuplicateDiscoveryAndCycles(env);

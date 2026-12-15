@@ -4,7 +4,7 @@
 #include "i18n/i18n.h"
 #include "ui/builders.h"
 #include "ui/controls/color_swatch_preview.h"
-#include "ui/dialogs/file_icon.h"
+#include "ui/controls/icon_presentation.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/fuzzy_match.h"
@@ -51,7 +51,7 @@ namespace {
               .participatesInLayout = false,
           })
       );
-      m_appIcon = static_cast<FileIcon*>(addChild(std::make_unique<FileIcon>()));
+      m_appIcon = static_cast<IconPresentation*>(addChild(std::make_unique<IconPresentation>()));
       m_appIcon->setGlyphSize(Style::baseGlyphSize);
       m_appIcon->setVisible(false);
       m_appIcon->setParticipatesInLayout(false);
@@ -250,7 +250,7 @@ namespace {
 
     ColorSwatchPreviewStrip* m_preview = nullptr;
     Glyph* m_icon = nullptr;
-    FileIcon* m_appIcon = nullptr;
+    IconPresentation* m_appIcon = nullptr;
     Flex* m_text = nullptr;
     Label* m_title = nullptr;
     Label* m_detail = nullptr;

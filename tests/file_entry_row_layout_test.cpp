@@ -10,6 +10,7 @@
 #include "ui/controls/context_menu.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/glyph.h"
+#include "ui/controls/icon_presentation.h"
 #include "ui/controls/image.h"
 #include "ui/controls/label.h"
 #include "ui/dialogs/file_entry_appearance.h"
@@ -317,7 +318,8 @@ int main(int argc, char** argv) {
 
   ContextMenuControl unknownNameMenu;
   const auto& unknownNameIcon = actionIcon(unknownNameMenu, "missing-action-icon-test");
-  assert(dynamic_cast<const FileIcon*>(&unknownNameIcon) != nullptr);
+  assert(dynamic_cast<const IconPresentation*>(&unknownNameIcon) != nullptr);
+  assert(dynamic_cast<const FileIcon*>(&unknownNameIcon) == nullptr);
   near(unknownNameIcon.x(), glyph.x());
   near(unknownNameIcon.y(), glyph.y());
   near(unknownNameIcon.width(), glyph.width());
@@ -325,7 +327,9 @@ int main(int argc, char** argv) {
 
   renderer.actionGlyphAvailable = false;
   ContextMenuControl missingCodepointMenu;
-  assert(dynamic_cast<const FileIcon*>(&actionIcon(missingCodepointMenu, "copy")) != nullptr);
+  assert(
+      dynamic_cast<const IconPresentation*>(&actionIcon(missingCodepointMenu, "copy")) != nullptr
+  );
 
   ContextMenuControl menu;
   menu.setMenuWidth(200.0F);
@@ -449,7 +453,7 @@ int main(int argc, char** argv) {
   splitMenu.layout(renderer);
 
   const auto* fallbackIcon =
-      dynamic_cast<const FileIcon*>(splitMenu.children().front()->children().at(1).get());
+      dynamic_cast<const IconPresentation*>(splitMenu.children().front()->children().at(1).get());
   assert(fallbackIcon != nullptr);
   const auto* fallbackGlyph = dynamic_cast<const Glyph*>(fallbackIcon->children().front().get());
   assert(fallbackGlyph && fallbackGlyph->visible());

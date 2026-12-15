@@ -215,46 +215,57 @@ namespace nythera::metadata {
         ++found;
       }
     }
+    enum class DocumentMetadataType { Unsupported, Pdf, Office, Text };
+
+    DocumentMetadataType documentMetadataType(const std::string& mime) {
+      if (mime == "application/pdf")
+        return DocumentMetadataType::Pdf;
+      if (mime.starts_with("application/vnd.oasis.opendocument.")
+          || mime.starts_with("application/vnd.openxmlformats-officedocument.")
+          || mime.starts_with("application/vnd.ms-word.")
+          || mime.starts_with("application/vnd.ms-excel.")
+          || mime.starts_with("application/vnd.ms-powerpoint."))
+        return DocumentMetadataType::Office;
+      if (mime.starts_with("text/") || g_content_type_is_a(mime.c_str(), "text/plain"))
+        return DocumentMetadataType::Text;
+      return DocumentMetadataType::Unsupported;
+    }
+
+    void extractDocument(
+        const std::string& path,
+        const std::string& mime,
+        const std::vector<Role>& roles,
+        GCancellable* cancel,
+        Values& out
+    ) {
+      if (!requested(roles, Role::Title, Role::Lines))
+        return;
+      switch (documentMetadataType(mime)) {
+      case DocumentMetadataType::Pdf:
+        pdf(path, roles, out);
+        break;
+      case DocumentMetadataType::Office:
+        office(path, cancel, out);
+        break;
+      case DocumentMetadataType::Text:
+        if (std::ranges::contains(roles, Role::Words) || std::ranges::contains(roles, Role::Lines))
+          text(path, cancel, out);
+        break;
+      case DocumentMetadataType::Unsupported:
+        break;
+      }
+    }
+
   } // namespace
 
-  DocumentMetadataType documentMetadataType(const std::string& mime) {
-    if (mime == "application/pdf")
-      return DocumentMetadataType::Pdf;
-    if (mime.starts_with("application/vnd.oasis.opendocument.")
-        || mime.starts_with("application/vnd.openxmlformats-officedocument.")
-        || mime.starts_with("application/vnd.ms-word.")
-        || mime.starts_with("application/vnd.ms-excel.")
-        || mime.starts_with("application/vnd.ms-powerpoint."))
-      return DocumentMetadataType::Office;
-    if (mime.starts_with("text/") || g_content_type_is_a(mime.c_str(), "text/plain"))
-      return DocumentMetadataType::Text;
-    return DocumentMetadataType::Unsupported;
-  }
-
-  void extractDocument(
-      const std::string& path,
-      const std::string& mime,
-      const std::vector<Role>& roles,
-      GCancellable* cancel,
-      Values& out
-  ) {
-    if (!std::ranges::any_of(roles, [](auto role) {
-          return role >= Role::Title && role <= Role::Lines;
-        }))
-      return;
-    switch (documentMetadataType(mime)) {
-    case DocumentMetadataType::Pdf:
-      pdf(path, roles, out);
-      break;
-    case DocumentMetadataType::Office:
-      office(path, cancel, out);
-      break;
-    case DocumentMetadataType::Text:
-      if (std::ranges::contains(roles, Role::Words) || std::ranges::contains(roles, Role::Lines))
-        text(path, cancel, out);
-      break;
-    case DocumentMetadataType::Unsupported:
-      break;
-    }
+  const Extractor& documentExtractor() {
+    static constexpr Extractor descriptor{
+        "document",
+        [](const std::string& mime) {
+          return documentMetadataType(mime) != DocumentMetadataType::Unsupported;
+        },
+        extractDocument
+    };
+    return descriptor;
   }
 } // namespace nythera::metadata

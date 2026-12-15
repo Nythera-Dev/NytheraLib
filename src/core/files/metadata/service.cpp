@@ -64,11 +64,23 @@ namespace nythera::metadata {
       Values values;
     };
 
-    State(std::filesystem::path path, std::shared_ptr<files::WorkScheduler> workScheduler)
+    State(
+        std::filesystem::path path,
+        std::shared_ptr<files::WorkScheduler> workScheduler,
+        Extractors selected
+    )
         : cache(std::move(path)),
           scheduler(
               workScheduler ? std::move(workScheduler) : std::make_shared<files::WorkScheduler>()
-          ) {}
+          ),
+          extractors(std::move(selected)) {
+      // A reduced selection must neither serve nor overwrite richer cached values.
+      for (const Extractor& decoder : extractors) {
+        cachePrefix += decoder.id;
+        cachePrefix += ':';
+      }
+      cachePrefix += '\0';
+    }
 
     void stopAndDrain() {
       std::vector<files::WorkScheduler::Token> tokensToCancel;
@@ -218,9 +230,10 @@ namespace nythera::metadata {
         Values values;
         if (allowed && !g_cancellable_is_cancelled(job->cancel.get())) {
           const bool persistent = job->request.persistent && !revision.empty();
-          const auto key = persistent ? cacheKey(job->request) : std::string{};
+          const auto key = persistent ? self->cachePrefix + cacheKey(job->request) : std::string{};
           auto cached = persistent ? self->cache.read(key, revision) : std::nullopt;
-          values = cached ? std::move(*cached) : extract(job->request, job->cancel.get());
+          values = cached ? std::move(*cached)
+                          : extract(job->request, job->cancel.get(), self->extractors);
           if (!revision.empty() && inspect(job->request, job->cancel.get()).revision != revision)
             values.clear();
           else if (persistent && !cached && !g_cancellable_is_cancelled(job->cancel.get()))
@@ -256,6 +269,8 @@ namespace nythera::metadata {
 
     Cache cache;
     std::shared_ptr<files::WorkScheduler> scheduler;
+    const Extractors extractors;
+    std::string cachePrefix;
     std::mutex mutex;
     std::condition_variable drained;
     std::size_t runningCount = 0;
@@ -266,11 +281,14 @@ namespace nythera::metadata {
     std::unordered_map<std::string, Reply> replies;
   };
 
-  Service::Service(std::filesystem::path path)
-      : Service(std::move(path), std::make_shared<files::WorkScheduler>()) {}
-
-  Service::Service(std::filesystem::path path, std::shared_ptr<files::WorkScheduler> scheduler)
-      : m_state(std::make_shared<State>(std::move(path), std::move(scheduler))) {}
+  Service::Service(
+      std::filesystem::path path,
+      std::shared_ptr<files::WorkScheduler> scheduler,
+      Extractors extractors
+  )
+      : m_state(
+            std::make_shared<State>(std::move(path), std::move(scheduler), std::move(extractors))
+        ) {}
 
   Service::~Service() {
     if (m_state)

@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       project: ${{ steps.resolve.outputs.project }}
-      pkgname: ${{ steps.generate.outputs.pkgname }}
+      pkgbase: ${{ steps.generate.outputs.pkgbase }}
       pkgver: ${{ steps.generate.outputs.pkgver }}
     steps:
       - name: Resolve target project
@@ -80,9 +80,9 @@ jobs:
           result=$(python3 "$scripts_dir/metadata.py" \
             generate "$project" source "metadata/$project" --from-aur)
           printf '%s\n' "$result"
-          pkgname=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["pkgname"])' "$result")
+          pkgbase=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["pkgbase"])' "$result")
           pkgver=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["pkgver"])' "$result")
-          echo "pkgname=$pkgname" >> "$GITHUB_OUTPUT"
+          echo "pkgbase=$pkgbase" >> "$GITHUB_OUTPUT"
           echo "pkgver=$pkgver" >> "$GITHUB_OUTPUT"
 
       - name: Upload AUR metadata artifact
@@ -118,7 +118,7 @@ jobs:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           AUR_SSH_KNOWN_HOSTS: ${{ secrets.AUR_SSH_KNOWN_HOSTS }}
           PROJECT: ${{ needs.metadata.outputs.project }}
-          PKGNAME: ${{ needs.metadata.outputs.pkgname }}
+          PKGBASE: ${{ needs.metadata.outputs.pkgbase }}
           PKGVER: ${{ needs.metadata.outputs.pkgver }}
         run: |
           remote=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/testing)
@@ -140,7 +140,7 @@ jobs:
           unset AUR_SSH_PRIVATE_KEY AUR_SSH_KNOWN_HOSTS
           export GIT_SSH_COMMAND="ssh -i '$work/key' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$work/known_hosts'"
 
-          git -c init.defaultBranch=master clone "ssh://aur@aur.archlinux.org/${PKGNAME}.git" "$work/aur"
+          git -c init.defaultBranch=master clone "ssh://aur@aur.archlinux.org/${PKGBASE}.git" "$work/aur"
           if git -C "$work/aur" rev-parse --verify HEAD >/dev/null 2>&1; then
             git -C "$work/aur" checkout master
           else
@@ -152,8 +152,8 @@ jobs:
           git -C "$work/aur" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$work/aur" add PKGBUILD .SRCINFO
           if git -C "$work/aur" diff --cached --quiet; then
-            echo "AUR ${PKGNAME} is already up to date at ${PKGVER}."
+            echo "AUR ${PKGBASE} is already up to date at ${PKGVER}."
             exit 0
           fi
-          git -C "$work/aur" commit -m "Update ${PKGNAME} to ${PKGVER}"
+          git -C "$work/aur" commit -m "Update ${PKGBASE} to ${PKGVER}"
           git -C "$work/aur" push origin HEAD:master

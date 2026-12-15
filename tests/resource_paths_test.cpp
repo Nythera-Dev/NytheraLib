@@ -61,10 +61,14 @@ int main() {
 
       // Compile-time fallback when no exe-relative candidate exists.
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .executablePath = exe,
               .installPrefix = layout / "compile-prefix",
               .installDatadir = "share",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == compileFallback
       );
@@ -73,10 +77,14 @@ int main() {
       const auto absDatadirFallback = layout / "abs-data" / "nythera" / "files-assets";
       createFilesBundle(absDatadirFallback);
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .executablePath = exe,
               .installPrefix = layout / "unused-prefix",
               .installDatadir = layout / "abs-data",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == absDatadirFallback
       );
@@ -85,10 +93,14 @@ int main() {
       // fallback.
       createFilesBundle(installedRelocated);
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .executablePath = exe,
               .installPrefix = layout / "compile-prefix",
               .installDatadir = "share",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == installedRelocated
       );
@@ -96,10 +108,14 @@ int main() {
       // Executable-relative ../<datadir>/nythera/files-assets when datadir is custom relative path.
       createFilesBundle(customDatadirBundle);
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .executablePath = exe,
               .installPrefix = layout / "compile-prefix",
               .installDatadir = "share-custom",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == customDatadirBundle
       );
@@ -107,10 +123,14 @@ int main() {
       // Development bundle beside executable (<exeDir>/files-assets) wins over installed paths.
       createFilesBundle(devBundle);
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .executablePath = exe,
               .installPrefix = layout / "compile-prefix",
               .installDatadir = "share",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == devBundle
       );
@@ -118,22 +138,30 @@ int main() {
       // Invalid NYTHERA_ASSETS_DIR falls back cleanly to exe-relative discovery; valid override
       // wins.
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .envOverride = (layout / "missing").string(),
               .executablePath = exe,
               .installPrefix = layout / "compile-prefix",
               .installDatadir = "share",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == devBundle
       );
 
       createFilesBundle(envOverride);
       TEST_CHECK(
-          paths::resolveFilesAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .envOverride = envOverride.string(),
               .executablePath = exe,
               .installPrefix = layout / "compile-prefix",
               .installDatadir = "share",
+              .bundleDirectory = "files-assets",
+              .markers =
+                  {"dialogue-window-artwork/top-left-diagonals.svg",
+                   "templates/filemanager/office/blank.odt"},
           })
           == envOverride
       );
@@ -150,12 +178,32 @@ int main() {
       createShellBundle(installedShell);
 
       TEST_CHECK(
-          paths::resolveShellAssetsRoot({
+          paths::resolveApplicationAssetsRoot({
               .executablePath = exe,
               .installPrefix = layout / "other-prefix",
               .installDatadir = "share",
+              .bundleDirectory = "assets",
+              .markers = {"emoji.json", "templates/builtin.toml", "translations/en.json"},
           })
           == installedShell
+      );
+    }
+
+    // Generic application lookup uses caller supplied bundle layout and markers.
+    {
+      const auto layout = root / "generic-app";
+      const auto exe = layout / "bin" / "custom-app";
+      const auto bundle = layout / "bin" / "custom-assets";
+      writeEmptyFile(bundle / "identity.marker");
+      TEST_CHECK(
+          paths::resolveApplicationAssetsRoot({
+              .executablePath = exe,
+              .installPrefix = layout / "prefix",
+              .installDatadir = "share",
+              .bundleDirectory = "custom-assets",
+              .markers = {"identity.marker"},
+          })
+          == bundle
       );
     }
 
@@ -163,7 +211,7 @@ int main() {
     // multiarch), dev, fallback.
     {
       const auto layout = root / "lib-relocated";
-      const auto libSo = layout / "opt" / "nythera-lib" / "lib" / "libnythera_lib.so.0";
+      const auto libSo = layout / "opt" / "nythera-lib" / "lib" / "libnythera_core.so";
       const auto libInstalled = layout / "opt" / "nythera-lib" / "share" / "nythera-lib" / "assets";
       const auto libCompileFallback = layout / "compile-lib" / "share" / "nythera-lib" / "assets";
       const auto libOverride = layout / "lib-override";
@@ -177,7 +225,7 @@ int main() {
       createSharedBundle(cleanCompileFallback);
       TEST_CHECK(
           paths::resolveSharedAssetsRoot({
-              .libraryPath = layout / "nowhere" / "libnythera_lib.so.0",
+              .libraryPath = layout / "nowhere" / "libnythera_core.so",
               .installPrefix = layout / "clean-compile-lib",
               .installDatadir = "share",
           })
@@ -195,10 +243,9 @@ int main() {
           == libInstalled
       );
 
-      // Multiarch lib/<arch>/libnythera_lib.so -> ../../share/nythera-lib/assets.
+      // Multiarch lib/<arch>/libnythera_core.so -> ../../share/nythera-lib/assets.
       const auto multiarchPrefix = layout / "multiarch";
-      const auto multiarchLib =
-          multiarchPrefix / "lib" / "x86_64-linux-gnu" / "libnythera_lib.so.0";
+      const auto multiarchLib = multiarchPrefix / "lib" / "x86_64-linux-gnu" / "libnythera_core.so";
       const auto multiarchAssets = multiarchPrefix / "share" / "nythera-lib" / "assets";
       createSharedBundle(multiarchAssets);
       TEST_CHECK(
@@ -210,9 +257,9 @@ int main() {
           == multiarchAssets
       );
 
-      // Development build layout (<repo>/build-debug/libnythera_lib.so -> <repo>/assets).
+      // Development build layout (<repo>/build-debug/libnythera_core.so -> <repo>/assets).
       const auto devRepo = layout / "dev-repo";
-      const auto devLib = devRepo / "build-debug" / "libnythera_lib.so";
+      const auto devLib = devRepo / "build-debug" / "libnythera_core.so";
       const auto devAssets = devRepo / "assets";
       createSharedBundle(devAssets);
       TEST_CHECK(

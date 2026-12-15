@@ -103,7 +103,7 @@ void SingleInstanceLock::release() noexcept {
   }
 }
 
-std::string SingleInstanceLock::resolveLockPath() {
+std::string SingleInstanceLock::resolveLockPath() const {
   const char* runtime = std::getenv("XDG_RUNTIME_DIR");
   if (runtime == nullptr || runtime[0] == '\0') {
     runtime = "/tmp";
@@ -112,5 +112,5 @@ std::string SingleInstanceLock::resolveLockPath() {
   if (display == nullptr || display[0] == '\0') {
     display = "wayland-0";
   }
-  return std::string(runtime) + "/nythera-" + display + ".lock";
+  return std::string(runtime) + "/" + m_scope + "-" + display + ".lock";
 }

@@ -1,4 +1,5 @@
 #include "core/files/metadata/cache.h"
+#include "core/files/metadata/capabilities.h"
 #include "core/files/metadata/extract.h"
 #include "core/files/metadata/service.h"
 #include "test_isolation.h"
@@ -18,6 +19,8 @@ namespace {
   using namespace nythera::metadata;
   using namespace std::chrono_literals;
   namespace fs = std::filesystem;
+
+  Extractors allExtractors() { return {documentExtractor(), mediaExtractor(), imageExtractor()}; }
 
   void write(const fs::path& path, std::string_view bytes) {
     std::ofstream out(path, std::ios::binary);
@@ -89,7 +92,7 @@ namespace {
   }
 
   void extraction(const fs::path& root) {
-    Service service(root / "extraction.sqlite3");
+    Service service(root / "extraction.sqlite3", {}, allExtractors());
     const auto text = root / "counts.txt";
     write(
         text,
@@ -176,13 +179,56 @@ namespace {
     TEST_CHECK(std::get<double>(values.at(Role::AspectRatio)) == 2.0);
   }
 
+  void extractorSelection(const fs::path& root) {
+    const auto pdf = root / "selection.pdf";
+    makePdf(pdf);
+
+    Service documentOnly(root / "document-only.sqlite3", {}, {documentExtractor()});
+    auto values = read(documentOnly, {pdf, "application/pdf", {Role::Title, Role::Pages}});
+    TEST_CHECK(std::get<std::string>(values.at(Role::Title)) == "Example PDF");
+
+    Service noExtractors(root / "no-extractors.sqlite3", {}, {});
+    values = read(noExtractors, {pdf, "application/pdf", {Role::Title, Role::Pages}});
+    TEST_CHECK(values.empty());
+
+    const auto png = root / "selection.png";
+    g_autoptr(GdkPixbuf) pixels = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, 3, 2);
+    TEST_CHECK(pixels);
+    gdk_pixbuf_fill(pixels, 0xff8800ff);
+    TEST_CHECK(gdk_pixbuf_save(pixels, png.c_str(), "png", nullptr, nullptr));
+    Service imageOnly(root / "image-only.sqlite3", {}, {imageExtractor()});
+    values = read(imageOnly, {png, "image/png", {Role::ImageDimensions}});
+    TEST_CHECK(std::get<Dimensions>(values.at(Role::ImageDimensions)) == (Dimensions{3, 2}));
+    TEST_CHECK(supportsExtendedMetadata(pdf, "application/pdf", {documentExtractor()}));
+    TEST_CHECK(!supportsExtendedMetadata(pdf, "application/pdf", {imageExtractor()}));
+    TEST_CHECK(supportsExtendedMetadata(png, "image/png", {imageExtractor()}));
+  }
+
+  void extractorCacheIsolation(const fs::path& root) {
+    const auto pdf = root / "cache-selection.pdf";
+    const auto database = root / "extractor-selection.sqlite3";
+    makePdf(pdf);
+    const Request request{pdf, "application/pdf", {Role::Title, Role::Author}};
+    {
+      Service withDocument(database, {}, allExtractors());
+      const auto values = read(withDocument, request);
+      TEST_CHECK(std::get<std::string>(values.at(Role::Title)) == "Example PDF");
+    }
+    {
+      Service withoutDocument(database, {}, {mediaExtractor(), imageExtractor()});
+      const auto values = read(withoutDocument, request);
+      TEST_CHECK(!values.contains(Role::Title));
+      TEST_CHECK(!values.contains(Role::Author));
+    }
+  }
+
   void schedulingAndRevision(const fs::path& root) {
     const auto path = root / "revised.txt";
     const auto database = root / "metadata.sqlite3";
     write(path, "one");
     Request request{path, "text/plain", {Role::Words}};
     {
-      Service service(database);
+      Service service(database, {}, allExtractors());
       const auto first = service.addClient();
       const auto keep = service.addClient();
       int replies = 0;
@@ -212,7 +258,7 @@ namespace {
     fs::last_write_time(replacement, time);
     fs::rename(replacement, path);
     {
-      Service service(database);
+      Service service(database, {}, allExtractors());
       TEST_CHECK(std::get<std::int64_t>(read(service, request).at(Role::Words)) == 2);
       request.scope = Scope::Never;
       TEST_CHECK(read(service, request).empty());
@@ -298,7 +344,7 @@ namespace {
 
     const auto blocked = root / "blocked";
     write(blocked, "unrelated data");
-    Service unavailable(blocked / "metadata.sqlite3");
+    Service unavailable(blocked / "metadata.sqlite3", {}, allExtractors());
     std::promise<Service::CacheInfo> reply;
     auto result = reply.get_future();
     unavailable.requestCacheInfo(true, [&](auto value) { reply.set_value(value); });
@@ -339,6 +385,8 @@ int main() {
   return nythera::test::runTest([] {
     nythera::test::ScopedTestEnv env({.prefix = "nythera-metadata"});
     extraction(env.work());
+    extractorSelection(env.work());
+    extractorCacheIsolation(env.work());
     schedulingAndRevision(env.work());
     cache(env.work());
     cacheEvictsLeastRecentlyUsed(env.work());

@@ -2,7 +2,9 @@
 
 #include "core/files/metadata/service.h"
 
+#include <algorithm>
 #include <gio/gio.h>
+#include <string_view>
 
 namespace nythera::metadata {
   struct Source {
@@ -11,26 +13,30 @@ namespace nythera::metadata {
     bool allowed = false;
   };
   Source inspect(const Request& request, GCancellable* cancel);
-  Values extract(const Request& request, GCancellable* cancel);
-  enum class DocumentMetadataType { Unsupported, Pdf, Office, Text };
-  DocumentMetadataType documentMetadataType(const std::string& mime);
-  inline bool imageMetadataType(std::string_view mime) { return mime.starts_with("image/"); }
-  inline bool audiovisualMetadataType(std::string_view mime) {
-    return mime.starts_with("audio/") || mime.starts_with("video/");
+  struct Extractor {
+    std::string_view id;
+    bool (*supports)(const std::string& mime);
+    void (*read)(
+        const std::string&,
+        const std::string&,
+        const std::vector<Role>&,
+        GCancellable*,
+        Values&
+    );
+  };
+  Values extract(const Request& request, GCancellable* cancel, const Extractors& extractors);
+  inline void positive(Values& out, Role role, std::int64_t value) {
+    if (value > 0)
+      out.emplace(role, value);
   }
-  void extractDocument(
-      const std::string& path,
-      const std::string& mime,
-      const std::vector<Role>& roles,
-      GCancellable* cancel,
-      Values& out
-  );
-  void extractMedia(
-      const std::string& path,
-      const std::string& mime,
-      const std::vector<Role>& roles,
-      GCancellable* cancel,
-      Values& out
-  );
+  inline void dimensions(Values& out, Role role, Role width, Role height, int w, int h) {
+    positive(out, width, w);
+    positive(out, height, h);
+    if (w > 0 && h > 0)
+      out.emplace(role, Dimensions{w, h});
+  }
+  inline bool requested(const std::vector<Role>& roles, Role first, Role last) {
+    return std::ranges::any_of(roles, [&](auto role) { return role >= first && role <= last; });
+  }
   void putText(Values& values, Role role, std::string_view text);
 } // namespace nythera::metadata

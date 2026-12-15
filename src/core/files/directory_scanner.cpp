@@ -1,5 +1,6 @@
 #include "core/files/directory_scanner.h"
 
+#include "core/files/image_path.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -166,8 +167,7 @@ bool DirectoryScanner::isImagePath(const std::filesystem::path& path) {
 }
 
 bool DirectoryScanner::isSvgPath(const std::filesystem::path& path) {
-  const std::string ext = normalizeExtension(path.extension().string());
-  return ext == ".svg" || ext == ".svgz";
+  return nythera::files::isSvgPath(path);
 }
 
 bool DirectoryScanner::isThumbnailPath(const std::filesystem::path& path) {

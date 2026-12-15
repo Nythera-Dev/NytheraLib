@@ -147,7 +147,7 @@ namespace nythera::cli {
       entries.reserve(children.size());
       for (const Command* child : children) {
         std::string left{child->name};
-        const std::string args = command.name == "nythera" && !child->subcommands.empty()
+        const std::string args = path == command.name && !child->subcommands.empty()
             ? "<command>"
             : renderArgsSpec(*child);
         if (!args.empty()) {

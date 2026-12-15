@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // mTLS client certificate and key, both PEM file paths (CURLOPT_SSLCERT / CURLOPT_SSLKEY).
@@ -76,6 +77,13 @@ public:
   // local error means the request is never issued. Callers can rely on this
   // to avoid reentrant state mutation.
   void download(std::string_view url, const std::filesystem::path& destPath, CompletionCallback cb);
+
+  // Borrow this client for a single-URL download integration. The client must outlive it.
+  [[nodiscard]] auto downloader() & {
+    return [this](std::string_view url, const std::filesystem::path& path, CompletionCallback cb) {
+      download(url, path, std::move(cb));
+    };
+  }
 
   // Try each url in order, stopping at the first that downloads successfully to destPath.
   // cb(true) once one succeeds; cb(false) if all fail. Same deferred-callback semantics as

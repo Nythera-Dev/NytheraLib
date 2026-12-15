@@ -1,6 +1,6 @@
 #pragma once
 
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "shell/surface/shadow.h"
 
 #include <cstdint>
@@ -48,7 +48,7 @@ namespace popup_chrome {
   [[nodiscard]] Geometry computeGeometry(
       float contentWidth,
       float contentHeight,
-      const ShellConfig::ShadowConfig& shadow,
+      const ShadowConfig& shadow,
       bool componentShadow = true
   ) noexcept;
   [[nodiscard]] std::int32_t adjustedOffsetX(
@@ -71,7 +71,7 @@ namespace popup_chrome {
   [[nodiscard]] RectNode* addShadow(
       Node& parent,
       const Geometry& geometry,
-      const ShellConfig::ShadowConfig& shadow,
+      const ShadowConfig& shadow,
       float radius,
       float backgroundOpacity = 1.0F
   );

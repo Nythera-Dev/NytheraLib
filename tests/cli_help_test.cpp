@@ -1,3 +1,4 @@
+#include "cli/completions.h"
 #include "cli/help.h"
 #include "tests/test_check.h"
 
@@ -93,6 +94,13 @@ namespace {
 int main() {
   static_assert(nythera::cli::validateCommand(kGroup));
   static_assert(nythera::cli::validateCommand(kLeaf));
+  const auto bash = nythera::cli::generateBash(kGroup);
+  TEST_CHECK(bash.contains("complete -F _tools_completions tools"));
+  TEST_CHECK(!bash.contains("nythera"));
+  TEST_CHECK(!bash.contains("plugin"));
+  TEST_CHECK(nythera::cli::generateZsh(kGroup).starts_with("#compdef tools"));
+  TEST_CHECK(nythera::cli::generateFish(kGroup).contains("complete -c tools"));
+  TEST_CHECK(nythera::cli::generateBash(kGroup, "# injected").contains("# injected"));
   checkGroupHelp();
   checkLeafHelp();
   return EXIT_SUCCESS;

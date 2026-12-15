@@ -1,6 +1,6 @@
 #include "ui/dialogs/dialog_popup_host.h"
 
-#include "config/config_service.h"
+#include "config/appearance.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
 #include "core/ui_phase.h"
@@ -29,8 +29,8 @@ namespace {
       | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_X
       | XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_FLIP_Y;
 
-  ShellConfig::ShadowConfig popupShadowConfig(ConfigService* config) {
-    return config != nullptr ? config->config().shell.shadow : ShellConfig::ShadowConfig{};
+  ShadowConfig popupShadowConfig(AppearanceProvider* config) {
+    return config != nullptr ? config->shadowConfig() : ShadowConfig{};
   }
 
   // Every live DialogPopupHost, used to resolve parent/child popup relationships
@@ -72,7 +72,7 @@ void DialogPopupHost::closeChildPopups() {
 
 void DialogPopupHost::initializeBase(
     WaylandConnection& wayland,
-    ConfigService& config,
+    AppearanceProvider& config,
     RenderContext& renderContext
 ) {
   m_wayland = &wayland;
@@ -83,7 +83,7 @@ void DialogPopupHost::initializeBase(
 
 void DialogPopupHost::initializeBase(
     WaylandConnection& wayland,
-    ConfigService& config,
+    AppearanceProvider& config,
     RenderContext& renderContext,
     LayerPopupHostRegistry& popupHosts
 ) {
@@ -276,7 +276,7 @@ float DialogPopupHost::uiScale() const {
   if (m_config == nullptr) {
     return 1.0F;
   }
-  return std::max(0.1F, m_config->config().accessibility.uiScale);
+  return std::max(0.1F, m_config->accessibilityConfig().uiScale);
 }
 
 PopupSurfaceConfig DialogPopupHost::defaultPopupConfig(

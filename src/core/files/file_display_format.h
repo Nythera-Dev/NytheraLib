@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/files/date_format_validation.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -29,8 +31,6 @@ namespace nythera::files {
   };
 
   [[nodiscard]] bool dateTimeFormatNeedsPeriodicRefresh(DateTimeFormat format) noexcept;
-
-  [[nodiscard]] bool isValidCustomDateFormat(std::string_view fmt) noexcept;
 
   /// Scales a byte count into binary (1024-based) or decimal (1000-based) units up to maxUnitIndex
   /// (0=B .. 6=EiB/EB).

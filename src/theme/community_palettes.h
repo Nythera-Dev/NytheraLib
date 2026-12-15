@@ -1,13 +1,14 @@
 #pragma once
 
+#include "theme/palette_download.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
-
-class HttpClient;
 
 namespace nythera::theme {
 
@@ -33,15 +34,19 @@ namespace nythera::theme {
   public:
     using ReadyCallback = std::function<void()>;
 
-    explicit CommunityPaletteService(HttpClient& httpClient);
+    explicit CommunityPaletteService(PaletteDownload download = {});
+
+    CommunityPaletteService(const CommunityPaletteService&) = delete;
+    CommunityPaletteService& operator=(const CommunityPaletteService&) = delete;
 
     void setReadyCallback(ReadyCallback callback);
     void sync();
 
   private:
-    HttpClient& m_httpClient;
+    PaletteDownload m_download;
     ReadyCallback m_readyCallback;
-    std::uint64_t m_generation = 0;
+    // Replacing this token also invalidates a deferred completion from a previous sync.
+    std::shared_ptr<bool> m_request;
   };
 
   std::vector<AvailablePalette> availableCommunityPalettes();

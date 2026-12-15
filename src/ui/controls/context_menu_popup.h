@@ -1,6 +1,6 @@
 #pragma once
 
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/scroll_view.h"
@@ -80,7 +80,7 @@ public:
   void setOnBoundaryHorizontalMove(std::function<void(int delta)> callback);
   void setHighlightOnOpen(bool enabled) noexcept { m_highlightOnOpen = enabled; }
   void setHazeProfile(std::string profile) { m_hazeProfile = std::move(profile); }
-  void setShadowConfig(const ShellConfig::ShadowConfig& shadow);
+  void setShadowConfig(const ShadowConfig& shadow);
 
   bool onPointerEvent(const PointerEvent& event);
   void onKeyboardEvent(const KeyboardEvent& event);
@@ -151,7 +151,7 @@ private:
   std::function<void(const ContextMenuControlEntry&)> m_onActivate;
   std::function<void()> m_onDismissed;
   std::function<void(int)> m_onBoundaryHorizontalMove;
-  ShellConfig::ShadowConfig m_shadowConfig;
+  ShadowConfig m_shadowConfig;
   // Deferred popup callbacks must not dereference this after an owner (for
   // example, a plugin panel being unregistered) destroys the popup.
   std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);

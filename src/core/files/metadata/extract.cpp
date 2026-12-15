@@ -202,14 +202,18 @@ namespace nythera::metadata {
     };
   }
 
-  bool supportsExtendedMetadata(const std::filesystem::path& path, const std::string& mime) {
+  bool supportsExtendedMetadata(
+      const std::filesystem::path& path,
+      const std::string& mime,
+      const Extractors& extractors
+  ) {
     const auto type = metadataMime(path, mime);
-    return imageMetadataType(type)
-        || audiovisualMetadataType(type)
-        || documentMetadataType(type) != DocumentMetadataType::Unsupported;
+    return std::ranges::any_of(extractors, [&](const Extractor& decoder) {
+      return decoder.supports(type);
+    });
   }
 
-  Values extract(const Request& request, GCancellable* cancel) {
+  Values extract(const Request& request, GCancellable* cancel, const Extractors& extractors) {
     Values out;
     g_autoptr(GFile) file = g_file_new_for_commandline_arg(request.location.c_str());
     g_autoptr(GFileInfo) info =
@@ -283,6 +287,7 @@ namespace nythera::metadata {
       }
     }
     if (!contentRoles
+        || !supportsExtendedMetadata(request.location, mime, extractors)
         || g_file_info_get_file_type(info) != G_FILE_TYPE_REGULAR
         || g_cancellable_is_cancelled(cancel))
       return out;
@@ -298,8 +303,10 @@ namespace nythera::metadata {
     if (input.value < 0 || fstat(input.value, &status) < 0 || !S_ISREG(status.st_mode))
       return out;
     const auto source = std::format("/proc/self/fd/{}", input.value);
-    extractDocument(source, mime, request.roles, cancel, out);
-    extractMedia(source, mime, request.roles, cancel, out);
+    for (const Extractor& decoder : extractors) {
+      if (decoder.supports(mime))
+        decoder.read(source, mime, request.roles, cancel, out);
+    }
     std::erase_if(out, [&](const auto& item) {
       return !std::ranges::contains(request.roles, item.first);
     });

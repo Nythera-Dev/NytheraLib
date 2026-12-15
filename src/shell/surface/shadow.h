@@ -1,6 +1,6 @@
 #pragma once
 
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "render/core/render_styles.h"
 
 #include <cstdint>
@@ -22,17 +22,11 @@ namespace shell::surface_shadow {
     Radii radius;
   };
 
+  [[nodiscard]] bool enabled(bool componentShadow, const ShadowConfig& shadow) noexcept;
+  [[nodiscard]] Bleed bleed(bool componentShadow, const ShadowConfig& shadow) noexcept;
+  [[nodiscard]] RoundedRectStyle
+  style(const ShadowConfig& shadow, float backgroundOpacity, const Shape& shape) noexcept;
   [[nodiscard]] bool
-  enabled(bool componentShadow, const ShellConfig::ShadowConfig& shadow) noexcept;
-  [[nodiscard]] Bleed bleed(bool componentShadow, const ShellConfig::ShadowConfig& shadow) noexcept;
-  [[nodiscard]] RoundedRectStyle style(
-      const ShellConfig::ShadowConfig& shadow,
-      float backgroundOpacity,
-      const Shape& shape
-  ) noexcept;
-  [[nodiscard]] bool sameSurfaceMetrics(
-      const ShellConfig::ShadowConfig& previous,
-      const ShellConfig::ShadowConfig& next
-  ) noexcept;
+  sameSurfaceMetrics(const ShadowConfig& previous, const ShadowConfig& next) noexcept;
 
 } // namespace shell::surface_shadow

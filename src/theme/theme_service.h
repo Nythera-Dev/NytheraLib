@@ -1,10 +1,12 @@
 #pragma once
 
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
 #include "theme/palette.h"
+#include "theme/palette_download.h"
 #include "theme/scheme.h"
+#include "theme/wallpaper_palette_decoder.h"
 #include "ui/palette.h"
 
 #include <condition_variable>
@@ -17,9 +19,7 @@
 #include <string_view>
 #include <thread>
 
-class ConfigService;
-class HttpClient;
-class IpcService;
+class AppearanceProvider;
 
 namespace nythera::theme {
 
@@ -30,7 +30,11 @@ namespace nythera::theme {
     // scheme run in. Shell-facing consumers read resolvedShellMode()/isLightMode().
     using ResolvedCallback = std::function<void(const GeneratedPalette&, std::string_view)>;
 
-    ThemeService(ConfigService& config, HttpClient& httpClient);
+    explicit ThemeService(
+        AppearanceProvider& config,
+        PaletteDownload download = {},
+        WallpaperPaletteDecoder decode = {}
+    );
     ~ThemeService();
 
     ThemeService(const ThemeService&) = delete;
@@ -44,8 +48,6 @@ namespace nythera::theme {
     void onWallpaperChange();
     void onAutoSchemeChanged();
     void setAutoCoordinates(std::optional<double> latitude, std::optional<double> longitude);
-    void toggleLightDark();
-    void cycleMode();
     [[nodiscard]] ThemeMode configuredMode() const noexcept;
     // Nythera's own resolved mode ([theme].shell_mode, or [theme].mode when it follows).
     [[nodiscard]] bool isLightMode() const noexcept;
@@ -58,12 +60,10 @@ namespace nythera::theme {
     void setChangeCallback(ChangeCallback callback);
     void setResolvedCallback(ResolvedCallback callback);
 
-    void registerIpc(IpcService& ipc);
-
-    // Writes the current wallpaper-generated palette to ~/.config/nythera/shared/palettes/
-    // and switches palette source to custom.
-    [[nodiscard]] bool
-    saveWallpaperPaletteAsCustom(std::string* paletteNameOut, std::string* errorOut = nullptr);
+  protected:
+    // Decodes on the calling thread; for startup and the explicit save action.
+    std::optional<GeneratedPalette>
+    resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
 
   private:
     // Identifies one wallpaper palette generation. mtime makes an edited wallpaper at the
@@ -88,14 +88,11 @@ namespace nythera::theme {
     wallpaperPaletteKey(const ThemeConfig& cfg, const std::string& wallpaperPath) const;
     [[nodiscard]] bool wallpaperCacheMatches(const WallpaperPaletteKey& key) const;
     void storeWallpaperCache(const WallpaperPaletteKey& key, const GeneratedPalette& generated);
-    // Decodes on the calling thread; for startup and the explicit save action.
-    std::optional<GeneratedPalette>
-    resolveWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
     // Serves the memoized palette, or queues a background decode and reports it pending.
     WallpaperLookup
     lookupWallpaperGenerated(const ThemeConfig& cfg, const std::string& wallpaperPath);
     void requestWallpaperPalette(const WallpaperPaletteKey& key);
-    void wallpaperWorkerLoop();
+    void wallpaperWorkerLoop(const std::weak_ptr<bool>& alive);
     void onWallpaperPaletteDecoded(
         const WallpaperPaletteKey& key,
         std::optional<GeneratedPalette> generated
@@ -109,8 +106,9 @@ namespace nythera::theme {
     void rescheduleAutoTimer();
     [[nodiscard]] bool hasAutoMode() const noexcept;
 
-    ConfigService& m_config;
-    HttpClient& m_httpClient;
+    AppearanceProvider& m_config;
+    PaletteDownload m_download;
+    WallpaperPaletteDecoder m_decode;
     std::string m_inflightCommunityName;
 
     // Memoized wallpaper palette (see resolveWallpaperGenerated); any key mismatch re-decodes.

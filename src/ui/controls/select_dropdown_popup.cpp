@@ -62,7 +62,7 @@ void SelectDropdownPopup::setParent(
   m_parentOutput = output;
 }
 
-void SelectDropdownPopup::setShadowConfig(const ShellConfig::ShadowConfig& shadow) {
+void SelectDropdownPopup::setShadowConfig(const ShadowConfig& shadow) {
   m_popup.setShadowConfig(shadow);
 }
 

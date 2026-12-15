@@ -1,4 +1,4 @@
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "core/files/resource_paths.h"
 #include "render/core/color.h"
 #include "test_check.h"
@@ -155,8 +155,8 @@ static void runChecks() {
   {
     const auto* builtin = nythera::theme::findBuiltinPalette("nythera");
     TEST_CHECK(builtin != nullptr);
-    TEST_CHECK(builtin->name == Config{}.theme.builtinPalette);
-    TEST_CHECK(Config{}.theme.source == PaletteSource::Builtin);
+    TEST_CHECK(builtin->name == ThemeConfig{}.builtinPalette);
+    TEST_CHECK(ThemeConfig{}.source == PaletteSource::Builtin);
     const auto* noctalia = nythera::theme::findBuiltinPalette("noctalia");
     TEST_CHECK(noctalia != nullptr && noctalia->name == "noctalia");
     TEST_CHECK(noctalia->dark.palette.primary != builtin->dark.palette.primary);

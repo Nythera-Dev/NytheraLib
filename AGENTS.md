@@ -14,8 +14,8 @@ Before editing, check `git status --short` and inspect the owning code and relev
 
 ## NytheraLib context and invariants
 
-- **NytheraLib** provides the shared C++23 infrastructure (pkg-config module `nythera-lib`) for **Nythera Shell** and **Nythera Files**, built with **Meson/Ninja** and orchestrated by `just`.
-- Development builds install under `$HOME/.local/opt/nythera-lib` with `libdir=lib` (`lib/pkgconfig/nythera-lib.pc`, `include/nythera-lib/**`, `share/nythera-lib/assets/**`). Read `VERSION` and `meson.build` for the current version and SONAME, and the consumer Meson and package declarations for their minimum versions.
+- **NytheraLib** provides the shared C++23 infrastructure through fourteen independently linkable modules for **Nythera Shell** and **Nythera Files**, built with **Meson/Ninja** and orchestrated by `just`.
+- Development builds install under `$HOME/.local/opt/nythera-lib` with `libdir=lib` (`lib/pkgconfig/nythera-*.pc` including `nythera-core.pc` for shared assets, `include/nythera-lib/**`, `share/nythera-lib/assets/**`). Read `VERSION` and `src/meson.build` for the project version and per-module SONAME majors, and the consumer Meson and package declarations for their minimum versions.
 - Keep `nythera-lib` application-agnostic: do not add build-time or runtime dependencies on `nythera-shell` or `nythera-files`, hardcode application IDs in shared components, or assume a single application's private asset bundle or configuration ownership.
 - Keep application-specific serialization, namespaces and UI semantics in the owning application. Reuse shared helpers and consolidate duplicated infrastructure internally. Preserve public interfaces and ABI where possible.
 - Decompose cohesive implementations only when the change demonstrably improves maintainability, correctness, testability or reuse. File size alone does not justify extraction.

@@ -15,7 +15,7 @@ class Node;
 class PopupSurface;
 class RenderContext;
 class Renderer;
-class ConfigService;
+class AppearanceProvider;
 class WaylandConnection;
 struct PopupSurfaceConfig;
 struct wl_output;
@@ -26,7 +26,8 @@ class TooltipManager {
 public:
   static TooltipManager& instance();
 
-  void initialize(WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext);
+  void
+  initialize(WaylandConnection& wayland, AppearanceProvider* config, RenderContext* renderContext);
   void shutdown();
   // Opt-in for standalone clients; shell widgets retain immediate retargeting.
   void setFreshHoverPolicy(std::function<bool()> suppressed);
@@ -83,7 +84,7 @@ private:
   void prepareFrame(bool needsUpdate, bool needsLayout);
 
   WaylandConnection* m_wayland = nullptr;
-  ConfigService* m_config = nullptr;
+  AppearanceProvider* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
 
   State m_state = State::Idle;

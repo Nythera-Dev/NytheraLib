@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 // Process-lifetime single-instance guard backed by flock(2).
 //
@@ -15,7 +16,7 @@
 // settled before bars or surfaces are created.
 class SingleInstanceLock {
 public:
-  SingleInstanceLock() = default;
+  explicit SingleInstanceLock(std::string_view scope) : m_scope(scope) {}
   ~SingleInstanceLock();
 
   SingleInstanceLock(const SingleInstanceLock&) = delete;
@@ -40,8 +41,9 @@ public:
 
 private:
   void release() noexcept;
-  static std::string resolveLockPath();
+  [[nodiscard]] std::string resolveLockPath() const;
 
   int m_fd = -1;
   std::string m_path;
+  std::string m_scope;
 };

@@ -12,6 +12,7 @@
 #include <vector>
 
 namespace nythera::config {
+  void deepMerge(toml::table& base, const toml::table& overlay, ArrayMergeRule rule = {});
 
   // Result of merging all config-dir files, including any pulled in via [include].
   struct MergeResult {
@@ -49,7 +50,8 @@ namespace nythera::config {
   [[nodiscard]] MergeResult mergeConfigWithIncludes(
       std::string_view configDir,
       std::span<const std::filesystem::path> baseFiles,
-      std::string_view systemSubdir
+      std::string_view systemSubdir,
+      ArrayMergeRule rule = {}
   );
 
   struct StagedTomlFile;
@@ -76,7 +78,8 @@ namespace nythera::config {
       std::string_view configDir,
       std::span<const StagedTomlFile> staged,
       std::span<const std::filesystem::path> baseFiles,
-      std::string_view systemSubdir
+      std::string_view systemSubdir,
+      ArrayMergeRule rule = {}
   );
 
 } // namespace nythera::config

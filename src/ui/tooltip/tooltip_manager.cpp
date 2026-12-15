@@ -1,6 +1,6 @@
 #include "ui/tooltip/tooltip_manager.h"
 
-#include "config/config_service.h"
+#include "config/appearance.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
@@ -195,7 +195,7 @@ TooltipManager& TooltipManager::instance() {
 
 void TooltipManager::initialize(
     WaylandConnection& wayland,
-    ConfigService* config,
+    AppearanceProvider* config,
     RenderContext* renderContext
 ) {
   m_wayland = &wayland;
@@ -784,7 +784,7 @@ TooltipManager::measureContent(Renderer& renderer, const TooltipContent& content
   }
 
   const float scale =
-      (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
+      (m_config != nullptr) ? std::max(0.1F, m_config->accessibilityConfig().uiScale) : 1.0F;
   const float maxContentWidth = kMaxContentWidth * scale;
   const float fontSize = Style::fontSizeCaption * scale;
   const float padH = kPadH * scale;
@@ -855,7 +855,7 @@ void TooltipManager::buildScene(const TooltipContent& content, float w, float h,
   );
 
   const float scale =
-      (m_config != nullptr) ? std::max(0.1F, m_config->config().accessibility.uiScale) : 1.0F;
+      (m_config != nullptr) ? std::max(0.1F, m_config->accessibilityConfig().uiScale) : 1.0F;
   const float maxContentWidth = kMaxContentWidth * scale;
   const float fontSize = Style::fontSizeCaption * scale;
   const float padH = kPadH * scale;

@@ -57,13 +57,6 @@ namespace nythera::files {
     return format == DateTimeFormat::Adaptive || format == DateTimeFormat::Relative;
   }
 
-  bool isValidCustomDateFormat(std::string_view fmt) noexcept {
-    const auto trimmed = StringUtils::trim(fmt);
-    if (trimmed.empty() || fmt.size() > 128)
-      return false;
-    return std::ranges::all_of(fmt, [](unsigned char ch) { return ch >= 0x20U && ch != 0x7fU; });
-  }
-
   ScaledByteSize
   scaleByteSize(std::uint64_t bytes, SizeUnitFormat units, std::size_t maxUnitIndex) noexcept {
     constexpr std::array<std::string_view, 7>

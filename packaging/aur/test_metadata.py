@@ -66,13 +66,29 @@ class MetadataGenerationTests(unittest.TestCase):
             "pkgver=0.3.0\n"
             "pkgrel=1\n"
             "arch=(x86_64)\n"
-            f"depends=('nythera-lib-git>={minimum}' libnythera_lib.so)\n"
+            "depends=(cairo " + " ".join(
+                f"'{plan.module_package(name)}>={minimum}' {plan.module_soname(name)}"
+                for name in plan.MODULES
+            ) + ")\n"
             "provides=(\"nythera-files=${pkgver}\")\n"
             "source=(nythera-files::git+https://github.com/Nythera-Dev/Nythera-Files.git#branch=testing)\n"
             "sha256sums=(SKIP)\n",
             encoding="utf-8",
         )
         return source
+
+    def test_files_module_sonames_support_independent_majors(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self.files_source(root, "0.7.0")
+            recipe = source / "packaging/aur/PKGBUILD"
+            recipe.write_text(recipe.read_text().replace("libnythera_core.so", "libnythera_core.so=3")
+                              .replace("libnythera_gui.so", "libnythera_gui.so=7-64"))
+            with patch.object(metadata, "git_head_revision", return_value="b" * 40):
+                metadata.generate("files", source, root / "output")
+                recipe.write_text(recipe.read_text().replace("gui.so=7-64", "gui.so=bad"))
+                with self.assertRaisesRegex(ValueError, "missing required gui"):
+                    metadata.generate("files", source, root / "output")
 
     def test_files_uses_full_published_lib_version_and_preserves_stricter_minimum(self):
         for source_min, lib_version, lib_pkgrel, expected in (
@@ -85,26 +101,43 @@ class MetadataGenerationTests(unittest.TestCase):
             with self.subTest(source_min=source_min, lib=lib_version), TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 source = self.files_source(root, source_min)
-                lib = {"version": lib_version, "pkgrel": lib_pkgrel}
+                lib = {"version": lib_version, "pkgrel": lib_pkgrel,
+                       "outputs": [plan.module_package(name) for name in plan.MODULES]}
                 with (
                     patch.object(metadata, "git_head_revision", return_value="b" * 40),
                     patch.object(metadata, "published", side_effect=[None, lib]) as published,
                 ):
                     result = metadata.generate("files", source, root / "output", from_aur=True)
                 self.assertEqual(published.call_args_list, [call("files", "files"), call("lib", "files")])
-                dependency = f"nythera-lib-git>={expected}"
-                self.assertIn(f"'{dependency}'", Path(result["pkgbuild"]).read_text(encoding="utf-8"))
+                dependencies = ["cairo"]
+                for name in plan.MODULES:
+                    dependency = f"{plan.module_package(name)}>={expected}"
+                    self.assertIn(f"'{dependency}'", Path(result["pkgbuild"]).read_text(encoding="utf-8"))
+                    dependencies.extend([dependency, plan.module_soname(name)])
                 srcinfo = Path(result["srcinfo"]).read_text(encoding="utf-8")
-                self.assertEqual(metadata.parse_srcinfo(srcinfo)["depends"], [dependency, "libnythera_lib.so"])
+                self.assertEqual(metadata.parse_srcinfo(srcinfo)["depends"], dependencies)
                 if shutil.which("makepkg"):
                     self.assertEqual(srcinfo, subprocess.check_output(
                         ["makepkg", "--printsrcinfo"], cwd=root / "output", text=True,
                     ))
 
+    def test_files_rejects_legacy_single_output_lib_before_writing(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self.files_source(root, "0.7.0")
+            legacy = {"version": "0.7.0-1", "pkgrel": 1, "outputs": ["nythera-lib-git"]}
+            with (
+                patch.object(metadata, "git_head_revision", return_value="b" * 40),
+                patch.object(metadata, "published", side_effect=[None, legacy]),
+                self.assertRaisesRegex(ValueError, "Modular NytheraLib must be published"),
+            ):
+                metadata.generate("files", source, root / "output", from_aur=True)
+            self.assertFalse((root / "output" / "PKGBUILD").exists())
+
     def test_retry_preserves_published_files_minimum_and_pkgrel(self):
         revision = "b" * 40
         state = {"revision": revision, "version": "0.3.0-2", "base_version": "0.3.0", "pkgrel": 2,
-                 "lib_minimum": "0.5.0-1"}
+                 "lib_minimums": {name: f"0.5.{index}-1" for index, name in enumerate(plan.MODULES)}}
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = self.files_source(root, "0.1.1")
@@ -116,7 +149,10 @@ class MetadataGenerationTests(unittest.TestCase):
             published.assert_called_once_with("files", "files")
             self.assertEqual(result["pkgver"], "0.3.0-2")
             srcinfo = metadata.parse_srcinfo(Path(result["srcinfo"]).read_text(encoding="utf-8"))
-            self.assertEqual(srcinfo["depends"], ["nythera-lib-git>=0.5.0-1", "libnythera_lib.so"])
+            self.assertEqual(srcinfo["depends"], ["cairo"] + [
+                dep for name in plan.MODULES for dep in
+                (f"{plan.module_package(name)}>={state['lib_minimums'][name]}", plan.module_soname(name))
+            ])
 
     def test_rejects_upper_dependency_limit(self):
         with TemporaryDirectory() as tmp:

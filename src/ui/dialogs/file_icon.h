@@ -1,17 +1,12 @@
 #pragma once
 
 #include "filemanager/directory_metadata.h"
-#include "render/core/renderer.h"
-#include "system/icon_resolver.h"
-#include "ui/controls/box.h"
-#include "ui/controls/glyph.h"
-#include "ui/controls/image.h"
+#include "ui/controls/icon_presentation.h"
 #include "ui/dialogs/file_artwork.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cmath>
 #include <filesystem>
 #include <functional>
 #include <gio/gio.h>
@@ -20,7 +15,7 @@
 
 // Shared file artwork for native file views. All theme inheritance and lookup
 // caching belongs to IconResolver; Image owns renderer-compatible texture data.
-class FileIcon final : public Node {
+class FileIcon final : public IconPresentation {
   friend class FileIconTestAccess;
 
 public:
@@ -34,21 +29,7 @@ public:
     if (m_artworkCancel)
       g_cancellable_cancel(m_artworkCancel.get());
   }
-  FileIcon() {
-    auto glyph = std::make_unique<Glyph>();
-    m_glyph = static_cast<Glyph*>(addChild(std::move(glyph)));
-    auto image = std::make_unique<Image>();
-    image->setFit(ImageFit::Contain);
-    m_image = static_cast<Image*>(addChild(std::move(image)));
-    m_image->setVisible(false);
-    auto emblem = std::make_unique<Box>();
-    emblem->setRadius(3.0F);
-    m_emblem = static_cast<Box*>(addChild(std::move(emblem)));
-    m_emblem->setVisible(false);
-    auto emblemGlyph = std::make_unique<Glyph>();
-    m_emblemGlyph = static_cast<Glyph*>(addChild(std::move(emblemGlyph)));
-    m_emblemGlyph->setVisible(false);
-  }
+  FileIcon() = default;
   void setAllowFilesystemQueries(bool allow) {
     if (m_allowFilesystemQueries == allow)
       return;
@@ -110,45 +91,24 @@ public:
       queryDirectoryMetadata();
     markLayoutDirty();
   }
-  void setThemedIconNames(std::vector<std::string> names) {
+  void setThemedIconNames(std::vector<std::string> names) override {
     m_baseIconNames = std::move(names);
     m_hasProvidedNames = !m_baseIconNames.empty();
     m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
     m_loaded = false;
     markLayoutDirty();
   }
-  void setFallbackGlyph(std::string glyph) {
-    m_fallbackGlyph = std::move(glyph);
-    m_loaded = false;
-    markLayoutDirty();
-  }
-  void setGlyphSize(float size) {
-    if (m_size == size)
-      return;
-    m_size = size;
-    m_glyph->setGlyphSize(size);
-    markLayoutDirty();
-  }
-  void setColor(const Color& color) {
-    m_color = color;
-    m_glyph->setColor(color);
-    m_image->setOpacity(color.a);
-    m_image->setForegroundTint(
-        m_symbolic ? std::optional<ColorSpec>(fixedColorSpec(withAlpha(color, 1.0F))) : std::nullopt
-    );
-    m_emblem->setOpacity(color.a);
-    m_emblemGlyph->setOpacity(color.a);
-  }
-  void measure(Renderer& renderer) { layout(renderer); }
 
 private:
-  LayoutSize doMeasure(Renderer&, const LayoutConstraints& constraints) override {
-    return constraints.constrain({m_size, m_size});
+  const char* defaultGlyph() const override {
+    const bool trash =
+        m_hasProvidedNames && !m_iconNames.empty() && m_iconNames.front().starts_with("user-trash");
+    const bool home =
+        m_hasProvidedNames && !m_iconNames.empty() && m_iconNames.front() == "user-home";
+    return trash ? "trash" : home ? "home" : m_directory && !m_broken ? "folder" : "file";
   }
+
   void doLayout(Renderer& renderer) override {
-    static IconResolver resolver(true);
-    const int pixels = std::max(1, static_cast<int>(std::ceil(m_size * renderer.renderScale())));
-    const auto generation = IconResolver::themeGeneration();
     const auto metadataGeneration = s_directoryMetadataGeneration.load(std::memory_order_relaxed);
     if (m_directoryMetadataGeneration != metadataGeneration) {
       m_directoryMetadataGeneration = metadataGeneration;
@@ -163,84 +123,16 @@ private:
       if (m_directory && m_allowFilesystemQueries)
         queryDirectoryMetadata();
     }
-    const float emblemSize = std::clamp(m_size * 0.48F, 14.0F, 32.0F);
-    if (!m_loaded || m_generation != generation || m_pixels != pixels) {
-      std::string resolved;
-      if (!m_normalArtworkLoaded && m_baseIconNames.empty()) {
-        const auto artwork = m_path.empty()
-            ? FileArtwork{.names = {m_directory ? "folder" : "text-x-generic"}}
-            : guessFileArtwork(m_path, m_directory);
-        if (!m_hasProvidedNames && m_fallbackGlyph.empty())
-          m_baseIconNames = artwork.names;
-        m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
-      }
-      for (const auto& name : m_iconNames) {
-        resolved = resolver.resolve(name, pixels);
-        if (!resolved.empty())
-          break;
-      }
-      if (resolved.empty() && m_fallbackGlyph.empty())
-        resolved = resolver.resolve("unknown", pixels);
-      const bool loaded = !resolved.empty()
-          && m_image->setSourceFile(renderer, resolved, static_cast<int>(std::ceil(m_size)));
-      m_symbolic = std::filesystem::path(resolved).stem().string().ends_with("-symbolic");
-      m_image->setForegroundTint(
-          m_symbolic ? std::optional<ColorSpec>(fixedColorSpec(withAlpha(m_color, 1.0F)))
-                     : std::nullopt
-      );
-      if (!loaded)
-        m_image->clear(renderer);
-      m_image->setVisible(loaded);
-      m_glyph->setVisible(!loaded);
-      const bool trash = m_hasProvidedNames
-          && !m_iconNames.empty()
-          && m_iconNames.front().starts_with("user-trash");
-      const bool home =
-          m_hasProvidedNames && !m_iconNames.empty() && m_iconNames.front() == "user-home";
-      const auto* fileGlyph = trash  ? "trash"
-          : home                     ? "home"
-          : m_directory && !m_broken ? "folder"
-                                     : "file";
-      m_glyph->setGlyph(m_fallbackGlyph.empty() ? fileGlyph : m_fallbackGlyph);
-      m_glyph->setGlyphSize(m_size);
-      // A palette-backed chain is legible even over detailed themed artwork.
-      // Theme emblems often use a tiny arrow that disappears at list sizes.
-      m_emblem->setVisible(m_symlink);
-      m_emblemGlyph->setVisible(m_symlink);
-      m_emblem->setFill(
-          colorSpecFromRole(m_broken ? ColorRole::ErrorContainer : ColorRole::SurfaceContainerHigh)
-      );
-      m_emblem->setBorder(
-          colorSpecFromRole(m_broken ? ColorRole::Error : ColorRole::OutlineVariant),
-          1.0F
-      );
-      m_emblemGlyph->setColor(
-          colorSpecFromRole(m_broken ? ColorRole::OnErrorContainer : ColorRole::OnSurface)
-      );
-      m_emblemGlyph->setGlyph(m_broken ? "link-off" : "link");
-      m_emblemGlyph->setGlyphSize(emblemSize - 2.0F);
-      m_loaded = true;
-      m_generation = generation;
-      m_pixels = pixels;
+    if (!m_loaded && !m_normalArtworkLoaded && m_baseIconNames.empty()) {
+      const auto artwork = m_path.empty()
+          ? FileArtwork{.names = {m_directory ? "folder" : "text-x-generic"}}
+          : guessFileArtwork(m_path, m_directory);
+      if (!m_hasProvidedNames && m_fallbackGlyph.empty())
+        m_baseIconNames = artwork.names;
+      m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
     }
-    setSize(m_size, m_size);
-    m_image->setSize(m_size, m_size);
-    m_image->layout(renderer);
-    m_emblem->setSize(emblemSize, emblemSize);
-    m_emblem->setPosition(0.0F, std::max(0.0F, m_size - emblemSize));
-    if (m_emblem->visible())
-      m_emblem->layout(renderer);
-    if (m_emblemGlyph->visible()) {
-      m_emblemGlyph->measure(renderer);
-      m_emblemGlyph->setPosition(
-          (emblemSize - m_emblemGlyph->width()) * 0.5F,
-          std::max(0.0F, m_size - emblemSize) + (emblemSize - m_emblemGlyph->height()) * 0.5F
-      );
-    }
-    if (m_glyph->visible()) {
-      m_glyph->measure(renderer);
-      m_glyph->setPosition((m_size - m_glyph->width()) * 0.5F, (m_size - m_glyph->height()) * 0.5F);
-    }
+    setEmblem(m_symlink ? (m_broken ? "link-off" : "link") : "", m_broken);
+    IconPresentation::doLayout(renderer);
   }
   void applyArtworkResult(
       std::uint64_t generation,
@@ -498,21 +390,13 @@ private:
     );
     g_object_unref(file);
   }
-  Glyph* m_glyph = nullptr;
-  Image* m_image = nullptr;
-  Box* m_emblem = nullptr;
-  Glyph* m_emblemGlyph = nullptr;
   std::filesystem::path m_path;
-  std::vector<std::string> m_iconNames;
   std::vector<std::string> m_baseIconNames;
-  std::string m_fallbackGlyph;
   bool m_directory = false;
-  bool m_loaded = false;
   bool m_hasProvidedNames = false;
   bool m_normalArtworkLoaded = false;
   bool m_symlink = false;
   bool m_broken = false;
-  bool m_symbolic = false;
   bool m_allowFilesystemQueries = true;
   std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
   std::shared_ptr<GCancellable> m_metadataCancel;
@@ -522,10 +406,6 @@ private:
   std::uint64_t m_directoryMetadataGeneration = 0;
   bool m_metadataChecked = false;
   std::string m_metadataIcon;
-  Color m_color = rgba(1.0F, 1.0F, 1.0F, 1.0F);
-  float m_size = 28.0F;
-  int m_pixels = 0;
-  std::uint64_t m_generation = 0;
   inline static std::atomic_uint64_t s_directoryMetadataGeneration{0};
   inline static std::function<
       bool(const std::filesystem::path&, bool, std::function<void(FileArtwork)>)>

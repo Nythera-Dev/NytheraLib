@@ -6,21 +6,8 @@
 
 namespace internal_apps {
 
-  namespace {
-
-    constexpr InternalAppDefinition kInternalApps[] = {
-        {
-            .appId = "dev.nythera.Nythera",
-            .windowTitle = "Nythera Settings",
-            .displayName = "Nythera",
-            .iconAssetPath = "nythera-logo.svg",
-        },
-    };
-
-  } // namespace
-
   const InternalAppDefinition* appDefinitionForAppId(std::string_view appId) {
-    for (const auto& app : kInternalApps) {
+    for (const auto& app : applicationIdentity().internalWindows) {
       if (app.appId == appId) {
         return &app;
       }
@@ -29,7 +16,7 @@ namespace internal_apps {
   }
 
   const InternalAppDefinition* appDefinitionForWindowTitle(std::string_view windowTitle) {
-    for (const auto& app : kInternalApps) {
+    for (const auto& app : applicationIdentity().internalWindows) {
       if (!app.windowTitle.empty() && app.windowTitle == windowTitle) {
         return &app;
       }

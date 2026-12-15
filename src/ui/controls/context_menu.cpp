@@ -6,7 +6,7 @@
 #include "ui/builders.h"
 #include "ui/controls/box.h"
 #include "ui/controls/context_menu_geometry.h"
-#include "ui/dialogs/file_icon.h"
+#include "ui/controls/icon_presentation.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "util/string_utils.h"
@@ -565,9 +565,9 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
     Separator* toggleMarkerPtr = nullptr;
     Glyph* chevronPtr = nullptr;
     Label* shortcutPtr = nullptr;
-    FileIcon* applicationIcon = nullptr;
+    IconPresentation* applicationIcon = nullptr;
     Glyph* actionGlyphPtr = nullptr;
-    FileIcon* actionIconPtr = nullptr;
+    IconPresentation* actionIconPtr = nullptr;
 
     const float rowCenterY = currentY + rowHeight * 0.5F;
     const auto activateMain = [this, entry, rowCenterY](const InputArea::PointerData& data) {
@@ -649,7 +649,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
         );
         row->addChild(std::move(dot));
       } else if (!entry.gutterIconNames.empty() || !entry.gutterFallbackGlyph.empty()) {
-        auto icon = std::make_unique<FileIcon>();
+        auto icon = std::make_unique<IconPresentation>();
         icon->setThemedIconNames(entry.gutterIconNames);
         if (!entry.gutterFallbackGlyph.empty()) {
           icon->setFallbackGlyph(entry.gutterFallbackGlyph);
@@ -680,7 +680,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           glyph->measure(renderer);
           actionIcon = std::move(glyph);
         } else if (!entry.actionIconNames.empty()) {
-          auto icon = std::make_unique<FileIcon>();
+          auto icon = std::make_unique<IconPresentation>();
           actionIconPtr = icon.get();
           icon->setThemedIconNames(entry.actionIconNames);
           icon->setColor(resolveColorSpec(colorSpecFromRole(ColorRole::OnSurface)));
@@ -696,7 +696,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
           row->addChild(std::move(actionIcon));
         }
       } else if (!entry.iconNames.empty()) {
-        auto icon = std::make_unique<FileIcon>();
+        auto icon = std::make_unique<IconPresentation>();
         icon->setThemedIconNames(entry.iconNames);
         icon->setGlyphSize(kMenuFontSize * scale);
         icon->setSize(kMenuFontSize * scale, kMenuFontSize * scale);

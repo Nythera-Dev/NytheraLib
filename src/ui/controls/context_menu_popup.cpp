@@ -639,7 +639,7 @@ void ContextMenuPopup::handlePointerHighlight(std::size_t index) {
   requestVisualUpdate();
 }
 
-void ContextMenuPopup::setShadowConfig(const ShellConfig::ShadowConfig& shadow) {
+void ContextMenuPopup::setShadowConfig(const ShadowConfig& shadow) {
   if (m_shadowConfig == shadow) {
     return;
   }
