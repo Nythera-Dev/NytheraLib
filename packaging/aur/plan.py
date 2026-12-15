@@ -19,6 +19,23 @@ REPOSITORIES = {
     "shell": "Nythera-Dev/Nythera-Shell",
 }
 PACKAGES = {"lib": "nythera-lib-git", "files": "nythera-files-git", "shell": "nythera-git"}
+# PACKAGES identifies AUR Git repositories by package base. Lib has no
+# installable package named after its base.
+MODULES = (
+    "core", "config", "filesystem", "network", "discovery", "imaging",
+    "metadata-core", "metadata-documents", "metadata-media", "metadata-images",
+    "theme", "gui", "widgets", "filedialogs",
+)
+
+
+def module_package(name):
+    return f"nythera-lib-{name}-git"
+
+
+def module_soname(name):
+    return f"libnythera_{name.replace('-', '_')}.so"
+
+
 SHA = r"[0-9a-f]{40}"
 LIB_MINIMUM = "nythera-lib-git>="
 
@@ -28,8 +45,52 @@ def git(*args):
 
 
 def recipe_hash(path):
-    recipe = re.sub(r"^pkg(?:ver|rel)=.*$", "", Path(path).read_text(), flags=re.M)
+    text = re.sub(r"^# nythera-revision: [0-9a-f]{40}\n", "", Path(path).read_text(), flags=re.M)
+    recipe = re.sub(r"^pkg(?:ver|rel)=.*$", "", text, flags=re.M)
     return hashlib.sha256(recipe.encode()).hexdigest()
+
+
+def module_minimums(dependencies):
+    floors = {}
+    for dep in dependencies:
+        match = re.fullmatch(r"nythera-lib-([a-z-]+)-git>=(\S+)", dep)
+        if match:
+            name, bound = match.groups()
+            if name in floors or name not in MODULES:
+                raise ValueError(f"Unexpected or duplicate Lib dependency: {dep}")
+            floors[name] = bound
+    if floors and floors.keys() != set(MODULES):
+        raise ValueError("Incomplete set of Files module dependencies")
+    return floors
+
+
+def published_outputs(info):
+    sections = re.split(r"^pkgname = (\S+)$", info, flags=re.M)
+    outputs = sections[1::2]
+    # The pre-transition aggregate remains a valid publication baseline.
+    if outputs == [PACKAGES["lib"]] or (not outputs and re.search(r"pkgver = .*\.r\d+\.g[0-9a-f]+", info)):
+        return outputs
+    expected = {module_package(name) for name in MODULES}
+    if len(outputs) != len(expected) or set(outputs) != expected:
+        raise ValueError("Incomplete or unexpected published Lib outputs")
+    if not re.search(r"^pkgbase = nythera-lib-git$", info, re.M):
+        raise ValueError("Unexpected Lib package base")
+    version = re.search(r"^\s*pkgver = (\S+)$", info, re.M)
+    if not version:
+        raise ValueError("Missing Lib package version")
+    providers = {f"nythera-lib-{m}={version[1]}": f"{module_soname(m)}=1-64" for m in MODULES}
+    for package, section in zip(outputs, sections[2::2]):
+        identity = f"{package.removesuffix('-git')}={version[1]}"
+        provides = re.findall(r"^\s*provides = (\S+)$", section, re.M)
+        if sorted(provides) != sorted([identity, providers[identity]]):
+            raise ValueError(f"Unexpected provides or SONAME for {package}")
+        deps = re.findall(r"^\s*depends = (\S+)$", section, re.M)
+        names = [d for d in deps if d.startswith("nythera-lib")]
+        sonames = [d for d in deps if d.startswith("libnythera_")]
+        if (identity in names or any(d not in providers for d in names)
+                or sorted(sonames) != sorted(providers[d] for d in names)):
+            raise ValueError(f"Mismatched module dependencies for {package}")
+    return outputs
 
 
 def published(project, target):
@@ -82,7 +143,12 @@ def published(project, target):
             raise ValueError(f"Published {PACKAGES[project]} source disagrees with pkgver")
         state = {"revision": revision, "version": version, "base_version": base_version, "pkgrel": pkgrel,
                  "aur": git("-C", checkout, "rev-parse", "HEAD"), "recipe": recipe_hash(pkgbuild_path)}
+        if project == "lib":
+            state["outputs"] = published_outputs(info)
         if project == "files":
+            floors = module_minimums(re.findall(r"^\s*depends = (\S+)$", info, re.M))
+            if floors:
+                state["lib_minimums"] = floors
             minimum = re.search(rf"^\s*depends = {LIB_MINIMUM}(\S+)$", info, re.M)
             if minimum:
                 state["lib_minimum"] = minimum.group(1)
@@ -192,6 +258,8 @@ def verify_recipe(source, fingerprint, published_version):
     if recipe_hash(repo / "packaging/aur/PKGBUILD") != fingerprint:
         sys.exit("The AUR recipe differs from the validated source recipe")
     version = (repo / "VERSION").read_text().strip()
+    if re.fullmatch(rf"{re.escape(version)}(?:-\d+)?", published_version):
+        return
     count = git("-C", source, "rev-list", "--count", "HEAD")
     short_sha = git("-C", source, "rev-parse", "--short=12", "HEAD")
     if f"{version}.r{count}.g{short_sha}" != published_version:

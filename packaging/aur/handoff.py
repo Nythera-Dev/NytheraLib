@@ -12,7 +12,7 @@ from tempfile import TemporaryFile
 from zipfile import ZipFile
 
 from plan import PACKAGES, REPOSITORIES, SHA, git, recipe_hash, verify_recipe
-from reuse import LIB, query, request
+from reuse import LIB, query, request, validate_archive
 
 
 def tag_name(project, revision):
@@ -70,11 +70,8 @@ def restore(record, project, source, destination):
         if f"sha256:{hashlib.file_digest(archive, 'sha256').hexdigest()}" != record["digest"]:
             raise ValueError("Retained validation artifact checksum differs")
         with ZipFile(archive) as bundle:
-            names = bundle.namelist()
+            validate_archive(bundle, project, revision)
             metadata = {f"metadata/{project}/{name}" for name in ("PKGBUILD", ".SRCINFO")}
-            package = re.compile(rf"{re.escape(PACKAGES[project])}-[^/]+\.g{revision[:12]}-[^/]+\.pkg\.tar\.zst")
-            if len(names) != 3 or not metadata <= set(names) or not package.fullmatch(next(iter(set(names) - metadata), "")):
-                raise ValueError("Unexpected retained package or metadata files")
             for name in metadata:
                 output = destination / Path(name).relative_to("metadata")
                 output.parent.mkdir(parents=True, exist_ok=True)

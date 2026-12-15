@@ -661,6 +661,6 @@ _modules = {
 
 foreach name, module : _modules
   if module.has_key('public_headers')
-    install_headers(module['public_headers'], subdir: 'nythera-lib', preserve_path: true)
+    install_headers(module['public_headers'], subdir: 'nythera-lib', preserve_path: true, install_tag: name)
   endif
 endforeach

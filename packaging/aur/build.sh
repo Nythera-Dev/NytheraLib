@@ -15,10 +15,31 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$output" "$work/inputs"
 git -C "$source" bundle create "$work/inputs/source.bundle" HEAD
 git -C "$source" rev-parse HEAD > "$work/inputs/revision"
-cp "$source/packaging/aur/PKGBUILD" "$work/inputs/"
+
 cp "$pipeline/packaging/aur/validate.sh" "$work/validate.sh"
+# Keep package identities and SONAMEs in sync with the release planner.
+PYTHONDONTWRITEBYTECODE=1 python3 - "$pipeline/packaging/aur" "$source" "$work/inputs" > "$work/inputs/modules" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from metadata import render_pkgbuild
+from plan import MODULES, module_package, module_soname
+source, inputs = map(Path, sys.argv[2:])
+template = (source / "packaging/aur/PKGBUILD").read_text()
+version = (source / "VERSION").read_text().strip()
+revision = (inputs / "revision").read_text().strip()
+(inputs / "PKGBUILD").write_text(render_pkgbuild(template, version, 1, revision))
+for module in MODULES:
+    print(module, module_package(module), module_soname(module), sep="\t")
+PY
 if [[ -n $library ]]; then
-  cp "$library"/*.pkg.tar.zst "$work/inputs/"
+  shopt -s nullglob
+  packages=("$library"/*.pkg.tar.zst)
+  if (( ${#packages[@]} == 0 )); then
+    echo "No library packages found in $library" >&2
+    exit 1
+  fi
+  cp "${packages[@]}" "$work/inputs/"
 fi
 
 options=()

@@ -8,6 +8,8 @@ from unittest.mock import call, patch
 from zipfile import ZipFile
 
 import handoff
+from plan import MODULES, module_package
+from reuse import validate_archive
 
 
 class HandoffTests(unittest.TestCase):
@@ -15,10 +17,11 @@ class HandoffTests(unittest.TestCase):
         self.revision = "a" * 40
         self.library = "b" * 40
         self.previous = "c" * 40
-        self.version = f"0.1.1.r42.g{self.revision[:12]}"
-        self.recipe = f"pkgver={self.version}\npkgrel=1\n"
+        self.version = "0.1.1"
+        self.recipe = f"# nythera-revision: {self.revision}\npkgver={self.version}\npkgrel=1\n"
         self.srcinfo = (
             f"pkgver = {self.version}\n"
+            "pkgrel = 1\npkgname = nythera-files-git\n"
             "source = nythera-files::git+https://github.com/Nythera-Dev/Nythera-Files.git#branch=testing\n"
         )
         self.record = {
@@ -90,6 +93,33 @@ class HandoffTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum differs"):
                 self.restore(dest)
             self.assertFalse(dest.exists())
+
+    def test_lib_retained_archive_requires_every_split_output(self):
+        packages = {
+            f"{module_package(module)}-{self.version}-1-x86_64.pkg.tar.zst": b"package"
+            for module in MODULES
+        }
+        self.contents = packages | {
+            "metadata/lib/PKGBUILD": self.recipe,
+            "metadata/lib/.SRCINFO": (
+                f"pkgver = {self.version}\npkgrel = 1\n"
+                + "".join(f"pkgname = {module_package(module)}\n" for module in MODULES)
+            ),
+        }
+        with self.make_archive() as archive, ZipFile(archive) as bundle:
+            self.assertEqual(validate_archive(bundle, "lib", self.revision), set(packages))
+        self.contents.pop(next(iter(packages)))
+        with self.make_archive() as archive, ZipFile(archive) as bundle:
+            with self.assertRaisesRegex(ValueError, "Unexpected package files"):
+                validate_archive(bundle, "lib", self.revision)
+
+    def test_package_version_must_match_retained_metadata(self):
+        self.contents[f"nythera-files-git-0.9.9-1-x86_64.pkg.tar.zst"] = self.contents.pop(
+            f"nythera-files-git-{self.version}-1-x86_64.pkg.tar.zst"
+        )
+        with self.make_archive() as archive, ZipFile(archive) as bundle:
+            with self.assertRaisesRegex(ValueError, "Unexpected package files"):
+                validate_archive(bundle, "files", self.revision)
 
     def test_wrong_artifact_revision_or_producer_does_not_download(self):
         for wrong in [{"name": self.name.replace(self.revision, "d" * 40)}, {"expired": True},

@@ -1,6 +1,6 @@
 project('nythera-lib', ['c', 'cpp'],
   version: files('VERSION'),
-  meson_version: '>=1.1',
+  meson_version: '>=1.11',
   default_options: [
     'cpp_std=c++23',
     'cpp_extensions=false',
@@ -248,6 +248,7 @@ foreach protocol : [
     output: name + '-client-protocol.h',
     command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
     install: true,
+    install_tag: 'gui',
     install_dir: get_option('includedir') / 'nythera-lib',
   )
   _protocol_headers += header
@@ -266,6 +267,7 @@ _wlr_ls_h = custom_target('wlr-layer-shell-unstable-v1-client-header',
   input:   _wlr_ls_xml,
   output:  'wlr-layer-shell-unstable-v1-client-protocol.h',
   install: true,
+  install_tag: 'gui',
   install_dir: get_option('includedir') / 'nythera-lib',
   command: [
     'sh', '-c',
@@ -324,6 +326,7 @@ checksum_engine = static_library('nythera_checksum',
   cpp_args: checksum_cpp_args,
   pic: true,
   install: true,
+  install_tag: 'filesystem',
 )
 
 awakening_glyph_data = custom_target('awakening-glyph-data',
@@ -341,6 +344,7 @@ pkg_extra_libraries = []
 if not get_option('system_libraries')
   install_subdir('third_party/material_color_utilities/cpp',
     install_dir: get_option('includedir') / 'nythera-lib' / 'detail',
+    install_tag: 'theme',
     exclude_files: [
       'blend/blend.cc',
       'cam/cam.cc',
@@ -408,6 +412,7 @@ foreach name, module : _modules
     soversion: '1',
     install_rpath: '$ORIGIN',
     install: true,
+    install_tag: name,
   )
   module_targets += target
   pkg.generate(target,
@@ -441,25 +446,36 @@ pkg.generate(checksum_engine,
   requires: checksum_dependencies,
 )
 
-install_data('src/core/files/metadata/LICENSE.luciole', install_dir: get_option('datadir') / 'licenses' / 'nythera-lib')
+install_data('src/core/files/metadata/LICENSE.luciole', install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
+  install_tag: 'metadata_documents')
 
 install_subdir('assets',
   install_dir: get_option('datadir') / 'nythera-lib',
+  install_tag: 'core',
 )
 
 install_data('src/net/discovery/LICENSE.luciole',
   rename: 'LICENSE.luciole-wsd',
   install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
+  install_tag: 'discovery',
 )
 
 install_data('LICENSE',
   install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
+  install_tag: 'core',
 )
 if not get_option('system_libraries')
-  install_data('third_party/fzy/LICENSE', 'third_party/material_color_utilities/LICENSE',
-    'third_party/wuffs/LICENSE-APACHE', 'third_party/wuffs/LICENSE-MIT',
+  install_data('third_party/fzy/LICENSE',
     install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
-    rename: ['fzy.txt', 'material-color-utilities.txt', 'wuffs-apache.txt', 'wuffs-mit.txt'],
+    rename: 'fzy.txt', install_tag: 'core',
+  )
+  install_data('third_party/material_color_utilities/LICENSE',
+    install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
+    rename: 'material-color-utilities.txt', install_tag: 'theme',
+  )
+  install_data('third_party/wuffs/LICENSE-APACHE', 'third_party/wuffs/LICENSE-MIT',
+    install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
+    rename: ['wuffs-apache.txt', 'wuffs-mit.txt'], install_tag: 'imaging',
   )
 endif
 

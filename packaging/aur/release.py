@@ -14,7 +14,10 @@ from urllib.request import Request, urlopen
 
 from metadata import compute_pkgrel, validate_version_transition
 from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
-from plan import REPOSITORIES, SHA, active_aur_state, coordination_pins, git, published
+from plan import (
+    MODULES, REPOSITORIES, SHA, active_aur_state, coordination_pins, git,
+    module_minimums, module_package, module_soname, published,
+)
 
 COORDINATION = "packaging/aur/coordination.json"
 VERSION_FILES = {"VERSION", ".release-please-manifest.json"}
@@ -121,6 +124,15 @@ def needs_lib(project, revision, library, *, published_library=False):
         return True
     recipe = read(project, revision, "packaging/aur/PKGBUILD")
     version = semver(read("lib", library, "VERSION"))
+    if re.search(r"nythera-lib-[a-z-]+-git|libnythera_(?!lib\.)", recipe):
+        floors = module_minimums(re.findall(r"""['"](nythera-lib-[a-z-]+-git>=[^'"]+)['"]""", recipe))
+        if not floors or any(module_soname(name) not in recipe for name in MODULES):
+            raise ValueError(f"{project} requires module minimums and SONAMEs")
+        if any(version < semver(bound) for bound in floors.values()):
+            return True
+        library_recipe = read("lib", library, "packaging/aur/PKGBUILD")
+        if any(f"package_{module_package(name)}()" not in library_recipe for name in MODULES):
+            return True
     for operator, bound in re.findall(r"""['"]nythera-lib-git([<>=]+)([^'"]+)['"]""", recipe):
         # The package carries a .r<count>.g<sha> suffix after VERSION.
         before = version < semver(bound)
@@ -198,6 +210,23 @@ def resolve(requested):
         lib_pr = targets["lib"]["pr"]
         version = read("lib", lib_pr["head"]["sha"] if lib_pr else library, "VERSION")
         successors = coordination(library, version)
+        # The first split cannot strand the installed aggregate consumer, even
+        # when Release Please changes VERSION after the successor was recorded.
+        if library != library_published and "package_nythera-lib-core-git()" in (
+                read("lib", library, "packaging/aur/PKGBUILD") or ""):
+            baseline = published("lib", "lib")
+            if not baseline["outputs"] or baseline["outputs"] == ["nythera-lib-git"]:
+                if not successors:
+                    # A version PR may already have merged in an interrupted prepare.
+                    raw = read("lib", library, COORDINATION, optional=True)
+                    if raw:
+                        successors = coordination_pins(raw, json.loads(raw)["version"])
+                if "files" not in pending_successors(successors):
+                    raise ValueError("The split Lib transition requires an unpublished Files successor")
+                pin = read("files", successors["files"], "packaging/aur/lib-revision", optional=True)
+                recipe = read("files", successors["files"], "packaging/aur/PKGBUILD")
+                if not pin or "nythera-lib-core-git" not in recipe:
+                    raise ValueError("The split Lib transition requires a pinned Files successor")
         if library != library_published and pending:
             raise ValueError("Complete the current Lib handoff before advancing Lib: " + ", ".join(pending))
         required = pending_successors(successors)
@@ -301,7 +330,7 @@ def prepare(requested):
         library = revisions["lib"]
         exact = {project: revisions[project] if targets.get(project, {}).get("coordinated") else pinned
                  for project, pinned in successors.items()}
-        if exact != successors:
+        if exact != successors or (exact and coordination(library) != exact):
             library = revisions["lib"] = record_successors(library, exact)
     consumers = []
     for project in ACTIVE_CONSUMERS:
@@ -377,6 +406,8 @@ def promote(release, project):
         if project != "lib" and key == "lib":
             if (aur["lib"] or {}).get("revision") != validated_lib:
                 raise ValueError("The validated Lib revision is not the current published Lib")
+            if set(aur["lib"].get("outputs", [])) != {module_package(m) for m in MODULES}:
+                raise ValueError("The published Lib does not provide the complete module set")
             if "lib" in release["promotions"]:
                 continue  # Lib just published the exact revision retained by this release.
         if aur[key] != expected:
