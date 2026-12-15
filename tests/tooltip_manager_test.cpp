@@ -52,9 +52,6 @@ int main() {
   hover(&first);
   TEST_CHECK(TooltipManagerTestAccess::pending(manager));
   TEST_CHECK(TimerManager::instance().pollTimeoutMs() > 400);
-  std::this_thread::sleep_for(std::chrono::milliseconds(120));
-  TimerManager::instance().tick();
-  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
   TooltipManagerTestAccess::showing(manager);
   hover(&second);
   TEST_CHECK(TooltipManagerTestAccess::pending(manager));
@@ -65,13 +62,22 @@ int main() {
   for (auto& callback : DeferredCall::takePending())
     callback();
   TEST_CHECK(TooltipManagerTestAccess::pending(manager));
-  // Repeated host validation must not restart the delay for the same target.
-  std::this_thread::sleep_for(std::chrono::milliseconds(120));
+  // Advance partway through the real hover delay. An early tick must leave
+  // the tooltip pending, and validating the same target must not restart it.
+  auto& timers = TimerManager::instance();
+  const int delay = timers.pollTimeoutMs();
+  TEST_CHECK(delay > 0);
+  std::this_thread::sleep_for(std::chrono::milliseconds(delay / 4));
+  const int remaining = timers.pollTimeoutMs();
+  TEST_CHECK(remaining > 0 && remaining < delay);
+  timers.tick();
+  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
   hover(&first);
-  TEST_CHECK(TimerManager::instance().pollTimeoutMs() < 400);
+  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
+  TEST_CHECK(timers.pollTimeoutMs() <= remaining);
   // Recycling a still-hovered area restarts the delay; hiding it invalidates it.
   first.setTooltip("Recycled entry");
-  TEST_CHECK(TimerManager::instance().pollTimeoutMs() > 400);
+  TEST_CHECK(timers.pollTimeoutMs() > remaining);
   first.setVisible(false);
   first.requestTooltipRefresh();
   TEST_CHECK(TooltipManagerTestAccess::idle(manager));
@@ -92,9 +98,7 @@ int main() {
   TooltipManagerTestAccess::showing(manager);
   hover(nullptr);
   TEST_CHECK(TooltipManagerTestAccess::idle(manager));
-  std::this_thread::sleep_for(std::chrono::milliseconds(510));
-  TimerManager::instance().tick();
-  TEST_CHECK(TooltipManagerTestAccess::idle(manager));
+  TEST_CHECK(timers.pollTimeoutMs() == -1);
 
   for (auto queue :
        {TooltipManagerTestAccess::queueRetarget,

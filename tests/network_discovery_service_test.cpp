@@ -2,11 +2,47 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <iostream>
+#include <mutex>
 #include <thread>
 #include <vector>
 
 namespace {
+
+  struct ProviderGate {
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool released = false;
+    int arrived = 0;
+
+    void arrive() {
+      std::unique_lock lock(mutex);
+      ++arrived;
+      changed.notify_all();
+    }
+
+    void arriveAndWait() {
+      arrive();
+      std::unique_lock lock(mutex);
+      if (!changed.wait_for(lock, std::chrono::seconds(5), [&] { return released; })) {
+        std::cerr << "Timed out waiting for provider release\n";
+        std::abort();
+      }
+    }
+
+    bool waitForArrivals(int count) {
+      std::unique_lock lock(mutex);
+      return changed.wait_for(lock, std::chrono::seconds(2), [&] { return arrived >= count; });
+    }
+
+    void release() {
+      std::scoped_lock lock(mutex);
+      released = true;
+      changed.notify_all();
+    }
+  };
 
   bool check(bool cond, const char* msg) {
     if (!cond)
@@ -22,7 +58,7 @@ int main() {
 
   // 1. Concurrent progressive merging + scan coalescing + warning aggregation
   {
-    std::atomic<bool> gate{false};
+    ProviderGate gate;
     NetworkDiscoveryService::Providers providers{
         .readSystem =
             [] {
@@ -52,8 +88,7 @@ int main() {
                 const std::atomic<bool>&,
                 const std::function<void(DiscoveryObservation)>& onObs
             ) {
-              while (!gate.load())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+              gate.arriveAndWait();
               WsDiscoveryResult res;
               DiscoveryObservation obs;
               obs.source = DiscoverySource::WsDiscovery;
@@ -74,8 +109,7 @@ int main() {
                 const std::shared_ptr<std::atomic<bool>>&,
                 const std::function<void(DiscoveryObservation)>& onObs
             ) {
-              while (!gate.load())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+              gate.arriveAndWait();
               NmapDiscoveryResult res;
               res.available = true;
               DiscoveryObservation obs;
@@ -92,8 +126,7 @@ int main() {
                 const std::shared_ptr<std::atomic<bool>>&,
                 const std::function<void(DiscoveryObservation)>& onObs
             ) {
-              while (!gate.load())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+              gate.arriveAndWait();
               AvahiDiscoveryResult res;
               res.available = true;
               res.warnings.emplace_back("avahi partial note");
@@ -116,11 +149,10 @@ int main() {
     service.subscribe([&](const NetworkDiscoverySnapshot&) { ++snapshotUpdates; });
 
     ok &= check(service.startRefresh(), "first startRefresh succeeds");
-    // Wait briefly so coordinator enters scanning state before testing coalescing
-    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    ok &= check(gate.waitForArrivals(3), "all providers reached the test barrier");
     ok &= check(!service.startRefresh(), "overlapping startRefresh coalesces and returns false");
 
-    gate.store(true);
+    gate.release();
     service.waitForIdle();
 
     const auto snap = service.snapshot();
@@ -146,27 +178,42 @@ int main() {
 
   // 2. Clean cancellation on destruction while providers are running
   {
+    ProviderGate gate;
+    std::atomic<int> cancelled{0};
+    const auto waitForCancellation = [&](const std::atomic<bool>& cancel) {
+      gate.arrive();
+      // Providers receive an atomic flag without a wakeup notification.
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+      while (!cancel.load() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      if (cancel.load())
+        ++cancelled;
+    };
     NetworkDiscoveryService::Providers slowProviders{
         .readSystem = [] { return NetworkSystemSnapshot{}; },
         .runWsDiscovery =
-            [](const std::atomic<bool>& cancel, const std::function<void(DiscoveryObservation)>&) {
-              while (!cancel.load())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            [&waitForCancellation](
+                const std::atomic<bool>& cancel,
+                const std::function<void(DiscoveryObservation)>&
+            ) {
+              waitForCancellation(cancel);
               return WsDiscoveryResult{};
             },
         .runNmap =
-            [](const std::vector<AdapterInfo>&,
-               const std::shared_ptr<std::atomic<bool>>& cancel,
-               const std::function<void(DiscoveryObservation)>&) {
-              while (!cancel->load())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            [&waitForCancellation](
+                const std::vector<AdapterInfo>&,
+                const std::shared_ptr<std::atomic<bool>>& cancel,
+                const std::function<void(DiscoveryObservation)>&
+            ) {
+              waitForCancellation(*cancel);
               return NmapDiscoveryResult{};
             },
         .runAvahi =
-            [](const std::shared_ptr<std::atomic<bool>>& cancel,
-               const std::function<void(DiscoveryObservation)>&) {
-              while (!cancel->load())
-                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            [&waitForCancellation](
+                const std::shared_ptr<std::atomic<bool>>& cancel,
+                const std::function<void(DiscoveryObservation)>&
+            ) {
+              waitForCancellation(*cancel);
               return AvahiDiscoveryResult{};
             },
         .isNmapAvailable = [] { return false; },
@@ -176,8 +223,108 @@ int main() {
     {
       NetworkDiscoveryService service(std::move(slowProviders));
       ok &= check(service.startRefresh(), "slow scan started");
-      std::this_thread::sleep_for(std::chrono::milliseconds(15));
-    } // destructor cancels & joins cleanly
+      ok &= check(gate.waitForArrivals(3), "providers are running before destruction");
+    }
+    ok &= check(cancelled == 3, "destruction cancels and joins all providers");
+  }
+
+  // Cancellation drops late observations; a subsequent refresh starts cleanly, emits its
+  // own results, honors unsubscribe between updates, and recovers from provider warnings.
+  {
+    ProviderGate gate;
+    ProviderGate betweenUpdates;
+    std::atomic<int> calls{0};
+    NetworkDiscoveryService::Providers providers{
+        .readSystem = [] { return NetworkSystemSnapshot{}; },
+        .runWsDiscovery =
+            [&gate, &betweenUpdates, &calls](
+                const std::atomic<bool>&,
+                const std::function<void(DiscoveryObservation)>& onObservation
+            ) {
+              const int call = ++calls;
+              WsDiscoveryResult result;
+              if (call == 1) {
+                gate.arriveAndWait();
+                DiscoveryObservation late;
+                late.source = DiscoverySource::WsDiscovery;
+                late.displayName = "cancelled-result";
+                late.ipv4Addresses = {"192.0.2.10"};
+                onObservation(late);
+                result.observations.push_back(late);
+              } else if (call <= 3) {
+                DiscoveryObservation first;
+                first.source = DiscoverySource::WsDiscovery;
+                first.displayName = call == 2 ? "partial-result" : "recovered-result";
+                first.ipv4Addresses = {call == 2 ? "192.0.2.20" : "192.0.2.30"};
+                onObservation(first);
+                result.observations.push_back(first);
+                if (call == 2) {
+                  result.warnings.emplace_back("provider partial failure");
+                  betweenUpdates.arriveAndWait();
+                }
+              }
+              return result;
+            },
+        .runNmap = [](const auto&, const auto&, const auto&) { return NmapDiscoveryResult{}; },
+        .runAvahi = [](const auto&, const auto&) { return AvahiDiscoveryResult{}; },
+        .isNmapAvailable = [] { return false; },
+        .isAvahiAvailable = [] { return false; },
+    };
+
+    NetworkDiscoveryService service(std::move(providers));
+    std::atomic<int> updates{0};
+    std::atomic<bool> progressive{false};
+    const auto subscription = service.subscribe([&](const NetworkDiscoverySnapshot& snapshot) {
+      ++updates;
+      if (snapshot.scanning && !snapshot.devices.empty())
+        progressive = true;
+    });
+    ok &= check(service.startRefresh(), "cancellable refresh starts");
+    ok &= check(gate.waitForArrivals(1), "provider reached cancellation barrier");
+    service.cancel();
+    gate.release();
+    service.waitForIdle();
+    ok &= check(!service.isScanning(), "cancelled refresh reaches completion state");
+    ok &= check(
+        service.snapshot().devices.empty(),
+        "late provider observation is ignored after cancel"
+    );
+
+    ok &= check(!progressive, "cancelled devices were never published to subscribers");
+    ok &= check(service.startRefresh(), "refresh can restart after cancellation");
+    ok &= check(betweenUpdates.waitForArrivals(1), "second provider paused between updates");
+    ok &= check(progressive, "subscriber received the progressive device update");
+    service.unsubscribe(subscription);
+    const int before = updates.load();
+    betweenUpdates.release();
+    service.waitForIdle();
+    const auto recovered = service.snapshot();
+    ok &= check(!recovered.scanning, "successful refresh completion clears scanning");
+    ok &= check(
+        recovered.devices.size() == 1 && recovered.devices.front().displayName == "partial-result",
+        "second refresh replaces stale results with its own device"
+    );
+    ok &= check(
+        recovered.warnings == std::vector<std::string>{"provider partial failure"},
+        "partial provider failure is reported"
+    );
+    ok &= check(updates == before, "unsubscribed listener receives no later updates");
+    ok &= check(service.startRefresh(), "refresh recovers after a partial provider failure");
+    service.waitForIdle();
+    const auto afterRecovery = service.snapshot();
+    ok &= check(
+        afterRecovery.devices.size() == 1
+            && afterRecovery.devices.front().displayName == "recovered-result",
+        "recovery refresh publishes new results"
+    );
+    ok &= check(afterRecovery.warnings.empty(), "recovery clears prior provider warnings");
+    ok &= check(service.startRefresh(), "empty-result refresh starts");
+    service.waitForIdle();
+    const auto empty = service.snapshot();
+    ok &= check(
+        empty.devices.empty() && !empty.scanning,
+        "a completed empty refresh clears the previous devices"
+    );
   }
 
   return ok ? 0 : 1;

@@ -8,7 +8,6 @@
 #include <fstream>
 #include <string>
 #include <string_view>
-#include <thread>
 
 namespace {
   namespace fs = std::filesystem;
@@ -18,6 +17,12 @@ namespace {
     fs::create_directories(path.parent_path());
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     TEST_CHECK(out << content);
+  }
+
+  void advanceMtime(const fs::path& path, fs::file_time_type from) {
+    std::error_code ec;
+    fs::last_write_time(path, from + std::chrono::seconds(2), ec);
+    TEST_CHECK(!ec);
   }
 
   void testVersionAndMalformedSchemaHandling() {
@@ -234,7 +239,7 @@ namespace {
 
     // Update schema on disk; ensure mtime/size changes and liveValidator detects it without
     // restart.
-    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    const auto schemaMtime = fs::last_write_time(schemaPath);
     writeFile(schemaPath, R"({
       "schema_version": 1,
       "app_id": "sample",
@@ -247,11 +252,13 @@ namespace {
         }
       }
     })");
+    advanceMtime(schemaPath, schemaMtime);
     TEST_CHECK(!liveValidator(mergeConfigWithSources(configDir.string())).has_value());
 
     // Unsupported version on disk is reported rather than silently ignored.
-    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    const auto updatedSchemaMtime = fs::last_write_time(schemaPath);
     writeFile(schemaPath, R"({"schema_version": 2, "app_id": "sample", "sections": {}})");
+    advanceMtime(schemaPath, updatedSchemaMtime);
     const auto versionProblem = liveValidator(mergeConfigWithSources(configDir.string()));
     TEST_CHECK(versionProblem.has_value());
     TEST_CHECK(versionProblem->message.contains("Unsupported schema_version 2"));
@@ -347,7 +354,7 @@ namespace {
     const auto initialProblem = validator(mergeConfigWithSources(configDir.string()));
     TEST_CHECK(initialProblem.has_value());
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(15));
+    const auto schemaMtime = fs::last_write_time(schemaPath);
     writeFile(schemaPath, R"({
       "schema_version": 1,
       "app_id": "files",
@@ -359,6 +366,7 @@ namespace {
         }
       }
     })");
+    advanceMtime(schemaPath, schemaMtime);
     const auto updatedProblem = validator(mergeConfigWithSources(configDir.string()));
     TEST_CHECK(!updatedProblem.has_value());
 
