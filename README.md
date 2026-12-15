@@ -1,6 +1,6 @@
 # NytheraLib
 
-NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. The graphical applications use `nythera-lib`, `nythera-config` and `nythera-core`. Files also selects the three metadata extractors. Headless consumers can use the modules below independently.
+NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. Both applications use the remaining UI library (`nythera-lib`), Core, Config, Filesystem, Network and Imaging. Files also selects Discovery and all three metadata extractors. Headless applications can link the individual modules below.
 
 ## Build and install
 
@@ -43,7 +43,7 @@ Meson installs these files under the specified prefix:
 - `include/nythera-lib/`, with shared C++ and Wayland protocol headers
 - `share/nythera-lib/assets/`, with shared fonts (`NytheraDisplay-Regular.ttf`, `nythera-tabler.ttf`), Tabler glyph metadata (`tabler.json`), and shared library component translations (`translations/*.json`)
 
-## Core and metadata modules
+## Independently linkable modules
 
 The change to the aggregate SONAME requires a coordinated rebuild of Shell and Files. Use matching branches and an isolated development prefix during migration.
 
@@ -51,10 +51,16 @@ The change to the aggregate SONAME requires a coordinated rebuild of Shell and F
 |---|---|
 | `nythera-core` | Non-graphical utilities, logging, application paths, work scheduling and storage identity |
 | `nythera-config` | TOML editing, source merging and monitoring, declarative schemas and state storage. Applications own their settings and defaults. |
+| `nythera-filesystem` | Directory scanning, file watching, display formatting, desktop entries and icon resolution |
+| `nythera-network` | HTTP, downloads, URI handling and URL opening |
+| `nythera-discovery` | Network interface enumeration, Avahi, WS-Discovery, Nmap and result merging |
+| `nythera-imaging` | CPU image decoding, encoding, resizing, effects, orientation and SVG loading |
 | `nythera-metadata-core` | Basic file attributes, request scheduling, cancellation, SQLite caching and capability queries |
 | `nythera-metadata-documents` | Text, PDF and office documents via Poppler GLib, libarchive and libxml2 |
 | `nythera-metadata-media` | Audio and video metadata via FFmpeg |
 | `nythera-metadata-images` | Image dimensions and EXIF via GdkPixbuf and Exiv2 (0.28 or newer) |
+
+Filesystem, Network, Discovery and Imaging each require only Core from Nythera. Network exposes libcurl through its HTTP header. Discovery uses curl and libxml2 internally. Imaging can run without a display or GPU context. For example, use `pkg-config --cflags --libs nythera-imaging` to build an image converter.
 
 Each extractor's pkg-config interface includes Metadata Core, which includes Core. Link the extractors you use and pass the same selection to the service and capability checks. For example, a consumer of `nythera-metadata-images` can use the following with its own cache path, file path and MIME type.
 

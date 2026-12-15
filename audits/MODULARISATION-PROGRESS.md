@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 3 complete. Stopped for maintainer review.
+15 December 2026 · Phase 4 complete. Stopped for maintainer review.
 
 ## Phase 1 · 14 December 2026
 
@@ -60,3 +60,23 @@ Against Lib `0bc2d00` in a disposable debug installation, `just validate-changes
 - All three debug builds and `just validate-changes` passed. Lib passed 69 tests and linked the preview, Files passed 72 tests and Shell passed 20 focused tests. Installed-header probes used Config alone and Theme with a standalone provider. Bash, Zsh and Fish completions matched the Phase 2 outputs byte for byte and passed syntax checks.
 - Isolated debug installation only. Unrelated working edits excluded. No live or visual acceptance. Stop for maintainer review before Phase 4.
 - GCC warned about `-Wfree-nonheap-object` at the unchanged vector comparison in `tests/stage2_settings_behaviour_test.cpp:206` in Files. The test passed. The cause of the warning is unconfirmed.
+
+## Phase 4 · Independent services
+
+- Continued from Lib `96b5c0a`. Shell `588caf66f` selects Filesystem, Network and Imaging. Files `55ffa37` also selects Discovery and retains all extractors. No application source changes were necessary.
+- The four services each have their own shared library (SONAME major 1) and pkg-config interface. Each uses Core alone from Nythera. Discovery calls curl directly for WS-Discovery and keeps XML processing out of Network. Core owns the neutral colour primitives and shared SVG path check. Imaging handles CPU image work, with private SVG functions available to the remaining thumbnail service.
+- Measured as in Phase 2, with a fresh Phase 3 baseline on this host. Both application comparisons use the same compiled objects and the respective phases’ Meson link commands and libraries. Counts are direct / recursive external dependencies.
+
+| Binary | Phase 3 | Phase 4 |
+| --- | ---: | ---: |
+| Remaining nythera-lib | 33 / 86 | 30 / 86 |
+| Shell | 33 / 118 | 36 / 118 |
+| Files | 27 / 176 | 31 / 176 |
+| nythera-filesystem | — | 8 / 15 |
+| nythera-network | — | 9 / 37 |
+| nythera-discovery | — | 10 / 40 |
+| nythera-imaging | — | 16 / 56 |
+
+- External sets are unchanged for both apps and the remaining library. Network avoids libxml2. Imaging runs headlessly but still pulls in X11 libraries via its graphics dependencies. Shell loads neither Discovery nor Metadata. PAM, admin and properties helpers remain independent of Nythera shared libraries.
+- Isolated debug builds, the preview link and `just validate-changes` passed. Lib passed 69 tests, Files 72 and Shell 13 focused tests. Four external probes compiled all 31 service headers and ran with just Core and one service installed apiece. No Phase 3 strong dynamic symbol names were lost across the libraries.
+- GCC warnings in Files’ archive code and settings test and Shell’s Umbriel JSON conversions also reproduced against Phase 3. The settings warning was confirmed as an inlining-related false positive during Phase 3 review. No live install, restart or visual acceptance. Stopped for maintainer review before Phase 5.

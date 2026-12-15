@@ -289,7 +289,7 @@ subdir('src')
 # same surface, with additional direct dependencies only where needed.
 _nythera_public_dependencies = [
   wayland_client_dep, egl_dep, gles2_dep, cairo_dep, pango_dep,
-  xkbcommon_dep, gio_dep, curl_dep, nlohmann_dep, tomlplusplus_dep,
+  xkbcommon_dep, gio_dep, nlohmann_dep,
 ]
 
 _nythera_compile_definitions = [
@@ -341,28 +341,26 @@ awakening_glyph_data = custom_target('awakening-glyph-data',
 alias_target('generated-headers', _protocol_headers + [awakening_glyph_data])
 
 pkg = import('pkgconfig')
-# The remaining UI and services still share one target. Only the six
-# extracted modules have individual binary and pkg-config interfaces.
+# Extracted services have their own SONAME and pkg-config interface.
+# Discovery uses curl directly and has no dependency on the HTTP client.
 module_deps = {}
 module_targets = []
 foreach name : extracted_modules
   module = _modules[name]
   pc_name = 'nythera-' + name.replace('_', '-')
+  public_deps = module.get('public_dependencies', [])
   requirements = []
   internal = []
   if name != 'core'
-    parent = name in ['config', 'metadata_core'] ? 'core' : 'metadata_core'
+    parent = name in ['metadata_documents', 'metadata_media', 'metadata_images'] ? 'metadata_core' : 'core'
     internal = [module_deps[parent]]
     requirements = ['nythera-' + parent.replace('_', '-')]
-    if name == 'config'
-      requirements += [tomlplusplus_dep]
-    endif
   endif
   target = shared_library('nythera_' + name,
     sources: module['sources'] + module.get('private_headers', []),
-    dependencies: module['dependencies'] + internal,
+    dependencies: public_deps + module['dependencies'] + internal,
     link_whole: name == 'config' ? [toml_editor] : [],
-    include_directories: include_directories('src'),
+    include_directories: [include_directories('src')] + module.get('includes', []),
     cpp_args: _nythera_cpp_args,
     version: meson.project_version(),
     soversion: '1',
@@ -375,16 +373,25 @@ foreach name : extracted_modules
     name: pc_name,
     description: 'Nythera ' + name.replace('_', ' '),
     subdirs: 'nythera-lib',
-    requires: requirements,
+    requires: requirements + public_deps,
   )
-  module_deps += {name: declare_dependency(link_with: target, dependencies: internal)}
+  module_deps += {name: declare_dependency(link_with: target, dependencies: internal + public_deps)}
+endforeach
+
+# Shared UI still uses these services. Discovery is selected by Files alone.
+ui_modules = ['core', 'config', 'filesystem', 'network', 'imaging']
+ui_deps = []
+ui_requires = []
+foreach name : ui_modules
+  ui_deps += module_deps[name]
+  ui_requires += 'nythera-' + name
 endforeach
 
 nythera_lib = shared_library('nythera_lib',
   sources: _nythera_lib_sources + _protocol_sources + _protocol_headers + [awakening_glyph_data],
-  dependencies: _nythera_lib_dependencies + checksum_dependencies + [module_deps['core'], module_deps['config']],
+  dependencies: _nythera_lib_dependencies + checksum_dependencies + ui_deps,
   link_whole: [checksum_engine],
-  include_directories: [include_directories('src', '.')] + _wuffs_inc,
+  include_directories: [include_directories('src', '.')],
   cpp_args: _nythera_cpp_args,
   version: meson.project_version(),
   soversion: '2',
@@ -396,7 +403,7 @@ alias_target('nythera-modules', nythera_lib, module_targets)
 executable('awakening-preview',
   'tools/awakening-preview.cpp',
   link_with: nythera_lib,
-  dependencies: _nythera_public_dependencies + [module_deps['core'], module_deps['config']],
+  dependencies: _nythera_public_dependencies + ui_deps,
   include_directories: include_directories('src'),
   cpp_args: _nythera_cpp_args,
   build_by_default: false,
@@ -457,7 +464,7 @@ pkg.generate(nythera_lib,
   name: 'NytheraLib',
   description: 'Shared infrastructure for Nythera Shell and Files',
   subdirs: 'nythera-lib',
-  requires: _nythera_public_dependencies + ['nythera-core', 'nythera-config'],
+  requires: _nythera_public_dependencies + ui_requires,
   extra_cflags: pkg_extra_cflags,
   libraries: pkg_extra_libraries,
   variables: [
@@ -490,7 +497,7 @@ endif
 if build_tests
   nythera_lib_test_dep = declare_dependency(
     link_with: nythera_lib,
-    dependencies: _nythera_public_dependencies + [module_deps['core'], module_deps['config']],
+    dependencies: _nythera_public_dependencies + ui_deps,
     include_directories: [include_directories('src', '.', 'tests')],
     compile_args: _nythera_compile_definitions,
     sources: _protocol_headers,
@@ -503,11 +510,13 @@ if build_tests
     compile_args: _nythera_compile_definitions,
   )
   config_test_dep = declare_dependency(
-    dependencies: [module_deps['config'], tomlplusplus_dep],
+    dependencies: module_deps['config'],
     include_directories: include_directories('src', 'tests'),
     compile_args: _nythera_compile_definitions,
   )
   _test_dependencies = {
+    'freedesktop_key_file': [core_test_dep, module_deps['filesystem']],
+    'icon_resolver': [core_test_dep, module_deps['filesystem']],
     'config_monitor': [config_test_dep],
     'config_sources': [config_test_dep],
     'declarative_schema': [config_test_dep],
@@ -526,6 +535,15 @@ if build_tests
     ],
     'thumbnail_service': [nythera_lib_test_dep, zlib_dep],
   }
+
+  foreach test_name : ['avahi_discovery', 'network_discovery_merger', 'network_discovery_service',
+                       'network_interfaces', 'nmap_discovery', 'ws_discovery_protocol']
+    _test_dependencies += {test_name: [core_test_dep, module_deps['discovery']]}
+  endforeach
+  foreach test_name : ['ico_decoder', 'image_file_loader_data_uri', 'image_resize',
+                       'image_source_log', 'jxl_decoder', 'webp_decoder']
+    _test_dependencies += {test_name: [core_test_dep, module_deps['imaging']]}
+  endforeach
 
   _lib_test_env = environment()
   _lib_test_env.set('NYTHERA_LIB_ASSETS_DIR', meson.project_source_root() / 'assets')
@@ -626,7 +644,7 @@ if build_tests
   if dbus_run_session.found() and sdbus_cpp_test_dep.found()
     url_open_test_exe = executable('url_open_test',
       sources: files('tests/url_open_test.cpp'),
-      dependencies: [nythera_lib_test_dep, sdbus_cpp_test_dep],
+      dependencies: [core_test_dep, module_deps['network'], sdbus_cpp_test_dep],
       override_options: ['b_ndebug=false'],
     )
     url_open_test_env = environment()

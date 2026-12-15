@@ -29,11 +29,13 @@ _modules = {
       'i18n/i18n.cpp',
       'i18n/i18n_service.cpp',
       'i18n/language_tag.cpp',
+      'render/core/color.cpp',
       'time/time_format.cpp',
       'util/clamp.cpp',
       'util/fuzzy_match.cpp',
       'util/string_utils.cpp',
     ) + (sanitize ? files('core/lsan_suppressions.cpp') : []),
+    'private_headers': files('core/files/image_path.h'),
     'public_headers': files(
       'app/poll_source.h',
       'app/application_identity.h',
@@ -61,6 +63,7 @@ _modules = {
       'i18n/i18n_service.h',
       'i18n/language_tag.h',
       'ipc/ipc_invocation_context.h',
+      'render/core/color.h',
       'time/time_format.h',
       'util/base64.h',
       'util/clamp.h',
@@ -72,6 +75,7 @@ _modules = {
     'dependencies': [glib_dep, gio_dep, gio_unix_dep, nlohmann_dep, fzy_dep] + dynamic_loader_deps,
   },
   'config': {
+    'public_dependencies': [tomlplusplus_dep],
     'sources': files(
       'config/atomic_file.cpp',
       'config/config_merge.cpp',
@@ -102,7 +106,7 @@ _modules = {
       'notification/notification_sink.h',
       'notification/notifications.h',
     ),
-    'dependencies': [tomlplusplus_dep, nlohmann_dep, glib_dep],
+    'dependencies': [nlohmann_dep, glib_dep],
   },
   'filesystem': {
     'sources': files(
@@ -129,6 +133,7 @@ _modules = {
     'dependencies': [gio_dep, gio_unix_dep, gobject_dep],
   },
   'network': {
+    'public_dependencies': [curl_dep],
     'sources': files(
       'net/http_client.cpp',
       'net/uri.cpp',
@@ -140,7 +145,7 @@ _modules = {
       'net/uri.h',
       'net/url_open.h',
     ),
-    'dependencies': [curl_dep, gio_dep, gobject_dep],
+    'dependencies': [gio_dep, gobject_dep],
   },
   'discovery': {
     'sources': files(
@@ -164,9 +169,10 @@ _modules = {
       'net/discovery/ws_discovery_metadata.h',
       'net/discovery/ws_discovery_protocol.h',
     ),
-    'dependencies': [gio_dep, gobject_dep, xml_dep],
+    'dependencies': [gio_dep, gobject_dep, xml_dep, curl_dep],
   },
   'imaging': {
+    'includes': _wuffs_inc,
     'sources': files(
       'render/core/freedesktop_thumbnail.cpp',
       'render/core/heif_library.cpp',
@@ -294,7 +300,6 @@ _modules = {
       'render/core/async_texture_cache.cpp',
       'render/core/blur_cache.cpp',
       'render/core/cached_layer.cpp',
-      'render/core/color.cpp',
       'render/core/shader_program.cpp',
       'render/core/shared_texture_cache.cpp',
       'render/core/thumbnail_service.cpp',
@@ -365,7 +370,6 @@ _modules = {
       'render/core/async_texture_cache.h',
       'render/core/blur_cache.h',
       'render/core/cached_layer.h',
-      'render/core/color.h',
       'render/core/lockscreen_transition_types.h',
       'render/core/mat3.h',
       'render/core/render_styles.h',
@@ -638,7 +642,10 @@ _modules = {
 install_headers(files(
   'util/checksum.h', 'util/checksum_engine.h',
 ), subdir: 'nythera-lib', preserve_path: true)
-extracted_modules = ['core', 'config', 'metadata_core', 'metadata_documents', 'metadata_media', 'metadata_images']
+extracted_modules = [
+  'core', 'config', 'filesystem', 'network', 'discovery', 'imaging',
+  'metadata_core', 'metadata_documents', 'metadata_media', 'metadata_images',
+]
 _nythera_lib_sources = files('util/checksum.cpp')
 _nythera_lib_dependencies = []
 foreach name, module : _modules
