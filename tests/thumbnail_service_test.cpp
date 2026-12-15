@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <gio/gio.h>
 #include <glib.h>
 #include <memory>
@@ -26,6 +27,7 @@
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 #include <zlib.h>
 
@@ -54,6 +56,18 @@ public:
 };
 
 namespace {
+  // The hooks are process-wide. Declare each guard after its captures and
+  // before the service so workers join before the hook and its state go away.
+  [[nodiscard]] auto observeDecodes(std::function<void(const std::string&, std::size_t)> callback) {
+    setThumbnailDecodeObserverHookForTesting(std::move(callback));
+    return nythera::test::makeScopeExit([] { setThumbnailDecodeObserverHookForTesting({}); });
+  }
+
+  [[nodiscard]] auto
+  interceptCacheWrites(std::function<bool(const std::string&, const std::string&)> callback) {
+    setThumbnailCacheWriteHookForTesting(std::move(callback));
+    return nythera::test::makeScopeExit([] { setThumbnailCacheWriteHookForTesting({}); });
+  }
 
   // Capture the exact RGBA buffer handed to the established image renderer, without a GL context.
   class RecordingTextures : public TextureManager {
@@ -179,10 +193,6 @@ namespace {
 int main() {
   return nythera::test::runTest([] {
     nythera::test::ScopedTestEnv env({.prefix = "nythera-thumb-test"});
-    const auto resetHooks = nythera::test::makeScopeExit([] {
-      setThumbnailCacheWriteHookForTesting({});
-      setThumbnailDecodeObserverHookForTesting({});
-    });
     const auto& root = env.cache();
 
     // Independently construct foreign PNG metadata, including a compressed URI.
@@ -325,9 +335,7 @@ int main() {
       write(large, encodePng(rgba.data(), 600, 300));
       write(small, encodePng(rgba.data(), 64, 32));
       std::atomic_int decodes{0};
-      const auto restoreObserver =
-          nythera::test::makeScopeExit([] { setThumbnailDecodeObserverHookForTesting({}); });
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t) { ++decodes; });
+      const auto observer = observeDecodes([&](const std::string&, std::size_t) { ++decodes; });
       TEST_CHECK(load(large, 64, backend).size() == 64 * 32 * 4);
       TEST_CHECK(load(large, 420, backend).size() == 420 * 210 * 4);
       g_autofree gchar* uri = g_filename_to_uri(large.c_str(), nullptr, nullptr);
@@ -563,7 +571,7 @@ int main() {
       TEST_CHECK(::close(fd) == 0);
 
       std::atomic_bool observerCalled{false};
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t) {
         observerCalled.store(true, std::memory_order_release);
       });
       RecordingTextures textures;
@@ -572,7 +580,6 @@ int main() {
       pumpUntil(service, textures, [&] {
         return ThumbnailServiceTestAccess::isFailed(service, hugeImg.string(), 8);
       });
-      setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(!observerCalled.load(std::memory_order_acquire));
       TEST_CHECK(textures.pixels.empty());
     }
@@ -603,7 +610,7 @@ int main() {
       std::atomic<std::size_t> peakUsed{0};
       std::atomic<int> activeDecodes{0};
       std::atomic<int> peakActive{0};
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t usedNow) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t usedNow) {
         std::size_t prev = peakUsed.load(std::memory_order_relaxed);
         while (usedNow > prev && !peakUsed.compare_exchange_weak(prev, usedNow)) {
         }
@@ -625,7 +632,6 @@ int main() {
           return service.peek(p.string(), 16).id != 0;
         });
       });
-      setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) <= tightBudget);
       TEST_CHECK(peakActive.load(std::memory_order_acquire) == 1);
     }
@@ -638,14 +644,14 @@ int main() {
 
       std::atomic_bool hookHit{false};
       std::atomic_bool hookTempNameValid{true};
-      setThumbnailCacheWriteHookForTesting([&](const std::string& tempName, const std::string&) {
-        if (!tempName.starts_with(".tmp-"))
-          hookTempNameValid.store(false, std::memory_order_relaxed);
-        hookHit.store(true, std::memory_order_release);
-        return false;
-      });
+      const auto writeHook =
+          interceptCacheWrites([&](const std::string& tempName, const std::string&) {
+            if (!tempName.starts_with(".tmp-"))
+              hookTempNameValid.store(false, std::memory_order_relaxed);
+            hookHit.store(true, std::memory_order_release);
+            return false;
+          });
       checkAlpha(load(interruptedImg, 8), 255);
-      setThumbnailCacheWriteHookForTesting({});
       TEST_CHECK(hookTempNameValid.load(std::memory_order_relaxed));
       TEST_CHECK(hookHit.load(std::memory_order_acquire));
 
@@ -667,7 +673,7 @@ int main() {
       std::condition_variable cv;
       bool entered = false;
       bool releaseWorker = false;
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t) {
         std::unique_lock lock(mu);
         if (!entered) {
           entered = true;
@@ -691,7 +697,7 @@ int main() {
         (void)transient->acquire(cancelImgB.string(), 8);
         {
           std::unique_lock lock(mu);
-          cv.wait(lock, [&] { return entered; });
+          TEST_CHECK(cv.wait_for(lock, std::chrono::seconds(5), [&] { return entered; }));
         }
         transient->release(cancelImgA.string(), 8);
         transient->release(cancelImgB.string(), 8);
@@ -702,11 +708,13 @@ int main() {
         cv.notify_all();
         transient.reset();
       }
-      setThumbnailDecodeObserverHookForTesting({});
       // Disconnecting a Subscription after ThumbnailService destruction must be safe.
       lingeringSub.disconnect();
+    }
 
-      // Re-entrant ReadyCallback destroying ThumbnailService during uploadPending().
+    // Re-entrant ReadyCallback destroying ThumbnailService during uploadPending().
+    {
+      const std::array<std::uint8_t, 4> cyan{0, 255, 255, 255};
       const auto selfDestructImg = root / "self-destruct.png";
       write(selfDestructImg, encodePng(cyan.data(), 1, 1));
       RecordingTextures textures;
@@ -858,7 +866,7 @@ int main() {
       std::atomic_size_t peakUsed{0};
       std::atomic_int activeDecodes{0};
       std::atomic_int peakActive{0};
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t usedBytes) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t usedBytes) {
         const int cur = activeDecodes.fetch_add(1, std::memory_order_acq_rel) + 1;
         int expected = peakActive.load(std::memory_order_acquire);
         while (cur > expected && !peakActive.compare_exchange_weak(expected, cur)) {
@@ -880,7 +888,6 @@ int main() {
           return service.peek(p.string(), 64).id != 0;
         });
       });
-      setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) <= decodedBudget);
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) >= 2ULL * 1024ULL * 1024ULL);
       TEST_CHECK(peakActive.load(std::memory_order_acquire) == 1);
@@ -1157,7 +1164,7 @@ int main() {
       std::atomic_size_t peakUsed{0};
       std::atomic_int activeDecodes{0};
       std::atomic_int peakActive{0};
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t usedBytes) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t usedBytes) {
         const int cur = activeDecodes.fetch_add(1, std::memory_order_acq_rel) + 1;
         int expected = peakActive.load(std::memory_order_acquire);
         while (cur > expected && !peakActive.compare_exchange_weak(expected, cur)) {
@@ -1179,11 +1186,12 @@ int main() {
           return service.peek(p.string(), 96).id != 0;
         });
       });
-      setThumbnailDecodeObserverHookForTesting({});
       TEST_CHECK(peakUsed.load(std::memory_order_acquire) <= svgBudget);
       TEST_CHECK(peakActive.load(std::memory_order_acquire) == 1);
+    }
 
-      // Cancellation while an SVG worker is in-flight.
+    // Cancellation while an SVG worker is in-flight.
+    {
       const auto cancelSvg = root / "cancel-svg.svg";
       writeText(
           cancelSvg,
@@ -1193,7 +1201,7 @@ int main() {
       std::condition_variable cv;
       bool entered = false;
       bool allowExit = false;
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t) {
         std::unique_lock lock(mu);
         entered = true;
         cv.notify_all();
@@ -1211,7 +1219,7 @@ int main() {
         (void)transient.acquire(cancelSvg.string(), 64);
         {
           std::unique_lock lock(mu);
-          cv.wait(lock, [&] { return entered; });
+          TEST_CHECK(cv.wait_for(lock, std::chrono::seconds(5), [&] { return entered; }));
         }
         transient.release(cancelSvg.string(), 64);
         {
@@ -1220,7 +1228,6 @@ int main() {
         }
         cv.notify_all();
       }
-      setThumbnailDecodeObserverHookForTesting({});
     }
 
     // SVG.7: Cache creation, reuse on hit, and invalidation when SVG content changes.
@@ -1235,7 +1242,7 @@ int main() {
 
       // First load: renders SVG and writes cache.
       std::atomic_int decodeHits{0};
-      setThumbnailDecodeObserverHookForTesting([&](const std::string&, std::size_t) {
+      const auto observer = observeDecodes([&](const std::string&, std::size_t) {
         decodeHits.fetch_add(1, std::memory_order_acq_rel);
       });
       {
@@ -1273,7 +1280,7 @@ int main() {
         TEST_CHECK(textures.pixels[0] <= 10 && textures.pixels[1] >= 240);
       }
       std::atomic_bool wrotePrivateThumbnail{false};
-      setThumbnailCacheWriteHookForTesting([&](const std::string&, const std::string&) {
+      const auto writeHook = interceptCacheWrites([&](const std::string&, const std::string&) {
         wrotePrivateThumbnail.store(true, std::memory_order_release);
         return false;
       });
@@ -1288,9 +1295,7 @@ int main() {
         TEST_CHECK(textures.pixels[0] <= 10 && textures.pixels[1] >= 240);
         service.release(cachedSvg.string(), 32, false);
       }
-      setThumbnailCacheWriteHookForTesting({});
       TEST_CHECK(!wrotePrivateThumbnail.load(std::memory_order_acquire));
-      setThumbnailDecodeObserverHookForTesting({});
     }
 
     std::println(

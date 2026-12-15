@@ -51,17 +51,6 @@ int main() {
   auto hover = [&](InputArea* area) { manager.onHoverChange(area, parent, output); };
   hover(&first);
   TEST_CHECK(TooltipManagerTestAccess::pending(manager));
-  TEST_CHECK(TimerManager::instance().pollTimeoutMs() > 400);
-  TooltipManagerTestAccess::showing(manager);
-  hover(&second);
-  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
-  TEST_CHECK(TimerManager::instance().pollTimeoutMs() > 400);
-  // Old deferred retargets must not bypass the new target's delay.
-  TooltipManagerTestAccess::queueRetarget(manager);
-  hover(&first);
-  for (auto& callback : DeferredCall::takePending())
-    callback();
-  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
   // Advance partway through the real hover delay. An early tick must leave
   // the tooltip pending, and validating the same target must not restart it.
   auto& timers = TimerManager::instance();
@@ -75,9 +64,22 @@ int main() {
   hover(&first);
   TEST_CHECK(TooltipManagerTestAccess::pending(manager));
   TEST_CHECK(timers.pollTimeoutMs() <= remaining);
-  // Recycling a still-hovered area restarts the delay; hiding it invalidates it.
+  // A recycled entry and subsequent fresh targets get a new delay, longer
+  // than the partially elapsed one. No particular delay is part of the contract.
   first.setTooltip("Recycled entry");
   TEST_CHECK(timers.pollTimeoutMs() > remaining);
+  TooltipManagerTestAccess::showing(manager);
+  hover(&second);
+  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
+  TEST_CHECK(timers.pollTimeoutMs() > remaining);
+  // Old deferred retargets must not bypass the new target's delay.
+  TooltipManagerTestAccess::queueRetarget(manager);
+  hover(&first);
+  for (auto& callback : DeferredCall::takePending())
+    callback();
+  TEST_CHECK(TooltipManagerTestAccess::pending(manager));
+  TEST_CHECK(timers.pollTimeoutMs() > remaining);
+
   first.setVisible(false);
   first.requestTooltipRefresh();
   TEST_CHECK(TooltipManagerTestAccess::idle(manager));
@@ -93,7 +95,7 @@ int main() {
     *suppression = false;
     hover(&second);
     TEST_CHECK(TooltipManagerTestAccess::pending(manager));
-    TEST_CHECK(TimerManager::instance().pollTimeoutMs() > 400);
+    TEST_CHECK(timers.pollTimeoutMs() > remaining);
   }
   TooltipManagerTestAccess::showing(manager);
   hover(nullptr);
@@ -112,7 +114,7 @@ int main() {
     for (auto& callback : DeferredCall::takePending())
       callback();
     TEST_CHECK(TooltipManagerTestAccess::pending(manager));
-    TEST_CHECK(TimerManager::instance().pollTimeoutMs() > 400);
+    TEST_CHECK(timers.pollTimeoutMs() > remaining);
   }
   hover(nullptr);
 
