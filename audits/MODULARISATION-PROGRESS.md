@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 2 complete. Stopped for maintainer review.
+15 December 2026 · Phase 3 complete. Stopped for maintainer review.
 
 ## Phase 1 · 14 December 2026
 
@@ -51,3 +51,12 @@ Module rows measure each shared object independently. Counts overlap. Shell drop
 Files commit `10452a0` corrects four races in `tests/performance_management_test.cpp`. Workers could reach a checkpoint before `copy()` returned the ID used by the test callback. This also reproduced before extraction. The test now sets the observer before submitting each affected transfer and clears it before unrelated work. Production code, assertions and timeouts are unchanged.
 
 Against Lib `0bc2d00` in a disposable debug installation, `just validate-changes` passed. Meson passed 100/100 serial runs of `performance_management` and 90/90 runs with three concurrent processes pinned to one CPU. Stopped for maintainer review before Phase 3.
+
+## Phase 3 · Application ownership and configuration
+
+- Shell `6cecdfc08` owns its configuration model, defaults, resolution, migrations, serialization, CLI schemas, completion providers, window metadata and theme mutations. Eight related tests moved from Lib.
+- Files `ad9f3a8` owns its settings validation and reads inherited appearance and keybinds without Shell services. The reader watches shared, legacy and split sources, including wallpaper state, without migrating profiles or changing permissions. Files overrides remain local.
+- Lib exposes `nythera-config` (`libnythera_config.so.1`) with Core and toml++ as public requirements. Generic CLI generation lives in Core. Applications supply resource markers, identity and font policy. Shared appearance consumers use a read-only provider.
+- All three debug builds and `just validate-changes` passed. Lib passed 69 tests and linked the preview, Files passed 72 tests and Shell passed 20 focused tests. Installed-header probes used Config alone and Theme with a standalone provider. Bash, Zsh and Fish completions matched the Phase 2 outputs byte for byte and passed syntax checks.
+- Isolated debug installation only. Unrelated working edits excluded. No live or visual acceptance. Stop for maintainer review before Phase 4.
+- GCC warned about `-Wfree-nonheap-object` at the unchanged vector comparison in `tests/stage2_settings_behaviour_test.cpp:206` in Files. The test passed. The cause of the warning is unconfirmed.

@@ -1,6 +1,6 @@
 #include "ui/dialogs/color_picker_dialog_popup.h"
 
-#include "config/config_service.h"
+#include "config/appearance.h"
 #include "core/deferred_call.h"
 #include "render/render_context.h"
 #include "render/scene/node.h"
@@ -17,7 +17,7 @@ ColorPickerDialogPopup::~ColorPickerDialogPopup() { destroyPopup(); }
 
 void ColorPickerDialogPopup::initialize(
     WaylandConnection& wayland,
-    ConfigService& config,
+    AppearanceProvider& config,
     RenderContext& renderContext,
     LayerPopupHostRegistry& popupHosts
 ) {
@@ -79,7 +79,7 @@ void ColorPickerDialogPopup::
       m_selectPopup = std::make_unique<SelectDropdownPopup>(*wayland(), *renderContext());
     }
     if (config() != nullptr) {
-      m_selectPopup->setShadowConfig(config()->config().shell.shadow);
+      m_selectPopup->setShadowConfig(config()->shadowConfig());
     }
     m_selectPopup->setParent(xdgSurface(), wlSurface(), nullptr);
     contentParent->setPopupContext(m_selectPopup.get());

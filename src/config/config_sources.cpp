@@ -20,7 +20,11 @@ namespace nythera::config {
     return &entry->second.definitions[*entry->second.winner];
   }
 
-  void ConfigSourceMap::record(const std::filesystem::path& file, const toml::table& document) {
+  void ConfigSourceMap::record(
+      const std::filesystem::path& file,
+      const toml::table& document,
+      ArrayMergeRule rule
+  ) {
     ConfigSourceMap source;
     const std::string filename = std::filesystem::absolute(file).string();
     ConfigKeyPath path;
@@ -30,7 +34,7 @@ namespace nythera::config {
         source.recordNode(path, node, filename);
       }
     }
-    overlay(source);
+    overlay(source, rule);
   }
 
   void ConfigSourceMap::recordNode(
@@ -56,37 +60,38 @@ namespace nythera::config {
     }
   }
 
-  void ConfigSourceMap::overlay(const ConfigSourceMap& source) {
-    const ConfigKeyPath* ignoredActions = nullptr;
-    std::vector<const ConfigKeyPath*> mergedSessions;
+  void ConfigSourceMap::overlay(const ConfigSourceMap& source, ArrayMergeRule rule) {
+    const ConfigKeyPath* ignoredArray = nullptr;
+    std::vector<const ConfigKeyPath*> mergedTables;
     for (const auto& [path, incoming] : source.m_entries) {
       auto& entry = m_entries[path];
       const std::size_t offset = entry.definitions.size();
       entry.definitions.append_range(incoming.definitions);
-      if (ignoredActions && !std::ranges::starts_with(path, *ignoredActions)) {
-        ignoredActions = nullptr;
+      if (ignoredArray && !std::ranges::starts_with(path, *ignoredArray)) {
+        ignoredArray = nullptr;
       }
-      while (!mergedSessions.empty() && !std::ranges::starts_with(path, *mergedSessions.back())) {
-        mergedSessions.pop_back();
+      while (!mergedTables.empty() && !std::ranges::starts_with(path, *mergedTables.back())) {
+        mergedTables.pop_back();
       }
-      if (!incoming.winner || ignoredActions) {
+      if (!incoming.winner || ignoredArray) {
         continue;
       }
 
       const auto kind = incoming.definitions[*incoming.winner].kind;
-      // deepMerge only applies array-valued actions when both session nodes are tables.
-      if (!mergedSessions.empty()
-          && path.size() == mergedSessions.back()->size() + 1
-          && path.back() == "actions"
+      // Match the array rule used when merging two existing tables.
+      if (!mergedTables.empty()
+          && path.size() == mergedTables.back()->size() + 1
+          && path.back() == rule.array
           && kind != ConfigDefinitionKind::Array) {
-        ignoredActions = &path;
+        ignoredArray = &path;
         continue;
       }
-      if (path.back() == "session"
+      if (!rule.table.empty()
+          && path.back() == rule.table
           && kind == ConfigDefinitionKind::Table
           && entry.winner
           && entry.definitions[*entry.winner].kind == ConfigDefinitionKind::Table) {
-        mergedSessions.push_back(&path);
+        mergedTables.push_back(&path);
       }
 
       entry.winner = offset + *incoming.winner;

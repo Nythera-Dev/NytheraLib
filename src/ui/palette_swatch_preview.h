@@ -1,6 +1,6 @@
 #pragma once
 
-#include "config/config_types.h"
+#include "config/appearance.h"
 #include "ui/controls/color_swatch_preview.h"
 
 namespace nythera::theme {

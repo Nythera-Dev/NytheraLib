@@ -1,6 +1,6 @@
 #include "ui/dialogs/file_dialog_popup.h"
 
-#include "config/config_service.h"
+#include "config/appearance.h"
 #include "core/deferred_call.h"
 #include "core/input/keybind_matcher.h"
 #include "core/ui_phase.h"
@@ -39,7 +39,7 @@ FileDialogPopup::~FileDialogPopup() {
 
 void FileDialogPopup::initialize(
     WaylandConnection& wayland,
-    ConfigService& config,
+    AppearanceProvider& config,
     RenderContext& renderContext,
     LayerPopupHostRegistry& popupHosts,
     ThumbnailService& thumbnails

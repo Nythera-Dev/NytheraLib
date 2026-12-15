@@ -1,6 +1,6 @@
 #include "theme/theme_service.h"
 
-#include "config/config_service.h"
+#include "config/appearance.h"
 #include "core/deferred_call.h"
 #include "core/log.h"
 #include "core/scoped_timer.h"
@@ -106,7 +106,7 @@ namespace nythera::theme {
 
   } // namespace
 
-  ThemeService::ThemeService(ConfigService& config, HttpClient& httpClient)
+  ThemeService::ThemeService(AppearanceProvider& config, HttpClient& httpClient)
       : m_config(config), m_httpClient(httpClient) {}
 
   ThemeService::~ThemeService() {
@@ -127,7 +127,7 @@ namespace nythera::theme {
   void ThemeService::onConfigReload() { resolveAndSet(/*animate=*/true); }
 
   void ThemeService::onWallpaperChange() {
-    if (m_config.config().theme.source == PaletteSource::Wallpaper) {
+    if (m_config.themeConfig().source == PaletteSource::Wallpaper) {
       resolveAndSet(/*animate=*/true);
     }
   }
@@ -158,7 +158,7 @@ namespace nythera::theme {
     }
   }
 
-  ThemeMode ThemeService::configuredMode() const noexcept { return m_config.config().theme.mode; }
+  ThemeMode ThemeService::configuredMode() const noexcept { return m_config.themeConfig().mode; }
 
   bool ThemeService::isLightMode() const noexcept { return m_isShellLightMode; }
 
@@ -374,14 +374,14 @@ namespace nythera::theme {
     } else {
       m_wallpaperFailed = key;
     }
-    if (m_config.config().theme.source == PaletteSource::Wallpaper) {
+    if (m_config.themeConfig().source == PaletteSource::Wallpaper) {
       resolveAndSet(/*animate=*/true);
     }
   }
 
   void ThemeService::resolveAndSet(bool animate) {
     profiling::ScopedTimer t(kLog, "theme: resolveAndSet");
-    const auto& cfg = m_config.config().theme;
+    const auto& cfg = m_config.themeConfig();
     // [theme].mode is the app-facing mode; the shell either follows it or runs its own.
     // Both resolve `auto` against one schedule evaluation.
     std::optional<bool> scheduleNight;
@@ -390,12 +390,9 @@ namespace nythera::theme {
         return themeMode == ThemeMode::Light ? "light" : "dark";
       }
       if (!scheduleNight.has_value()) {
-        scheduleNight = day_night_schedule::evaluate(
-                            m_config.config().location,
-                            m_autoLatitude,
-                            m_autoLongitude
-        )
-                            .night;
+        scheduleNight =
+            day_night_schedule::evaluate(m_config.locationConfig(), m_autoLatitude, m_autoLongitude)
+                .night;
       }
       return *scheduleNight ? "dark" : "light";
     };
@@ -473,11 +470,11 @@ namespace nythera::theme {
     if (cfg.pureBlackDark) {
       applyPureBlackDark(resolved->generated);
     }
-    if (m_config.config().accessibility.highContrast) {
+    if (m_config.accessibilityConfig().highContrast) {
       applyHighContrast(resolved->generated);
     }
 
-    if (cfg.pureBlackDark || m_config.config().accessibility.highContrast) {
+    if (cfg.pureBlackDark || m_config.accessibilityConfig().highContrast) {
       if (resolved->shellMode != "light") {
         resolved->palette = mapGeneratedPaletteMode(resolved->generated.dark);
       } else {
@@ -522,7 +519,7 @@ namespace nythera::theme {
     }
     constexpr auto kAutoRecheckInterval = std::chrono::minutes(1);
     const auto nextBoundary =
-        day_night_schedule::evaluate(m_config.config().location, m_autoLatitude, m_autoLongitude)
+        day_night_schedule::evaluate(m_config.locationConfig(), m_autoLatitude, m_autoLongitude)
             .untilBoundary;
     const auto delay = std::min(
         nextBoundary,
@@ -532,7 +529,7 @@ namespace nythera::theme {
   }
 
   bool ThemeService::hasAutoMode() const noexcept {
-    const auto& theme = m_config.config().theme;
+    const auto& theme = m_config.themeConfig();
     return theme.mode == ThemeMode::Auto || shellThemeMode(theme) == ThemeMode::Auto;
   }
 

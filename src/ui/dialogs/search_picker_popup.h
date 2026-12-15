@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-class ConfigService;
+class AppearanceProvider;
 class Checkbox;
 class Button;
 class Flex;
@@ -58,10 +58,11 @@ public:
   SearchPickerPopup() = default;
   ~SearchPickerPopup() override;
 
-  void initialize(WaylandConnection& wayland, ConfigService& config, RenderContext& renderContext);
+  void
+  initialize(WaylandConnection& wayland, AppearanceProvider& config, RenderContext& renderContext);
   void initialize(
       WaylandConnection& wayland,
-      ConfigService& config,
+      AppearanceProvider& config,
       RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
   );

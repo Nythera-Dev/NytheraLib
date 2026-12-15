@@ -1,10 +1,6 @@
 #include "cli/completions.h"
 
-#include "cli/parse.h"
-#include "cli/schema_root.h"
-
 #include <algorithm>
-#include <print>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -150,7 +146,7 @@ namespace nythera::cli {
 
     void appendBashWords(std::string& output, std::string_view words, unsigned indent) {
       output.append(indent, ' ');
-      output.append("_nythera_complete_words ");
+      output.append("_@COMMAND@_complete_words ");
       output.append(bashAnsiQuote(words));
       output.push_back('\n');
     }
@@ -210,38 +206,36 @@ namespace nythera::cli {
 
   } // namespace
 
-  std::string generateBash(const Command& root) {
+  namespace {
+    void replaceExecutableName(std::string& output, std::string_view executableName) {
+      constexpr std::string_view placeholder{"@COMMAND@"};
+      std::size_t offset = 0;
+      while ((offset = output.find(placeholder, offset)) != std::string::npos) {
+        output.replace(offset, placeholder.size(), std::string(executableName));
+        offset += executableName.size();
+      }
+    }
+  } // namespace
+
+  std::string generateBash(const Command& root, std::string_view runtimeProviders) {
     const auto states = collectStates(root);
-    std::string output = "# bash completion for nythera; generated from the live CLI schema\n"
-                         "_nythera_complete_words() {\n"
+    std::string output = "# bash completion for @COMMAND@; generated from the live CLI schema\n"
+                         "_@COMMAND@_complete_words() {\n"
                          "  local words=\"$1\"\n"
                          "  local IFS=$'\\n'\n"
                          "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-                         "}\n\n"
-                         "_nythera_plugins_enabled() {\n"
-                         "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
-                         "\"enabled\" {print $1}')\"\n"
-                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-                         "}\n\n"
-                         "_nythera_plugins_disabled() {\n"
-                         "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
-                         "\"disabled\" {print $1}')\"\n"
-                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-                         "}\n\n"
-                         "_nythera_plugin_prefix() {\n"
-                         "  local words=\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
-                         "\"enabled\" {print $1\":\"}')\"\n"
-                         "  compopt -o nospace 2>/dev/null\n"
-                         "  COMPREPLY=( $(compgen -W \"$words\" -- \"$cur\") )\n"
-                         "}\n\n"
-                         "_nythera_completions() {\n"
-                         "  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n"
-                         "  local path=nythera\n"
-                         "  local depth=1\n"
-                         "  local i token\n"
-                         "  for ((i=1; i<COMP_CWORD; ++i)); do\n"
-                         "    token=\"${COMP_WORDS[i]}\"\n"
-                         "    case \"$path:$token\" in\n";
+                         "}\n\n";
+    output.append(runtimeProviders);
+    output.append(
+        "_@COMMAND@_completions() {\n"
+        "  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n"
+        "  local path=@COMMAND@\n"
+        "  local depth=1\n"
+        "  local i token\n"
+        "  for ((i=1; i<COMP_CWORD; ++i)); do\n"
+        "    token=\"${COMP_WORDS[i]}\"\n"
+        "    case \"$path:$token\" in\n"
+    );
 
     for (const CommandState& state : states) {
       for (const Command& child : state.command->subcommands) {
@@ -336,7 +330,7 @@ namespace nythera::cli {
         output.append(")\n");
         if (!positional.runtimeProvider.empty()) {
           output.append(10, ' ');
-          output.append("_nythera_");
+          output.append("_@COMMAND@_");
           output.append(positional.runtimeProvider);
           output.append("\n");
         } else if (positional.choices.empty()) {
@@ -353,7 +347,7 @@ namespace nythera::cli {
         const Positional& positional = command.positionals.back();
         if (!positional.runtimeProvider.empty()) {
           output.append(10, ' ');
-          output.append("_nythera_");
+          output.append("_@COMMAND@_");
           output.append(positional.runtimeProvider);
           output.append("\n");
         } else if (positional.choices.empty()) {
@@ -364,47 +358,19 @@ namespace nythera::cli {
       }
       output.append("          ;;\n      esac\n      ;;\n");
     }
-    output.append("  esac\n}\n\ncomplete -F _nythera_completions nythera\n");
+    output.append("  esac\n}\n\ncomplete -F _@COMMAND@_completions @COMMAND@\n");
+    replaceExecutableName(output, root.name);
     return output;
   }
 
-  std::string generateZsh(const Command& root) {
+  std::string generateZsh(const Command& root, std::string_view runtimeProviders) {
     const auto states = collectStates(root);
-    std::string output = "#compdef nythera\n# generated from the live CLI schema\n\n"
-                         "_nythera_plugins_enabled() {\n"
-                         "  local -a plugins\n"
-                         "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
-                         "\"enabled\" {print $1}')\"})\n"
-                         "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
-                         "    _values 'enabled plugin' $plugins\n"
-                         "  else\n"
-                         "    _message 'no enabled plugins found'\n"
-                         "  fi\n"
-                         "}\n\n"
-                         "_nythera_plugins_disabled() {\n"
-                         "  local -a plugins\n"
-                         "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
-                         "\"disabled\" {print $1}')\"})\n"
-                         "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
-                         "    _values 'disabled plugin' $plugins\n"
-                         "  else\n"
-                         "    _message 'no disabled plugins found'\n"
-                         "  fi\n"
-                         "}\n\n"
-                         "_nythera_plugin_prefix() {\n"
-                         "  local -a plugins\n"
-                         "  plugins=(${(f)\"$(nythera msg plugins list 2>/dev/null | awk '$4 == "
-                         "\"enabled\" {print $1\":\"}')\"})\n"
-                         "  if [[ ${#plugins[@]} -gt 0 ]]; then\n"
-                         "    compadd -S '' -a plugins\n"
-                         "  else\n"
-                         "    _message 'no enabled plugins found'\n"
-                         "  fi\n"
-                         "}\n\n";
+    std::string output = "#compdef @COMMAND@\n# generated from the live CLI schema\n\n";
+    output.append(runtimeProviders);
 
     for (const CommandState& state : states) {
       const Command& command = *state.command;
-      output.append("_nythera_");
+      output.append("_@COMMAND@_");
       output.append(stateId(state.path));
       output.append("() {\n  local context state state_descr line\n  typeset -A opt_args\n");
 
@@ -435,7 +401,7 @@ namespace nythera::cli {
           childPath.push_back(child.name);
           output.append("        ");
           output.append(child.name);
-          output.append(") _nythera_");
+          output.append(") _@COMMAND@_");
           output.append(stateId(childPath));
           output.append(" ;;\n");
         }
@@ -453,7 +419,7 @@ namespace nythera::cli {
           spec.push_back(':');
 
           if (!positional.runtimeProvider.empty())
-            spec.append("_nythera_").append(positional.runtimeProvider);
+            spec.append("_@COMMAND@_").append(positional.runtimeProvider);
           else if (positional.choices.empty())
             spec.append("_files");
           else
@@ -469,88 +435,80 @@ namespace nythera::cli {
       output.append("}\n\n");
     }
 
-    output.append("_nythera() { _nythera_");
+    output.append("_@COMMAND@() { _@COMMAND@_");
     output.append(stateId(states.front().path));
-    output.append(" }\n\n_nythera \"$@\"\n");
+    output.append(" }\n\n_@COMMAND@ \"$@\"\n");
+    replaceExecutableName(output, root.name);
     return output;
   }
 
-  std::string generateFish(const Command& root) {
+  std::string generateFish(const Command& root, std::string_view runtimeProviders) {
     const auto states = collectStates(root);
-    std::string output =
-        "# fish completion for nythera; generated from the live CLI schema\n"
-        "function __nythera_path_prefix\n"
-        "    set -l tokens (commandline -opc)\n"
-        "    if test (count $tokens) -gt 0\n"
-        "        set -e tokens[1]\n"
-        "    end\n"
-        "    for segment in $argv\n"
-        "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
-        "            return 1\n"
-        "        end\n"
-        "        set -e tokens[1]\n"
-        "    end\n"
-        "    return 0\n"
-        "end\n\n"
-        "function __nythera_exact_path\n"
-        "    set -l tokens (commandline -opc)\n"
-        "    if test (count $tokens) -gt 0\n"
-        "        set -e tokens[1]\n"
-        "    end\n"
-        "    if test (count $tokens) -ne (count $argv)\n"
-        "        return 1\n"
-        "    end\n"
-        "    for segment in $argv\n"
-        "        if test $tokens[1] != $segment\n"
-        "            return 1\n"
-        "        end\n"
-        "        set -e tokens[1]\n"
-        "    end\n"
-        "    return 0\n"
-        "end\n\n"
-        "function __nythera_at_pos\n"
-        "    set -l wanted $argv[1]\n"
-        "    set -e argv[1]\n"
-        "    set -l tokens (commandline -opc)\n"
-        "    if test (count $tokens) -gt 0\n"
-        "        set -e tokens[1]\n"
-        "    end\n"
-        "    for segment in $argv\n"
-        "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
-        "            return 1\n"
-        "        end\n"
-        "        set -e tokens[1]\n"
-        "    end\n"
-        "    set -l seen 0\n"
-        "    for token in $tokens\n"
-        "        if not string match -qr '^-' -- $token\n"
-        "            set seen (math $seen + 1)\n"
-        "        end\n"
-        "    end\n"
-        "    test $seen -eq $wanted\n"
-        "end\n\n"
-        "function __nythera_plugins_enabled\n"
-        "    nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1}'\n"
-        "end\n\n"
-        "function __nythera_plugins_disabled\n"
-        "    nythera msg plugins list 2>/dev/null | awk '$4 == \"disabled\" {print $1}'\n"
-        "end\n\n"
-        "function __nythera_plugin_prefix\n"
-        "    nythera msg plugins list 2>/dev/null | awk '$4 == \"enabled\" {print $1\":\"}'\n"
-        "end\n\n";
+    std::string output = "# fish completion for @COMMAND@; generated from the live CLI schema\n"
+                         "function __@COMMAND@_path_prefix\n"
+                         "    set -l tokens (commandline -opc)\n"
+                         "    if test (count $tokens) -gt 0\n"
+                         "        set -e tokens[1]\n"
+                         "    end\n"
+                         "    for segment in $argv\n"
+                         "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
+                         "            return 1\n"
+                         "        end\n"
+                         "        set -e tokens[1]\n"
+                         "    end\n"
+                         "    return 0\n"
+                         "end\n\n"
+                         "function __@COMMAND@_exact_path\n"
+                         "    set -l tokens (commandline -opc)\n"
+                         "    if test (count $tokens) -gt 0\n"
+                         "        set -e tokens[1]\n"
+                         "    end\n"
+                         "    if test (count $tokens) -ne (count $argv)\n"
+                         "        return 1\n"
+                         "    end\n"
+                         "    for segment in $argv\n"
+                         "        if test $tokens[1] != $segment\n"
+                         "            return 1\n"
+                         "        end\n"
+                         "        set -e tokens[1]\n"
+                         "    end\n"
+                         "    return 0\n"
+                         "end\n\n"
+                         "function __@COMMAND@_at_pos\n"
+                         "    set -l wanted $argv[1]\n"
+                         "    set -e argv[1]\n"
+                         "    set -l tokens (commandline -opc)\n"
+                         "    if test (count $tokens) -gt 0\n"
+                         "        set -e tokens[1]\n"
+                         "    end\n"
+                         "    for segment in $argv\n"
+                         "        if test (count $tokens) -eq 0; or test $tokens[1] != $segment\n"
+                         "            return 1\n"
+                         "        end\n"
+                         "        set -e tokens[1]\n"
+                         "    end\n"
+                         "    set -l seen 0\n"
+                         "    for token in $tokens\n"
+                         "        if not string match -qr '^-' -- $token\n"
+                         "            set seen (math $seen + 1)\n"
+                         "        end\n"
+                         "    end\n"
+                         "    test $seen -eq $wanted\n"
+                         "end\n\n";
+    output.append(runtimeProviders);
 
     for (const CommandState& state : states) {
       const Command& command = *state.command;
       const std::string path = pathArgs(state.path);
       const std::string exactCondition =
-          path.empty() ? "__nythera_exact_path" : "__nythera_exact_path " + path;
+          path.empty() ? "__@COMMAND@_exact_path" : "__@COMMAND@_exact_path " + path;
       const std::string prefixCondition =
-          path.empty() ? "__nythera_path_prefix" : "__nythera_path_prefix " + path;
+          path.empty() ? "__@COMMAND@_path_prefix" : "__@COMMAND@_path_prefix " + path;
 
       for (const Command& child : command.subcommands) {
         if (child.hidden)
           continue;
-        output.append("complete -c nythera -n ");
+        output.append("complete -c @COMMAND@ -n ");
         output.append(shellSingleQuote(exactCondition));
         output.append(" -f -a ");
         output.append(shellSingleQuote(child.name));
@@ -562,7 +520,7 @@ namespace nythera::cli {
       }
 
       for (const Flag& flag : command.flags) {
-        output.append("complete -c nythera -n ");
+        output.append("complete -c @COMMAND@ -n ");
         output.append(shellSingleQuote(prefixCondition));
         if (!flag.shortName.empty()) {
           output.append(" -s ");
@@ -587,7 +545,7 @@ namespace nythera::cli {
         }
         output.push_back('\n');
       }
-      output.append("complete -c nythera -n ");
+      output.append("complete -c @COMMAND@ -n ");
       output.append(shellSingleQuote(prefixCondition));
       output.append(" -s h -l help -d 'Show this help message'\n");
 
@@ -596,17 +554,17 @@ namespace nythera::cli {
         if (positional.choices.empty() && positional.runtimeProvider.empty())
           continue;
 
-        std::string condition = "__nythera_at_pos " + std::to_string(i);
+        std::string condition = "__@COMMAND@_at_pos " + std::to_string(i);
         if (!path.empty()) {
           condition.push_back(' ');
           condition.append(path);
         }
-        output.append("complete -c nythera -n ");
+        output.append("complete -c @COMMAND@ -n ");
         output.append(shellSingleQuote(condition));
         output.append(" -f -a ");
 
         if (!positional.runtimeProvider.empty()) {
-          std::string call = "(__nythera_" + std::string(positional.runtimeProvider) + ")";
+          std::string call = "(__@COMMAND@_" + std::string(positional.runtimeProvider) + ")";
           output.append(shellSingleQuote(call));
         } else {
           output.append(shellSingleQuote(fishChoiceList(positional.choices)));
@@ -619,28 +577,8 @@ namespace nythera::cli {
         output.push_back('\n');
       }
     }
+    replaceExecutableName(output, root.name);
     return output;
-  }
-
-  int runCompletionsCli(int argc, char* argv[]) {
-    auto parsed = parseOrReport(
-        kCompletionsCmd,
-        "nythera completions",
-        std::span<char* const>{argv + 2, static_cast<std::size_t>(argc - 2)}
-    );
-    if (!parsed)
-      return 1;
-    if (parsed->helpRequested)
-      return 0;
-
-    const std::string_view shell = parsed->positionals.front();
-    if (shell == "bash")
-      std::print("{}", generateBash(kRootCmd));
-    else if (shell == "zsh")
-      std::print("{}", generateZsh(kRootCmd));
-    else
-      std::print("{}", generateFish(kRootCmd));
-    return 0;
   }
 
 } // namespace nythera::cli

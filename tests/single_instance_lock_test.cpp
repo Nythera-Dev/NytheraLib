@@ -48,7 +48,7 @@ namespace {
     } else {
       TEST_CHECK(errno == EBADF);
     }
-    SingleInstanceLock contender;
+    SingleInstanceLock contender("test-lock");
     TEST_CHECK(!contender.tryAcquire());
   }
 
@@ -59,15 +59,21 @@ int main(int argc, char** argv) {
     if (argc == 1) {
       const nythera::test::ScopedTestEnv env({.prefix = "nythera-single-instance-lock"});
       const nythera::test::ScopedEnvVar display("WAYLAND_DISPLAY", "lock-test");
+      {
+        SingleInstanceLock shell("shell-test");
+        SingleInstanceLock files("files-test");
+        TEST_CHECK(shell.tryAcquire() && files.tryAcquire());
+        TEST_CHECK(shell.path() != files.path());
+      }
       runChild("restart");
 
       // The restart process and its child have exited. The next instance
       // uses the same existing lock file and can acquire and release it.
       {
-        SingleInstanceLock next;
+        SingleInstanceLock next("test-lock");
         TEST_CHECK(next.tryAcquire() && next.held());
       }
-      SingleInstanceLock next;
+      SingleInstanceLock next("test-lock");
       TEST_CHECK(next.tryAcquire() && next.held());
       return;
     }
@@ -84,10 +90,10 @@ int main(int argc, char** argv) {
 
     const std::string_view mode(argv[1]);
     if (mode == "blocked") {
-      SingleInstanceLock contender;
+      SingleInstanceLock contender("test-lock");
       TEST_CHECK(!contender.tryAcquire());
     } else if (mode == "restart") {
-      SingleInstanceLock original;
+      SingleInstanceLock original("test-lock");
       TEST_CHECK(original.tryAcquire() && original.held());
       TEST_CHECK(isCloseOnExec(original.fd()));
       runChild("blocked");
@@ -99,9 +105,9 @@ int main(int argc, char** argv) {
     } else if (mode == "adopt") {
       const int fd = std::stoi(argv[2]);
       TEST_CHECK(!isCloseOnExec(fd));
-      SingleInstanceLock contender;
+      SingleInstanceLock contender("test-lock");
       TEST_CHECK(!contender.tryAcquire());
-      SingleInstanceLock replacement;
+      SingleInstanceLock replacement("test-lock");
       TEST_CHECK(replacement.adoptInherited(fd));
       TEST_CHECK(replacement.fd() == fd);
       runChild("unrelated", argv[2], replacement.path().c_str());

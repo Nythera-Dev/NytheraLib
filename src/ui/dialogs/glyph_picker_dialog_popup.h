@@ -15,7 +15,7 @@ public:
 
   void initialize(
       WaylandConnection& wayland,
-      ConfigService& config,
+      AppearanceProvider& config,
       RenderContext& renderContext,
       LayerPopupHostRegistry& popupHosts
   );

@@ -1,5 +1,6 @@
 #include "render/render_context.h"
 
+#include "app/application_identity.h"
 #include "core/files/resource_paths.h"
 #include "core/log.h"
 #include "core/ui_phase.h"
@@ -125,7 +126,7 @@ void RenderContext::initialize(GlSharedContext& shared) {
       paths::sharedAssetPath("fonts/nythera-tabler.ttf").string(),
       m_backend.get(),
       &m_backend->textureManager(),
-      !paths::usingFilesAssets()
+      applicationIdentity().requireIconFont
   );
   m_glyphRenderer.initializeDisplayFont(
       paths::sharedAssetPath("fonts/NytheraDisplay-Regular.ttf").string()

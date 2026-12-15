@@ -1,6 +1,6 @@
 # NytheraLib
 
-NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. The graphical applications use `nythera-lib` and `nythera-core`. Files also selects the three metadata extractors. Headless consumers can use the modules below independently.
+NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. The graphical applications use `nythera-lib`, `nythera-config` and `nythera-core`. Files also selects the three metadata extractors. Headless consumers can use the modules below independently.
 
 ## Build and install
 
@@ -50,6 +50,7 @@ The change to the aggregate SONAME requires a coordinated rebuild of Shell and F
 | pkg-config dependency | Provides |
 |---|---|
 | `nythera-core` | Non-graphical utilities, logging, application paths, work scheduling and storage identity |
+| `nythera-config` | TOML editing, source merging and monitoring, declarative schemas and state storage. Applications own their settings and defaults. |
 | `nythera-metadata-core` | Basic file attributes, request scheduling, cancellation, SQLite caching and capability queries |
 | `nythera-metadata-documents` | Text, PDF and office documents via Poppler GLib, libarchive and libxml2 |
 | `nythera-metadata-media` | Audio and video metadata via FFmpeg |

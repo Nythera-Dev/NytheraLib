@@ -1,6 +1,5 @@
 #include "config/config_merge.h"
 
-#include "config/config_service.h"
 #include "config/toml_persistence.h"
 #include "core/log.h"
 #include "util/file_utils.h"
@@ -14,6 +13,65 @@
 #include <utility>
 
 namespace nythera::config {
+  namespace {
+
+    void mergeArrayEntries(toml::table& base, const toml::array& overlay, ArrayMergeRule rule) {
+      const auto* baseEntries = base[rule.array].as_array();
+      if (baseEntries == nullptr) {
+        base.insert_or_assign(rule.array, overlay);
+        return;
+      }
+
+      toml::array merged;
+      for (std::size_t index = 0; index < overlay.size(); ++index) {
+        const toml::node& overlayNode = overlay[index];
+        const toml::table* overlayEntry = overlayNode.as_table();
+        const toml::table* baseEntry =
+            index < baseEntries->size() ? (*baseEntries)[index].as_table() : nullptr;
+        if (overlayEntry == nullptr || baseEntry == nullptr) {
+          merged.push_back(overlayNode);
+          continue;
+        }
+
+        const auto baseName = (*baseEntry)[rule.identity].value<std::string>();
+        const auto overlayName = (*overlayEntry)[rule.identity].value<std::string>();
+        if (baseName != overlayName) {
+          merged.push_back(overlayNode);
+          continue;
+        }
+
+        toml::table mergedEntry = *baseEntry;
+        deepMerge(mergedEntry, *overlayEntry, rule);
+        merged.push_back(std::move(mergedEntry));
+      }
+      base.insert_or_assign(rule.array, std::move(merged));
+    }
+
+  } // namespace
+
+  void deepMerge(toml::table& base, const toml::table& overlay, ArrayMergeRule rule) {
+    for (const auto& [k, v] : overlay) {
+      if (const auto* overlayTbl = v.as_table()) {
+        if (auto* baseNode = base.get(k)) {
+          if (auto* baseTbl = baseNode->as_table()) {
+            if (!rule.table.empty() && k == rule.table) {
+              if (const auto* overlayEntries = (*overlayTbl)[rule.array].as_array()) {
+                mergeArrayEntries(*baseTbl, *overlayEntries, rule);
+              }
+              toml::table remaining = *overlayTbl;
+              remaining.erase(rule.array);
+              deepMerge(*baseTbl, remaining, rule);
+              continue;
+            }
+            deepMerge(*baseTbl, *overlayTbl, rule);
+            continue;
+          }
+        }
+      }
+      // Tables-over-non-tables, non-tables, and arrays: overlay replaces base wholesale.
+      base.insert_or_assign(k, v);
+    }
+  }
 
   namespace {
 
@@ -50,6 +108,7 @@ namespace nythera::config {
     }
 
     struct LoadInputs {
+      ArrayMergeRule rule;
       std::span<const StagedTomlFile> staged;
       std::vector<std::filesystem::path>* watchPaths = nullptr;
 
@@ -198,12 +257,13 @@ namespace nythera::config {
         const LoadInputs& inputs
     ) {
       ConfigSourceMap included;
-      ConfigService::deepMerge(
+      deepMerge(
           base,
-          loadAndExpand(path, visited, out, sources ? &included : nullptr, inputs)
+          loadAndExpand(path, visited, out, sources ? &included : nullptr, inputs),
+          inputs.rule
       );
       if (sources) {
-        sources->overlay(included);
+        sources->overlay(included, inputs.rule);
       }
     }
 
@@ -261,13 +321,13 @@ namespace nythera::config {
       // Recorded after the includes so the host file's keys win here too.
       out.origins.record(path, parsed);
       if (sources) {
-        sources->record(path, parsed);
+        sources->record(path, parsed, inputs.rule);
       }
 
       // Host wins: the file's own body overlays the includes it pulled in.
       toml::table body = parsed;
       body.erase("include");
-      ConfigService::deepMerge(base, body);
+      deepMerge(base, body, inputs.rule);
       visit->second = Visit::Expanded;
       return base;
     }
@@ -355,7 +415,7 @@ namespace nythera::config {
           continue;
         }
         ConfigSourceMap rootSources;
-        ConfigService::deepMerge(
+        deepMerge(
             out.merged,
             expandFile(
                 root.path,
@@ -364,10 +424,11 @@ namespace nythera::config {
                 out,
                 sources ? &rootSources : nullptr,
                 inputs
-            )
+            ),
+            inputs.rule
         );
         if (sources) {
-          sources->overlay(rootSources);
+          sources->overlay(rootSources, inputs.rule);
         }
       }
     }
@@ -401,12 +462,13 @@ namespace nythera::config {
         if ((std::filesystem::is_regular_file(baseFile, ec) && !ec)
             || inputs.replacement(baseFile) != nullptr) {
           ConfigSourceMap baseSources;
-          ConfigService::deepMerge(
+          deepMerge(
               out.merged,
-              loadAndExpand(baseFile, visited, out, sources ? &baseSources : nullptr, inputs)
+              loadAndExpand(baseFile, visited, out, sources ? &baseSources : nullptr, inputs),
+              inputs.rule
           );
           if (sources) {
-            sources->overlay(baseSources);
+            sources->overlay(baseSources, inputs.rule);
           }
         }
       }
@@ -432,10 +494,11 @@ namespace nythera::config {
   MergeResult mergeConfigWithIncludes(
       std::string_view configDir,
       std::span<const std::filesystem::path> baseFiles,
-      std::string_view systemSubdir
+      std::string_view systemSubdir,
+      ArrayMergeRule rule
   ) {
     MergeResult result;
-    mergeConfig(configDir, baseFiles, result, nullptr, {}, systemSubdir);
+    mergeConfig(configDir, baseFiles, result, nullptr, {.rule = rule, .staged = {}}, systemSubdir);
     return result;
   }
 
@@ -460,7 +523,8 @@ namespace nythera::config {
       std::string_view configDir,
       std::span<const StagedTomlFile> staged,
       std::span<const std::filesystem::path> baseFiles,
-      std::string_view systemSubdir
+      std::string_view systemSubdir,
+      ArrayMergeRule rule
   ) {
     SourcedMergeResult result;
     mergeConfig(
@@ -468,7 +532,7 @@ namespace nythera::config {
         baseFiles,
         result.config,
         &result.sources,
-        {staged, &result.watchPaths},
+        {rule, staged, &result.watchPaths},
         systemSubdir
     );
     return result;

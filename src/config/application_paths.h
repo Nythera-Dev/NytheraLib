@@ -6,13 +6,11 @@
 
 namespace FileUtils {
 
-  enum class Application { Shell, Files };
-  inline constexpr std::string_view kShellSystemConfigSubdir = "nythera/shell";
-
   namespace detail {
-    [[nodiscard]] inline std::string scopedDir(std::string base, Application application) {
+    [[nodiscard]] inline std::string scopedDir(std::string base, std::string_view scope) {
       if (!base.empty()) {
-        base += application == Application::Shell ? "/shell" : "/files";
+        base += '/';
+        base += scope;
       }
       return base;
     }
@@ -25,20 +23,20 @@ namespace FileUtils {
     }
   } // namespace detail
 
-  [[nodiscard]] inline std::string applicationConfigDir(Application application) {
-    return detail::scopedDir(configDir(), application);
+  [[nodiscard]] inline std::string applicationConfigDir(std::string_view scope) {
+    return detail::scopedDir(configDir(), scope);
   }
 
-  [[nodiscard]] inline std::string applicationStateDir(Application application) {
-    return detail::scopedDir(stateDir(), application);
+  [[nodiscard]] inline std::string applicationStateDir(std::string_view scope) {
+    return detail::scopedDir(stateDir(), scope);
   }
 
-  [[nodiscard]] inline std::string applicationCacheDir(Application application) {
-    return detail::scopedDir(cacheDir(), application);
+  [[nodiscard]] inline std::string applicationCacheDir(std::string_view scope) {
+    return detail::scopedDir(cacheDir(), scope);
   }
 
-  [[nodiscard]] inline std::string applicationDataDir(Application application) {
-    return detail::scopedDir(dataDir(), application);
+  [[nodiscard]] inline std::string applicationDataDir(std::string_view scope) {
+    return detail::scopedDir(dataDir(), scope);
   }
 
   [[nodiscard]] inline std::string sharedConfigDir() { return detail::sharedDir(configDir()); }

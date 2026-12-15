@@ -341,7 +341,7 @@ awakening_glyph_data = custom_target('awakening-glyph-data',
 alias_target('generated-headers', _protocol_headers + [awakening_glyph_data])
 
 pkg = import('pkgconfig')
-# The remaining UI and services still share one target. Only the five
+# The remaining UI and services still share one target. Only the six
 # extracted modules have individual binary and pkg-config interfaces.
 module_deps = {}
 module_targets = []
@@ -351,13 +351,17 @@ foreach name : extracted_modules
   requirements = []
   internal = []
   if name != 'core'
-    parent = name == 'metadata_core' ? 'core' : 'metadata_core'
+    parent = name in ['config', 'metadata_core'] ? 'core' : 'metadata_core'
     internal = [module_deps[parent]]
     requirements = ['nythera-' + parent.replace('_', '-')]
+    if name == 'config'
+      requirements += [tomlplusplus_dep]
+    endif
   endif
   target = shared_library('nythera_' + name,
     sources: module['sources'] + module.get('private_headers', []),
     dependencies: module['dependencies'] + internal,
+    link_whole: name == 'config' ? [toml_editor] : [],
     include_directories: include_directories('src'),
     cpp_args: _nythera_cpp_args,
     version: meson.project_version(),
@@ -378,8 +382,8 @@ endforeach
 
 nythera_lib = shared_library('nythera_lib',
   sources: _nythera_lib_sources + _protocol_sources + _protocol_headers + [awakening_glyph_data],
-  dependencies: _nythera_lib_dependencies + checksum_dependencies + [module_deps['core']],
-  link_whole: [toml_editor, checksum_engine],
+  dependencies: _nythera_lib_dependencies + checksum_dependencies + [module_deps['core'], module_deps['config']],
+  link_whole: [checksum_engine],
   include_directories: [include_directories('src', '.')] + _wuffs_inc,
   cpp_args: _nythera_cpp_args,
   version: meson.project_version(),
@@ -392,7 +396,7 @@ alias_target('nythera-modules', nythera_lib, module_targets)
 executable('awakening-preview',
   'tools/awakening-preview.cpp',
   link_with: nythera_lib,
-  dependencies: _nythera_public_dependencies + [module_deps['core']],
+  dependencies: _nythera_public_dependencies + [module_deps['core'], module_deps['config']],
   include_directories: include_directories('src'),
   cpp_args: _nythera_cpp_args,
   build_by_default: false,
@@ -453,7 +457,7 @@ pkg.generate(nythera_lib,
   name: 'NytheraLib',
   description: 'Shared infrastructure for Nythera Shell and Files',
   subdirs: 'nythera-lib',
-  requires: _nythera_public_dependencies + ['nythera-core'],
+  requires: _nythera_public_dependencies + ['nythera-core', 'nythera-config'],
   extra_cflags: pkg_extra_cflags,
   libraries: pkg_extra_libraries,
   variables: [
@@ -486,7 +490,7 @@ endif
 if build_tests
   nythera_lib_test_dep = declare_dependency(
     link_with: nythera_lib,
-    dependencies: _nythera_public_dependencies + [module_deps['core']],
+    dependencies: _nythera_public_dependencies + [module_deps['core'], module_deps['config']],
     include_directories: [include_directories('src', '.', 'tests')],
     compile_args: _nythera_compile_definitions,
     sources: _protocol_headers,
@@ -498,7 +502,17 @@ if build_tests
     include_directories: include_directories('src', 'tests'),
     compile_args: _nythera_compile_definitions,
   )
+  config_test_dep = declare_dependency(
+    dependencies: [module_deps['config'], tomlplusplus_dep],
+    include_directories: include_directories('src', 'tests'),
+    compile_args: _nythera_compile_definitions,
+  )
   _test_dependencies = {
+    'config_monitor': [config_test_dep],
+    'config_sources': [config_test_dep],
+    'declarative_schema': [config_test_dep],
+    'state_store': [config_test_dep],
+    'toml_persistence': [config_test_dep],
     'log': [core_test_dep, glib_dep],
     'process': [core_test_dep],
     'single_instance_lock': [core_test_dep],
@@ -525,17 +539,12 @@ if build_tests
     'cairo_glyph_renderer',
     'cairo_text_renderer',
     'calendar_view_passed_event',
-    'capsule_group_reconcile',
     'checksum_engine',
     'cli_help',
     'cli_parse',
-    'cli_schema',
     'color_picker_measure',
-    'config_migration',
     'config_monitor',
-    'config_path_resolution',
     'config_sources',
-    'config_widget',
     'declarative_schema',
     'file_dialog_mode',
     'file_entry_row_layout',
@@ -559,12 +568,10 @@ if build_tests
     'input_readline_shortcuts',
     'jxl_decoder',
     'log',
-    'monitor_selector',
     'network_discovery_merger',
     'network_discovery_service',
     'network_interfaces',
     'nmap_discovery',
-    'notification_filter',
     'process',
     'resource_paths',
     'scheme',
@@ -578,7 +585,6 @@ if build_tests
     'string_utils',
     'surface_blur_region',
     'surface_haze_render',
-    'theme_shell_mode',
     'thumbnail_service',
     'metadata_service',
     'time_format',

@@ -1,11 +1,10 @@
 #pragma once
 
 #include "app/poll_source.h"
-#include "config/config_service.h"
 
-class ConfigPollSource final : public PollSource {
+template <class Service> class ConfigPollSource final : public PollSource {
 public:
-  explicit ConfigPollSource(ConfigService& config) : m_config(config) {}
+  explicit ConfigPollSource(Service& config) : m_config(config) {}
 
   void dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) override {
     if (m_config.watchFd() >= 0 && (fds[startIdx].revents & POLLIN) != 0) {
@@ -21,5 +20,5 @@ protected:
   }
 
 private:
-  ConfigService& m_config;
+  Service& m_config;
 };

@@ -6,11 +6,11 @@
 
 namespace shell::surface_shadow {
 
-  bool enabled(bool componentShadow, const ShellConfig::ShadowConfig& /*shadow*/) noexcept {
+  bool enabled(bool componentShadow, const ShadowConfig& /*shadow*/) noexcept {
     return componentShadow;
   }
 
-  Bleed bleed(bool componentShadow, const ShellConfig::ShadowConfig& shadow) noexcept {
+  Bleed bleed(bool componentShadow, const ShadowConfig& shadow) noexcept {
     if (!enabled(componentShadow, shadow)) {
       return {};
     }
@@ -23,11 +23,8 @@ namespace shell::surface_shadow {
     };
   }
 
-  RoundedRectStyle style(
-      const ShellConfig::ShadowConfig& shadow,
-      float backgroundOpacity,
-      const Shape& shape
-  ) noexcept {
+  RoundedRectStyle
+  style(const ShadowConfig& shadow, float backgroundOpacity, const Shape& shape) noexcept {
     const auto offset = shadowDirectionOffset(shadow.direction);
     const float shadowAlpha =
         std::clamp(shadow.alpha, 0.0F, 1.0F) * std::clamp(backgroundOpacity, 0.0F, 1.0F);
@@ -46,10 +43,7 @@ namespace shell::surface_shadow {
     };
   }
 
-  bool sameSurfaceMetrics(
-      const ShellConfig::ShadowConfig& previous,
-      const ShellConfig::ShadowConfig& next
-  ) noexcept {
+  bool sameSurfaceMetrics(const ShadowConfig& previous, const ShadowConfig& next) noexcept {
     return previous.direction == next.direction;
   }
 

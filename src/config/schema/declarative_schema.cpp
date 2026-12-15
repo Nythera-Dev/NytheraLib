@@ -95,8 +95,12 @@ namespace nythera::config {
         return false;
       if (text.size() != 4 && text.size() != 5 && text.size() != 7 && text.size() != 9)
         return false;
-      Color parsed;
-      return tryParseHexColor(text, parsed);
+      try {
+        (void)hex(text.substr(0, text.find_last_not_of(" \t\r\n\f\v") + 1));
+        return true;
+      } catch (const std::exception&) {
+        return false;
+      }
     }
 
     bool validCsvNumberList(std::string_view text, const FieldSpec& spec) {
@@ -255,8 +259,12 @@ namespace nythera::config {
       switch (spec.mapKeyRule) {
       case MapKeyRule::NonEmpty:
         return !key.empty();
-      case MapKeyRule::PaletteRole:
-        return colorRoleFromToken(key).has_value();
+      case MapKeyRule::PaletteRole: {
+        const auto normalized = StringUtils::toLower(StringUtils::trim(key));
+        return std::ranges::any_of(kColorRoleTokens, [&](const auto& option) {
+          return option.token == normalized;
+        });
+      }
       case MapKeyRule::LiteralOrNormalizedAbsolutePath: {
         if (std::ranges::contains(spec.allowedLiterals, key))
           return true;

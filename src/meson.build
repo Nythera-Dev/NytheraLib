@@ -12,11 +12,14 @@ _modules = {
   'core': {
     'sources': files(
       'app/single_instance_lock.cpp',
+      'app/application_identity.cpp',
       'cli/help.cpp',
+      'cli/completions.cpp',
       'cli/parse.cpp',
       'core/deferred_call.cpp',
       'core/files/resource_paths.cpp',
       'core/files/storage_identity.cpp',
+      'core/files/date_format_validation.cpp',
       'core/files/work_scheduler.cpp',
       'core/inotify/inotify.cpp',
       'core/log.cpp',
@@ -33,10 +36,12 @@ _modules = {
     ) + (sanitize ? files('core/lsan_suppressions.cpp') : []),
     'public_headers': files(
       'app/poll_source.h',
+      'app/application_identity.h',
       'app/single_instance_lock.h',
       'app/timer_poll_source.h',
       'calendar/calendar_types.h',
       'cli/help.h',
+      'cli/completions.h',
       'cli/parse.h',
       'cli/schema.h',
       'core/deferred_call.h',
@@ -69,42 +74,23 @@ _modules = {
   'config': {
     'sources': files(
       'config/atomic_file.cpp',
-      'config/config_export.cpp',
       'config/config_merge.cpp',
-      'config/config_migrations.cpp',
       'config/config_monitor.cpp',
       'config/config_origins.cpp',
-      'config/config_overrides.cpp',
-      'config/config_service.cpp',
       'config/config_sources.cpp',
-      'config/config_types.cpp',
-      'config/files_config_validator.cpp',
-      'config/schema/config_schema.cpp',
-      'config/schema/config_sections.cpp',
       'config/schema/declarative_schema.cpp',
       'config/state_store.cpp',
-      'config/widget_config.cpp',
-      'notification/notification_filter.cpp',
     ),
     'public_headers': files(
       'config/application_paths.h',
       'config/atomic_file.h',
-      'config/color_spec.h',
-      'config/config_credentials.h',
-      'config/config_export.h',
+      'config/enum_option.h',
       'config/config_limits.h',
       'config/config_merge.h',
-      'config/config_migrations.h',
       'config/config_monitor.h',
-      'config/config_notification_sink.h',
       'config/config_origins.h',
       'config/config_poll_source.h',
-      'config/config_service.h',
       'config/config_sources.h',
-      'config/config_types.h',
-      'config/files_config_validator.h',
-      'config/schema/config_schema.h',
-      'config/schema/config_sections.h',
       'config/schema/declarative_schema.h',
       'config/schema/diagnostics.h',
       'config/schema/engine.h',
@@ -112,18 +98,11 @@ _modules = {
       'config/schema/ranges.h',
       'config/state_store.h',
       'config/toml_persistence.h',
-      'config/widget_config.h',
-      'config/widget_setting_value.h',
       'core/toml.h',
-      'launcher/launcher_provider.h',
-      'notification/notification.h',
-      'notification/notification_filter.h',
       'notification/notification_sink.h',
       'notification/notifications.h',
-      'scripting/plugin_id.h',
-      'system/sysmon_threshold_profile.h',
     ),
-    'dependencies': [tomlplusplus_dep, nlohmann_dep, glib_dep, xkbcommon_dep],
+    'dependencies': [tomlplusplus_dep, nlohmann_dep, glib_dep],
   },
   'filesystem': {
     'sources': files(
@@ -255,6 +234,9 @@ _modules = {
     'sources': files(
       'system/day_night_schedule.cpp',
       'theme/builtin_palettes.cpp',
+      'config/appearance.cpp',
+      'config/color_spec.cpp',
+      'config/schema/appearance_schema.cpp',
       'theme/color.cpp',
       'theme/community_palettes.cpp',
       'theme/contrast.cpp',
@@ -285,6 +267,10 @@ _modules = {
       'theme/palette_generator.h',
       'theme/palette_transform.h',
       'theme/scheme.h',
+      'config/appearance.h',
+      'config/widget_setting_value.h',
+      'config/color_spec.h',
+      'config/schema/appearance_schema.h',
       'theme/theme_service.h',
       'ui/palette.h',
       'ui/style.h',
@@ -648,15 +634,12 @@ _modules = {
   },
 }
 
-# Shell command schemas reference Theme. The checksum wrapper needs the
-# existing link_whole engine. Neither belongs on Core's dependency path.
+# The checksum wrapper uses the existing link_whole engine.
 install_headers(files(
-  'cli/completions.h', 'cli/schema_config.h', 'cli/schema_dmenu.h',
-  'cli/schema_firefox_theme.h', 'cli/schema_msg.h', 'cli/schema_plugins.h',
-  'cli/schema_root.h', 'cli/schema_theme.h', 'util/checksum.h', 'util/checksum_engine.h',
+  'util/checksum.h', 'util/checksum_engine.h',
 ), subdir: 'nythera-lib', preserve_path: true)
-extracted_modules = ['core', 'metadata_core', 'metadata_documents', 'metadata_media', 'metadata_images']
-_nythera_lib_sources = files('cli/completions.cpp', 'util/checksum.cpp')
+extracted_modules = ['core', 'config', 'metadata_core', 'metadata_documents', 'metadata_media', 'metadata_images']
+_nythera_lib_sources = files('util/checksum.cpp')
 _nythera_lib_dependencies = []
 foreach name, module : _modules
   if name not in extracted_modules
