@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 5 complete. Stopped for maintainer review.
+15 December 2026 · Phase 5 accepted. Phase 6 complete. Stopped for maintainer review.
 
 ## Phase 1 · 14 December 2026
 
@@ -114,3 +114,20 @@ Both applications still use Network. Each replaces one direct link with four. Sh
 - Isolated debug builds and `just validate-changes` passed in all three repositories. The preview linked. Lib passed 70 tests, Files passed 72 and Shell passed 14 focused tests. The narrower links exposed a missing public GIO requirement for the checksum header. A menu fallback assertion still expected FileIcon. The updated test checks the general component, excludes FileIcon and retains geometry and glyph checks. A new Theme test covers fallback, injected decoding, caching and late downloads.
 - Previously recorded GCC warnings recurred in Files archive code, its stage 2 settings test and Shell Umbriel conversions. No new validation blockers. Existing working edits were excluded. The local Lib suite grouping also configured with all 70 tests registered.
 - Disposable installation only. The live prefix and Dev launchers were untouched. Visual acceptance and live integration remain with the maintainer. Stop here before Phase 6. Packaging and publication automation have not been migrated. No merge, push or release.
+
+## Phase 6 · 15 December 2026
+
+### Packaging and consumer transition
+
+- Lib `aaacc62`, Files `55d0707` and Shell `8b0b91039` are local on `modularisation`. Files pins the full Lib implementation SHA. The accompanying Lib coordination record pins the full Files successor for the current 0.7.0 source version. Preserve these commits in history or refresh and revalidate both pins before promotion.
+- The `nythera-lib-git` package base builds fourteen module packages. Checkout names omit `-git`. No aggregate binary, compatibility provider or metapackage remains. Core replaces the former aggregate and owns shared resources. Filesystem owns the static checksum archive and its pkg-config file. The extractor packages use Metadata Core's public interface. Tagged header installation requires Meson 1.11. Building the source package still requires the full build dependency set.
+- Files selects all fourteen modules and declares Cairo directly in Meson and both recipes. Shell selects nine and resolves shared assets via Core. Both declare libglvnd for GLES. Shell also declares glibc and libwireplumber directly. No source changes to rendering, application lifecycle or helpers.
+- The lightweight publisher distinguishes the AUR base from its outputs, checks providers and paired module dependencies, and preserves Release Please, VERSION-pkgrel and same-revision retries. The first split requires an unpublished coordinated Files successor. Promotion checks the exact published Lib revision and all fourteen outputs before Files. Shell stays outside the active release set.
+
+### Local validation and limits
+
+- Built isolated Arch-configured snapshots of Lib and both consumers against one staged Lib prefix. Ran both sets of makepkg packaging functions on those build trees with source fetching and dependency installation disabled. All 451 staged Lib files and symlinks were owned exactly once across fourteen packages. The checkout repackage passed on repeat after a transient fakeroot diagnostic. Archive ownership checks found no non-root entries.
+- Disposable fakeroot pacman roots used copied local package records. With synthetic old aggregate and Files packages installed, a Lib-only upgrade failed on both old dependencies. A single transaction replacing them with all modules and Files succeeded. Five absent GVfs backends (AFC, DNS-SD, GPhoto2, MTP and NFS) were assumed installed only in that transaction. They remain required. A separate Shell root needed only nine modules. Media Metadata installed and resolved with only Core and Metadata Core as Nythera prerequisites.
+- Packaged Files and Shell had 34 and 39 direct ELF dependencies respectively, including 14 and 9 Nythera modules. All installed module and application relocations resolved. Files directly needs libcairo.so.2. Admin and properties helpers loaded no Nythera shared objects. Checked pkg-config discovery, both Shell asset lookups, shared fonts and translations, policy paths, permissions and desktop validation (existing FileManager category hint).
+- All 86 local automation tests passed, including incomplete sets, wrong SONAME ownership, version changes, exact successor and retry checks. Generated Lib and Files metadata matched makepkg, including a simulated same-version pkgrel increment and retry. Checked workflow YAML and embedded Bash syntax, ShellCheck, isolated `just validate-changes` in all three repositories and diff whitespace. Unrelated working edits stayed outside the commits.
+- This was local validation, without a clean networked Arch build, hosted workflow, AUR publication, shared-prefix installation or launch. Old application binaries still require the aggregate. Switch installed applications and packages together. Live acceptance remains with the maintainer. Shell's existing manual CI references legacy reusable workflow inputs and was not run or enabled for publication. Stop for review before Phase 7. No merge, push or release.
