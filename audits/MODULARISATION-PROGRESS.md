@@ -43,5 +43,11 @@ Module rows measure each shared object independently. Counts overlap. Shell drop
 
 - Isolated debug builds and `just validate-changes` passed in all three repositories, excluding unrelated local edits. Both consumers built against the same disposable installation. All 77 Lib tests passed and the preview linked.
 - Five external pkg-config consumers compiled and ran independently. Core and Metadata Core needed no extractors. Each extractor consumer reported only its selected capabilities and linked without sibling extractors or the remaining library.
-- Shell passed `format_units` and `i18n_supported_languages`. Files passed `properties_extended_metadata`. Its `performance_management` test initially timed out at the generic wait assertion, then passed alone and alongside the properties test in ten serial and five parallel repetitions. The specific wait and cause remain unknown.
+- Shell passed `format_units` and `i18n_supported_languages`. Files passed `properties_extended_metadata`. Its `performance_management` test initially timed out at the generic wait assertion, then passed alone and alongside the properties test in ten serial and five parallel repetitions. The original assertion did not identify the wait. See the follow-up below.
 - No shared-prefix install, live application check or visual acceptance. Application ownership, configuration, remaining public API work and packaging stay pending under the approved plan. No Phase 3 work, merge, push or release.
+
+### Phase 2 follow-up · Files scheduling test
+
+Files commit `10452a0` corrects four races in `tests/performance_management_test.cpp`. Workers could reach a checkpoint before `copy()` returned the ID used by the test callback. This also reproduced before extraction. The test now sets the observer before submitting each affected transfer and clears it before unrelated work. Production code, assertions and timeouts are unchanged.
+
+Against Lib `0bc2d00` in a disposable debug installation, `just validate-changes` passed. Meson passed 100/100 serial runs of `performance_management` and 90/90 runs with three concurrent processes pinned to one CPU. Stopped for maintainer review before Phase 3.
