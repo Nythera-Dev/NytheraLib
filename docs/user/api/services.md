@@ -12,9 +12,9 @@ NytheraLib provides shared application lifecycle, logging, OS utilities, file-ma
 
 `src/filemanager/` and `src/core/files/` provide reusable file-management infrastructure while keeping application UI and privilege policy in Nythera Files:
 
-- **Metadata extraction**: uses GdkPixbuf, Exiv2 (`>= 0.28`), FFmpeg, Poppler GLib, `libarchive`, and `libxml2` behind a private implementation boundary, storing extracted metadata in a caller-owned SQLite cache.
+- **Metadata extraction**: `nythera-metadata-core` provides attributes, scheduling and a caller-selected SQLite cache. Link `nythera-metadata-documents`, `nythera-metadata-media` or `nythera-metadata-images` as needed. Pass the same extractor selection to the service and capability queries.
 - **Text normalisation**: adapted from Luciole under the MIT licence (`LICENSE.luciole`).
-- **Checksums (`nythera-checksum`)**: GLib + `libblake3` + `libxxhash` engine exposed both in `libnythera_lib.so` and as the static `nythera-checksum` pkg-config archive for privileged helpers.
+- **Checksums (`nythera-checksum`)**: GLib + `libblake3` + `libxxhash` engine exposed both in `nythera-filesystem` and as the static `nythera-checksum` pkg-config archive for privileged helpers.
 
 ## Shared translations (`i18n`)
 

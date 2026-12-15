@@ -211,7 +211,7 @@ int main() {
     // multiarch), dev, fallback.
     {
       const auto layout = root / "lib-relocated";
-      const auto libSo = layout / "opt" / "nythera-lib" / "lib" / "libnythera_lib.so.0";
+      const auto libSo = layout / "opt" / "nythera-lib" / "lib" / "libnythera_core.so";
       const auto libInstalled = layout / "opt" / "nythera-lib" / "share" / "nythera-lib" / "assets";
       const auto libCompileFallback = layout / "compile-lib" / "share" / "nythera-lib" / "assets";
       const auto libOverride = layout / "lib-override";
@@ -225,7 +225,7 @@ int main() {
       createSharedBundle(cleanCompileFallback);
       TEST_CHECK(
           paths::resolveSharedAssetsRoot({
-              .libraryPath = layout / "nowhere" / "libnythera_lib.so.0",
+              .libraryPath = layout / "nowhere" / "libnythera_core.so",
               .installPrefix = layout / "clean-compile-lib",
               .installDatadir = "share",
           })
@@ -243,10 +243,9 @@ int main() {
           == libInstalled
       );
 
-      // Multiarch lib/<arch>/libnythera_lib.so -> ../../share/nythera-lib/assets.
+      // Multiarch lib/<arch>/libnythera_core.so -> ../../share/nythera-lib/assets.
       const auto multiarchPrefix = layout / "multiarch";
-      const auto multiarchLib =
-          multiarchPrefix / "lib" / "x86_64-linux-gnu" / "libnythera_lib.so.0";
+      const auto multiarchLib = multiarchPrefix / "lib" / "x86_64-linux-gnu" / "libnythera_core.so";
       const auto multiarchAssets = multiarchPrefix / "share" / "nythera-lib" / "assets";
       createSharedBundle(multiarchAssets);
       TEST_CHECK(
@@ -258,9 +257,9 @@ int main() {
           == multiarchAssets
       );
 
-      // Development build layout (<repo>/build-debug/libnythera_lib.so -> <repo>/assets).
+      // Development build layout (<repo>/build-debug/libnythera_core.so -> <repo>/assets).
       const auto devRepo = layout / "dev-repo";
-      const auto devLib = devRepo / "build-debug" / "libnythera_lib.so";
+      const auto devLib = devRepo / "build-debug" / "libnythera_core.so";
       const auto devAssets = devRepo / "assets";
       createSharedBundle(devAssets);
       TEST_CHECK(

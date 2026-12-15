@@ -1,6 +1,6 @@
 # NytheraLib modularisation
 
-15 December 2026 · Phase 5 accepted. Phase 6 follow-up complete. Stopped for maintainer review.
+15 December 2026 · Phase 6 and follow-up accepted. Phase 7 implemented and validated locally. Stopped for maintainer review before live and visual acceptance.
 
 ## Phase 1 · 14 December 2026
 
@@ -139,3 +139,43 @@ Both applications still use Network. Each replaces one direct link with four. Sh
 - Built the AUR recipes from local snapshots in separate disposable x86_64 Arch base-devel containers. Normal makepkg dependency resolution and pacman installation passed with all five previously missing GVfs backends. Lib installed 14 modules, Files used 14 and Shell used 9. Checked package contents, ownership, pkg-config, ELF relocations, assets, policies and helper isolation. Arch-generated Lib metadata matched the tracked file. An isolated Metadata Media ABI 7 rebuild passed repackaging, installation and validation alongside ABI 1 modules.
 - Also built and installed the checkout recipes for Lib, Files and Shell with the same module counts. The base image’s initial keyring upgrade hook lacked a local signing key. Initialised the disposable keyrings and reinstalled the keyring package. All four pacman databases passed integrity checks with signature verification enabled. Existing Shell conversion warnings and the Files desktop category hint remain.
 - All 90 automation tests, ShellCheck, isolated `just validate-changes` and diff checks passed. No live installation, launch, hosted workflow, merge, push or release. Stop for maintainer review before Phase 7.
+
+## Phase 7 · 15 December 2026
+
+### Final integration
+
+- Started from the accepted Phase 6 follow-up (Lib `383359e`, Files `55d0707`, Shell `8b0b91039`). Both application resolvers previously accepted a graphical subset even when Network was unavailable. They now check every required interface at the Meson floor. A complete existing installation wins. If it is incomplete, a complete local installation takes precedence. Verified missing and outdated interfaces individually for Shell (9) and Files (14 plus static checksum), including the resolved prefixes.
+- Updated the shared asset layout test to use Core. The full Shell suite exposed an obsolete `ShellConfig::ShadowConfig` reference in the dock icon shadow test. The test now uses the shared type with the same assertions. Updated developer and user guidance, the Lib project context in `AGENTS.md` and the Knowledge Base. The agreed package model, ABI majors, release commands and disabled Shell AUR publication are unchanged.
+
+### Final dependency measurements
+
+Direct ELF dependencies include Nythera. Recursive counts exclude Nythera and the vDSO. The existing aggregate binaries were remeasured against the same host libraries as the modular debug builds. Compare with the original Phase 2 baseline above. Today's aggregate closure is two external libraries larger for each application.
+
+| Binary | Aggregate direct / external today | Modular direct / external | Direct Nythera modules |
+| --- | ---: | ---: | ---: |
+| Shell | 31 / 196 | 39 / 118 | 9 |
+| Files | 21 / 176 | 34 / 176 | 14 |
+| PAM helper | — | 4 / 8 | 0 |
+| Admin helper | — | 9 / 18 | 0 |
+| Properties helper | — | 5 / 7 | 0 |
+
+| Module | Direct / external | Module | Direct / external |
+| --- | ---: | --- | ---: |
+| Core | 8 / 15 | Config | 8 / 16 |
+| Filesystem | 10 / 18 | Network | 6 / 37 |
+| Discovery | 10 / 40 | Imaging | 16 / 56 |
+| Metadata Core | 10 / 16 | Metadata Documents | 10 / 83 |
+| Metadata Media | 8 / 140 | Metadata Images | 6 / 48 |
+| Theme | 10 / 20 | GUI | 23 / 66 |
+| Widgets | 13 / 67 | File Dialogs | 16 / 67 |
+
+The complete debug prefix contained 423 regular files totalling 83,102,178 bytes (Phase 1 snapshot 409 files, 97,908,114 bytes). Debug symbols and host dependencies can change. These are snapshot measurements. No live startup, PSS or package size improvement is inferred.
+
+
+### Validation and handoff
+
+- Files `d08cee0` and Shell `0a8185091` use the final module resolvers. Lib’s coordination record now points to that exact Files successor. The minimum Lib revision in Files is still `aaacc62`. Preserve ancestry and recheck version-scoped coordination at promotion. Shell stays outside publication.
+- Isolated debug builds and the preview linked successfully. All installed modules, consumers and helpers passed relocation checks. Fourteen external probes compiled and ran with just the selected interface and its prerequisites. Metadata probes verified extractor capability boundaries. A separate Theme consumer supplied its own identity and configuration scope, found the relocated fonts and applied a local palette without GUI or Network.
+- All 70 Lib, 72 Files, 189 Shell and 90 automation tests passed on final runs. Shell’s separately declared integration executables now share the test identity fixture. This restored private translations in Polkit and UPower tests. The Files archive-content assertion at `tests/file_manager_search_filters_test.cpp:303` failed once, then passed five repetitions, ten fresh fixtures with the original allocator perturbation and a full suite rerun. Cause unconfirmed. No search code, assertions or timeouts changed.
+- `just validate-changes` passed on the isolated changes in each code repository. Checked Shell Markdown, resolver ShellCheck, package coordination, documentation links and diff hygiene. The accepted Phase 6 Arch builds cover the unchanged recipes. No new package build, hosted workflow or publication was performed.
+- The live development prefix and both running applications still use the aggregate. Keep the old runtime available until the authorised coordinated installation, rebuild and switch. Maintainer review should cover Files standalone and inherited appearance, preferences, previews and helpers, Shell themes, controls, shortcuts and file picker integration. Follow the Shell restart safety checks. No merge, push or release.
