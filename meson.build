@@ -340,21 +340,59 @@ awakening_glyph_data = custom_target('awakening-glyph-data',
 )
 alias_target('generated-headers', _protocol_headers + [awakening_glyph_data])
 
+pkg = import('pkgconfig')
+# The remaining UI and services still share one target. Only the five
+# extracted modules have individual binary and pkg-config interfaces.
+module_deps = {}
+module_targets = []
+foreach name : extracted_modules
+  module = _modules[name]
+  pc_name = 'nythera-' + name.replace('_', '-')
+  requirements = []
+  internal = []
+  if name != 'core'
+    parent = name == 'metadata_core' ? 'core' : 'metadata_core'
+    internal = [module_deps[parent]]
+    requirements = ['nythera-' + parent.replace('_', '-')]
+  endif
+  target = shared_library('nythera_' + name,
+    sources: module['sources'] + module.get('private_headers', []),
+    dependencies: module['dependencies'] + internal,
+    include_directories: include_directories('src'),
+    cpp_args: _nythera_cpp_args,
+    version: meson.project_version(),
+    soversion: '1',
+    install_rpath: '$ORIGIN',
+    install: true,
+  )
+  module_targets += target
+  pkg.generate(target,
+    filebase: pc_name,
+    name: pc_name,
+    description: 'Nythera ' + name.replace('_', ' '),
+    subdirs: 'nythera-lib',
+    requires: requirements,
+  )
+  module_deps += {name: declare_dependency(link_with: target, dependencies: internal)}
+endforeach
+
 nythera_lib = shared_library('nythera_lib',
   sources: _nythera_lib_sources + _protocol_sources + _protocol_headers + [awakening_glyph_data],
-  dependencies: _nythera_lib_dependencies + checksum_dependencies,
+  dependencies: _nythera_lib_dependencies + checksum_dependencies + [module_deps['core']],
   link_whole: [toml_editor, checksum_engine],
   include_directories: [include_directories('src', '.')] + _wuffs_inc,
   cpp_args: _nythera_cpp_args,
   version: meson.project_version(),
-  soversion: '1',
+  soversion: '2',
+  install_rpath: '$ORIGIN',
   install: true,
 )
+alias_target('nythera-modules', nythera_lib, module_targets)
 
 executable('awakening-preview',
   'tools/awakening-preview.cpp',
   link_with: nythera_lib,
-  dependencies: _nythera_public_dependencies,
+  dependencies: _nythera_public_dependencies + [module_deps['core']],
   include_directories: include_directories('src'),
   cpp_args: _nythera_cpp_args,
   build_by_default: false,
@@ -402,7 +440,6 @@ else
   pkg_extra_libraries += [mcu_dep]
 endif
 
-pkg = import('pkgconfig')
 pkg.generate(checksum_engine,
   filebase: 'nythera-checksum',
   name: 'Nythera checksum engine',
@@ -416,7 +453,7 @@ pkg.generate(nythera_lib,
   name: 'NytheraLib',
   description: 'Shared infrastructure for Nythera Shell and Files',
   subdirs: 'nythera-lib',
-  requires: _nythera_public_dependencies,
+  requires: _nythera_public_dependencies + ['nythera-core'],
   extra_cflags: pkg_extra_cflags,
   libraries: pkg_extra_libraries,
   variables: [
@@ -449,18 +486,31 @@ endif
 if build_tests
   nythera_lib_test_dep = declare_dependency(
     link_with: nythera_lib,
-    dependencies: _nythera_public_dependencies,
+    dependencies: _nythera_public_dependencies + [module_deps['core']],
     include_directories: [include_directories('src', '.', 'tests')],
     compile_args: _nythera_compile_definitions,
     sources: _protocol_headers,
   )
 
-  # These fixtures use third-party APIs directly, beyond the installed interface.
+  # Exercise extracted modules without the remaining UI library on the link line.
+  core_test_dep = declare_dependency(
+    dependencies: module_deps['core'],
+    include_directories: include_directories('src', 'tests'),
+    compile_args: _nythera_compile_definitions,
+  )
   _test_dependencies = {
-    'awakening_toggle': [librsvg_dep],
-    'cairo_text_renderer': [fontconfig_dep, pangocairo_dep, pangoft2_dep],
-    'metadata_service': [archive_dep, exiv2_dep, pixbuf_dep, sqlite_dep],
-    'thumbnail_service': [zlib_dep],
+    'log': [core_test_dep, glib_dep],
+    'process': [core_test_dep],
+    'single_instance_lock': [core_test_dep],
+    'string_utils': [core_test_dep],
+    'work_scheduler': [core_test_dep],
+    'awakening_toggle': [nythera_lib_test_dep, librsvg_dep],
+    'cairo_text_renderer': [nythera_lib_test_dep, fontconfig_dep, pangocairo_dep, pangoft2_dep],
+    'metadata_service': [
+      core_test_dep, module_deps['metadata_documents'], module_deps['metadata_media'], module_deps['metadata_images'],
+      archive_dep, exiv2_dep, pixbuf_dep, sqlite_dep, gio_dep,
+    ],
+    'thumbnail_service': [nythera_lib_test_dep, zlib_dep],
   }
 
   _lib_test_env = environment()
@@ -544,7 +594,7 @@ if build_tests
   foreach test_name : _cpp_test_names
     test_exe = executable(test_name + '_test',
       sources: files('tests' / (test_name + '_test.cpp')),
-      dependencies: [nythera_lib_test_dep] + _test_dependencies.get(test_name, []),
+      dependencies: _test_dependencies.get(test_name, [nythera_lib_test_dep]),
       override_options: ['b_ndebug=false'],
     )
     test_args = []

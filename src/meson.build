@@ -1,5 +1,4 @@
-# Ownership of the current build inputs. Keep the aggregate target until the
-# coordinated cutover. Public paths are relative to src/ for preserve_path.
+# Public paths are relative to src/ for preserve_path.
 # The TOML editor (Config) and standalone checksum engine keep their own targets.
 gio_unix_dep = dependency('gio-unix-2.0')
 dynamic_loader_deps = dl_dep.found() ? [dl_dep] : []
@@ -13,11 +12,11 @@ _modules = {
   'core': {
     'sources': files(
       'app/single_instance_lock.cpp',
-      'cli/completions.cpp',
       'cli/help.cpp',
       'cli/parse.cpp',
       'core/deferred_call.cpp',
       'core/files/resource_paths.cpp',
+      'core/files/storage_identity.cpp',
       'core/files/work_scheduler.cpp',
       'core/inotify/inotify.cpp',
       'core/log.cpp',
@@ -28,7 +27,6 @@ _modules = {
       'i18n/i18n_service.cpp',
       'i18n/language_tag.cpp',
       'time/time_format.cpp',
-      'util/checksum.cpp',
       'util/clamp.cpp',
       'util/fuzzy_match.cpp',
       'util/string_utils.cpp',
@@ -38,19 +36,12 @@ _modules = {
       'app/single_instance_lock.h',
       'app/timer_poll_source.h',
       'calendar/calendar_types.h',
-      'cli/completions.h',
       'cli/help.h',
       'cli/parse.h',
       'cli/schema.h',
-      'cli/schema_config.h',
-      'cli/schema_dmenu.h',
-      'cli/schema_firefox_theme.h',
-      'cli/schema_msg.h',
-      'cli/schema_plugins.h',
-      'cli/schema_root.h',
-      'cli/schema_theme.h',
       'core/deferred_call.h',
       'core/files/resource_paths.h',
+      'core/files/storage_identity.h',
       'core/files/work_scheduler.h',
       'core/frame_rate_limiter.h',
       'core/inotify/inotify.h',
@@ -67,15 +58,13 @@ _modules = {
       'ipc/ipc_invocation_context.h',
       'time/time_format.h',
       'util/base64.h',
-      'util/checksum.h',
-      'util/checksum_engine.h',
       'util/clamp.h',
       'util/file_utils.h',
       'util/fuzzy_match.h',
       'util/string_utils.h',
       'util/sys_utils.h',
     ),
-    'dependencies': [glib_dep, nlohmann_dep, fzy_dep] + dynamic_loader_deps,
+    'dependencies': [glib_dep, gio_dep, gio_unix_dep, nlohmann_dep, fzy_dep] + dynamic_loader_deps,
   },
   'config': {
     'sources': files(
@@ -141,7 +130,6 @@ _modules = {
       'core/files/directory_scanner.cpp',
       'core/files/file_display_format.cpp',
       'core/files/file_watcher.cpp',
-      'core/files/storage_identity.cpp',
       'system/app_identity.cpp',
       'system/freedesktop_key_file.cpp',
       'system/icon_resolver.cpp',
@@ -152,7 +140,6 @@ _modules = {
       'core/files/display_text.h',
       'core/files/file_display_format.h',
       'core/files/file_watcher.h',
-      'core/files/storage_identity.h',
       'system/app_identity.h',
       'system/desktop_entry.h',
       'system/freedesktop_key_file.h',
@@ -252,18 +239,17 @@ _modules = {
     'sources': files(
       'core/files/metadata/document.cpp',
     ),
-    'dependencies': [archive_dep, xml_dep, dependency('poppler-glib')],
+    'dependencies': [gio_dep, archive_dep, xml_dep, dependency('poppler-glib')],
   },
   'metadata_media': {
-    # media.cpp also implements image extraction until the extractor split.
     'sources': files(
       'core/files/metadata/media.cpp',
     ),
-    'dependencies': [dependency('libavformat'), dependency('libavcodec'), dependency('libavutil')],
+    'dependencies': [gio_dep, dependency('libavformat'), dependency('libavcodec'), dependency('libavutil')],
   },
   'metadata_images': {
-    # Its implementation currently shares media.cpp. Compile it only once.
-    'dependencies': [exiv2_dep, pixbuf_dep],
+    'sources': files('core/files/metadata/image.cpp'),
+    'dependencies': [gio_dep, exiv2_dep, pixbuf_dep],
   },
   'theme': {
     'sources': files(
@@ -662,12 +648,21 @@ _modules = {
   },
 }
 
-_nythera_lib_sources = []
+# Shell command schemas reference Theme. The checksum wrapper needs the
+# existing link_whole engine. Neither belongs on Core's dependency path.
+install_headers(files(
+  'cli/completions.h', 'cli/schema_config.h', 'cli/schema_dmenu.h',
+  'cli/schema_firefox_theme.h', 'cli/schema_msg.h', 'cli/schema_plugins.h',
+  'cli/schema_root.h', 'cli/schema_theme.h', 'util/checksum.h', 'util/checksum_engine.h',
+), subdir: 'nythera-lib', preserve_path: true)
+extracted_modules = ['core', 'metadata_core', 'metadata_documents', 'metadata_media', 'metadata_images']
+_nythera_lib_sources = files('cli/completions.cpp', 'util/checksum.cpp')
 _nythera_lib_dependencies = []
 foreach name, module : _modules
-  _nythera_lib_sources += module.get('sources', [])
-  _nythera_lib_sources += module.get('private_headers', [])
-  _nythera_lib_dependencies += module['dependencies']
+  if name not in extracted_modules
+    _nythera_lib_sources += module['sources'] + module.get('private_headers', [])
+    _nythera_lib_dependencies += module['dependencies']
+  endif
   if module.has_key('public_headers')
     install_headers(module['public_headers'], subdir: 'nythera-lib', preserve_path: true)
   endif

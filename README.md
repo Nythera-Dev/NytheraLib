@@ -1,14 +1,12 @@
 # NytheraLib
 
-NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. The applications link to the installed shared library through the `nythera-lib` pkg-config module.
+NytheraLib provides the shared C++23 infrastructure for Nythera Shell and Files. The graphical applications use `nythera-lib` and `nythera-core`. Files also selects the three metadata extractors. Headless consumers can use the modules below independently.
 
 ## Build and install
 
 On Arch Linux, build the package from a checkout using `makepkg -si` in `packaging/arch`. Pacman tracks the installed package and the applications’ dependency on it. For the testing AUR package, see the [AUR installation and maintainer guide](packaging/aur/README.md).
 
 Local builds require CMake and the system header-only toml11 development package (4.4 or newer within v4) for comment-preserving configuration writes. toml++ remains the parser used by configuration loading, schema validation and StateStore.
-
-Metadata extraction uses GdkPixbuf, Exiv2 (0.28 or newer), FFmpeg (libavformat, libavcodec and libavutil), Poppler GLib, libarchive and libxml2. SQLite stores extracted metadata in a caller-owned cache. The public service header keeps those dependency APIs private. Text normalization is adapted from [Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
 
 The checksum engine requires GLib, libblake3 and libxxhash. The `nythera-checksum` pkg-config module provides the same implementation as a static archive for the privileged Files helper, which does not load the user-local NytheraLib shared object.
 
@@ -40,11 +38,35 @@ Set `PKG_CONFIG_PATH` to the chosen library directory’s `pkgconfig` directory 
 
 Meson installs these files under the specified prefix:
 
-- `lib/libnythera_lib.so.0.2.0`, with SONAME `libnythera_lib.so.0`
-- `lib/libnythera_lib.so.0` and `lib/libnythera_lib.so` symlinks
-- `lib/pkgconfig/nythera-lib.pc` (including `assetsdir`)
+- `lib/libnythera_lib.so.2` for the remaining application infrastructure and `.so.1` for each extracted module, with the corresponding versioned files and linker symlinks
+- `lib/pkgconfig/nythera-lib.pc` (including `assetsdir`), the module interfaces below and `nythera-checksum.pc`
 - `include/nythera-lib/`, with shared C++ and Wayland protocol headers
 - `share/nythera-lib/assets/`, with shared fonts (`NytheraDisplay-Regular.ttf`, `nythera-tabler.ttf`), Tabler glyph metadata (`tabler.json`), and shared library component translations (`translations/*.json`)
+
+## Core and metadata modules
+
+The change to the aggregate SONAME requires a coordinated rebuild of Shell and Files. Use matching branches and an isolated development prefix during migration.
+
+| pkg-config dependency | Provides |
+|---|---|
+| `nythera-core` | Non-graphical utilities, logging, application paths, work scheduling and storage identity |
+| `nythera-metadata-core` | Basic file attributes, request scheduling, cancellation, SQLite caching and capability queries |
+| `nythera-metadata-documents` | Text, PDF and office documents via Poppler GLib, libarchive and libxml2 |
+| `nythera-metadata-media` | Audio and video metadata via FFmpeg |
+| `nythera-metadata-images` | Image dimensions and EXIF via GdkPixbuf and Exiv2 (0.28 or newer) |
+
+Each extractor's pkg-config interface includes Metadata Core, which includes Core. Link the extractors you use and pass the same selection to the service and capability checks. For example, a consumer of `nythera-metadata-images` can use the following with its own cache path, file path and MIME type.
+
+```cpp
+#include "core/files/metadata/service.h"
+
+using namespace nythera::metadata;
+const Extractors selected{imageExtractor()};
+Service service(cachePath, {}, selected);
+const bool supported = supportsExtendedMetadata(path, mime, selected);
+```
+
+An empty selection provides only basic file attributes. Capability checks never open the file. The build still requires the full set of development dependencies. Text normalization is adapted from [Luciole](https://github.com/noctalia-dev/luciole) under the MIT licence included with NytheraLib.
 
 ## Awakening preview
 

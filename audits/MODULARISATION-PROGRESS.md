@@ -1,6 +1,8 @@
-# NytheraLib modularisation · Phase 1
+# NytheraLib modularisation
 
-14 December 2026 · Stop for maintainer review before Phase 2.
+15 December 2026 · Phase 2 complete. Stopped for maintainer review.
+
+## Phase 1 · 14 December 2026
 
 All three local `modularisation` branches start from `dev`. Lib started at `d22622e`, Shell at `5952ffc6b` and Files at `d86c1be`. Only Lib needs Phase 1 changes. Existing unrelated working changes remain outside this commit.
 
@@ -12,6 +14,34 @@ All three local `modularisation` branches start from `dev`. Lib started at `d226
 
 - The isolated Phase 1 checkout passed `just build`, all 77 tests, the preview build and `just validate-changes`. The disposable debug installation contained 409 regular files (97,908,114 bytes). Two link probes used its pkg-config modules. The public probe linked Lib and the checksum probe remained independent. No shared-prefix installation or restart.
 
-## Continuation
+## Phase 2 · Core and Metadata extraction
 
-After review, resume at §12.2 of the modular architecture plan (foundation and application ownership). The current groups describe ownership only. They still share a link target and contain the cross-module dependencies identified in the audit. No module extraction, consumer cutover or package changes have started.
+Continued from Lib `2de17f6`. The corresponding Shell commit is `b8cf92cbb` and Files is `4281754` on their local `modularisation` branches.
+
+- Core owns shared non-graphical utilities including work scheduling and storage identity. Metadata Core owns requests, scheduling integration, capability dispatch and caching. Each extractor has its own shared library and pkg-config interface. The caller selects descriptors for both capability checks and service work. Cache keys include the selection, so previously cached entries will be recomputed.
+- Files selects all three extractors. Shell uses Core without metadata. The remaining library still owns UI and other services, including theme-dependent CLI completion. The standalone checksum archive remains available to the admin helper.
+- Project version stays at 0.7.0. The five new libraries start at SONAME major 1. The remaining library moves to major 2 because symbols moved out. Use matching builds for the eventual coordinated switch.
+
+### Dependency measurements
+
+Counts show direct ELF dependencies including Nythera, then distinct external libraries reachable recursively via `DT_NEEDED`, excluding Nythera. The baseline uses the existing debug binaries on this host. Direct counts match Phase 1. Lib and Files debug byte sizes had changed since that snapshot, so these are dependency comparisons only.
+
+| Binary | Before direct / external | Phase 2 direct / external |
+| --- | ---: | ---: |
+| Remaining nythera-lib | 40 / 172 | 33 / 86 |
+| Shell | 31 / 194 | 32 / 118 |
+| Files | 21 / 174 | 26 / 174 |
+| nythera-core | — | 8 / 15 |
+| nythera-metadata-core | — | 10 / 16 |
+| nythera-metadata-documents | — | 10 / 83 |
+| nythera-metadata-media | — | 8 / 138 |
+| nythera-metadata-images | — | 6 / 48 |
+
+Module rows measure each shared object independently. Counts overlap. Shell drops 76 external libraries while Files retains the complete extractor set. PAM, properties and admin helpers still load no Nythera shared libraries. These measurements establish no RAM, startup or installation savings.
+
+### Validation and handoff
+
+- Isolated debug builds and `just validate-changes` passed in all three repositories, excluding unrelated local edits. Both consumers built against the same disposable installation. All 77 Lib tests passed and the preview linked.
+- Five external pkg-config consumers compiled and ran independently. Core and Metadata Core needed no extractors. Each extractor consumer reported only its selected capabilities and linked without sibling extractors or the remaining library.
+- Shell passed `format_units` and `i18n_supported_languages`. Files passed `properties_extended_metadata`. Its `performance_management` test initially timed out at the generic wait assertion, then passed alone and alongside the properties test in ten serial and five parallel repetitions. The specific wait and cause remain unknown.
+- No shared-prefix install, live application check or visual acceptance. Application ownership, configuration, remaining public API work and packaging stay pending under the approved plan. No Phase 3 work, merge, push or release.

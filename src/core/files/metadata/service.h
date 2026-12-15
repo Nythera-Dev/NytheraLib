@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/files/metadata/capabilities.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -78,8 +80,12 @@ namespace nythera::metadata {
   class Service {
   public:
     using Client = std::uint64_t;
-    explicit Service(std::filesystem::path cachePath);
-    Service(std::filesystem::path cachePath, std::shared_ptr<files::WorkScheduler> scheduler);
+    // An empty selection provides basic file attributes only.
+    explicit Service(
+        std::filesystem::path cachePath,
+        std::shared_ptr<files::WorkScheduler> scheduler = {},
+        Extractors extractors = {}
+    );
     ~Service();
     Service(const Service&) = delete;
     Service& operator=(const Service&) = delete;

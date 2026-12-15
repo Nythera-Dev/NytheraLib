@@ -41,7 +41,7 @@ configure m=mode install_prefix=prefix: (_validate-mode m)
     ln -sfn "build-{{m}}/compile_commands.json" compile_commands.json
 
 build m=mode: (_ensure-configured m)
-    meson compile -C build-{{m}} nythera_lib
+    meson compile -C build-{{m}} nythera-modules
 
 _ensure-configured m=mode: (_validate-mode m)
     #!/usr/bin/env bash
