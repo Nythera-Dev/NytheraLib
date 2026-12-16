@@ -12,6 +12,8 @@ The checksum engine requires GLib, libblake3 and libxxhash. The `nythera-checksu
 
 For coordinated development, use the repository `justfile`, which defaults to `debugoptimized` in `build-debug/` and installs into `$HOME/.local/opt/nythera-lib` (`libdir=lib`):
 
+Fresh local debug and ASan builds use Clang with libstdc++. Set both `CC` and `CXX` to select another compiler pair, such as GCC. Existing Meson build directories retain their configured compiler and must be freshly configured when switching compilers. Release and packaging builds keep their existing toolchain selection.
+
 ```sh
 just configure
 just build
