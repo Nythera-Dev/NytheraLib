@@ -6,6 +6,8 @@ pkgbase = nythera-lib-git
 	arch = x86_64
 	license = MIT
 	license = Apache-2.0
+	makedepends = clang
+	makedepends = lld
 	makedepends = cmake
 	makedepends = git
 	makedepends = meson>=1.11

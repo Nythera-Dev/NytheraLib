@@ -14,9 +14,8 @@ cc  = meson.get_compiler('c')
 cpp = meson.get_compiler('cpp')
 
 
-# Clang requires an opt-in flag to properly use experimental C++ libraries.
-# GCC/libstdc++ doesn't need this since these libraries are unconditionally
-# exposed.
+# Clang with libc++ requires an opt-in flag to use experimental C++ libraries.
+# The supported Clang configuration uses libstdc++, which exposes them directly.
 is_libcxx = cpp.get_define('_LIBCPP_VERSION', prefix: '#include <version>' ) != ''
 if is_libcxx
   add_project_arguments('-fexperimental-library', language: 'cpp')
@@ -46,7 +45,7 @@ if get_option('buildtype') != 'release'
 endif
 
 # ── Development build optimizations (LLD, compressed DWARF) ──────────────────
-# Keep release builds and packaging untouched (release uses GCC/Clang default
+# Keep release builds and packaging untouched (release uses its configured
 # linker for LTO compatibility). NytheraLib is installed as a shared library
 # into a prefix where build-directory .dwo sidecars are not installed and may
 # be deleted or overwritten, so embed zstd-compressed DWARF directly instead
@@ -60,7 +59,7 @@ if get_option('buildtype') != 'release'
   endforeach
 
   _dev_linker_args = []
-  if not _user_set_linker and not (cpp.get_id() == 'gcc' and get_option('b_lto'))
+  if not _user_set_linker and (cpp.get_id() == 'clang' or not get_option('b_lto'))
     if cpp.has_link_argument('-fuse-ld=lld') and cc.has_link_argument('-fuse-ld=lld')
       _dev_linker_args = ['-fuse-ld=lld']
       add_project_link_arguments('-fuse-ld=lld', language: ['c', 'cpp'])
@@ -313,15 +312,8 @@ toml_editor = static_library('nythera_toml_editor',
 
 # The privileged Files helper consumes the same engine without loading a user-prefix shared library.
 checksum_dependencies = [gio_dep, dependency('libblake3'), dependency('libxxhash')]
-checksum_cpp_args = _nythera_cpp_args
-if cpp.get_id() == 'gcc'
-  # Arch's makepkg strips LTO sections from installed archives. Keep native code
-  # alongside GCC's LTO bytecode so the packaged archive can still be linked.
-  checksum_cpp_args += ['-ffat-lto-objects']
-elif cpp.get_id() == 'clang'
-  # Ship a native object so GCC consumers can link the installed archive.
-  checksum_cpp_args += ['-fno-lto']
-endif
+# Install native code so the archive can be linked independently of the build's LTO settings.
+checksum_cpp_args = _nythera_cpp_args + ['-fno-lto']
 checksum_engine = static_library('nythera_checksum',
   'src/util/checksum_engine.cpp',
   dependencies: checksum_dependencies,

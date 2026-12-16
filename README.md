@@ -12,7 +12,7 @@ The checksum engine requires GLib, libblake3 and libxxhash. The `nythera-checksu
 
 For coordinated development, use the repository `justfile`, which defaults to `debugoptimized` in `build-debug/` and installs into `$HOME/.local/opt/nythera-lib` (`libdir=lib`):
 
-Fresh local debug and ASan builds use Clang with libstdc++. Set both `CC` and `CXX` to select another compiler pair, such as GCC. Existing Meson build directories retain their configured compiler and must be freshly configured when switching compilers. Release and packaging builds keep their existing toolchain selection.
+Clang with libstdc++ is NytheraLib's sole supported toolchain. Fresh local configurations use Clang, and release builds and the Arch and AUR recipes use LLD. Meson caches the compiler, so use a fresh build directory when switching a tree to Clang.
 
 ```sh
 just configure
@@ -31,7 +31,7 @@ just test
 Equivalent manual Meson commands for the user-local prefix:
 
 ```sh
-meson setup build-debug --buildtype=debugoptimized --prefix="$HOME/.local/opt/nythera-lib" --libdir=lib
+env CC=clang CXX=clang++ meson setup build-debug --buildtype=debugoptimized --prefix="$HOME/.local/opt/nythera-lib" --libdir=lib
 meson compile -C build-debug
 meson install --no-rebuild -C build-debug
 ```

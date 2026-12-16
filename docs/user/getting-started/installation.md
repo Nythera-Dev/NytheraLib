@@ -1,10 +1,10 @@
 # Installation and Building
 
-NytheraLib is built with **Meson** (`>= 1.11`), **Ninja**, and a **C++23** compiler (`cpp_extensions = false`).
+NytheraLib is built with **Meson** (`>= 1.11`), **Ninja**, and **Clang** with **libstdc++** in C++23 mode. Clang is the supported compiler. The release and Arch package configurations use LLD.
 
 ## Dependencies
 
-- **Build tools**: Meson (`>= 1.11`), Ninja, CMake (for `toml11` discovery), `pkg-config`.
+- **Build tools**: Clang, LLD for release and package builds, Meson (`>= 1.11`), Ninja, CMake (for `toml11` discovery), `pkg-config`.
 - **Configuration**: `tomlplusplus` (`toml++`) for loading/validation/state, and `toml11` (`>= 4.4`, `< 5`) for comment-preserving configuration writes.
 - **Wayland and rendering**: `wayland-client`, `wayland-protocols`, `wayland-egl`, `freetype2`, `fontconfig`, `cairo`, `cairo-ft`, `pango` (`>= 1.50`), `pangocairo`, `pangoft2`, `harfbuzz`, `librsvg-2.0`, `xkbcommon`.
 - **Core and networking**: `glib-2.0`, `gobject-2.0`, `gio-2.0`, `zlib`, `libcurl`, `md4c`, `nlohmann_json`.
@@ -31,7 +31,7 @@ Other build modes (`release`, `asan`) and maintenance recipes (`uninstall`, `cle
 ## Manual Meson setup
 
 ```sh
-meson setup build-debug --buildtype=debugoptimized --prefix="$HOME/.local/opt/nythera-lib" --libdir=lib
+env CC=clang CXX=clang++ meson setup build-debug --buildtype=debugoptimized --prefix="$HOME/.local/opt/nythera-lib" --libdir=lib
 meson compile -C build-debug
 meson install --no-rebuild -C build-debug
 ```

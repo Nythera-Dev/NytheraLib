@@ -14,6 +14,8 @@ Remove Files with `sudo pacman -Rns nythera-files-git`. Keep any modules still r
 
 ## Lightweight AUR metadata publication
 
+Clang with libstdc++ is the supported toolchain for NytheraLib and Nythera Files. Their Arch and AUR recipes select Clang and LLD and declare both as build dependencies. The packages retain the existing C++ runtime dependencies and distribution LTO settings. Lib's installed checksum archive is compiled with `-fno-lto` so it contains native object code.
+
 The `dev → testing` release path generates and validates `PKGBUILD` and `.SRCINFO` directly in GitHub Actions without compiling NytheraLib or Nythera Files in CI or requiring CI build artefacts. AUR packages (`nythera-lib-git`, `nythera-files-git`) remain source-built from `#branch=testing`, and users update via `paru` or `yay` as before.
 
 - For routine releases, `metadata.py` pins `pkgver` to the repository `VERSION`, computes `pkgrel` (`1` for a new `VERSION`, `pkgrel + 1` for a new revision at the same `VERSION`, unchanged on a retry of the same revision), embeds `# nythera-revision: <40-char-sha>` in `PKGBUILD`, and validates `.SRCINFO`.

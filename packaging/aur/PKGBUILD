@@ -23,7 +23,7 @@ arch=(x86_64)
 url='https://github.com/Nythera-Dev/NytheraLib'
 license=(MIT Apache-2.0)
 # Split package dependencies do not satisfy makepkg's build requirements.
-makedepends=(cmake git 'meson>=1.11' ninja pkgconf stb 'toml11>=4.4' 'toml11<5' wayland-protocols
+makedepends=(clang lld cmake git 'meson>=1.11' ninja pkgconf stb 'toml11>=4.4' 'toml11<5' wayland-protocols
   libblake3 xxhash exiv2 ffmpeg gdk-pixbuf2 libarchive libxml2 poppler-glib sqlite cairo curl fontconfig
   freetype2 glib2 glibc harfbuzz libgcc libglvnd libjxl librsvg libstdc++ libwebp libxkbcommon md4c
   nlohmann-json pango tomlplusplus wayland zlib)
@@ -32,6 +32,7 @@ source=("nythera-lib::git+${url}.git#branch=testing")
 sha256sums=(SKIP)
 
 build() {
+  export CC=clang CXX=clang++ CC_LD=lld CXX_LD=lld
   arch-meson "$srcdir/nythera-lib" "$srcdir/build" -Dtests=disabled -Dnative_optimizations=false
   meson compile -C "$srcdir/build"
 }
