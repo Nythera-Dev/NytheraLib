@@ -5,6 +5,7 @@
 #include "render/core/texture_manager.h"
 #include "render/scene/glyph_node.h"
 #include "render/scene/input_dispatcher.h"
+#include "render/scene/text_node.h"
 #include "render/text/glyph_registry.h"
 #include "ui/controls/box.h"
 #include "ui/controls/context_menu.h"
@@ -140,6 +141,30 @@ int main(int argc, char** argv) {
     row.showThumbnail(renderer, {});
     tile.showThumbnail(renderer, {});
     assert(row.fileIcon()->visible() && tile.fileIcon()->visible());
+  }
+  {
+    FileEntryRow row(1.0F);
+    FileEntryTile tile(1.0F, nullptr);
+    row.setAllowThumbnailsAndMetadata(false);
+    tile.setAllowThumbnailsAndMetadata(false);
+    const auto& rowName =
+        dynamic_cast<const Label&>(*row.children()[1]->children().front()->children()[2]);
+    const auto tileLabel = std::ranges::find_if(tile.children(), [](const auto& child) {
+      return dynamic_cast<const Label*>(child.get()) != nullptr;
+    });
+    assert(tileLabel != tile.children().end());
+    const auto& tileName = dynamic_cast<const Label&>(**tileLabel);
+    FileEntry entry{.name = "<folder> & link", .absPath = "/links/folder", .isDir = true};
+    for (bool symlink : {true, false}) {
+      entry.isSymlink = symlink;
+      row.bind(renderer, entry, 0, 200.0F, false, false, false);
+      tile.bind(renderer, entry, 0, 100.0F, 100.0F, false, false, false);
+      for (const auto* label : {&rowName, &tileName}) {
+        const auto& text = dynamic_cast<const TextNode&>(*label->children().front());
+        assert(text.useMarkup() == symlink);
+        assert(label->text() == (symlink ? "<i>&lt;folder&gt; &amp; link</i>" : entry.name));
+      }
+    }
   }
   using filemanager::FileColumn;
   {

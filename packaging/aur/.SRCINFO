@@ -53,6 +53,9 @@ pkgbase = nythera-lib-git
 
 pkgname = nythera-lib-core-git
 	pkgdesc = Nythera core module
+	license = MIT
+	license = Apache-2.0
+	license = GPL-3.0-only
 	depends = glibc
 	depends = libgcc
 	depends = libstdc++

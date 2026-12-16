@@ -2,7 +2,6 @@
 
 #include "render/core/renderer.h"
 #include "system/icon_resolver.h"
-#include "ui/controls/box.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/image.h"
 
@@ -13,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,10 +26,6 @@ public:
     image->setFit(ImageFit::Contain);
     m_image = static_cast<Image*>(addChild(std::move(image)));
     m_image->setVisible(false);
-    auto emblem = std::make_unique<Box>();
-    emblem->setRadius(3.0F);
-    m_emblem = static_cast<Box*>(addChild(std::move(emblem)));
-    m_emblem->setVisible(false);
     auto emblemGlyph = std::make_unique<Glyph>();
     m_emblemGlyph = static_cast<Glyph*>(addChild(std::move(emblemGlyph)));
     m_emblemGlyph->setVisible(false);
@@ -61,8 +57,13 @@ public:
     m_image->setForegroundTint(
         m_symbolic ? std::optional<ColorSpec>(fixedColorSpec(withAlpha(color, 1.0F))) : std::nullopt
     );
-    m_emblem->setOpacity(color.a);
     m_emblemGlyph->setOpacity(color.a);
+    if (!m_emblemError)
+      m_emblemGlyph->setColor(withAlpha(color, 1.0F));
+    if (m_emblemImage) {
+      m_emblemImage->setOpacity(color.a);
+      m_emblemImage->setForegroundTint(fixedColorSpec(withAlpha(color, 1.0F)));
+    }
   }
   void measure(Renderer& renderer) { layout(renderer); }
 
@@ -77,11 +78,12 @@ protected:
     return "file";
   }
 
-  void setEmblem(std::string glyph, bool error) {
-    if (m_emblemName == glyph && m_emblemError == error)
+  void setEmblem(std::string glyph, bool error, std::string_view imagePath = {}) {
+    if (m_emblemName == glyph && m_emblemError == error && m_emblemImagePath == imagePath)
       return;
     m_emblemName = std::move(glyph);
     m_emblemError = error;
+    m_emblemImagePath = imagePath;
     m_loaded = false;
   }
 
@@ -92,7 +94,6 @@ protected:
     static IconResolver resolver(true);
     const int pixels = std::max(1, static_cast<int>(std::ceil(m_size * renderer.renderScale())));
     const auto generation = IconResolver::themeGeneration();
-    const float emblemSize = std::clamp(m_size * 0.48F, 14.0F, 32.0F);
     if (!m_loaded || m_generation != generation || m_pixels != pixels) {
       std::string resolved;
       for (const auto& name : m_iconNames) {
@@ -115,22 +116,13 @@ protected:
       m_glyph->setVisible(!loaded);
       m_glyph->setGlyph(m_fallbackGlyph.empty() ? defaultGlyph() : m_fallbackGlyph);
       m_glyph->setGlyphSize(m_size);
-      // Keep the emblem legible over detailed themed artwork.
-      m_emblem->setVisible(!m_emblemName.empty());
-      m_emblemGlyph->setVisible(!m_emblemName.empty());
-      m_emblem->setFill(colorSpecFromRole(
-          m_emblemError ? ColorRole::ErrorContainer : ColorRole::SurfaceContainerHigh
-      ));
-      m_emblem->setBorder(
-          colorSpecFromRole(m_emblemError ? ColorRole::Error : ColorRole::OutlineVariant),
-          1.0F
-      );
-      m_emblemGlyph->setColor(
-          colorSpecFromRole(m_emblemError ? ColorRole::OnErrorContainer : ColorRole::OnSurface)
-      );
-      if (!m_emblemName.empty())
+      if (!m_emblemName.empty()) {
         m_emblemGlyph->setGlyph(m_emblemName);
-      m_emblemGlyph->setGlyphSize(emblemSize - 2.0F);
+        m_emblemGlyph->setColor(
+            m_emblemError ? colorSpecFromRole(ColorRole::Error)
+                          : fixedColorSpec(withAlpha(m_color, 1.0F))
+        );
+      }
       m_loaded = true;
       m_generation = generation;
       m_pixels = pixels;
@@ -138,16 +130,19 @@ protected:
     setSize(m_size, m_size);
     m_image->setSize(m_size, m_size);
     m_image->layout(renderer);
-    m_emblem->setSize(emblemSize, emblemSize);
-    m_emblem->setPosition(0.0F, std::max(0.0F, m_size - emblemSize));
-    if (m_emblem->visible())
-      m_emblem->layout(renderer);
-    if (m_emblemGlyph->visible()) {
-      m_emblemGlyph->measure(renderer);
-      m_emblemGlyph->setPosition(
-          (emblemSize - m_emblemGlyph->width()) * 0.5F,
-          std::max(0.0F, m_size - emblemSize) + (emblemSize - m_emblemGlyph->height()) * 0.5F
-      );
+    if (m_emblemName.empty()) {
+      m_emblemGlyph->setVisible(false);
+      if (m_emblemImage)
+        m_emblemImage->setVisible(false);
+    } else {
+      const float emblemSize = std::round(std::clamp(m_size * 0.38F, 7.0F, 12.0F));
+      const float emblemY = std::round(std::max(0.0F, m_size - emblemSize));
+      const bool imageReady = layoutEmblemImage(renderer, emblemSize, emblemY);
+      m_emblemGlyph->setVisible(!imageReady);
+      if (!imageReady) {
+        m_emblemGlyph->setGlyphSize(emblemSize);
+        m_emblemGlyph->arrange(renderer, {0.0F, emblemY, emblemSize, emblemSize});
+      }
     }
     if (m_glyph->visible()) {
       m_glyph->measure(renderer);
@@ -159,12 +154,38 @@ protected:
   bool m_loaded = false;
 
 private:
+  bool layoutEmblemImage(Renderer& renderer, float size, float y) {
+    if (m_emblemImagePath.empty()) {
+      if (m_emblemImage)
+        m_emblemImage->setVisible(false);
+      return false;
+    }
+    if (!m_emblemImage) {
+      auto image = std::make_unique<Image>();
+      image->setFit(ImageFit::Contain);
+      image->setOpacity(m_color.a);
+      image->setForegroundTint(fixedColorSpec(withAlpha(m_color, 1.0F)));
+      image->setAsyncReadyCallback([this] { markLayoutDirty(); });
+      m_emblemImage = static_cast<Image*>(addChild(std::move(image)));
+    }
+    m_emblemImage->setSize(size, size);
+    m_emblemImage->setPosition(0.0F, y);
+    const bool ready = m_emblemImage->setSourceFile(
+        renderer,
+        m_emblemImagePath,
+        ImageSourceOptions{.targetSize = static_cast<int>(size)}
+    );
+    m_emblemImage->setVisible(ready);
+    return ready;
+  }
+
   Glyph* m_glyph = nullptr;
   Image* m_image = nullptr;
-  Box* m_emblem = nullptr;
   Glyph* m_emblemGlyph = nullptr;
+  Image* m_emblemImage = nullptr;
   bool m_symbolic = false;
   std::string m_emblemName;
+  std::string m_emblemImagePath;
   bool m_emblemError = false;
   Color m_color = rgba(1.0F, 1.0F, 1.0F, 1.0F);
   float m_size = 28.0F;

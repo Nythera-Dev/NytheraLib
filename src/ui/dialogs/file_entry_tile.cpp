@@ -151,7 +151,11 @@ void FileEntryTile::bind(
   m_glyph->setFile(entry.absPath, entry.isDir);
   if (!m_allowThumbnailsAndMetadata)
     m_glyph->setSymlinkState(entry.isSymlink, false);
-  m_label->setText(filemanager::sanitizeFilenameForDisplay(entry.name));
+  filemanager::setFileEntryName(
+      *m_label,
+      filemanager::sanitizeFilenameForDisplay(entry.name),
+      entry.isSymlink
+  );
   m_label->setMaxWidth(std::max(0.0F, width - Style::spaceSm * m_scale * 2.0F));
 
   refreshThumbnail(renderer);

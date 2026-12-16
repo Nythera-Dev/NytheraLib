@@ -381,7 +381,11 @@ void FileEntryRow::bind(
     m_icon->setSymlinkState(entry.isSymlink, false);
   m_image->setSize(m_iconSize, m_iconSize);
   refreshThumbnail(renderer);
-  m_name->setText(columnText(entry, FileColumn::Name, folderItems));
+  filemanager::setFileEntryName(
+      *m_name,
+      columnText(entry, FileColumn::Name, folderItems),
+      entry.isSymlink
+  );
   m_hidden = filemanager::isHiddenFileName(entry.name);
   for (auto column : m_columns) {
     if (auto* label = m_columnLabels[columnIndex(column)]) {

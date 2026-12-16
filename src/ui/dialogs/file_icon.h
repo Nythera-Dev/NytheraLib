@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/files/resource_paths.h"
 #include "filemanager/directory_metadata.h"
 #include "ui/controls/icon_presentation.h"
 #include "ui/dialogs/file_artwork.h"
@@ -131,7 +132,10 @@ private:
         m_baseIconNames = artwork.names;
       m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
     }
-    setEmblem(m_symlink ? (m_broken ? "link-off" : "link") : "", m_broken);
+    static const std::string chainArtwork = paths::sharedAssetPath("symlink-chain.svg").string();
+    const std::string_view emblemArtwork =
+        m_symlink && !m_broken ? std::string_view(chainArtwork) : std::string_view{};
+    setEmblem(m_symlink ? (m_broken ? "link-off" : "link") : "", m_broken, emblemArtwork);
     IconPresentation::doLayout(renderer);
   }
   void applyArtworkResult(
