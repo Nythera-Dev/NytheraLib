@@ -64,4 +64,4 @@ The published recipe continues to follow `#branch=testing`. Consumers declare on
 
 [files-install]: https://github.com/Nythera-Dev/Nythera-Files/blob/testing/README.md#installation-conventions-development-packaged-and-unprivileged
 
-[release-process]: https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/subsystems/release.md
+[release-process]: https://github.com/Nythera-Dev/NytheraKnowledgeBase/blob/main/shared/release.md
