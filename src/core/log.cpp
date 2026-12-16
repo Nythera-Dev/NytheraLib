@@ -685,7 +685,8 @@ void installCrashDiagnostics() {
     struct sigaction action{};
     action.sa_handler = fatalSignalHandler;
     sigemptyset(&action.sa_mask);
-    action.sa_flags = SA_RESETHAND;
+    // glibc spells this high-bit mask as unsigned, but sa_flags is int.
+    action.sa_flags = static_cast<int>(SA_RESETHAND);
     for (const int sig : {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL}) {
       (void)::sigaction(sig, &action, nullptr);
     }

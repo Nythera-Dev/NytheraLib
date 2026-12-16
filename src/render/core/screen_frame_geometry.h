@@ -60,13 +60,14 @@ inline void appendScreenFrameTool(
   tool.spans = {};
   tool.spans[1] = span;
   tool.depth = depth;
-  if (islandIndex >= 0 && islandIndex < static_cast<int>(bar.spans.size())) {
-    const auto island = bar.spans[islandIndex];
+  if (islandIndex >= 0 && static_cast<std::size_t>(islandIndex) < bar.spans.size()) {
+    const auto index = static_cast<std::size_t>(islandIndex);
+    const auto island = bar.spans[index];
     if (span.begin > island.begin || span.end < island.end) {
       tool.neckSpan = island;
       tool.neckDepth = bar.depth;
     }
-    bar.spans[islandIndex] = {};
+    bar.spans[index] = {};
   }
   contour.bands.push_back(std::move(tool));
 }
@@ -107,9 +108,9 @@ inline float screenFrameRoundedQuadDistance(
     float radius
 ) {
   std::array<ScreenFramePoint, 4> inset{};
-  for (int i = 0; i < 4; ++i) {
-    const int prev = i == 0 ? 3 : i - 1;
-    const int next = i == 3 ? 0 : i + 1;
+  for (std::size_t i = 0; i < vertices.size(); ++i) {
+    const auto prev = i == 0 ? vertices.size() - 1 : i - 1;
+    const auto next = i + 1 == vertices.size() ? 0 : i + 1;
     const auto p = vertices[i], a = vertices[prev], b = vertices[next];
     const float e1x = p.x - a.x, e1y = p.y - a.y;
     const float e2x = b.x - p.x, e2y = b.y - p.y;
@@ -125,8 +126,8 @@ inline float screenFrameRoundedQuadDistance(
 
   bool inside = true;
   float nearestSquared = std::numeric_limits<float>::infinity();
-  for (int i = 0; i < 4; ++i) {
-    const int next = i == 3 ? 0 : i + 1;
+  for (std::size_t i = 0; i < inset.size(); ++i) {
+    const auto next = i + 1 == inset.size() ? 0 : i + 1;
     const auto a = inset[i], b = inset[next];
     const float dx = b.x - a.x, dy = b.y - a.y;
     const float px = x - a.x, py = y - a.y;

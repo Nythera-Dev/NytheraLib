@@ -765,7 +765,7 @@ namespace {
   // Only alphanum, ':', '_' and '.' allowed in systemd unit names
   std::string escapeSystemdUnitName(const std::string& input) {
     std::string res;
-    for (const unsigned char c : input) {
+    for (const char c : input) {
       if ((c >= 'A' && c <= 'Z')
           || (c >= 'a' && c <= 'z')
           || (c >= '0' && c <= '9')
@@ -774,7 +774,7 @@ namespace {
           || c == '.') {
         res += c;
       } else {
-        res += std::format("\\x{:02x}", c);
+        res += std::format("\\x{:02x}", static_cast<unsigned char>(c));
       }
     }
     return res;

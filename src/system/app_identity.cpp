@@ -24,7 +24,8 @@ namespace app_identity {
     std::string identityKey(std::string_view value) {
       std::string key;
       key.reserve(value.size());
-      for (const unsigned char ch : value) {
+      for (const char byte : value) {
+        const auto ch = static_cast<unsigned char>(byte);
         if (ch == '.' || ch == '-' || ch == '_' || std::isspace(ch) != 0) {
           continue;
         }
@@ -150,7 +151,8 @@ namespace app_identity {
         token.clear();
       };
 
-      for (const unsigned char ch : value) {
+      for (const char byte : value) {
+        const auto ch = static_cast<unsigned char>(byte);
         if (std::isalnum(ch) != 0) {
           token.push_back(static_cast<char>(std::tolower(ch)));
         } else {

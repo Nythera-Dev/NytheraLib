@@ -1,6 +1,6 @@
 # Public paths are relative to src/ for preserve_path.
 # The TOML editor (Config) and standalone checksum engine keep their own targets.
-gio_unix_dep = dependency('gio-unix-2.0')
+gio_unix_dep = dependency('gio-unix-2.0', include_type: 'system')
 dynamic_loader_deps = dl_dep.found() ? [dl_dep] : []
 xml_dep = dependency('libxml-2.0')
 archive_dep = dependency('libarchive')

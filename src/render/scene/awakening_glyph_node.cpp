@@ -113,13 +113,13 @@ namespace {
     return {p0, {'C', a, d, mix(d, mix(b, c, t), t)}};
   }
 
-  constexpr int kCurveSamples = 24;
+  constexpr std::size_t kCurveSamples = 24;
 
   struct MeasuredSegment {
     Segment segment;
     double start = 0;
     double end = 0;
-    int steps = 0;
+    std::size_t steps = 0;
     std::array<double, kCurveSamples + 1> samples{};
   };
 
@@ -137,8 +137,10 @@ namespace {
             .steps = segment.command.type == 'L' ? 1 : kCurveSamples
         };
         Point last = segment.start;
-        for (int j = 1; j <= measured.steps; ++j) {
-          const Point next = prefix(segment, static_cast<double>(j) / measured.steps).command.end;
+        for (std::size_t j = 1; j <= measured.steps; ++j) {
+          const Point next =
+              prefix(segment, static_cast<double>(j) / static_cast<double>(measured.steps))
+                  .command.end;
           measured.samples[j] = measured.samples[j - 1] + distance(last, next);
           last = next;
         }
@@ -168,10 +170,13 @@ namespace {
           const double local = std::min(stop - measured.start, measured.samples[measured.steps]);
           const auto samples = std::span(measured.samples).first(measured.steps + 1);
           const auto i = std::ranges::lower_bound(samples, local) - samples.begin();
-          const double part =
-              (local - measured.samples[i - 1]) / (measured.samples[i] - measured.samples[i - 1]);
-          front.partial =
-              prefix(measured.segment, (static_cast<double>(i - 1) + part) / measured.steps);
+          const auto sampleIndex = static_cast<std::size_t>(i);
+          const double part = (local - measured.samples[sampleIndex - 1])
+              / (measured.samples[sampleIndex] - measured.samples[sampleIndex - 1]);
+          front.partial = prefix(
+              measured.segment,
+              (static_cast<double>(sampleIndex - 1) + part) / static_cast<double>(measured.steps)
+          );
           front.hasPartial = true;
           front.end = front.partial.command.end;
         }
@@ -520,7 +525,7 @@ bool AwakeningGlyphNode::rasterize(int size, double scale) const {
   cairo_surface_flush(surface.get());
   const auto* data = cairo_image_surface_get_data(surface.get());
   const int stride = cairo_image_surface_get_stride(surface.get());
-  m_pixels.resize(static_cast<std::size_t>(size) * size * 4);
+  m_pixels.resize(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4);
   std::size_t i = 0;
   for (int y = 0; y < size; ++y) {
     const auto* row = reinterpret_cast<const std::uint32_t*>(data + y * stride);

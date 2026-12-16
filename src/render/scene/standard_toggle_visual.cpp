@@ -223,7 +223,7 @@ bool StandardToggleVisual::rasterize(int pixelWidth, int pixelHeight) const {
   cairo_surface_flush(surface.get());
   const auto* data = cairo_image_surface_get_data(surface.get());
   const int stride = cairo_image_surface_get_stride(surface.get());
-  m_pixels.resize(static_cast<std::size_t>(pixelWidth) * pixelHeight * 4);
+  m_pixels.resize(static_cast<std::size_t>(pixelWidth) * static_cast<std::size_t>(pixelHeight) * 4);
   std::size_t i = 0;
   for (int y = 0; y < pixelHeight; ++y) {
     const auto* row = reinterpret_cast<const std::uint32_t*>(data + y * stride);

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 
 namespace {
@@ -730,9 +731,11 @@ LayoutSize Label::measureWithConstraints(
         1,
         align
     );
-    const auto numChars = gapMetrics.width > 0.0F
-        ? static_cast<int>(std::ceil(std::min(width(), kMarqueeGapMaxWidth) / gapMetrics.width))
-        : 1;
+    const double gapWidth = std::clamp(width(), 0.0F, kMarqueeGapMaxWidth);
+    const double gapChars = gapMetrics.width > 0.0F ? std::ceil(gapWidth / gapMetrics.width) : 1.0;
+    const auto numChars = gapChars >= 0.0 && gapChars <= std::numeric_limits<int>::max()
+        ? static_cast<std::size_t>(gapChars)
+        : std::size_t{1};
     auto textWithGap = m_plainText + std::string(numChars, kMarqueeGapChar) + m_plainText;
     auto textWithGapMetrics =
         renderer.measureText(textWithGap, m_textNode->fontSize(), font, 0.0F, 1, align);

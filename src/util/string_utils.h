@@ -48,14 +48,14 @@ namespace StringUtils {
     std::string out;
     out.reserve(text.size());
     bool pendingSpace = false;
-    for (unsigned char ch : text) {
+    for (const char ch : text) {
       if (ch == '\n'
           || ch == '\r'
           || ch == '\t'
           || ch == '\v'
           || ch == '\f'
           || ch == ' '
-          || std::isspace(ch) != 0) {
+          || std::isspace(static_cast<unsigned char>(ch)) != 0) {
         pendingSpace = !out.empty();
         continue;
       }
@@ -63,7 +63,7 @@ namespace StringUtils {
         out.push_back(' ');
         pendingSpace = false;
       }
-      out.push_back(static_cast<char>(ch));
+      out.push_back(ch);
     }
     return out;
   }

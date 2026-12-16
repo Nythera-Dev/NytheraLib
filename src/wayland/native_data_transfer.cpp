@@ -669,9 +669,9 @@ bool NativeDataTransfer::startDragSource(
   source->externalIcon = externalIcon;
   if (!externalIcon)
     source->icon = m_impl->createIcon(icon);
-  const auto actions = source->readFileUris
-      ? WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY
-      : WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY | WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+  constexpr std::uint32_t copyAction = WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+  constexpr std::uint32_t moveAction = WL_DATA_DEVICE_MANAGER_DND_ACTION_MOVE;
+  const auto actions = source->readFileUris ? copyAction : copyAction | moveAction;
   wl_data_source_set_actions(source->proxy, actions);
   m_impl->dragReleased = false;
   m_impl->dragSource = source->proxy;

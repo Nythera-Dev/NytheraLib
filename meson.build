@@ -108,9 +108,9 @@ pangoft2_dep        = dependency('pangoft2')
 harfbuzz_dep        = dependency('harfbuzz')
 librsvg_dep         = dependency('librsvg-2.0')
 xkbcommon_dep       = dependency('xkbcommon')
-glib_dep            = dependency('glib-2.0')
-gobject_dep         = dependency('gobject-2.0')
-gio_dep             = dependency('gio-2.0')
+glib_dep            = dependency('glib-2.0', include_type: 'system')
+gobject_dep         = dependency('gobject-2.0', include_type: 'system')
+gio_dep             = dependency('gio-2.0', include_type: 'system')
 zlib_dep            = dependency('zlib')
 curl_dep            = dependency('libcurl')
 md4c_dep            = dependency('md4c')
@@ -318,6 +318,9 @@ if cpp.get_id() == 'gcc'
   # Arch's makepkg strips LTO sections from installed archives. Keep native code
   # alongside GCC's LTO bytecode so the packaged archive can still be linked.
   checksum_cpp_args += ['-ffat-lto-objects']
+elif cpp.get_id() == 'clang'
+  # Ship a native object so GCC consumers can link the installed archive.
+  checksum_cpp_args += ['-fno-lto']
 endif
 checksum_engine = static_library('nythera_checksum',
   'src/util/checksum_engine.cpp',

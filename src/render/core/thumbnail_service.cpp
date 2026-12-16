@@ -594,7 +594,10 @@ ThumbnailService::maintainFreedesktopCache(bool clear, std::size_t budget) {
     if (file.info.st_size <= static_cast<off_t>(prefix.size()))
       return false;
     std::vector<std::uint8_t> longer(
-        std::min<std::uintmax_t>(file.info.st_size, freedesktop_thumbnail::maxOwnershipPrefix)
+        std::min(
+            static_cast<std::uintmax_t>(file.info.st_size),
+            std::uintmax_t{freedesktop_thumbnail::maxOwnershipPrefix}
+        )
     );
     return check(longer).value_or(false);
   };
@@ -1291,10 +1294,11 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
         const auto match = freedesktop_thumbnail::match(bytes, *pngIdentity, side);
         if (match == freedesktop_thumbnail::Match::Invalid)
           continue;
+        const auto sidePixels = static_cast<std::uint64_t>(side);
         auto cached = decodeRasterImage(
             bytes.data(),
             bytes.size(),
-            {.maxDimension = side, .maxDecodedBytes = 8ULL * side * side + 65536}
+            {.maxDimension = side, .maxDecodedBytes = 8ULL * sidePixels * sidePixels + 65536}
         );
         if (!cached
             || !resizeThumbnail(cached->pixels, cached->width, cached->height, key.targetPx))
@@ -1342,7 +1346,8 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
       continue;
     if (m_provider) {
       const int providerSide = std::clamp(decodeTarget, 1, kMaxSvgRenderPx);
-      const auto reserve = 8ULL * providerSide * providerSide + kMaxCacheFileBytes;
+      const auto sidePixels = static_cast<std::uint64_t>(providerSide);
+      const auto reserve = 8ULL * sidePixels * sidePixels + kMaxCacheFileBytes;
       if (!acquireMemoryBudget(key, reserve)) {
         (void)tryAbortIfCanceled(key);
         continue;
@@ -1364,7 +1369,10 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
           && provided->height > 0
           && provided->width <= providerSide
           && provided->height <= providerSide
-          && provided->pixels.size() == 4ULL * provided->width * provided->height) {
+          && provided->pixels.size()
+              == 4ULL
+                  * static_cast<std::uint64_t>(provided->width)
+                  * static_cast<std::uint64_t>(provided->height)) {
         w = provided->width;
         h = provided->height;
         pixels = std::move(provided->pixels);

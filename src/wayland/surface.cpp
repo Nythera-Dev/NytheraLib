@@ -292,8 +292,8 @@ void Surface::setHazeProfile(std::string id) {
     return;
   static std::uint32_t instance = 0;
   std::uint32_t hash = 2166136261U;
-  for (const unsigned char c : m_hazeProfile) {
-    hash ^= c;
+  for (const char c : m_hazeProfile) {
+    hash ^= static_cast<unsigned char>(c);
     hash *= 16777619U;
   }
   m_hazeSeed = m_hazeProfile == "workspace-map-window"
