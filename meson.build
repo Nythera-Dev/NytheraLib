@@ -600,6 +600,14 @@ if build_tests
     endforeach
   endforeach
 
+  if not get_option('system_libraries')
+    material_color_math_test = executable('material_color_math_test',
+      sources: files('tests/material_color_math_test.cpp'),
+      dependencies: [test_deps['theme'], mcu_dep.partial_dependency(includes: true)],
+    )
+    test('material_color_math', material_color_math_test, suite: 'rendering')
+  endif
+
   tooltip_manager_test_exe = executable('tooltip_manager_test',
     sources: files('tests/tooltip_manager_test.cpp'),
     dependencies: test_deps['widgets'],
