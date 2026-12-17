@@ -6,12 +6,14 @@
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
 #include "ui/controls/action_reveal.h"
+#include "ui/controls/application_menu_bar.h"
 #include "ui/controls/button.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/joined_action_row.h"
 #include "ui/controls/label.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "wayland/wayland_connection.h"
 
 #include <algorithm>
 #include <chrono>
@@ -637,6 +639,84 @@ int main() {
                }
            ) != 1) {
       std::println(stderr, "Three-action footer doesn't match the joined capsule geometry");
+      return 1;
+    }
+  }
+
+  // ApplicationMenuBar::switchMenuAtScenePoint
+  {
+    WaylandConnection wayland;
+    AnimationManager menuAnimations;
+    Flex appBar;
+    ApplicationMenuBar menuBar(wayland, menuAnimations);
+    std::optional<std::size_t> openedIndex;
+    menuBar.attach(
+        appBar,
+        Style::controlHeightSm,
+        {"File", "Edit", "View"},
+        [&](std::size_t index, float, float, bool) { openedIndex = index; }
+    );
+    menuBar.syncResponsiveWidth(800);
+    appBar.arrange(renderer, {0.0F, 0.0F, 800.0F, Style::controlHeightSm});
+    if (menuBar.menuCount() != 3) {
+      std::println(stderr, "Expected 3 menu items in ApplicationMenuBar");
+      return 1;
+    }
+    const Button* editBtn = menuBar.menuButton(1);
+    float editX = 0.0F;
+    float editY = 0.0F;
+    Node::absolutePosition(editBtn, editX, editY);
+    const float centerX = editX + editBtn->width() * 0.5F;
+    const float centerY = editY + editBtn->height() * 0.5F;
+    if (menuBar.switchMenuAtScenePoint(centerX, centerY) || openedIndex.has_value()) {
+      std::println(stderr, "switchMenuAtScenePoint should not fire without an active menu");
+      return 1;
+    }
+    menuBar.setActiveMenu(0);
+    if (menuBar.menuAtScenePoint(centerX, centerY) != std::optional<std::size_t>{1}
+        || !menuBar.switchMenuAtScenePoint(centerX, centerY)
+        || openedIndex != std::optional<std::size_t>{1}) {
+      std::println(stderr, "switchMenuAtScenePoint failed to switch from menu 0 to menu 1");
+      return 1;
+    }
+    menuBar.setActiveMenu(1);
+    openedIndex.reset();
+    if (menuBar.switchMenuAtScenePoint(centerX, centerY) || openedIndex.has_value()) {
+      std::println(stderr, "switchMenuAtScenePoint should not re-open the active menu");
+      return 1;
+    }
+    menuBar.syncResponsiveWidth(400);
+    if (menuBar.menuAtScenePoint(centerX, centerY).has_value()) {
+      std::println(stderr, "Collapsed ApplicationMenuBar should not hit-test menu buttons");
+      return 1;
+    }
+  }
+
+  // Button::useNavigationRow
+  {
+    Button nav;
+    nav.setText("Documents");
+    nav.useNavigationRow("folder", true);
+    nav.arrange(renderer, {0.0F, 0.0F, 220.0F, Style::controlHeightSm});
+    if (nav.variant() != ButtonVariant::Ghost
+        || nav.glyph() == nullptr
+        || nav.label() == nullptr
+        || nav.label()->color() != colorForRole(ColorRole::OnSurfaceVariant)) {
+      std::println(stderr, "Muted navigation row did not apply Ghost/OnSurfaceVariant style");
+      return 1;
+    }
+    nav.setSelected(true);
+    nav.arrange(renderer, {0.0F, 0.0F, 220.0F, Style::controlHeightSm});
+    const auto* bg = dynamic_cast<RectNode*>(nav.children().front().get());
+    Color expectedSelectedBg = colorForRole(ColorRole::PrimaryContainer);
+    expectedSelectedBg.a *= 0.42F;
+    if (bg == nullptr
+        || bg->style().fill != expectedSelectedBg
+        || nav.label()->color() != rgba(1.0F, 1.0F, 1.0F, 1.0F)) {
+      std::println(
+          stderr,
+          "Selected navigation row did not apply PrimaryContainer(0.42) + white label"
+      );
       return 1;
     }
   }

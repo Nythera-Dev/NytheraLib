@@ -142,6 +142,12 @@ void StandardToggle::setOnChange(std::function<void(bool)> callback) {
 
 void StandardToggle::setTabFocusKey(std::string key) { m_input->setTabFocusKey(std::move(key)); }
 
+void StandardToggle::setTooltip(std::string text) { m_input->setTooltip(std::move(text)); }
+
+void StandardToggle::setRetainsFocusOnPointerRelease(bool retain) {
+  m_input->setRetainsFocusOnPointerRelease(retain);
+}
+
 void StandardToggle::setAnimationManager(AnimationManager* manager) {
   if (manager != animationManager()) {
     setCheckedImmediate(m_checked);

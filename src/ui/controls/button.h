@@ -90,6 +90,7 @@ public:
   void useJoinedAction(std::string_view icon = {});
   void usePrimaryEndCap(std::string_view icon = {});
   void useDialogCloseAction();
+  void useNavigationRow(std::string_view icon = {}, bool muted = false);
   // Navigation rows have a separate active selection; pointer focus must not
   // leave a second row looking hovered after the pointer has moved away.
   void setFocusHighlightEnabled(bool enabled) {

@@ -38,6 +38,9 @@ public:
   void setActiveMenu(std::optional<std::size_t> index);
 
   [[nodiscard]] bool collapsed() const noexcept { return !m_visible || m_collapsed; }
+  [[nodiscard]] std::size_t menuCount() const noexcept { return m_buttons.size(); }
+  [[nodiscard]] std::optional<std::size_t> menuAtScenePoint(float sx, float sy) const noexcept;
+  bool switchMenuAtScenePoint(float sx, float sy);
   [[nodiscard]] Button* menuButton(std::size_t index) const noexcept;
   [[nodiscard]] Button* compactMenuButton() const noexcept { return m_compactMenuButton; }
 

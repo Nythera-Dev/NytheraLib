@@ -281,6 +281,10 @@ void VirtualListView::doLayout(Renderer& renderer) {
           interactive && dynamic_cast<VirtualListInputAdapter*>(m_adapter) != nullptr;
       slot->setFocusable(acceptsInput);
       slot->setRetainsFocusOnPointerRelease(acceptsInput);
+      slot->setAcceptedButtons(
+          acceptsInput ? InputArea::buttonMask({BTN_LEFT, BTN_MIDDLE, BTN_RIGHT})
+                       : InputArea::buttonMask({BTN_LEFT})
+      );
       slot->setPosition(0.0F, itemY);
       slot->setItemGeometry(viewportW, itemH);
 

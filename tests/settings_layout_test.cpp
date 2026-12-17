@@ -1,5 +1,8 @@
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
+#include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
+#include "render/scene/rect_node.h"
 #include "test_check.h"
 #include "ui/builders.h"
 #include "ui/controls/button.h"
@@ -11,6 +14,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <linux/input-event-codes.h>
 #include <string_view>
 #include <vector>
 
@@ -164,5 +168,51 @@ int main() {
   root->layout(renderer);
   TEST_CHECK(root->height() > 0.0F);
   TEST_CHECK(!resetCalled);
+
+  bool toggleChanged = false;
+  bool toggleValue = false;
+  auto compactToggle = ui::makeSettingsToggle({
+      .checked = true,
+      .tooltip = "Compact settings toggle",
+      .onChange = [&](bool checked) {
+        toggleChanged = true;
+        toggleValue = checked;
+      },
+  });
+  TEST_CHECK(compactToggle != nullptr);
+  TEST_CHECK(compactToggle->checked());
+  compactToggle->layout(renderer);
+  TEST_CHECK(compactToggle->width() == 40.0F);
+  TEST_CHECK(compactToggle->height() == 22.0F);
+
+  InputDispatcher dispatcher;
+  dispatcher.setSceneRoot(compactToggle.get());
+  TEST_CHECK(dispatcher.pointerButton(10.0F, 10.0F, BTN_LEFT, true, 1, 1, false));
+  TEST_CHECK(dispatcher.pointerButton(10.0F, 10.0F, BTN_LEFT, false, 2, 2, false));
+  TEST_CHECK(toggleChanged && !toggleValue);
+  const auto* toggleInput = dynamic_cast<InputArea*>(compactToggle->children().back().get());
+  TEST_CHECK(toggleInput != nullptr && !toggleInput->focused());
+
+  Flex detachedRoot;
+  auto inner = std::make_unique<Node>();
+  inner->setSize(100.0F, 40.0F);
+  Node* innerPtr = detachedRoot.addChild(std::move(inner));
+  ui::applyDetachedWindowSurface(detachedRoot, PanelTransparencyMode::Soft, 18.0F, 1.5F);
+  detachedRoot.layout(renderer);
+  TEST_CHECK(detachedRoot.clipChildren());
+  TEST_CHECK(std::abs(innerPtr->x() - 27.0F) < 0.001F);
+  TEST_CHECK(std::abs(innerPtr->y() - 27.0F) < 0.001F);
+  const RectNode* bg = nullptr;
+  for (const auto& child : detachedRoot.children()) {
+    if (const auto* rect = dynamic_cast<const RectNode*>(child.get())) {
+      bg = rect;
+      break;
+    }
+  }
+  TEST_CHECK(bg != nullptr);
+  Color expectedFill = colorForRole(ColorRole::SurfaceContainerLow);
+  expectedFill.a *= detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode::Soft);
+  TEST_CHECK(bg->style().fill == expectedFill);
+  TEST_CHECK(bg->style().radius == Radii{Style::scaledRadiusMd(1.5F)});
   return 0;
 }

@@ -131,6 +131,37 @@ void ApplicationMenuBar::setActiveMenu(std::optional<std::size_t> index) {
   updateUnderline();
 }
 
+std::optional<std::size_t> ApplicationMenuBar::menuAtScenePoint(float sx, float sy) const noexcept {
+  if (collapsed()) {
+    return std::nullopt;
+  }
+  for (std::size_t index = 0; index < m_buttons.size(); ++index) {
+    const Button* button = m_buttons[index];
+    if (button == nullptr || !button->visible()) {
+      continue;
+    }
+    float bx = 0.0F;
+    float by = 0.0F;
+    Node::absolutePosition(button, bx, by);
+    if (sx >= bx && sx < bx + button->width() && sy >= by && sy < by + button->height()) {
+      return index;
+    }
+  }
+  return std::nullopt;
+}
+
+bool ApplicationMenuBar::switchMenuAtScenePoint(float sx, float sy) {
+  if (!m_activeMenu.has_value()) {
+    return false;
+  }
+  const auto target = menuAtScenePoint(sx, sy);
+  if (!target.has_value() || *target == *m_activeMenu) {
+    return false;
+  }
+  open(*target, m_buttons[*target]);
+  return true;
+}
+
 Button* ApplicationMenuBar::menuButton(std::size_t index) const noexcept {
   return index < m_buttons.size() ? m_buttons[index] : nullptr;
 }

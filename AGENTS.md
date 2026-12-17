@@ -16,20 +16,22 @@ Before editing, check `git status --short` and inspect the owning code and relev
 
 Follow the mandatory [shared architectural guardrails](../nythera-knowledge-base/shared/engineering.md#architectural-guardrails) for new features and extensions to existing features alongside the NytheraLib module boundaries and ABI safeguards below.
 
+Before implementing or modifying UI, identify the applicable shared control role, presentation, sizing and interaction conventions. Verify the application's shared UI initialisation and use the approved control construction path. Explain intentional departures and report incomplete shared support. Leave visual acceptance to the maintainer.
+
 ## NytheraLib context and invariants
 
-- **NytheraLib** provides the shared C++23 infrastructure through fourteen independently linkable modules for **Nythera Shell** and **Nythera Files**, built with **Meson/Ninja** and orchestrated by `just`.
+- **NytheraLib** provides the shared C++23 infrastructure through fourteen independently linkable modules for **Nythera Shell**, **Nythera Files** and **Nythera Resonance**, built with **Meson/Ninja** and orchestrated by `just`.
 - Development builds install under `$HOME/.local/opt/nythera-lib` with `libdir=lib` (`lib/pkgconfig/nythera-*.pc` including `nythera-core.pc` for shared assets, `include/nythera-lib/**`, `share/nythera-lib/assets/**`). Read `VERSION` and `src/meson.build` for the project version and per-module SONAME majors, and the consumer Meson and package declarations for their minimum versions.
-- Keep `nythera-lib` application-agnostic: do not add build-time or runtime dependencies on `nythera-shell` or `nythera-files`, hardcode application IDs in shared components, or assume a single application's private asset bundle or configuration ownership.
+- Keep `nythera-lib` application-agnostic: do not add build-time or runtime dependencies on `nythera-shell`, `nythera-files` or `nythera-resonance`, hardcode application IDs in shared components, or assume a single application's private asset bundle or configuration ownership.
 - Consolidate duplicated shared infrastructure within NytheraLib.
 - **Shared assets and translations:** NytheraLib is the single source of truth for shared fonts (`assets/fonts/NytheraDisplay-Regular.ttf`, `assets/fonts/nythera-tabler.ttf`), Tabler glyph metadata (`assets/fonts/tabler.json`), and translation keys belonging to shared library components (`assets/translations/*.json`), resolved via `paths::sharedAssetsRoot()` / `paths::sharedAssetPath()`. Do not edit or regenerate non-English translations unless explicitly tasked.
-- **Unit tests:** NytheraLib owns its self-contained unit test suite under `tests/`, runnable independently via `just test` without requiring Nythera Shell or Nythera Files.
+- **Unit tests:** NytheraLib owns its self-contained unit test suite under `tests/`, runnable independently via `just test` without requiring Nythera Shell, Nythera Files or Nythera Resonance.
 - Preserve configurable styling primitives, Wayland protocol wrappers (`protocols/`), and development build optimisations (`debugoptimized` default, LLD, split/compressed DWARF, and stdlib assertions in non-release builds). Do not edit or format vendored `third_party/` code or generated protocol headers unless explicitly tasked.
 
 ## Lib development and coordination
 
 - For Lib-only work, use the incremental Lib build and focused Lib tests. Installation and consumer rebuilds are unnecessary unless the work requires downstream verification.
 - Build Lib before an authorised `just install debug` into the user-local prefix. Build and test consumers against that install. A Lib-only build does not update installed headers, assets or binaries.
-- Public headers, class layouts, vtables, inline or template definitions and ABI-affecting settings require rebuilding both consumers after reinstalling Lib. ABI-compatible implementation-only changes need no relink. Running consumers need an authorised restart to map an updated library. Follow the [coordinated rebuild rules](README.md#coordinated-development-and-rebuild-discipline-0x), and the [Shell restart safety check](../nythera-shell/AGENTS.md#nythera-shell-context-and-invariants) for any Shell restart.
+- Public headers, class layouts, vtables, inline or template definitions and ABI-affecting settings require rebuilding affected consumers (Shell, Files and Resonance as applicable) after reinstalling Lib. ABI-compatible implementation-only changes need no relink. Running consumers need an authorised restart to map an updated library. Follow the [coordinated rebuild rules](README.md#coordinated-development-and-rebuild-discipline-0x), and the [Shell restart safety check](../nythera-shell/AGENTS.md#nythera-shell-context-and-invariants) for any Shell restart.
 - Validate shared assets and translation changes with related tests. For translation keys run `python3 tools/i18n-check.py`. Lib owns `docs/user/` and supporting assets in `docs/assets/`.
 - Lib owns the shared [release entry point](../nythera-knowledge-base/shared/release.md) and packaging coordination. Preserve compatibility with published consumers and require explicit authorisation for every project being released.

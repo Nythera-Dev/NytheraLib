@@ -36,6 +36,8 @@ public:
   void setEnabled(bool enabled);
   void setOnChange(std::function<void(bool)> callback);
   void setTabFocusKey(std::string key);
+  void setTooltip(std::string text);
+  void setRetainsFocusOnPointerRelease(bool retain);
   void setAnimationManager(AnimationManager* manager) override;
 
   [[nodiscard]] StandardToggleVariant variant() const noexcept { return m_variant; }

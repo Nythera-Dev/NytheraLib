@@ -1,7 +1,9 @@
 #pragma once
 
+#include "config/appearance.h"
 #include "render/core/renderer.h"
 #include "ui/controls/flex.h"
+#include "ui/controls/standard_toggle.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -74,6 +76,27 @@ namespace ui {
       std::string title,
       std::string description,
       std::string glyph = "settings",
+      float scale = 1.0F
+  );
+
+  struct SettingsToggleProps {
+    std::string label;
+    bool checked = false;
+    bool enabled = true;
+    StandardToggleSize size = StandardToggleSize::Compact;
+    bool retainsFocusOnPointerRelease = false;
+    std::string tooltip;
+    std::function<void(bool)> onChange;
+  };
+
+  // Creates a compact settings toggle with pointer-release focus retention disabled by default.
+  [[nodiscard]] std::unique_ptr<StandardToggle> makeSettingsToggle(SettingsToggleProps props);
+
+  // Applies the shared detached window surface fill, corner radius, clipping, and padding.
+  void applyDetachedWindowSurface(
+      Flex& root,
+      PanelTransparencyMode mode,
+      float padding = 18.0F,
       float scale = 1.0F
   );
 

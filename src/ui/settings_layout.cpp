@@ -279,4 +279,31 @@ namespace ui {
     );
   }
 
+  std::unique_ptr<StandardToggle> makeSettingsToggle(SettingsToggleProps props) {
+    auto toggle = std::make_unique<StandardToggle>(StandardToggleVariant::Horizontal, props.size);
+    toggle->setLabel(props.label);
+    toggle->setCheckedImmediate(props.checked);
+    toggle->setEnabled(props.enabled);
+    toggle->setRetainsFocusOnPointerRelease(props.retainsFocusOnPointerRelease);
+    if (!props.tooltip.empty()) {
+      toggle->setTooltip(std::move(props.tooltip));
+    }
+    if (props.onChange) {
+      toggle->setOnChange(std::move(props.onChange));
+    }
+    return toggle;
+  }
+
+  void
+  applyDetachedWindowSurface(Flex& root, PanelTransparencyMode mode, float padding, float scale) {
+    root.setFill(colorSpecFromRole(
+        ColorRole::SurfaceContainerLow,
+        detachedPanelBackgroundOpacityForTransparencyMode(mode)
+    ));
+    root.setRadius(Style::scaledRadiusMd(scale));
+    root.clearBorder();
+    root.setClipChildren(true);
+    root.setPadding(padding * scale);
+  }
+
 } // namespace ui

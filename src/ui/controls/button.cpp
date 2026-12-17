@@ -593,6 +593,32 @@ void Button::useDialogCloseAction() {
   setContentAlign(ButtonContentAlign::Center);
 }
 
+void Button::useNavigationRow(std::string_view icon, bool muted) {
+  setVariant(ButtonVariant::Ghost);
+  setContentAlign(ButtonContentAlign::Start);
+  setFocusHighlightEnabled(false);
+  setControlHeight(Style::controlHeightSm);
+  setPadding(0.0F, Style::spaceSm);
+  setGap(Style::spaceSm);
+  setFontSize(Style::fontSizeBody);
+  if (!icon.empty()) {
+    setGlyph(icon);
+  }
+  auto buttonPalette = defaultPalette(ButtonVariant::Ghost);
+  buttonPalette.selected = ButtonStateColors{
+      .bg = colorSpecFromRole(ColorRole::PrimaryContainer, 0.42F),
+      .border = clearColorSpec(),
+      .label = fixedColorSpec(rgba(1.0F, 1.0F, 1.0F, 1.0F)),
+  };
+  if (muted) {
+    const auto mutedLabel = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+    buttonPalette.normal.label = mutedLabel;
+    buttonPalette.hover.label = mutedLabel;
+    buttonPalette.pressed.label = mutedLabel;
+  }
+  setCustomPalette(buttonPalette);
+}
+
 void Button::setHoveredVisual(bool hovered) {
   if (m_hoveredVisual == hovered) {
     return;
