@@ -255,7 +255,6 @@ void Select::doLayout(Renderer& renderer) {
   m_fixedWidth = width() > 0.0F ? width() : 0.0F;
 
   syncTriggerText();
-  m_triggerLabel->measure(renderer);
   m_triggerGlyph->measure(renderer);
 
   const bool hasSelectedPreview = m_selectedIndex < m_optionSwatchPreviews.size()
@@ -281,14 +280,25 @@ void Select::doLayout(Renderer& renderer) {
       ? (previewWidth + Style::spaceSm)
       : (hasIndicators ? indicatorSize + Style::spaceSm : 0.0F);
 
-  float contentWidth = m_triggerLabel->width()
-      + m_horizontalPadding * 2.0F
-      + m_glyphSize
-      + Style::spaceXs
-      + leadingInset;
-  float dropdownWidth = m_fixedWidth > 0.0F ? m_fixedWidth : std::max(minWidth(), contentWidth);
+  float dropdownWidth = m_fixedWidth;
+  if (dropdownWidth <= 0.0F) {
+    const auto labelWidth = [&](std::string_view text) {
+      return renderer.measureText(text, m_fontSize, m_triggerLabel->font()).width;
+    };
+    float widestLabel = labelWidth(m_triggerLabel->text());
+    for (const auto& option : m_options) {
+      widestLabel = std::max(widestLabel, labelWidth(option));
+    }
+    const float contentWidth = std::ceil(widestLabel)
+        + m_horizontalPadding * 2.0F
+        + m_glyphSize
+        + Style::spaceXs
+        + leadingInset;
+    const float cap = Style::menuAutoMaxWidth * (m_fontSize / Style::fontSizeBody);
+    dropdownWidth = std::clamp(contentWidth, minWidth(), std::max(minWidth(), cap));
+  }
 
-  setSize(dropdownWidth, m_controlHeight);
+  setSizeFromLayout(dropdownWidth, m_controlHeight);
 
   m_triggerBackground->setPosition(0.0F, 0.0F);
   m_triggerBackground->setFrameSize(dropdownWidth, m_controlHeight);

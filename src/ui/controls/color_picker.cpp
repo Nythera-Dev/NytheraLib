@@ -12,6 +12,7 @@
 #include "ui/controls/select.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "ui/typography.h"
 #include "util/clamp.h"
 
 #include <algorithm>
@@ -907,6 +908,7 @@ ColorPickerSheet::ColorPickerSheet(float chromeScale) : m_chromeScale(std::max(0
   setGap(Style::spaceMd * m_chromeScale);
   setPadding(Style::spaceSm * m_chromeScale);
 
+  const auto titleStyle = pickerTitleStyle(m_chromeScale);
   auto headerRow = ui::row({
       .align = FlexAlign::Center,
       .gap = Style::spaceSm * m_chromeScale,
@@ -915,8 +917,8 @@ ColorPickerSheet::ColorPickerSheet(float chromeScale) : m_chromeScale(std::max(0
       ui::label({
           .out = &m_title,
           .text = i18n::tr("ui.dialogs.color-picker.title"),
-          .fontSize = Style::fontSizeTitle * m_chromeScale,
-          .fontWeight = FontWeight::Bold,
+          .fontSize = titleStyle.fontSize,
+          .fontWeight = titleStyle.fontWeight,
           .color = colorSpecFromRole(ColorRole::Primary),
       })
   );
@@ -1011,7 +1013,7 @@ float ColorPickerSheet::preferredDialogHeight(float dialogWidth, float scale) {
   const float pad = Style::spaceSm * s;
   const float innerW = std::max(160.0F, dialogWidth - 2.0F * pad);
   const float pickerColH = ColorPicker::intrinsicColumnHeight(innerW, s);
-  const float titleH = Style::fontSizeTitle * s * 1.3F;
+  const float titleH = pickerTitleStyle(s).fontSize * 1.3F;
   const float actionsH = Style::controlHeight * s + 2.0F * Style::spaceSm * s;
   const float gapMd = Style::spaceMd * s;
   return 2.0F * pad + titleH + pickerColH + actionsH + 2.0F * gapMd;

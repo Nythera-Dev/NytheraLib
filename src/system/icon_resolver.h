@@ -13,6 +13,7 @@ struct IconSearchDir {
   std::string path;
   int size = 0;
   bool scalable = false;
+  bool placesContext = false;
   std::string theme;
   int minSize = 0;
   int maxSize = 0;
@@ -30,6 +31,14 @@ struct ResolvedIcon {
   bool symbolic = false;
 
   bool operator==(const ResolvedIcon&) const = default;
+};
+
+// One icon in the active theme catalogue. Theme and place context come from
+// the directory that wins the resolver's theme/inheritance search order.
+struct IconCatalogueEntry {
+  std::string name;
+  std::string theme;
+  bool placesContext = false;
 };
 
 class IconResolver {
@@ -62,6 +71,14 @@ public:
   static std::string activeThemeName();
   static void setOverrideTheme(std::optional<std::string> themeName);
   [[nodiscard]] static std::vector<std::string> availableThemes();
+  // Icon names available from the active theme and its inheritance chain,
+  // ordered by the same precedence used by resolve().
+  [[nodiscard]] static std::vector<std::string> availableIconNames();
+  // Icon names with the winning theme and directory category attached.
+  [[nodiscard]] static std::vector<IconCatalogueEntry> availableIcons();
+  // True for standard folder artwork and known place aliases, while excluding
+  // action artwork such as folder-new.
+  [[nodiscard]] static bool isFolderIcon(const IconCatalogueEntry& icon);
 
 private:
   void rebuild();

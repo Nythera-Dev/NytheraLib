@@ -1,5 +1,6 @@
 #pragma once
 
+#include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "ui/controls/flex.h"
 
@@ -35,6 +36,18 @@ public:
   virtual void
   bindItem(Renderer& renderer, Node& item, std::size_t index, float width, bool hovered) = 0;
   virtual void onActivate(std::size_t /*index*/) {}
+};
+
+// Optional interaction extension for applications that need row selection,
+// context menus, or direct row gestures. Kept separate so existing adapters do
+// not acquire new vtable entries or input behavior.
+class VirtualListInputAdapter {
+public:
+  virtual ~VirtualListInputAdapter() = default;
+  // Receives pointer events on the row slot itself (for example its blank
+  // background). Child controls continue to receive events normally.
+  virtual void onPointerEvent(std::size_t /*index*/, const InputArea::PointerData& /*event*/) {}
+  virtual void onKeyEvent(std::size_t /*index*/, const InputArea::KeyData& /*event*/) {}
 };
 
 class VirtualListView : public Flex {

@@ -1,7 +1,9 @@
 #include "ui/scroll_into_view.h"
 
+#include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "ui/controls/scroll_view.h"
+#include "ui/controls/virtual_grid_view.h"
 
 #include <algorithm>
 
@@ -95,6 +97,10 @@ ScrollView* findEnclosingScrollView(Node* node) {
        ancestor = ancestor->parent()) {
     auto* scrollView = dynamic_cast<ScrollView*>(ancestor);
     if (scrollView == nullptr) {
+      continue;
+    }
+    if (auto* grid = dynamic_cast<VirtualGridView*>(scrollView->parent());
+        grid != nullptr && node == grid->focusArea()) {
       continue;
     }
     // Only the content() subtree scrolls; the scrollbar and background do not.

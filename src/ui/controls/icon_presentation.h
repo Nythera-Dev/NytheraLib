@@ -24,6 +24,10 @@ public:
     m_glyph = static_cast<Glyph*>(addChild(std::move(glyph)));
     auto image = std::make_unique<Image>();
     image->setFit(ImageFit::Contain);
+    image->setAsyncReadyCallback([this] {
+      m_loaded = false;
+      markLayoutDirty();
+    });
     m_image = static_cast<Image*>(addChild(std::move(image)));
     m_image->setVisible(false);
     auto emblemGlyph = std::make_unique<Glyph>();
@@ -96,23 +100,65 @@ protected:
     const auto generation = IconResolver::themeGeneration();
     if (!m_loaded || m_generation != generation || m_pixels != pixels) {
       std::string resolved;
+      bool loaded = false;
+      bool pending = false;
+      bool symbolicCandidate = false;
+      const auto requestCandidate = [&](const std::string& path, bool async) {
+        if (async) {
+          return m_image->setSourceFile(
+              renderer,
+              path,
+              ImageSourceOptions{.targetSize = static_cast<int>(std::ceil(m_size))}
+          );
+        }
+        return m_image->setSourceFile(renderer, path, static_cast<int>(std::ceil(m_size)));
+      };
       for (const auto& name : m_iconNames) {
-        resolved = resolver.resolve(name, pixels);
-        if (!resolved.empty())
+        const std::string candidate = resolver.resolve(name, pixels);
+        if (candidate.empty())
+          continue;
+        const bool customImage = name.starts_with('/') || name.starts_with("file://");
+        if (requestCandidate(candidate, customImage)) {
+          resolved = candidate;
+          loaded = true;
+          symbolicCandidate = !name.starts_with('/')
+              && !name.starts_with("file://")
+              && std::filesystem::path(candidate).stem().string().ends_with("-symbolic");
           break;
+        }
+        if (m_image->loadState() == ImageLoadState::Loading) {
+          resolved = candidate;
+          pending = true;
+          symbolicCandidate = !name.starts_with('/')
+              && !name.starts_with("file://")
+              && std::filesystem::path(candidate).stem().string().ends_with("-symbolic");
+          break;
+        }
       }
-      if (resolved.empty() && m_fallbackGlyph.empty())
-        resolved = resolver.resolve("unknown", pixels);
-      const bool loaded = !resolved.empty()
-          && m_image->setSourceFile(renderer, resolved, static_cast<int>(std::ceil(m_size)));
-      m_symbolic = std::filesystem::path(resolved).stem().string().ends_with("-symbolic");
+      if (resolved.empty() && m_fallbackGlyph.empty()) {
+        const std::string candidate = resolver.resolve("unknown", pixels);
+        if (!candidate.empty()) {
+          if (requestCandidate(candidate, false)) {
+            resolved = candidate;
+            loaded = true;
+            symbolicCandidate =
+                std::filesystem::path(candidate).stem().string().ends_with("-symbolic");
+          } else if (m_image->loadState() == ImageLoadState::Loading) {
+            resolved = candidate;
+            pending = true;
+            symbolicCandidate =
+                std::filesystem::path(candidate).stem().string().ends_with("-symbolic");
+          }
+        }
+      }
+      m_symbolic = symbolicCandidate;
       m_image->setForegroundTint(
           m_symbolic ? std::optional<ColorSpec>(fixedColorSpec(withAlpha(m_color, 1.0F)))
                      : std::nullopt
       );
-      if (!loaded)
+      if (!loaded && !pending)
         m_image->clear(renderer);
-      m_image->setVisible(loaded);
+      m_image->setVisible(loaded || pending);
       m_glyph->setVisible(!loaded);
       m_glyph->setGlyph(m_fallbackGlyph.empty() ? defaultGlyph() : m_fallbackGlyph);
       m_glyph->setGlyphSize(m_size);

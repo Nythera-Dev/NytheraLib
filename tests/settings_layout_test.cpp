@@ -7,6 +7,7 @@
 #include "ui/controls/label.h"
 #include "ui/controls/toggle.h"
 #include "ui/settings_layout.h"
+#include "ui/typography.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -76,6 +77,22 @@ namespace {
 
 int main() {
   StubRenderer renderer;
+  const auto dialogueTitle = typographyStyle(TypographyRole::DialogueTitle);
+  TEST_CHECK(dialogueTitle.fontSize == 20.0F);
+  TEST_CHECK(dialogueTitle.fontWeight == FontWeight::Bold);
+  const auto pageHeading = typographyStyle(TypographyRole::PageHeading, 1.25F);
+  TEST_CHECK(pageHeading.fontSize == 25.0F);
+  TEST_CHECK(pageHeading.fontWeight == FontWeight::Bold);
+  const auto sectionHeading = typographyStyle(TypographyRole::SectionHeading);
+  TEST_CHECK(sectionHeading.fontSize == 16.0F);
+  TEST_CHECK(sectionHeading.fontWeight == FontWeight::Bold);
+  const auto bodyStyle = typographyStyle(TypographyRole::Body);
+  TEST_CHECK(bodyStyle.fontSize == 14.0F);
+  TEST_CHECK(bodyStyle.fontWeight == FontWeight::Bold);
+  const auto supportingText = typographyStyle(TypographyRole::SupportingText, 1.5F);
+  TEST_CHECK(supportingText.fontSize == 19.5F);
+  TEST_CHECK(supportingText.fontWeight == FontWeight::Normal);
+
   auto root = ui::column({.align = FlexAlign::Stretch, .width = 640.0F});
 
   Flex* body = ui::makeSettingsCard(*root, "Appearance", 1.0F);

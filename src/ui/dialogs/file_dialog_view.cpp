@@ -20,6 +20,7 @@
 #include "ui/dialogs/file_entry_row.h"
 #include "ui/dialogs/file_entry_tile.h"
 #include "ui/style.h"
+#include "ui/typography.h"
 #include "util/string_utils.h"
 
 #include <algorithm>
@@ -163,6 +164,7 @@ void FileDialogView::create() {
   listFocus->setParticipatesInLayout(false);
   m_listFocusArea = static_cast<InputArea*>(root->addChild(std::move(listFocus)));
 
+  const auto titleStyle = pickerTitleStyle(scale);
   auto headerRow = ui::row({
       .align = FlexAlign::Center,
       .gap = Style::spaceSm * scale,
@@ -170,8 +172,8 @@ void FileDialogView::create() {
   headerRow->addChild(
       ui::label({
           .out = &m_titleLabel,
-          .fontSize = Style::fontSizeTitle * scale,
-          .fontWeight = FontWeight::Bold,
+          .fontSize = titleStyle.fontSize,
+          .fontWeight = titleStyle.fontWeight,
           .color = colorSpecFromRole(ColorRole::Primary),
       })
   );

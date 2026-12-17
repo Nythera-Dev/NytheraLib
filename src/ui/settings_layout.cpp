@@ -6,6 +6,7 @@
 #include "ui/controls/glyph.h"
 #include "ui/controls/label.h"
 #include "ui/style.h"
+#include "ui/typography.h"
 
 #include <utility>
 
@@ -31,8 +32,8 @@ namespace ui {
         },
         ui::label({
             .text = std::string(title),
-            .fontSize = Style::fontSizeTitle * scale,
-            .fontWeight = FontWeight::Bold,
+            .fontSize = typographyStyle(TypographyRole::SectionHeading, scale).fontSize,
+            .fontWeight = typographyStyle(TypographyRole::SectionHeading, scale).fontWeight,
             .color = colorSpecFromRole(ColorRole::OnSurface),
         }),
         ui::column({
@@ -60,7 +61,7 @@ namespace ui {
     textCol->addChild(
         ui::label({
             .text = std::move(props.title),
-            .fontSize = Style::fontSizeBody * scale,
+            .fontSize = typographyStyle(TypographyRole::Body, scale).fontSize,
             .fontWeight = props.titleWeight,
             .color = colorSpecFromRole(ColorRole::OnSurface),
         })
@@ -69,7 +70,7 @@ namespace ui {
       textCol->addChild(
           ui::label({
               .text = std::move(props.subtitle),
-              .fontSize = Style::fontSizeCaption * scale,
+              .fontSize = typographyStyle(TypographyRole::SupportingText, scale).fontSize,
               .color = colorSpecFromRole(ColorRole::OnSurfaceVariant),
               .maxLines = 0,
           })

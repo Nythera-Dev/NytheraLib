@@ -62,12 +62,6 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     }
     ScaledRenderer measureRenderer(m_renderContext, measureScale, request.textScale);
     menuWidth = ContextMenuControl::preferredWidth(measureRenderer, request.entries, contentScale);
-    if (request.maxMenuWidth > 0.0F) {
-      menuWidth = std::min(menuWidth, request.maxMenuWidth);
-    }
-    if (request.minMenuWidth > 0.0F) {
-      menuWidth = std::max(menuWidth, request.minMenuWidth);
-    }
   }
   std::int32_t outputWidth = 0;
   std::int32_t outputHeight = 0;
@@ -77,16 +71,6 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       outputWidth = out->effectiveLogicalWidth();
       outputHeight = out->effectiveLogicalHeight();
     }
-  }
-  if (outputWidth > 0) {
-    const auto maxWidthChrome =
-        popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
-    const float maxContentWidth = std::max(
-        1.0F,
-        static_cast<float>(outputWidth)
-            - static_cast<float>(maxWidthChrome.bleed.left + maxWidthChrome.bleed.right)
-    );
-    menuWidth = std::min(menuWidth, maxContentWidth);
   }
   if (outputHeight > 0 && !request.fitAvailableHeight) {
     const auto maxHeightChrome =
@@ -117,6 +101,27 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
         static_cast<float>(outputHeight),
         static_cast<float>(capChrome.bleed.up + capChrome.bleed.down)
     );
+  }
+  const float scrollbarGutter = (Style::scrollbarWidth + Style::scrollbarGap) * contentScale;
+  if (request.menuWidth <= 0.0F) {
+    if (ContextMenuControl::preferredHeight(request.entries, request.entries.size(), contentScale)
+        > menuHeight + 0.5F) {
+      menuWidth += scrollbarGutter;
+    }
+    if (request.maxMenuWidth > 0.0F) {
+      menuWidth = std::min(menuWidth, request.maxMenuWidth);
+    }
+    menuWidth = std::max(menuWidth, request.minMenuWidth);
+  }
+  if (outputWidth > 0) {
+    const auto maxWidthChrome =
+        popup_chrome::computeGeometry(1.0F, 1.0F, m_shadowConfig, Style::popupShadowsEnabled());
+    const float maxContentWidth = std::max(
+        1.0F,
+        static_cast<float>(outputWidth)
+            - static_cast<float>(maxWidthChrome.bleed.left + maxWidthChrome.bleed.right)
+    );
+    menuWidth = std::min(menuWidth, maxContentWidth);
   }
   const auto requestedChrome = popup_chrome::computeGeometry(
       menuWidth,
@@ -197,6 +202,7 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
                                       entries = std::move(request.entries),
                                       requestedChrome,
                                       contentScale,
+                                      scrollbarGutter,
                                       initialRow,
                                       fitAvailableHeight = request.fitAvailableHeight](
                                          bool /*needsUpdate*/,
@@ -277,7 +283,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     auto ctrl = std::make_unique<ContextMenuControl>();
     ContextMenuControl* menuPtr = ctrl.get();
     ctrl->setContentScale(contentScale);
-    ctrl->setMenuWidth(chrome.contentWidth);
+    const bool scrolls =
+        ContextMenuControl::preferredHeight(menuEntries, menuEntries.size(), contentScale)
+        > chrome.contentHeight + 0.5F;
+    ctrl->setMenuWidth(chrome.contentWidth - (scrolls ? scrollbarGutter : 0.0F));
     // Lay out every entry; ScrollView clips to maxVisible viewport height.
     ctrl->setMaxVisible(menuEntries.size());
     ctrl->setEntries(std::move(menuEntries));

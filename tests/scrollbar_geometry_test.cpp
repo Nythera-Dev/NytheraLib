@@ -205,6 +205,20 @@ int main() {
     );
   }
 
+  // An arranged zero-height viewport is a real allocation, while an unconstrained
+  // measurement above still reports the content's natural height.
+  {
+    ScrollView view;
+    auto content = std::make_unique<Box>();
+    content->setSize(10.0F, 40.0F);
+    view.content()->addChild(std::move(content));
+    view.arrange(renderer, LayoutRect{.width = kViewWidth, .height = 0.0F});
+    expectNear(view.height(), 0.0F, "arranged zero-height viewport");
+    expectNear(view.viewportArea()->height(), 0.0F, "zero-height viewport clip");
+    expectNear(view.contentViewportHeight(), 0.0F, "zero-height content viewport");
+    expectNear(view.content()->height(), 40.0F, "content retains natural height");
+  }
+
   // Base scale: the reserved gutter and bar thickness are the historical logical sizes.
   {
     auto harness = layoutScrollView(renderer, animations, 1.0F, 100.0F, 400.0F);

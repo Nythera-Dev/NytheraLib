@@ -509,7 +509,7 @@ void ScrollView::doLayout(Renderer& renderer) {
     );
 
     const float naturalH = contentSize.height + insetV * 2.0F + gutter;
-    const float h = height() > 0.0F ? height() : naturalH;
+    const float h = arrangingByLayout() || height() > 0.0F ? height() : naturalH;
     const float viewportH = std::max(0.0F, h - insetV * 2.0F - gutter);
     m_viewportWidth = availableW;
     m_viewportHeight = viewportH;
@@ -543,7 +543,7 @@ void ScrollView::doLayout(Renderer& renderer) {
     );
 
     const float naturalH = contentSize.height + insetV * 2.0F;
-    const float h = height() > 0.0F ? height() : naturalH;
+    const float h = arrangingByLayout() || height() > 0.0F ? height() : naturalH;
     const float viewportH = std::max(0.0F, h - insetV * 2.0F);
     m_viewportHeight = viewportH;
     m_viewportWidth = availableW;

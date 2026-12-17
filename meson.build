@@ -554,7 +554,7 @@ if build_tests
     ],
     'controls': [
       'awakening_toggle', 'button_layout', 'color_picker_measure',
-      'grid_item_cursor', 'scrollbar_geometry', 'standard_toggle', 'stepper_input',
+      'grid_item_cursor', 'list_selection', 'picker_content', 'scrollbar_geometry', 'standard_toggle', 'stepper_input',
     ],
     'rendering': [
       'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',

@@ -376,6 +376,7 @@ namespace {
     struct DirEntry {
       std::string path;
       int size = 0;
+      int scale = 1;
       int maxSize = 0;
       int minSize = 0;
       int threshold = 2;
@@ -394,6 +395,15 @@ namespace {
         dirMap[std::move(name)].path = dirNames.back();
       }
     }
+    if (const auto directories = parsed->file.value("Icon Theme", "ScaledDirectories");
+        directories.has_value()) {
+      for (auto name : splitList(*directories, ',')) {
+        if (!std::ranges::contains(dirNames, name)) {
+          dirNames.emplace_back(name);
+          dirMap[std::move(name)].path = dirNames.back();
+        }
+      }
+    }
     if (const auto inherited = parsed->file.value("Icon Theme", "Inherits");
         inherited.has_value()) {
       for (auto name : splitList(*inherited, ',')) {
@@ -410,6 +420,12 @@ namespace {
       if (const auto it = section->find("Size"); it != section->end()) {
         try {
           entry.size = std::stoi(it->second);
+        } catch (...) {
+        }
+      }
+      if (const auto it = section->find("Scale"); it != section->end()) {
+        try {
+          entry.scale = std::max(1, std::stoi(it->second));
         } catch (...) {
         }
       }
@@ -463,14 +479,19 @@ namespace {
         minSize = entry.minSize;
         maxSize = entry.maxSize > 0 ? entry.maxSize : entry.size;
       }
+      const int scale = entry.scale;
+      const auto context = parsed->file.value(name, "Context");
+      const bool places = context ? StringUtils::toLower(*context) == "places"
+                                  : std::ranges::contains(fs::path(name), fs::path("places"));
       sortedPaths.push_back(
           IconSearchDir{
               .path = name,
-              .size = entry.size,
+              .size = entry.size * scale,
               .scalable = entry.scalable,
+              .placesContext = places,
               .theme = {},
-              .minSize = minSize,
-              .maxSize = std::max(minSize, maxSize)
+              .minSize = minSize * scale,
+              .maxSize = std::max(minSize, maxSize) * scale
           }
       );
     }
@@ -547,6 +568,7 @@ namespace {
                   .path = themeRoot + "/" + dir.path + "/",
                   .size = dir.size,
                   .scalable = dir.scalable,
+                  .placesContext = dir.placesContext,
                   .theme = themeName,
                   .minSize = dir.minSize,
                   .maxSize = dir.maxSize
@@ -732,6 +754,122 @@ std::vector<std::string> IconResolver::availableThemes() {
     return StringUtils::toLower(a) < StringUtils::toLower(b);
   });
   return themes;
+}
+
+std::vector<IconCatalogueEntry> IconResolver::availableIcons() {
+  IconResolver resolver(true);
+  resolver.ensureFresh();
+  struct IconCatalogueCache {
+    std::mutex mutex;
+    std::uint64_t generation = 0;
+    std::vector<IconCatalogueEntry> icons;
+  };
+  static IconCatalogueCache cache;
+  const auto generation = themeGeneration();
+  std::scoped_lock lock(cache.mutex);
+  if (cache.generation == generation && !cache.icons.empty()) {
+    return cache.icons;
+  }
+
+  std::unordered_map<std::string, IconCatalogueEntry> icons;
+  for (const auto& dir : resolver.m_searchDirs) {
+    std::error_code ec;
+    fs::directory_iterator it(dir.path, fs::directory_options::skip_permission_denied, ec);
+    const fs::directory_iterator end;
+    for (; !ec && it != end; it.increment(ec)) {
+      if (!it->is_regular_file(ec) || ec) {
+        ec.clear();
+        continue;
+      }
+      const auto extension = it->path().extension().string();
+      if (extension != ".svg" && extension != ".png") {
+        continue;
+      }
+      const std::string name = it->path().stem().string();
+      if (!name.empty() && name.front() != '.') {
+        icons.try_emplace(
+            name,
+            IconCatalogueEntry{.name = name, .theme = dir.theme, .placesContext = dir.placesContext}
+        );
+      }
+    }
+  }
+
+  std::vector<IconCatalogueEntry> result;
+  result.reserve(icons.size());
+  for (auto& [_, icon] : icons) {
+    result.emplace_back(std::move(icon));
+  }
+  std::ranges::sort(result, [](const IconCatalogueEntry& a, const IconCatalogueEntry& b) {
+    const auto lowerA = StringUtils::toLower(a.name);
+    const auto lowerB = StringUtils::toLower(b.name);
+    return lowerA == lowerB ? a.name < b.name : lowerA < lowerB;
+  });
+  cache.icons = result;
+  cache.generation = generation;
+  return result;
+}
+
+std::vector<std::string> IconResolver::availableIconNames() {
+  const auto icons = availableIcons();
+  std::vector<std::string> names;
+  names.reserve(icons.size());
+  for (const auto& icon : icons) {
+    names.emplace_back(icon.name);
+  }
+  return names;
+}
+
+bool IconResolver::isFolderIcon(const IconCatalogueEntry& icon) {
+  static const std::unordered_set<std::string> folderNames{
+      "folder",
+      "inode-directory",
+      "folder-open",
+      "folder-visiting",
+      "folder-remote",
+      "folder-saved-search",
+      "folder-symlink",
+      "folder-locked",
+      "folder-home",
+      "folder-desktop",
+      "folder-documents",
+      "folder-download",
+      "folder-music",
+      "folder-pictures",
+      "folder-public",
+      "folder-templates",
+      "folder-videos"
+  };
+  static const std::unordered_set<std::string> placeAliases{
+      "user-home",
+      "user-desktop",
+      "user-documents",
+      "user-download",
+      "user-downloads",
+      "user-music",
+      "user-pictures",
+      "user-public",
+      "user-templates",
+      "user-videos",
+      "home",
+      "desktop",
+      "documents",
+      "downloads",
+      "music",
+      "pictures",
+      "public",
+      "templates",
+      "videos"
+  };
+  static const std::unordered_set<std::string>
+      folderActions{"folder-add", "folder-create", "folder-delete", "folder-new", "folder-remove"};
+  auto name = StringUtils::toLower(icon.name);
+  if (name.ends_with("-symbolic"))
+    name.resize(name.size() - std::string_view("-symbolic").size());
+  return folderNames.contains(name)
+      || (icon.placesContext
+          && !folderActions.contains(name)
+          && (placeAliases.contains(name) || name.starts_with("folder-")));
 }
 
 void IconResolver::rebuild() {

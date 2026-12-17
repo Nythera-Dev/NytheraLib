@@ -230,9 +230,18 @@ void VirtualListView::doLayout(Renderer& renderer) {
       }
     });
     slot->setOnPress([this, slotPtr](const InputArea::PointerData& data) {
+      auto* inputAdapter = dynamic_cast<VirtualListInputAdapter*>(m_adapter);
+      if (inputAdapter != nullptr && slotPtr->boundIndex()) {
+        inputAdapter->onPointerEvent(*slotPtr->boundIndex(), data);
+      }
       if (!data.pressed && data.button == BTN_LEFT) {
         activateSlot(*slotPtr);
       }
+    });
+    slot->setOnKeyDown([this, slotPtr](const InputArea::KeyData& data) {
+      auto* inputAdapter = dynamic_cast<VirtualListInputAdapter*>(m_adapter);
+      if (inputAdapter != nullptr && slotPtr->boundIndex())
+        inputAdapter->onKeyEvent(*slotPtr->boundIndex(), data);
     });
     m_pool.push_back(static_cast<Slot*>(m_canvas->addChild(std::move(slot))));
     m_slotBoundIndex.emplace_back();
@@ -266,7 +275,12 @@ void VirtualListView::doLayout(Renderer& renderer) {
 
       slotActive[slotIndex] = true;
       slot->setBoundIndex(index);
-      slot->setEnabled(m_adapter->itemInteractive(index));
+      const bool interactive = m_adapter->itemInteractive(index);
+      slot->setEnabled(interactive);
+      const bool acceptsInput =
+          interactive && dynamic_cast<VirtualListInputAdapter*>(m_adapter) != nullptr;
+      slot->setFocusable(acceptsInput);
+      slot->setRetainsFocusOnPointerRelease(acceptsInput);
       slot->setPosition(0.0F, itemY);
       slot->setItemGeometry(viewportW, itemH);
 

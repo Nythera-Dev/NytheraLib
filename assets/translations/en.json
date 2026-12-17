@@ -361,6 +361,14 @@
         "all-categories": "All",
         "search-placeholder": "Search glyphs…",
         "title": "Pick a Glyph"
+      },
+      "icon-picker": {
+        "all-icons": "All Icons",
+        "all-packs": "All icon packs",
+        "browse-image": "Browse image…",
+        "restore-default": "Restore Default",
+        "search-placeholder": "Search icons…",
+        "title": "Browse Icons"
       }
     }
   }

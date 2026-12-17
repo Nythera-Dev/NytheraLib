@@ -12,6 +12,7 @@
 #include <functional>
 #include <gio/gio.h>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 // Shared file artwork for native file views. All theme inheritance and lookup
@@ -20,10 +21,55 @@ class FileIcon final : public IconPresentation {
   friend class FileIconTestAccess;
 
 public:
+  using DirectoryIconCompletion = std::function<void(std::vector<std::string>)>;
+  using DirectoryIconProvider =
+      std::function<void(const std::filesystem::path&, std::uint64_t, DirectoryIconCompletion)>;
+
+  // The provider owns application-specific precedence. Its ordered names are
+  // tried before normal file artwork; installing it suppresses Lib's standalone
+  // .directory reader, including when the provider returns no association.
+  static void setDirectoryIconProvider(DirectoryIconProvider provider) {
+    s_directoryIconProvider = std::move(provider);
+  }
+
+  // Disable per-directory association lookups for protected or virtual paths.
+  // GIO artwork queries remain governed independently by setAllowFilesystemQueries.
+  void setDirectoryIconLookupEnabled(bool enabled) {
+    if (m_directoryIconLookupEnabled == enabled)
+      return;
+    m_directoryIconLookupEnabled = enabled;
+    if (!enabled)
+      updateRegistryMembership();
+    ++m_metadataGeneration;
+    m_directoryIconCandidates.clear();
+    m_metadataIcon.clear();
+    m_metadataChecked = false;
+    m_directoryAssociationPending = enabled;
+    applyIconPriority();
+    markLayoutDirty();
+  }
+
   static void invalidateDirectoryMetadata() {
     s_directoryMetadataGeneration.fetch_add(1, std::memory_order_relaxed);
+    if (s_directoryInvalidationPosted.exchange(true))
+      return;
+    g_idle_add_full(
+        G_PRIORITY_DEFAULT,
+        [](gpointer) {
+          s_directoryInvalidationPosted.store(false);
+          std::scoped_lock lock(s_directoryIconsMutex);
+          for (auto* icon : s_directoryIcons) {
+            if (icon != nullptr)
+              icon->refreshDirectoryAssociation();
+          }
+          return G_SOURCE_REMOVE;
+        },
+        nullptr,
+        nullptr
+    );
   }
   ~FileIcon() override {
+    unregisterDirectoryIcon();
     *m_alive = false;
     if (m_metadataCancel)
       g_cancellable_cancel(m_metadataCancel.get());
@@ -43,7 +89,7 @@ public:
         g_cancellable_cancel(m_artworkCancel.get());
       m_artworkCancel.reset();
       m_metadataIcon.clear();
-      m_iconNames = m_baseIconNames;
+      applyIconPriority();
       m_loaded = false;
       markLayoutDirty();
     }
@@ -54,6 +100,13 @@ public:
       return;
     m_symlink = symlink;
     m_broken = broken;
+    updateRegistryMembership();
+    if (m_symlink && m_directoryIconLookupEnabled) {
+      ++m_metadataGeneration;
+      m_directoryIconCandidates.clear();
+      m_metadataChecked = false;
+      queryDirectoryAssociation();
+    }
     m_loaded = false;
     markLayoutDirty();
   }
@@ -80,22 +133,25 @@ public:
     ++m_metadataGeneration;
     m_metadataChecked = false;
     m_metadataIcon.clear();
+    m_directoryIconCandidates.clear();
+    m_directoryAssociationPending = false;
+    updateRegistryMembership();
     if (!m_path.empty()) {
       const auto guessed = guessFileArtwork(m_path, m_directory);
       if (!m_hasProvidedNames && m_fallbackGlyph.empty())
         m_baseIconNames = guessed.names;
-      m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
+      applyIconPriority();
       if (m_allowFilesystemQueries)
         queryArtworkAsync();
     }
-    if (directory && m_allowFilesystemQueries)
-      queryDirectoryMetadata();
+    if ((directory || m_symlink) && m_directoryIconLookupEnabled)
+      queryDirectoryAssociation();
     markLayoutDirty();
   }
   void setThemedIconNames(std::vector<std::string> names) override {
     m_baseIconNames = std::move(names);
     m_hasProvidedNames = !m_baseIconNames.empty();
-    m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
+    applyIconPriority();
     m_loaded = false;
     markLayoutDirty();
   }
@@ -110,6 +166,12 @@ private:
   }
 
   void doLayout(Renderer& renderer) override {
+    if (m_directoryAssociationPending) {
+      m_directoryAssociationPending = false;
+      updateRegistryMembership();
+      if ((m_directory || m_symlink) && m_directoryIconLookupEnabled)
+        queryDirectoryAssociation();
+    }
     const auto metadataGeneration = s_directoryMetadataGeneration.load(std::memory_order_relaxed);
     if (m_directoryMetadataGeneration != metadataGeneration) {
       m_directoryMetadataGeneration = metadataGeneration;
@@ -118,11 +180,12 @@ private:
       m_metadataCancel.reset();
       m_metadataIcon.clear();
       m_metadataChecked = false;
-      m_iconNames = m_baseIconNames;
+      m_directoryIconCandidates.clear();
+      applyIconPriority();
       m_normalArtworkLoaded = false;
       m_loaded = false;
-      if (m_directory && m_allowFilesystemQueries)
-        queryDirectoryMetadata();
+      if ((m_directory || m_symlink) && m_directoryIconLookupEnabled)
+        queryDirectoryAssociation();
     }
     if (!m_loaded && !m_normalArtworkLoaded && m_baseIconNames.empty()) {
       const auto artwork = m_path.empty()
@@ -130,7 +193,7 @@ private:
           : guessFileArtwork(m_path, m_directory);
       if (!m_hasProvidedNames && m_fallbackGlyph.empty())
         m_baseIconNames = artwork.names;
-      m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
+      applyIconPriority();
     }
     static const std::string chainArtwork = paths::sharedAssetPath("symlink-chain.svg").string();
     const std::string_view emblemArtwork =
@@ -147,10 +210,13 @@ private:
       return;
     m_symlink = artwork.symlink;
     m_broken = artwork.broken;
+    updateRegistryMembership();
+    if (m_symlink && m_directoryIconLookupEnabled && !m_metadataChecked)
+      queryDirectoryAssociation();
     if (!m_hasProvidedNames && m_fallbackGlyph.empty())
       m_baseIconNames = std::move(artwork.names);
     m_normalArtworkLoaded = true;
-    m_iconNames = filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
+    applyIconPriority();
     m_loaded = false;
     markLayoutDirty();
   }
@@ -262,7 +328,10 @@ private:
     g_object_unref(file);
   }
   void queryDirectoryMetadata() {
-    if (m_metadataChecked || m_path.empty() || m_path.string().starts_with("trash:/"))
+    if (m_metadataChecked
+        || !m_allowFilesystemQueries
+        || m_path.empty()
+        || m_path.string().starts_with("trash:/"))
       return;
     m_metadataChecked = true;
     struct Request {
@@ -394,6 +463,106 @@ private:
     );
     g_object_unref(file);
   }
+  void applyIconPriority() {
+    if (!m_directoryIconCandidates.empty()) {
+      m_iconNames = m_directoryIconCandidates;
+      m_iconNames.insert(m_iconNames.end(), m_baseIconNames.begin(), m_baseIconNames.end());
+      return;
+    }
+    m_iconNames = s_directoryIconProvider
+        ? m_baseIconNames
+        : filemanager::prioritizeDirectoryMetadataIcon(m_metadataIcon, m_baseIconNames);
+  }
+  void queryDirectoryAssociation() {
+    const bool hasProvider = static_cast<bool>(s_directoryIconProvider);
+    if (m_metadataChecked
+        || !(m_directory || (hasProvider && m_symlink))
+        || m_path.empty()
+        || m_path.string().starts_with("trash:/"))
+      return;
+    if (hasProvider) {
+      m_metadataChecked = true;
+      const auto generation = m_metadataGeneration;
+      const auto path = m_path;
+      std::weak_ptr<bool> alive = m_alive;
+      struct ProviderResult {
+        FileIcon* icon;
+        std::weak_ptr<bool> alive;
+        std::filesystem::path path;
+        std::uint64_t generation;
+        std::vector<std::string> names;
+      };
+      s_directoryIconProvider(
+          path,
+          generation,
+          [this, alive, path, generation](std::vector<std::string> names) {
+            auto* result = new ProviderResult{this, alive, path, generation, std::move(names)};
+            g_idle_add_full(
+                G_PRIORITY_DEFAULT,
+                [](gpointer data) {
+                  auto* result = static_cast<ProviderResult*>(data);
+                  const auto locked = result->alive.lock();
+                  auto* icon = result->icon;
+                  if (!locked
+                      || !*locked
+                      || icon->m_metadataGeneration != result->generation
+                      || icon->m_path != result->path)
+                    return G_SOURCE_REMOVE;
+                  icon->m_directoryIconCandidates = std::move(result->names);
+                  icon->applyIconPriority();
+                  icon->m_loaded = false;
+                  icon->markLayoutDirty();
+                  return G_SOURCE_REMOVE;
+                },
+                result,
+                [](gpointer data) { delete static_cast<ProviderResult*>(data); }
+            );
+          }
+      );
+      return;
+    }
+    queryDirectoryMetadata();
+  }
+  void refreshDirectoryAssociation() {
+    const auto generation = s_directoryMetadataGeneration.load(std::memory_order_relaxed);
+    if (m_directoryMetadataGeneration == generation)
+      return;
+    if (!(m_directory || (s_directoryIconProvider && m_symlink)) || !m_directoryIconLookupEnabled)
+      return;
+    if (m_metadataCancel)
+      g_cancellable_cancel(m_metadataCancel.get());
+    m_metadataCancel.reset();
+    ++m_metadataGeneration;
+    m_directoryMetadataGeneration = generation;
+    m_directoryIconCandidates.clear();
+    m_metadataIcon.clear();
+    m_metadataChecked = false;
+    applyIconPriority();
+    queryDirectoryAssociation();
+    m_loaded = false;
+    markLayoutDirty();
+  }
+  void updateRegistryMembership() {
+    const bool shouldRegister = (m_directory || (m_symlink && s_directoryIconProvider))
+        && m_directoryIconLookupEnabled
+        && static_cast<bool>(s_directoryIconProvider);
+    if (shouldRegister == m_registeredDirectoryIcon)
+      return;
+    std::scoped_lock lock(s_directoryIconsMutex);
+    if (shouldRegister) {
+      s_directoryIcons.push_back(this);
+    } else {
+      std::erase(s_directoryIcons, this);
+    }
+    m_registeredDirectoryIcon = shouldRegister;
+  }
+  void unregisterDirectoryIcon() {
+    if (!m_registeredDirectoryIcon)
+      return;
+    std::scoped_lock lock(s_directoryIconsMutex);
+    std::erase(s_directoryIcons, this);
+    m_registeredDirectoryIcon = false;
+  }
   std::filesystem::path m_path;
   std::vector<std::string> m_baseIconNames;
   bool m_directory = false;
@@ -402,6 +571,9 @@ private:
   bool m_symlink = false;
   bool m_broken = false;
   bool m_allowFilesystemQueries = true;
+  bool m_directoryIconLookupEnabled = true;
+  bool m_registeredDirectoryIcon = false;
+  bool m_directoryAssociationPending = false;
   std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
   std::shared_ptr<GCancellable> m_metadataCancel;
   std::shared_ptr<GCancellable> m_artworkCancel;
@@ -410,7 +582,12 @@ private:
   std::uint64_t m_directoryMetadataGeneration = 0;
   bool m_metadataChecked = false;
   std::string m_metadataIcon;
+  std::vector<std::string> m_directoryIconCandidates;
   inline static std::atomic_uint64_t s_directoryMetadataGeneration{0};
+  inline static std::atomic_bool s_directoryInvalidationPosted{false};
+  inline static std::mutex s_directoryIconsMutex;
+  inline static std::vector<FileIcon*> s_directoryIcons;
+  inline static DirectoryIconProvider s_directoryIconProvider;
   inline static std::function<
       bool(const std::filesystem::path&, bool, std::function<void(FileArtwork)>)>
       s_artworkQueryHook;

@@ -1,6 +1,7 @@
 #include "system/icon_resolver.h"
 #include "test_isolation.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +36,10 @@ static void runChecks() {
   const fs::path panel16Dir = iconThemeRoot / "16x16/panel";
   const fs::path panel24Dir = iconThemeRoot / "24x24/panel";
   const fs::path scalableStatusDir = iconThemeRoot / "scalable/status";
+  const fs::path placesDir = iconThemeRoot / "scalable/places";
+  const fs::path actionsDir = iconThemeRoot / "scalable/actions";
+  const fs::path customPlacesDir = iconThemeRoot / "16x16/custom-places";
+  const fs::path scaledStatusDir = iconThemeRoot / "24x24@2/status";
   const fs::path defaultScalableDir = iconThemeRoot / "default/status";
   const fs::path deniedDataHome = root / "denied";
   const fs::path deniedIcon = deniedDataHome / "private-icon.svg";
@@ -52,11 +57,17 @@ static void runChecks() {
   fs::create_directories(panel16Dir);
   fs::create_directories(panel24Dir);
   fs::create_directories(scalableStatusDir);
+  fs::create_directories(placesDir);
+  fs::create_directories(actionsDir);
+  fs::create_directories(customPlacesDir);
+  fs::create_directories(scaledStatusDir);
   fs::create_directories(defaultScalableDir);
   const std::string indexContents =
       "[Icon Theme]\n"
       "Directories = 48x48/apps, scalable/apps, 16x16/apps, 16x16/status, 24x24/status, "
-      "16x16/panel, 24x24/panel, scalable/status, default/status\n"
+      "16x16/panel, 24x24/panel, scalable/status, default/status, scalable/places, "
+      "scalable/actions, 16x16/custom-places\n"
+      "ScaledDirectories = 24x24@2/status\n"
       "Inherits = nythera-status-test, nythera-bare-test\n"
       "[48x48/apps]\n"
       "Size = 48\n"
@@ -74,6 +85,10 @@ static void runChecks() {
       "[24x24/status]\n"
       "Size = 24\n"
       "Type = Fixed\n"
+      "[24x24@2/status]\n"
+      "Size = 24\n"
+      "Scale = 2\n"
+      "Type = Fixed\n"
       "[16x16/panel]\n"
       "Size = 16\n"
       "Type = Threshold\n"
@@ -87,20 +102,42 @@ static void runChecks() {
       "MaxSize = 64\n"
       "[default/status]\n"
       "Size = 24\n"
-      "Type = Scalable\n";
+      "Type = Scalable\n"
+      "[scalable/places]\n"
+      "Size = 48\n"
+      "Type = Scalable\n"
+      "Context = Places\n"
+      "[scalable/actions]\n"
+      "Size = 48\n"
+      "Type = Scalable\n"
+      "Context = Actions\n"
+      "[16x16/custom-places]\n"
+      "Size = 16\n"
+      "Type = Fixed\n"
+      "Context = Places\n";
   std::ofstream(iconThemeRoot / "index.theme") << indexContents;
   const fs::path status16 = status16Dir / "test-status-symbolic.svg";
   const fs::path status24 = status24Dir / "test-status-symbolic.svg";
+  const fs::path scaledStatus = scaledStatusDir / "scaled-status.svg";
   const fs::path ordinaryIcon = iconDir / "ordinary-icon.svg";
   const fs::path symbolicApp16 = app16Dir / "test-app-symbolic.svg";
   const fs::path symbolicAppScalable = iconDir / "test-app-symbolic.svg";
   const fs::path bitmapStatus = bitmapIconDir / "bitmap-status.png";
   std::ofstream(status16) << "<svg/>";
   std::ofstream(status24) << "<svg/>";
+  std::ofstream(scaledStatus) << "<svg/>";
   std::ofstream(ordinaryIcon) << "<svg/>";
   std::ofstream(symbolicApp16) << "<svg/>";
   std::ofstream(symbolicAppScalable) << "<svg/>";
   std::ofstream(bitmapStatus) << "png";
+  std::ofstream(placesDir / "folder.svg") << "<svg/>";
+  std::ofstream(placesDir / "folder-open.svg") << "<svg/>";
+  std::ofstream(placesDir / "folder-visiting.svg") << "<svg/>";
+  std::ofstream(placesDir / "folder-teal.svg") << "<svg/>";
+  std::ofstream(placesDir / "folder-new.svg") << "<svg/>";
+  std::ofstream(placesDir / "user-home.svg") << "<svg/>";
+  std::ofstream(customPlacesDir / "documents.svg") << "<svg/>";
+  std::ofstream(actionsDir / "user-desktop.svg") << "<svg/>";
 
   std::ofstream(panel16Dir / "threshold.svg") << "<svg/>";
   std::ofstream(panel24Dir / "threshold.svg") << "<svg/>";
@@ -183,6 +220,59 @@ static void runChecks() {
   }
 
   IconResolver resolver(true);
+  const auto catalogNames = IconResolver::availableIconNames();
+  ok = expect(
+           std::ranges::find(catalogNames, "ordinary-icon") != catalogNames.end()
+               && std::ranges::find(catalogNames, "inherited-status") != catalogNames.end()
+               && std::ranges::find(catalogNames, "scaled-status") != catalogNames.end(),
+           "icon catalogue should include active, inherited, and scaled theme artwork"
+       )
+      && ok;
+  const auto catalogue = IconResolver::availableIcons();
+  const auto catalogueEntry = [&](const std::string& name) -> const IconCatalogueEntry* {
+    const auto it = std::ranges::find(catalogue, name, &IconCatalogueEntry::name);
+    return it == catalogue.end() ? nullptr : &*it;
+  };
+  const auto* const folder = catalogueEntry("folder");
+  const auto* const folderOpen = catalogueEntry("folder-open");
+  const auto* const folderVisiting = catalogueEntry("folder-visiting");
+  const auto* const folderTeal = catalogueEntry("folder-teal");
+  const auto* const folderNew = catalogueEntry("folder-new");
+  const auto* const userHome = catalogueEntry("user-home");
+  const auto* const documents = catalogueEntry("documents");
+  const auto* const actionAlias = catalogueEntry("user-desktop");
+  ok = expect(
+           folder != nullptr
+               && folder->theme == "hicolor"
+               && folder->placesContext
+               && folderOpen != nullptr
+               && IconResolver::isFolderIcon(*folderOpen)
+               && folderVisiting != nullptr
+               && IconResolver::isFolderIcon(*folderVisiting)
+               && folderTeal != nullptr
+               && IconResolver::isFolderIcon(*folderTeal)
+               && userHome != nullptr
+               && IconResolver::isFolderIcon(*userHome)
+               && documents != nullptr
+               && documents->placesContext
+               && IconResolver::isFolderIcon(*documents),
+           "folder catalogue entries should retain theme and Places context, including aliases"
+       )
+      && ok;
+  ok = expect(
+           folderNew != nullptr
+               && !IconResolver::isFolderIcon(*folderNew)
+               && actionAlias != nullptr
+               && !IconResolver::isFolderIcon(*actionAlias),
+           "folder filtering should exclude action artwork even when its name or alias looks "
+           "relevant"
+       )
+      && ok;
+  ok = expect(
+           resolver.resolve("scaled-status", 48) == scaledStatus.string(),
+           "scaled directories should participate in size-aware icon resolution"
+       )
+      && ok;
   bool sizedVectorOk = expect(
       resolver.resolveVectorForSize(symbolicAppScalable.string(), 16) == symbolicApp16.string(),
       "small application icons must use their size-specific SVG artwork"

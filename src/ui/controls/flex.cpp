@@ -857,10 +857,10 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
 
 void Flex::doLayout(Renderer& renderer) {
   LayoutConstraints constraints;
-  if ((arrangingByLayout() || m_explicitWidth) && width() > 0.0F) {
+  if (arrangingByLayout() || (m_explicitWidth && width() > 0.0F)) {
     constraints.setExactWidth(width());
   }
-  if ((arrangingByLayout() || m_explicitHeight) && height() > 0.0F) {
+  if (arrangingByLayout() || (m_explicitHeight && height() > 0.0F)) {
     constraints.setExactHeight(height());
   }
   runLayout(renderer, constraints, true);
