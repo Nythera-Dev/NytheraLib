@@ -12,13 +12,16 @@ Before editing, check `git status --short` and inspect the owning code and relev
 - Maintain owning user documentation when the feature or change is complete and accepted and affects user-facing behaviour. Only the explicit **Publish NytheraDocs** instruction authorises the separate docs-site procedure.
 - When a correction recurs or exposes a consequential gap, propose an evidence-based change to the owning instruction, Knowledge Base document or skill. Obtain explicit approval before editing it for that lesson. See [maintainer feedback](../nythera-knowledge-base/shared/collaboration.md#maintainer-feedback).
 
+## Architectural guardrails
+
+Follow the mandatory [shared architectural guardrails](../nythera-knowledge-base/shared/engineering.md#architectural-guardrails) for new features and extensions to existing features alongside the NytheraLib module boundaries and ABI safeguards below.
+
 ## NytheraLib context and invariants
 
 - **NytheraLib** provides the shared C++23 infrastructure through fourteen independently linkable modules for **Nythera Shell** and **Nythera Files**, built with **Meson/Ninja** and orchestrated by `just`.
 - Development builds install under `$HOME/.local/opt/nythera-lib` with `libdir=lib` (`lib/pkgconfig/nythera-*.pc` including `nythera-core.pc` for shared assets, `include/nythera-lib/**`, `share/nythera-lib/assets/**`). Read `VERSION` and `src/meson.build` for the project version and per-module SONAME majors, and the consumer Meson and package declarations for their minimum versions.
 - Keep `nythera-lib` application-agnostic: do not add build-time or runtime dependencies on `nythera-shell` or `nythera-files`, hardcode application IDs in shared components, or assume a single application's private asset bundle or configuration ownership.
-- Keep application-specific serialization, namespaces and UI semantics in the owning application. Reuse shared helpers and consolidate duplicated infrastructure internally. Preserve public interfaces and ABI where possible.
-- Decompose cohesive implementations only when the change demonstrably improves maintainability, correctness, testability or reuse. File size alone does not justify extraction.
+- Consolidate duplicated shared infrastructure within NytheraLib.
 - **Shared assets and translations:** NytheraLib is the single source of truth for shared fonts (`assets/fonts/NytheraDisplay-Regular.ttf`, `assets/fonts/nythera-tabler.ttf`), Tabler glyph metadata (`assets/fonts/tabler.json`), and translation keys belonging to shared library components (`assets/translations/*.json`), resolved via `paths::sharedAssetsRoot()` / `paths::sharedAssetPath()`. Do not edit or regenerate non-English translations unless explicitly tasked.
 - **Unit tests:** NytheraLib owns its self-contained unit test suite under `tests/`, runnable independently via `just test` without requiring Nythera Shell or Nythera Files.
 - Preserve configurable styling primitives, Wayland protocol wrappers (`protocols/`), and development build optimisations (`debugoptimized` default, LLD, split/compressed DWARF, and stdlib assertions in non-release builds). Do not edit or format vendored `third_party/` code or generated protocol headers unless explicitly tasked.
