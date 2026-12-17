@@ -1,7 +1,9 @@
 #include "render/core/image_resize.h"
 #include "tests/test_check.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -165,6 +167,42 @@ namespace {
                      .empty());
     }
   }
+
+  void lanczos2DownscalePreservesSharpEdgesWithBoundedRinging() {
+    constexpr int srcSize = 512;
+    constexpr int dstSize = 22;
+    std::vector<std::uint8_t> step(static_cast<std::size_t>(srcSize) * srcSize * 4U, 255);
+    for (int y = 0; y < srcSize; ++y) {
+      for (int x = 0; x < srcSize; ++x) {
+        const std::uint8_t v = x < srcSize / 2 ? 30 : 230;
+        const std::size_t idx = (static_cast<std::size_t>(y) * srcSize + x) * 4U;
+        step[idx + 0] = v;
+        step[idx + 1] = v;
+        step[idx + 2] = v;
+        step[idx + 3] = 255;
+      }
+    }
+
+    const auto downscaled =
+        resizeToRgba(step.data(), srcSize, srcSize, ResizeSourceLayout::Rgba, dstSize, dstSize);
+    TEST_CHECK(downscaled.size() == static_cast<std::size_t>(dstSize * dstSize * 4));
+
+    int minVal = 255;
+    int maxVal = 0;
+    int maxSlope = 0;
+    for (int x = 0; x < dstSize; ++x) {
+      const int v = downscaled[(5 * dstSize + x) * 4];
+      minVal = std::min(minVal, v);
+      maxVal = std::max(maxVal, v);
+      if (x > 0) {
+        maxSlope = std::max(maxSlope, std::abs(v - downscaled[(5 * dstSize + x - 1) * 4]));
+      }
+    }
+    // Lanczos-2 preserves sharper edge slope (>= 135) than Mitchell (~125) while keeping
+    // dark-side sRGB overshoot well below Lanczos-3's full-range clipping.
+    TEST_CHECK(maxSlope >= 135);
+    TEST_CHECK(minVal >= 10 && maxVal <= 235);
+  }
 } // namespace
 
 int main() {
@@ -172,5 +210,6 @@ int main() {
     opaqueChannelLayoutsAndFiltering();
     preserveAlphaAndPremultipliedLayouts();
     fitWithinBoundsAndRejectInvalidExtents();
+    lanczos2DownscalePreservesSharpEdgesWithBoundedRinging();
   });
 }

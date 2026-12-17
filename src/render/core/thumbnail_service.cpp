@@ -991,7 +991,7 @@ bool ThumbnailService::uploadPending(TextureManager& textures) {
       continue;
     }
 
-    TextureHandle handle = textures.loadFromRgba(job.rgba.data(), job.width, job.height);
+    TextureHandle handle = textures.loadFromRgba(job.rgba.data(), job.width, job.height, true);
     if (handle.id == 0) {
       kLog.warn("failed to upload thumbnail texture for {}", job.key.path);
       entryIt->second.failed = true;

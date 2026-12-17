@@ -96,6 +96,8 @@ protected:
   }
   void doLayout(Renderer& renderer) override {
     static IconResolver resolver(true);
+    setSize(m_size, m_size);
+    m_image->setSize(m_size, m_size);
     const int pixels = std::max(1, static_cast<int>(std::ceil(m_size * renderer.renderScale())));
     const auto generation = IconResolver::themeGeneration();
     if (!m_loaded || m_generation != generation || m_pixels != pixels) {
@@ -173,8 +175,6 @@ protected:
       m_generation = generation;
       m_pixels = pixels;
     }
-    setSize(m_size, m_size);
-    m_image->setSize(m_size, m_size);
     m_image->layout(renderer);
     if (m_emblemName.empty()) {
       m_emblemGlyph->setVisible(false);
@@ -219,7 +219,7 @@ private:
     const bool ready = m_emblemImage->setSourceFile(
         renderer,
         m_emblemImagePath,
-        ImageSourceOptions{.targetSize = static_cast<int>(size)}
+        ImageSourceOptions{.targetSize = std::max(1, static_cast<int>(std::round(size)))}
     );
     m_emblemImage->setVisible(ready);
     return ready;

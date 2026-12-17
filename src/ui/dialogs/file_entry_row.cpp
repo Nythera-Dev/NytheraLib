@@ -30,6 +30,18 @@ namespace {
   using filemanager::columnIndex;
   using filemanager::FileColumn;
 
+  [[nodiscard]] int quantizedThumbnailTargetPx(float logicalSize, float renderScale) {
+    const float scale = renderScale > 0.0F ? renderScale : 1.0F;
+    const int needed = std::max(1, static_cast<int>(std::ceil(logicalSize * scale)));
+    constexpr std::array<int, 8> kBuckets{32, 64, 96, 128, 192, 256, 384, 512};
+    for (int bucket : kBuckets) {
+      if (bucket >= needed) {
+        return bucket;
+      }
+    }
+    return kBuckets.back();
+  }
+
 } // namespace
 
 FileEntryRow::FileEntryRow(float scale, float iconSize, ThumbnailService* thumbnails)
@@ -130,14 +142,15 @@ FileEntryRow::FileEntryRow(float scale, float iconSize, ThumbnailService* thumbn
 FileEntryRow::~FileEntryRow() { releaseThumbnail(); }
 
 void FileEntryRow::releaseThumbnail() {
-  if (m_thumbnails != nullptr && !m_thumbnailPath.empty())
-    m_thumbnails->release(m_thumbnailPath, 64, m_thumbnailDiskCache);
+  if (m_thumbnails != nullptr && !m_thumbnailPath.empty() && m_thumbnailTargetPx > 0)
+    m_thumbnails->release(m_thumbnailPath, m_thumbnailTargetPx, m_thumbnailDiskCache);
   m_thumbnailPath.clear();
+  m_thumbnailTargetPx = 0;
 }
 
 void FileEntryRow::refreshThumbnail(Renderer& renderer) {
-  const auto handle = m_thumbnails != nullptr && !m_thumbnailPath.empty()
-      ? m_thumbnails->peek(m_thumbnailPath, 64, m_thumbnailDiskCache)
+  const auto handle = m_thumbnails != nullptr && !m_thumbnailPath.empty() && m_thumbnailTargetPx > 0
+      ? m_thumbnails->peek(m_thumbnailPath, m_thumbnailTargetPx, m_thumbnailDiskCache)
       : TextureHandle{};
   showThumbnail(renderer, handle);
 }
@@ -367,12 +380,15 @@ void FileEntryRow::bind(
   const std::string nextPath = thumbnailEligible
       ? std::move(protectedThumbnail).value_or(entry.absPath.string())
       : std::string();
-  if (m_thumbnailPath != nextPath) {
+  const int nextTargetPx =
+      nextPath.empty() ? 0 : quantizedThumbnailTargetPx(m_iconSize, renderer.renderScale());
+  if (m_thumbnailPath != nextPath || m_thumbnailTargetPx != nextTargetPx) {
     releaseThumbnail();
     m_thumbnailDiskCache = thumbnailDiskCache;
     m_thumbnailPath = nextPath;
-    if (!m_thumbnailPath.empty() && m_thumbnails != nullptr)
-      (void)m_thumbnails->acquire(m_thumbnailPath, 64, m_thumbnailDiskCache);
+    m_thumbnailTargetPx = nextTargetPx;
+    if (!m_thumbnailPath.empty() && m_thumbnailTargetPx > 0 && m_thumbnails != nullptr)
+      (void)m_thumbnails->acquire(m_thumbnailPath, m_thumbnailTargetPx, m_thumbnailDiskCache);
   }
 
   m_icon->setAllowFilesystemQueries(m_allowThumbnailsAndMetadata);

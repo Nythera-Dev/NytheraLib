@@ -605,28 +605,28 @@ void RenderContext::renderNode(
   case NodeType::Image: {
     const auto* img = static_cast<const ImageNode*>(node);
     if (img->textureId() != 0) {
-      m_backend->drawImage(
-          RenderImageDraw{
-              .texture = img->textureId(),
-              .surfaceWidth = sw,
-              .surfaceHeight = sh,
-              .width = node->width(),
-              .height = node->height(),
-              .tint = img->tint(),
-              .saturation = img->saturation(),
-              .monochromeTint = img->monochromeTint(),
-              .alphaMaskTint = img->alphaMaskTint(),
-              .opacity = effectiveOpacity,
-              .radius = img->radius(),
-              .borderColor = img->borderColor(),
-              .borderWidth = img->borderWidth(),
-              .fitMode = static_cast<RenderImageFitMode>(img->fitMode()),
-              .textureWidth = static_cast<float>(img->textureWidth()),
-              .textureHeight = static_cast<float>(img->textureHeight()),
-              .transform = worldTransform,
-              .scrim = img->scrim(),
-          }
-      );
+      RenderImageDraw draw{
+          .texture = img->textureId(),
+          .surfaceWidth = sw,
+          .surfaceHeight = sh,
+          .width = node->width(),
+          .height = node->height(),
+          .tint = img->tint(),
+          .saturation = img->saturation(),
+          .monochromeTint = img->monochromeTint(),
+          .alphaMaskTint = img->alphaMaskTint(),
+          .opacity = effectiveOpacity,
+          .radius = img->radius(),
+          .borderColor = img->borderColor(),
+          .borderWidth = img->borderWidth(),
+          .fitMode = static_cast<RenderImageFitMode>(img->fitMode()),
+          .textureWidth = static_cast<float>(img->textureWidth()),
+          .textureHeight = static_cast<float>(img->textureHeight()),
+          .transform = worldTransform,
+          .scrim = img->scrim(),
+      };
+      alignImageDrawToBufferPixels(draw, renderScale);
+      m_backend->drawImage(draw);
     }
     break;
   }

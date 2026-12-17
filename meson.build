@@ -517,6 +517,7 @@ if build_tests
     'thumbnail_service': [test_deps['filedialogs'], zlib_dep],
     'file_dialog_mode': [test_deps['filedialogs']],
     'file_entry_row_layout': [test_deps['filedialogs']],
+    'image_draw_alignment': [test_deps['widgets']],
     'checksum_engine': [core_test_dep, module_deps['filesystem']],
   }
 
@@ -558,7 +559,7 @@ if build_tests
     ],
     'rendering': [
       'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
-      'icon_resolver', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
+      'icon_resolver', 'image_draw_alignment', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
       'jxl_decoder', 'scheme', 'theme_service', 'surface_blur_region', 'surface_haze_render',
       'webp_decoder',
     ],

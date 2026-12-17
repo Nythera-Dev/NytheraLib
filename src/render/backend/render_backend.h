@@ -8,6 +8,8 @@ struct ScreenFrameStyle;
 #include "render/core/render_styles.h"
 #include "render/core/texture_handle.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -77,6 +79,51 @@ struct RenderImageDraw {
   Mat3 transform = Mat3::identity();
   ImageScrim scrim{};
 };
+
+// Snaps unit axis-aligned image draws to whole physical buffer pixels and resolves
+// ImageFit::Contain into an integer-pixel Stretch rect when no rounded frame, border, or scrim
+// depends on the uncropped bounds. Rotated, skewed, or scaled animations are left untouched.
+inline void alignImageDrawToBufferPixels(RenderImageDraw& draw, float renderScale) noexcept {
+  if (renderScale <= 0.0F) {
+    return;
+  }
+  constexpr float kAxisAlignedEpsilon = 1e-4F;
+  const auto& m = draw.transform.m;
+  const bool unitAxisAligned = std::abs(std::abs(m[0]) - 1.0F) <= kAxisAlignedEpsilon
+      && std::abs(std::abs(m[4]) - 1.0F) <= kAxisAlignedEpsilon
+      && std::abs(m[1]) <= kAxisAlignedEpsilon
+      && std::abs(m[3]) <= kAxisAlignedEpsilon;
+  if (!unitAxisAligned) {
+    return;
+  }
+
+  draw.transform.m[6] = std::round(m[6] * renderScale) / renderScale;
+  draw.transform.m[7] = std::round(m[7] * renderScale) / renderScale;
+
+  if (draw.fitMode == RenderImageFitMode::Contain
+      && draw.textureWidth > 0.0F
+      && draw.textureHeight > 0.0F
+      && draw.width > 0.0F
+      && draw.height > 0.0F
+      && draw.radius <= 0.0F
+      && draw.borderWidth <= 0.0F
+      && !draw.scrim.enabled) {
+    const float frameW = std::round(draw.width * renderScale);
+    const float frameH = std::round(draw.height * renderScale);
+    if (frameW >= 1.0F && frameH >= 1.0F) {
+      const float fitScale = std::min(frameW / draw.textureWidth, frameH / draw.textureHeight);
+      const float drawW = std::clamp(std::round(draw.textureWidth * fitScale), 1.0F, frameW);
+      const float drawH = std::clamp(std::round(draw.textureHeight * fitScale), 1.0F, frameH);
+      const float offX = std::floor((frameW - drawW) * 0.5F);
+      const float offY = std::floor((frameH - drawH) * 0.5F);
+      draw.transform.m[6] += (m[0] >= 0.0F ? offX : -offX) / renderScale;
+      draw.transform.m[7] += (m[4] >= 0.0F ? offY : -offY) / renderScale;
+      draw.width = drawW / renderScale;
+      draw.height = drawH / renderScale;
+      draw.fitMode = RenderImageFitMode::Stretch;
+    }
+  }
+}
 
 struct RenderGlyphDraw {
   TextureId texture;

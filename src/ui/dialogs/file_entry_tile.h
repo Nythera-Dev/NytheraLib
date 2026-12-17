@@ -107,6 +107,7 @@ private:
   Input* m_editor = nullptr;
   std::string m_editPath;
   std::string m_thumbnailPath;
+  int m_thumbnailTargetPx = 0;
   bool m_thumbnailDiskCache = true;
   IndexCallback m_onClick;
   IndexCallback m_onMotion;

@@ -139,6 +139,7 @@ private:
   Image* m_image = nullptr;
   ThumbnailService* m_thumbnails = nullptr;
   std::string m_thumbnailPath;
+  int m_thumbnailTargetPx = 0;
   bool m_thumbnailDiskCache = true;
   Label* m_name = nullptr;
   Input* m_editor = nullptr;

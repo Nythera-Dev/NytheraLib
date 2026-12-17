@@ -73,8 +73,11 @@ namespace {
   class RecordingTextures : public TextureManager {
   public:
     std::vector<std::uint8_t> pixels;
-    TextureHandle loadFromRgba(const std::uint8_t* data, int width, int height, bool) override {
+    bool lastMipmap = false;
+    TextureHandle
+    loadFromRgba(const std::uint8_t* data, int width, int height, bool mipmap) override {
       pixels.assign(data, data + width * height * 4);
+      lastMipmap = mipmap;
       return {.id = TextureId{1}, .width = width, .height = height};
     }
     TextureHandle loadFromFile(const std::string&, int, bool) override { return {}; }
@@ -1251,6 +1254,7 @@ int main() {
         (void)service.acquire(cachedSvg.string(), 32);
         pumpUntil(service, textures, [&] { return service.peek(cachedSvg.string(), 32).id != 0; });
         TEST_CHECK(decodeHits.load(std::memory_order_acquire) == 1);
+        TEST_CHECK(textures.lastMipmap);
         TEST_CHECK(textures.pixels[0] >= 240 && textures.pixels[1] <= 10);
       }
 
@@ -1261,6 +1265,7 @@ int main() {
         (void)service.acquire(cachedSvg.string(), 32);
         pumpUntil(service, textures, [&] { return service.peek(cachedSvg.string(), 32).id != 0; });
         TEST_CHECK(decodeHits.load(std::memory_order_acquire) == 1);
+        TEST_CHECK(textures.lastMipmap);
         TEST_CHECK(textures.pixels[0] >= 240 && textures.pixels[1] <= 10);
       }
 

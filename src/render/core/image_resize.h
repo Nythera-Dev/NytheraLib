@@ -23,10 +23,10 @@ struct ImageExtent {
 [[nodiscard]] ImageExtent
 fitImageWithin(int width, int height, int maxWidth, int maxHeight) noexcept;
 
-// The single CPU resampler for decoded and captured images: sRGB-aware, alpha-weighted, with stb's
-// default filters (Mitchell when shrinking, Catmull-Rom when enlarging). Reads a tightly packed
-// sourceWidth x sourceHeight buffer and returns tightly packed straight-alpha RGBA of the target
-// size, or an empty vector when the inputs are invalid.
+// The single CPU resampler for decoded and captured images: sRGB-aware, alpha-weighted, using
+// Lanczos-2 when shrinking and stb's default filters otherwise (point-sampling at 1:1, Catmull-Rom
+// when enlarging). Reads a tightly packed sourceWidth x sourceHeight buffer and returns tightly
+// packed straight-alpha RGBA of the target size, or an empty vector when the inputs are invalid.
 [[nodiscard]] std::vector<std::uint8_t> resizeToRgba(
     const std::uint8_t* source,
     int sourceWidth,

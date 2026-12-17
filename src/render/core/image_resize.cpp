@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
 #include <stb/stb_image_resize2.h>
 
 namespace {
@@ -33,6 +34,21 @@ namespace {
     const auto h = static_cast<std::size_t>(height);
     return w <= std::numeric_limits<std::size_t>::max() / 4U / h;
   }
+
+  float lanczos2Kernel(float x, float /*scale*/, void* /*userData*/) noexcept {
+    const float ax = std::abs(x);
+    if (ax < 1e-6F) {
+      return 1.0F;
+    }
+    if (ax >= 2.0F) {
+      return 0.0F;
+    }
+    const float pix = std::numbers::pi_v<float> * ax;
+    const float halfPix = pix * 0.5F;
+    return (std::sin(pix) / pix) * (std::sin(halfPix) / halfPix);
+  }
+
+  float lanczos2Support(float /*scale*/, void* /*userData*/) noexcept { return 2.0F; }
 
 } // namespace
 
@@ -99,6 +115,17 @@ std::vector<std::uint8_t> resizeToRgba(
       stbirSourceLayout(layout),
       straightSource ? STBIR_RGBA : STBIR_RGBA_PM
   );
+  const bool shrinkX = targetWidth < sourceWidth;
+  const bool shrinkY = targetHeight < sourceHeight;
+  if (shrinkX || shrinkY) {
+    stbir_set_filter_callbacks(
+        &resize,
+        shrinkX ? &lanczos2Kernel : nullptr,
+        shrinkX ? &lanczos2Support : nullptr,
+        shrinkY ? &lanczos2Kernel : nullptr,
+        shrinkY ? &lanczos2Support : nullptr
+    );
+  }
   if (stbir_resize_extended(&resize) == 0) {
     return {};
   }

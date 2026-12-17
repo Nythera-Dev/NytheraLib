@@ -23,6 +23,18 @@ namespace {
   constexpr float kPreviewInset = 12.0F;
   constexpr float kPreviewHeightRatio = 0.68F;
 
+  [[nodiscard]] int quantizedThumbnailTargetPx(float logicalSize, float renderScale) {
+    const float scale = renderScale > 0.0F ? renderScale : 1.0F;
+    const int needed = std::max(1, static_cast<int>(std::ceil(logicalSize * scale)));
+    constexpr std::array<int, 8> kBuckets{32, 64, 96, 128, 192, 256, 384, 512};
+    for (int bucket : kBuckets) {
+      if (bucket >= needed) {
+        return bucket;
+      }
+    }
+    return kBuckets.back();
+  }
+
 } // namespace
 
 FileEntryTile::FileEntryTile(float scale, ThumbnailService* thumbnails, float iconSize)
@@ -137,13 +149,26 @@ void FileEntryTile::bind(
   const std::string nextThumbnailPath = m_thumbnailEligible
       ? std::move(protectedThumbnail).value_or(entry.absPath.string())
       : std::string();
-  if (m_thumbnailPath != nextThumbnailPath) {
+  const float previewInset = kPreviewInset * m_scale;
+  const float previewWidth = std::max(0.0F, width - previewInset * 2.0F);
+  const float previewHeight = m_iconSize > 0.0F
+      ? m_iconSize + 8.0F * m_scale
+      : std::max(0.0F, height * kPreviewHeightRatio - previewInset);
+  const float imageInset = Style::spaceSm * m_scale;
+  const float thumbBoxLogical = std::max(
+      m_iconSize > 0.0F ? m_iconSize : 1.0F,
+      std::max(previewWidth, previewHeight) - imageInset * 2.0F
+  );
+  const int nextTargetPx = nextThumbnailPath.empty()
+      ? 0
+      : quantizedThumbnailTargetPx(thumbBoxLogical, renderer.renderScale());
+  if (m_thumbnailPath != nextThumbnailPath || m_thumbnailTargetPx != nextTargetPx) {
     releaseThumbnail();
     m_thumbnailDiskCache = thumbnailDiskCache;
     m_thumbnailPath = nextThumbnailPath;
-    if (!m_thumbnailPath.empty() && m_thumbnails != nullptr) {
-      (void)m_thumbnails
-          ->acquire(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);
+    m_thumbnailTargetPx = nextTargetPx;
+    if (!m_thumbnailPath.empty() && m_thumbnailTargetPx > 0 && m_thumbnails != nullptr) {
+      (void)m_thumbnails->acquire(m_thumbnailPath, m_thumbnailTargetPx, m_thumbnailDiskCache);
     }
   }
 
@@ -164,9 +189,11 @@ void FileEntryTile::bind(
 }
 
 void FileEntryTile::refreshThumbnail(Renderer& renderer) {
-  const auto handle = m_thumbnailEligible && m_thumbnails != nullptr && !m_thumbnailPath.empty()
-      ? m_thumbnails
-            ->peek(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache)
+  const auto handle = m_thumbnailEligible
+          && m_thumbnails != nullptr
+          && !m_thumbnailPath.empty()
+          && m_thumbnailTargetPx > 0
+      ? m_thumbnails->peek(m_thumbnailPath, m_thumbnailTargetPx, m_thumbnailDiskCache)
       : TextureHandle{};
   showThumbnail(renderer, handle);
 }
@@ -382,9 +409,9 @@ void FileEntryTile::applyVisualState() {
 }
 
 void FileEntryTile::releaseThumbnail() {
-  if (!m_thumbnailPath.empty() && m_thumbnails != nullptr) {
-    m_thumbnails
-        ->release(m_thumbnailPath, ThumbnailService::kDefaultTargetPx, m_thumbnailDiskCache);
+  if (!m_thumbnailPath.empty() && m_thumbnails != nullptr && m_thumbnailTargetPx > 0) {
+    m_thumbnails->release(m_thumbnailPath, m_thumbnailTargetPx, m_thumbnailDiskCache);
   }
   m_thumbnailPath.clear();
+  m_thumbnailTargetPx = 0;
 }
