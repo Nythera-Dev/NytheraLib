@@ -54,6 +54,7 @@ public:
 
   Button();
   ~Button() override;
+  void setAnimationManager(AnimationManager* manager) override;
 
   void setText(std::string_view text);
   void setGlyph(std::string_view name);
@@ -86,6 +87,8 @@ public:
   void setHoverSuppressed(bool suppressed);
   // Use a transparent background and Primary foreground for pointer hover.
   void useForegroundHover();
+  // Preserve the glyph with a transparent background and Primary foreground when active/selected.
+  void useForegroundActiveToggle();
   void useEmbeddedAction(std::string_view icon = {});
   void useJoinedAction(std::string_view icon = {});
   void usePrimaryEndCap(std::string_view icon = {});

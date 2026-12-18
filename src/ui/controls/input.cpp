@@ -1253,8 +1253,12 @@ void Input::syncLabelScrollPosition() {
 
 void Input::doLayout(Renderer& renderer) {
   const float minFromHint = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : 0.0F;
-  const float wBase = width() > 0.0F ? width() : (minFromHint > 0.0F ? minFromHint : kMinWidth);
-  const float w = std::max(wBase, minFromHint);
+  const float w = sizeAssignedByLayout() && width() > 0.0F
+      ? width()
+      : std::max(
+            width() > 0.0F ? width() : (minFromHint > 0.0F ? minFromHint : kMinWidth),
+            minFromHint
+        );
   // Multiline keeps whatever height layout assigned (explicit or flex-grown)
   // instead of forcing the single-line control height.
   const float h = m_multiline && height() > 0.0F ? height() : m_controlHeight;
@@ -2328,20 +2332,18 @@ void Input::clampEditState() {
 
 LayoutSize Input::doMeasure(Renderer& renderer, const LayoutConstraints& constraints) {
   const float minFromHint = m_minLayoutWidth > 0.0F ? m_minLayoutWidth : 0.0F;
-  float assignW = width() > 0.0F ? width() : (minFromHint > 0.0F ? minFromHint : kMinWidth);
-  if (constraints.hasExactWidth()) {
-    assignW = std::max(constraints.maxWidth, minFromHint);
-  }
+  const float intrinsicW = minFromHint > 0.0F
+      ? minFromHint
+      : (!sizeAssignedByLayout() && width() > 0.0F ? width() : kMinWidth);
+  const float desiredW = constraints.hasExactWidth() ? constraints.maxWidth : intrinsicW;
   float assignH = m_multiline && height() > 0.0F ? height() : m_controlHeight;
   if (m_multiline && constraints.hasExactHeight()) {
     assignH = constraints.maxHeight;
   }
-  setSize(assignW, assignH);
   if (m_textMetricsDirty || m_stopByte.empty()) {
     rebuildCursorStops(renderer);
   }
-  const float w = std::max(width(), minFromHint);
-  return constraints.constrain(LayoutSize{.width = w, .height = assignH});
+  return constraints.constrain(LayoutSize{.width = desiredW, .height = assignH});
 }
 
 void Input::updateCursorVisibility() {

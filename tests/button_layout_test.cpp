@@ -1,7 +1,11 @@
+#include "ui/controls/segmented.h"
+#include "ui/controls/box.h"
+#include "test_check.h"
 #include "render/animation/animation_manager.h"
 #include "render/animation/motion_service.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
+#include "render/scene/glyph_node.h"
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
@@ -9,6 +13,7 @@
 #include "ui/controls/application_menu_bar.h"
 #include "ui/controls/button.h"
 #include "ui/controls/glyph.h"
+#include "ui/controls/input.h"
 #include "ui/controls/joined_action_row.h"
 #include "ui/controls/label.h"
 #include "ui/palette.h"
@@ -456,6 +461,54 @@ int main() {
   if (!legacy.hasBackgroundFill())
     return 1;
   Style::setEmbeddedControls(true);
+  {
+    AnimationManager clock;
+    Segmented tabs;
+    tabs.setAnimationManager(&clock);
+    tabs.addOption("A");
+    tabs.addOption("Much wider");
+    auto arrange = [&] { tabs.arrange(renderer, {0, 0, 320, 32}); };
+    arrange();
+    Box* pill = nullptr;
+    for (auto& child : tabs.children())
+      if (auto* box = dynamic_cast<Box*>(child.get()); box && !box->participatesInLayout()) pill = box;
+    TEST_CHECK(pill && !pill->hitTestVisible() && pill->width() > 0);
+    const float start = pill->x(), narrow = pill->width();
+    tabs.setSelectedIndex(1);
+    arrange();
+    TEST_CHECK(clock.hasActive() && pill->x() == start);
+    std::this_thread::sleep_for(std::chrono::milliseconds(35));
+    clock.tick(35);
+    TEST_CHECK(pill->x() > start && pill->width() > narrow);
+    const float mid = pill->x(), midWidth = pill->width();
+    tabs.setSelectedIndex(0);
+    arrange();
+    TEST_CHECK(pill->x() == mid && pill->width() == midWidth);
+    std::this_thread::sleep_for(std::chrono::milliseconds(190));
+    clock.tick(190);
+    TEST_CHECK(near(pill->x(), start) && near(pill->width(), narrow));
+    tabs.setFontSize(20);
+    tabs.setScale(1.5F);
+    arrange();
+    TEST_CHECK(clock.hasActive());
+    tabs.clearOptions();
+    TEST_CHECK(!clock.hasActive() && pill->width() == 0);
+  }
+  {
+    JoinedActionRow row;
+    auto save = std::make_unique<Button>();
+    auto menu = std::make_unique<Button>();
+    auto* first = save.get();
+    auto* second = menu.get();
+    row.addSplitAction(std::move(save), std::move(menu));
+    JoinedActionRow::setActionAvailability(*first, JoinedActionRow::Availability::Disabled);
+    TEST_CHECK(!first->enabled() && !second->enabled());
+    JoinedActionRow::setActionAvailability(*first, JoinedActionRow::Availability::Hidden);
+    auto* slot = dynamic_cast<ActionReveal*>(first->parent()->parent()->parent());
+    TEST_CHECK(slot && !slot->visible() && !slot->hitTestVisible());
+    JoinedActionRow::setActionAvailability(*first, JoinedActionRow::Availability::Enabled);
+    TEST_CHECK(slot->visible() && first->enabled() && second->enabled());
+  }
   Button ordinary;
   ordinary.setText("Ordinary");
   ordinary.setHoveredVisual(true);
@@ -516,7 +569,15 @@ int main() {
     actions.arrange(renderer, {0.0F, 0.0F, 480.0F, Style::controlHeightSm});
   };
   const float expandedWidth = backing.width();
-  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, false);
+  JoinedActionRow::setActionAvailability(*secondaryAction, JoinedActionRow::Availability::Disabled);
+  arrangeActions();
+  if (!secondaryAction->visible() || secondaryAction->enabled()
+      || !near(backing.width(), expandedWidth)) {
+    std::println(stderr, "Disabled action was hidden or removed from row geometry");
+    return 1;
+  }
+  secondaryAction->setEnabled(true);
+  JoinedActionRow::setActionAvailability(*secondaryAction, JoinedActionRow::Availability::Hidden);
   arrangeActions();
   const auto& slot = *secondaryAction->parent()->parent();
   const float collapsedWidth = backing.width();
@@ -536,7 +597,7 @@ int main() {
   actions.setAnimationManager(&animations);
   auto& motion = MotionService::instance();
   motion.setSpeed(0.25F);
-  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, true);
+  JoinedActionRow::setActionAvailability(*secondaryAction, JoinedActionRow::Availability::Enabled);
   std::this_thread::sleep_for(std::chrono::milliseconds(Style::animNormal));
   animations.tick(0.0F);
   arrangeActions();
@@ -562,7 +623,7 @@ int main() {
     return 1;
   }
 
-  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, false);
+  JoinedActionRow::setActionAvailability(*secondaryAction, JoinedActionRow::Availability::Hidden);
   arrangeActions();
   if (!near(backing.width(), partialWidth)) {
     std::println(
@@ -584,7 +645,7 @@ int main() {
     );
     return 1;
   }
-  JoinedActionRow::setLeadingActionRevealed(*secondaryAction, true);
+  JoinedActionRow::setActionAvailability(*secondaryAction, JoinedActionRow::Availability::Enabled);
   arrangeActions();
   if (!slot.visible()
       || !slot.hitTestVisible()
@@ -717,6 +778,53 @@ int main() {
           stderr,
           "Selected navigation row did not apply PrimaryContainer(0.42) + white label"
       );
+      return 1;
+    }
+  }
+  // Button::useForegroundActiveToggle
+  {
+    Button toggle;
+    toggle.setGlyph("repeat");
+    toggle.useForegroundActiveToggle();
+    toggle.setSelected(true);
+    toggle.arrange(renderer, {0.0F, 0.0F, Style::controlHeightSm, Style::controlHeightSm});
+    const auto* toggleGlyph = toggle.glyph() && !toggle.glyph()->children().empty()
+        ? dynamic_cast<const GlyphNode*>(toggle.glyph()->children().front().get())
+        : nullptr;
+    if (toggle.hasBackgroundFill()
+        || toggleGlyph == nullptr
+        || toggleGlyph->color() != colorForRole(ColorRole::Primary)) {
+      std::println(
+          stderr,
+          "useForegroundActiveToggle did not preserve transparent bg + Primary glyph when selected"
+      );
+      return 1;
+    }
+  }
+
+  // Input::doMeasure does not latch onto a wider layout-assigned width
+  {
+    Input field;
+    field.setMinLayoutWidth(280.0F);
+    field.setControlHeight(Style::controlHeightSm);
+    const auto initial = field.measure(renderer, LayoutConstraints::unconstrained());
+    if (std::abs(initial.width - 280.0F) > 0.5F) {
+      std::println(stderr, "Input initial measure expected 280px, got {}", initial.width);
+      return 1;
+    }
+    field.arrange(renderer, {0.0F, 0.0F, 520.0F, Style::controlHeightSm});
+    const auto afterWide = field.measure(renderer, LayoutConstraints::unconstrained());
+    if (std::abs(afterWide.width - 280.0F) > 0.5F) {
+      std::println(
+          stderr,
+          "Input latched onto wide arranged width: expected 280px, got {}",
+          afterWide.width
+      );
+      return 1;
+    }
+    field.arrange(renderer, {0.0F, 0.0F, 200.0F, Style::controlHeightSm});
+    if (std::abs(field.width() - 200.0F) > 0.5F) {
+      std::println(stderr, "Input::doLayout overrode arranged width 200px with {}", field.width());
       return 1;
     }
   }

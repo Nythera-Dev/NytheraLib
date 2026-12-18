@@ -11,13 +11,13 @@ class JoinedActionRow final : public Flex {
 public:
   enum class EndCap { None, Leading, Trailing };
   enum class Action { Secondary, Primary, Destructive, DestructiveEndCap };
+  enum class Availability { Hidden, Disabled, Enabled };
   JoinedActionRow();
   explicit JoinedActionRow(EndCap endCap);
   Button* addAction(std::unique_ptr<Button> button, Action action = Action::Secondary);
   void addSplitAction(std::unique_ptr<Button> button, std::unique_ptr<Button> menu);
-  // Opt in leading secondary actions after assembling the row and before presenting it.
-  // Pass the whole split control to reveal it as one action. Keep a trailing action mounted.
-  static void setLeadingActionRevealed(Node& action, bool revealed);
+  // Hidden leading actions retract with their gap; Disabled actions remain visible and inert.
+  static void setActionAvailability(Button& action, Availability availability);
   // Keep the final pair together, with a gap and no separator between them.
   void joinFinalActions(Node& first, Node& last);
 

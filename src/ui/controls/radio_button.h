@@ -2,8 +2,10 @@
 
 #include "render/scene/node.h"
 
+#include <cstdint>
 #include <functional>
 
+namespace selection { class Indicator; }
 class Box;
 class InputArea;
 
@@ -25,7 +27,7 @@ private:
   void doLayout(Renderer& renderer) override;
   void applyState();
 
-  Box* m_outer = nullptr;
+  selection::Indicator* m_outer = nullptr;
   Box* m_inner = nullptr;
   InputArea* m_inputArea = nullptr;
   std::function<void(bool)> m_onChange;

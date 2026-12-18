@@ -343,9 +343,13 @@ void Node::setExcludeSubtreeFromTabOrder(bool exclude) noexcept {
 }
 
 void Node::setAnimationManager(AnimationManager* mgr) {
+  auto* previous = m_animationManager;
+  if (previous == mgr) return;
+  if (previous) previous->cancelForOwner(this);
   m_animationManager = mgr;
   for (auto& child : m_children) {
-    child->setAnimationManager(mgr);
+    if (!child->animationManager() || child->animationManager() == previous)
+      child->setAnimationManager(mgr);
   }
 }
 
@@ -406,6 +410,8 @@ std::unique_ptr<Node> Node::removeChild(Node* child) {
   auto removed = std::move(*it);
   m_children.erase(it);
   removed->m_parent = nullptr;
+  if (removed->animationManager() == m_animationManager)
+    removed->setAnimationManager(nullptr);
   markLayoutDirty();
   return removed;
 }

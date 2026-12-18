@@ -16,7 +16,9 @@ Before editing, check `git status --short` and inspect the owning code and relev
 
 Follow the mandatory [shared architectural guardrails](../nythera-knowledge-base/shared/engineering.md#architectural-guardrails) for new features and extensions to existing features alongside the NytheraLib module boundaries and ABI safeguards below.
 
-Before implementing or modifying UI, identify the applicable shared control role, presentation, sizing and interaction conventions. Verify the application's shared UI initialisation and use the approved control construction path. Explain intentional departures and report incomplete shared support. Leave visual acceptance to the maintainer.
+Follow the [shared UI consolidation plan](../nythera-knowledge-base/shared/ui-consolidation.md) for complete component ownership, reference consumers, intrinsic behaviour and per-stage documentation. Use [surface inheritance and shared control APIs](../nythera-knowledge-base/shared/ui-controls.md#scene-binding-and-motion) without application-local animation setup. Before implementing or modifying UI, identify the applicable shared control role, presentation, sizing and interaction conventions. Verify the application's shared UI initialisation and use the approved control construction path. Explain intentional departures and report incomplete shared support. Leave visual acceptance to the maintainer.
+
+Use the [shared detached window host and size contract](../nythera-knowledge-base/shared/ui-controls.md#detached-windows) for secondary native windows. Keep content, persistence keys and close policy in the owning application.
 
 ## NytheraLib context and invariants
 

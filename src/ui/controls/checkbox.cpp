@@ -3,8 +3,8 @@
 #include "core/input/key_modifiers.h"
 #include "core/input/keybind_matcher.h"
 #include "render/scene/input_area.h"
-#include "ui/controls/box.h"
 #include "ui/controls/glyph.h"
+#include "ui/controls/selection_style.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
@@ -14,22 +14,23 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 Checkbox::Checkbox() {
-  auto box = std::make_unique<Box>();
-  m_box = static_cast<Box*>(addChild(std::move(box)));
-
   auto checkGlyph = std::make_unique<Glyph>();
   checkGlyph->setGlyph("check");
+  m_box = static_cast<selection::Indicator*>(
+      addChild(std::make_unique<selection::Indicator>(*checkGlyph))
+  );
   m_checkGlyph = static_cast<Glyph*>(addChild(std::move(checkGlyph)));
 
   auto area = std::make_unique<InputArea>();
   area->setFocusable(true);
+  area->setTabStop(true);
   area->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyState(); });
   area->setOnLeave([this] { applyState(); });
   area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
   area->setOnFocusGain([this] { applyState(); });
   area->setOnFocusLoss([this] { applyState(); });
   area->setOnKeyDown([this](const InputArea::KeyData& key) {
-    if (!key.pressed || key.repeat || !m_enabled) {
+    if (!key.pressed || key.repeat || key.preedit || !m_enabled) {
       return;
     }
     const std::uint32_t mods =
@@ -105,23 +106,15 @@ bool Checkbox::pressed() const noexcept { return m_inputArea != nullptr && m_inp
 
 void Checkbox::doLayout(Renderer& renderer) {
   const float touchSize = Style::controlHeightSm * m_scale;
-  const float boxSize = (Style::fontSizeTitle + Style::spaceXs) * m_scale;
-  const float boxInset = (touchSize - boxSize) * 0.5F;
-
   setSize(touchSize, touchSize);
-
-  if (m_box != nullptr) {
-    m_box->setPosition(boxInset, boxInset);
-    m_box->setFrameSize(boxSize, boxSize);
-    m_box->setRadius(Style::scaledRadiusSm(m_scale));
-  }
+  m_box->layoutIndicator(m_scale, Style::scaledRadiusSm(m_scale));
 
   if (m_checkGlyph != nullptr) {
     m_checkGlyph->setGlyphSize((Style::fontSizeBody + Style::spaceXs * 0.5F) * m_scale);
     m_checkGlyph->measure(renderer);
     m_checkGlyph->setPosition(
-        std::round(boxInset + (boxSize - m_checkGlyph->width()) * 0.5F),
-        std::round(boxInset + (boxSize - m_checkGlyph->height()) * 0.5F)
+        std::round((touchSize - m_checkGlyph->width()) * 0.5F),
+        std::round((touchSize - m_checkGlyph->height()) * 0.5F)
     );
   }
 
@@ -136,32 +129,14 @@ void Checkbox::applyState() {
     return;
   }
 
-  ColorSpec fill = colorSpecFromRole(ColorRole::Surface);
-  ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
-  ColorSpec glyph = colorSpecFromRole(ColorRole::OnPrimary);
-  float borderWidth = Style::borderWidth * m_scale;
-  const bool focused = (m_inputArea != nullptr && m_inputArea->focused());
-  if (m_checked) {
-    fill = m_checkedFill.value_or(colorSpecFromRole(ColorRole::Primary));
-    border = m_checkedBorder.value_or(colorSpecFromRole(ColorRole::Primary));
-    glyph = m_checkedGlyph.value_or(colorSpecFromRole(ColorRole::OnPrimary));
-    if (focused) {
-      border = colorSpecFromRole(ColorRole::Secondary);
-      borderWidth = Style::emphasizedBorderWidth * m_scale;
-    }
-  } else if (focused) {
-    fill = colorSpecFromRole(ColorRole::SecondaryContainer);
-    border = colorSpecFromRole(ColorRole::Secondary);
-    borderWidth = Style::emphasizedBorderWidth * m_scale;
-  } else if (hovered()) {
-    border = colorSpecFromRole(ColorRole::Hover);
-  }
-
-  m_box->setFill(fill);
-  m_box->setBorder(border, borderWidth);
-
-  m_checkGlyph->setColor(glyph);
-  m_checkGlyph->setVisible(m_checked);
-
+  m_box->update(
+      m_checked,
+      hovered(),
+      m_inputArea->focused(),
+      m_enabled,
+      m_checkedFill,
+      m_checkedBorder
+  );
+  m_checkGlyph->setColor(m_checkedGlyph.value_or(colorSpecFromRole(ColorRole::Primary)));
   setOpacity(m_enabled ? 1.0F : 0.55F);
 }

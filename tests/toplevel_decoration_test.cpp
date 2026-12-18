@@ -1,3 +1,5 @@
+#include "ui/window/detached_window_host.h"
+#include "render/scene/node.h"
 #include "tests/test_check.h"
 #include "wayland/toplevel_surface.h"
 #include "wayland/wayland_connection.h"
@@ -584,6 +586,34 @@ namespace {
     surface.setDecorationPreference(ToplevelDecorationPreference::ClientSide);
   }
 
+  void testConcurrentDetachedHosts() {
+    MockWaylandServer server;
+    ScopedWaylandSocketEnv env(server.clientFd());
+    WaylandConnection connection;
+    TEST_CHECK(connection.connect());
+    RenderContext renderer;
+    AnimationManager clock;
+    ToplevelSurface parent(connection);
+    TEST_CHECK(parent.initialize(nullptr, {.title = "Parent"}));
+    Node firstRoot, secondRoot;
+    ui::DetachedWindowHost second(connection, renderer, clock);
+    second.setRenderContext(nullptr); // Mock compositor supplies protocol objects without EGL.
+    TEST_CHECK(second.open(&parent, {.title = "Second"}, 800, 600));
+    second.setSceneRoot(&secondRoot);
+    {
+      ui::DetachedWindowHost first(connection, renderer, clock);
+      first.setRenderContext(nullptr);
+      TEST_CHECK(first.open(&parent, {.title = "First"}, 800, 600));
+      first.setSceneRoot(&firstRoot);
+      TEST_CHECK(firstRoot.animationManager() == &clock);
+      TEST_CHECK(secondRoot.animationManager() == &clock);
+      TEST_CHECK(first.wlSurface() != second.wlSurface());
+    }
+    TEST_CHECK(firstRoot.animationManager() == nullptr);
+    TEST_CHECK(secondRoot.animationManager() == &clock);
+    TEST_CHECK(second.isRunning());
+  }
+
 } // namespace
 
 int main() {
@@ -591,5 +621,6 @@ int main() {
   testServerSideNegotiationAndTeardownOrder();
   testCompositorOverrideAndRuntimeSwitch();
   testMissingDecorationManagerGracefulFallback();
+  testConcurrentDetachedHosts();
   return 0;
 }

@@ -6,6 +6,7 @@
 #include <functional>
 #include <optional>
 
+namespace selection { class Indicator; }
 class Box;
 class Glyph;
 class InputArea;
@@ -33,7 +34,7 @@ private:
   void doLayout(Renderer& renderer) override;
   void applyState();
 
-  Box* m_box = nullptr;
+  selection::Indicator* m_box = nullptr;
   Glyph* m_checkGlyph = nullptr;
   InputArea* m_inputArea = nullptr;
   std::function<void(bool)> m_onChange;

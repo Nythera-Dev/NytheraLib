@@ -742,6 +742,10 @@ void InputDispatcher::pruneDetachedAreas() {
     updateCursor(m_lastSerial);
   }
 
+  if (m_focusedArea && !m_focusedArea->enabled()) {
+    // Drop stale focus without redirecting the triggering key to another action.
+    setFocus(nullptr);
+  }
   if (!isAttachedToScene(m_focusedArea)) {
     if (m_focusedArea != nullptr) {
       clearTextInputFocus(m_focusedArea);

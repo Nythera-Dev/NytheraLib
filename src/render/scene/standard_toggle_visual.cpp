@@ -42,7 +42,7 @@ namespace {
     const auto accent = colorForRole(ColorRole::Primary);
     const auto fill = colorForRole(ColorRole::SurfaceContainerLow);
     housingPath(cr, left, right, cy);
-    source(cr, lerpColor(fill, lerpColor(fill, accent, .06F), progress));
+    source(cr, lerpColor(fill, lerpColor(fill, accent, .08F), progress));
     cairo_fill_preserve(cr);
     cairo_set_line_width(cr, 1.5);
     source(cr, lerpColor(colorForRole(ColorRole::OutlineVariant), faint(accent, .25F), progress));
@@ -66,7 +66,7 @@ namespace {
       cairo_set_dash(cr, dash, 4, 0);
     }
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-    const double stroke = horizontal ? 1.8 : 1.9;
+    const double stroke = horizontal ? 1.55 : 1.5;
     source(cr, faint(accent, .06F));
     cairo_set_line_width(cr, stroke + 3);
     cairo_stroke_preserve(cr);
@@ -89,23 +89,13 @@ namespace {
       cairo_fill(cr);
     }
 
-    const auto top = colorForRole(ColorRole::SurfaceContainerHighest);
-    const auto bottom = colorForRole(ColorRole::SurfaceContainer);
-    const auto gradient = std::unique_ptr<cairo_pattern_t, decltype(&cairo_pattern_destroy)>(
-        cairo_pattern_create_linear(cx, cy - radius, cx, cy + radius),
-        cairo_pattern_destroy
-    );
-    cairo_pattern_add_color_stop_rgba(gradient.get(), 0, top.r, top.g, top.b, top.a);
-    cairo_pattern_add_color_stop_rgba(gradient.get(), 1, bottom.r, bottom.g, bottom.b, bottom.a);
+    const auto surface = colorForRole(ColorRole::SurfaceContainerHigh);
     cairo_new_path(cr);
     cairo_arc(cr, cx, cy, radius, 0, 2 * kPi);
-    cairo_set_source(cr, gradient.get());
+    source(cr, surface);
     cairo_fill_preserve(cr);
-
     const auto rim = colorForRole(ColorRole::OutlineVariant);
-    const auto activeRim = horizontal
-        ? lerpColor(rim, colorForRole(ColorRole::OnSurfaceVariant), .3F)
-        : faint(colorForRole(ColorRole::Primary), .55F);
+    const auto activeRim = faint(colorForRole(ColorRole::Primary), .42F);
     source(cr, lerpColor(rim, activeRim, progress));
     cairo_set_line_width(cr, 1.1);
     cairo_stroke(cr);
@@ -193,8 +183,12 @@ bool StandardToggleVisual::rasterize(int pixelWidth, int pixelHeight) const {
   );
   auto* cr = context.get();
 
-  const double viewWidth = m_horizontal ? 66 : 36;
-  const double viewHeight = m_horizontal ? 34 : 36;
+  // The compact switch has a different aspect ratio. Fit the rim to the full
+  // 22-pixel housing instead of letterboxing the large switch inside it.
+  const bool compact = m_horizontal && m_preferredSize.height == 22;
+  const double viewHeight = compact ? 2 * kRadius + 1.5 : (m_horizontal ? 34 : 36);
+  const double viewWidth = compact ? viewHeight * m_preferredSize.width / m_preferredSize.height
+                                   : (m_horizontal ? 66 : 36);
   const double scale = std::min(width() / viewWidth, height() / viewHeight);
   cairo_scale(
       cr,
@@ -205,16 +199,9 @@ bool StandardToggleVisual::rasterize(int pixelWidth, int pixelHeight) const {
   cairo_scale(cr, scale, scale);
 
   const double cy = viewHeight * .5;
-  paintHousing(
-      cr,
-      m_horizontal ? 17 : 18,
-      m_horizontal ? 49 : 18,
-      cy,
-      m_horizontal,
-      m_progress,
-      m_showFocus
-  );
-  const double cx = m_horizontal ? 17 + 30 * m_progress : 18;
+  const double right = viewWidth - cy;
+  paintHousing(cr, cy, right, cy, m_horizontal, m_progress, m_showFocus);
+  const double cx = std::lerp(cy, right, static_cast<double>(m_progress));
   paintThumb(cr, cx, cy, m_horizontal, m_progress);
 
   if (cairo_status(cr) != CAIRO_STATUS_SUCCESS) {

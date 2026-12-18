@@ -1,3 +1,4 @@
+#include "ui/window/window_size.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
@@ -81,6 +82,13 @@ namespace {
 
 int main() {
   StubRenderer renderer;
+  TEST_CHECK(ui::maxFormInputWidth(ui::FormInputWidth::Short) == 140.0F);
+  TEST_CHECK(ui::maxFormInputWidth(ui::FormInputWidth::Medium) == 360.0F);
+  TEST_CHECK(ui::maxFormInputWidth(ui::FormInputWidth::Wide) == 580.0F);
+  Input compactField;
+  ui::applyFormInputWidth(compactField, ui::FormInputWidth::Short);
+  auto wrappedField = ui::wrapFormInput(std::make_unique<Input>(), ui::FormInputWidth::Wide);
+  TEST_CHECK(wrappedField->maxWidth() == 580.0F);
   const auto dialogueTitle = typographyStyle(TypographyRole::DialogueTitle);
   TEST_CHECK(dialogueTitle.fontSize == 20.0F);
   TEST_CHECK(dialogueTitle.fontWeight == FontWeight::Bold);
@@ -214,5 +222,14 @@ int main() {
   expectedFill.a *= detachedPanelBackgroundOpacityForTransparencyMode(PanelTransparencyMode::Soft);
   TEST_CHECK(bg->style().fill == expectedFill);
   TEST_CHECK(bg->style().radius == Radii{Style::scaledRadiusMd(1.5F)});
+  const auto saved = ui::serializeWindowSize(900, 680);
+  TEST_CHECK(saved == "900x680");
+  TEST_CHECK(ui::parseWindowSize(saved, 440, 400) == (ui::WindowSize{900, 680}));
+  for (const auto* invalid : {"", "900X680", "900x", "x680", "900x680x9", "900x0",
+                              "900x 680", "4294967296x680", "439x680", "900x399"})
+    TEST_CHECK(!ui::parseWindowSize(invalid, 440, 400));
+  TEST_CHECK(ui::restoredWindowSize(900, 680, 440, 400, 800, 600) == (ui::WindowSize{800, 600}));
+  TEST_CHECK(ui::restoredWindowSize(900, 680, 440, 400, 400, 320) == (ui::WindowSize{400, 320}));
+  TEST_CHECK(ui::restoredWindowSize(0, 0, 440, 400, 0, 0) == (ui::WindowSize{440, 400}));
   return 0;
 }

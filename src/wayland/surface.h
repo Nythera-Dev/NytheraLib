@@ -159,7 +159,7 @@ public:
   /// Discards an in-flight Wayland frame callback without losing queued work
   /// or the tick intent attached to that callback.
   void discardPendingFrameCallback();
-  void setAnimationManager(AnimationManager* manager) noexcept { m_animationManager = manager; }
+  void setAnimationManager(AnimationManager* manager) noexcept;
   void setSceneRoot(Node* root);
   void setRenderContext(RenderContext* ctx);
   void setOverlayNode(Node* node);
@@ -214,13 +214,16 @@ protected:
   wl_surface* m_surface = nullptr;
 
 private:
-  struct InvalidationToken {};
+  struct InvalidationToken {
+    Surface* surface = nullptr;
+    ~InvalidationToken() { if (surface) surface->m_sceneRoot = nullptr; }
+  };
 
   void preparePendingFrame();
   void kickFrameLoop();
   void queueFrameWork(bool runFrameTick = false, float deltaMs = 0.0F);
   void cancelQueuedFrameWork();
-  void processQueuedFrameWork();
+  void processQueuedFrameWork(bool tickManager);
   void queueRenderIfNeeded();
   void continueAnimationFrameLoop();
   void queueRender();
@@ -248,7 +251,7 @@ private:
   std::string m_hazeProfile;
   float m_hazeTime = 0, m_hazeSeed = 0;
   bool m_hazeBackgroundVisible = false, m_hazeSuspended = false;
-  std::shared_ptr<InvalidationToken> m_invalidationToken = std::make_shared<InvalidationToken>();
+  std::weak_ptr<InvalidationToken> m_invalidationToken;
   ConfigureCallback m_configureCallback;
   PrepareFrameCallback m_prepareFrameCallback;
   UpdateCallback m_updateCallback;

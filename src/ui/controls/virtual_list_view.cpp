@@ -167,6 +167,24 @@ void VirtualListView::scrollToIndex(std::size_t index) {
   markLayoutDirty();
 }
 
+void VirtualListView::ensureIndexVisible(std::size_t index) {
+  if (m_scroll == nullptr || index >= m_itemCount || index >= m_itemOffsets.size()
+      || index >= m_itemHeights.size()) {
+    scrollToIndex(index);
+    return;
+  }
+  const float padV = m_scroll->viewportPaddingV();
+  const float viewportH = std::max(0.0F, height() - 2.0F * padV);
+  const float itemTop = m_itemOffsets[index];
+  const float itemBottom = itemTop + m_itemHeights[index];
+  const float scrollY = m_scroll->scrollOffset();
+  if (itemTop < scrollY) {
+    m_scroll->requestScrollToOffset(itemTop);
+  } else if (itemBottom > scrollY + viewportH) {
+    m_scroll->requestScrollToOffset(std::max(0.0F, itemBottom - viewportH));
+  }
+}
+
 void VirtualListView::doLayout(Renderer& renderer) {
   if (m_adapter == nullptr || m_scroll == nullptr || m_canvas == nullptr) {
     Flex::doLayout(renderer);

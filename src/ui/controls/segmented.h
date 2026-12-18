@@ -33,6 +33,7 @@ public:
 
   void setOnChange(std::function<void(std::size_t)> callback);
 
+  void setOptionEnabled(std::size_t index, bool enabled);
   void setOptionTooltip(std::size_t index, std::string_view text);
   void setCompact(bool compact);
   void clearOptions();
@@ -50,10 +51,17 @@ public:
   void setEqualSegmentWidths(bool equalWidths);
   // Restrained active tint and sliding underline for launcher navigation.
   void setQuietActiveStyle(bool enabled);
+  // Opt into the continuous rounded track and 180 ms EaseOutCubic selection pill even when
+  // process-wide Style::embeddedControls() is false (e.g. Shell Settings section selector).
+  void setEmbeddedStyle(bool enabled);
 
   [[nodiscard]] InputArea* focusArea() const noexcept { return m_focusArea; }
 
+  void setAnimationManager(AnimationManager* manager) override;
   void doLayout(Renderer& renderer) override;
+  void doArrange(Renderer& renderer, const LayoutRect& rect) override {
+    arrangeByLayout(renderer, rect);
+  }
 
 private:
   [[nodiscard]] std::unique_ptr<Separator> makeSegmentSeparator();
@@ -67,11 +75,16 @@ private:
   RovingListNavController m_rovingNav;
   std::vector<Separator*> m_separators;
   std::vector<Button*> m_buttons;
+  std::vector<bool> m_optionEnabled;
   void setSelectedIndexInternal(std::size_t index, bool notify);
   Box* m_activeUnderline = nullptr;
+  Box* m_selectionPill = nullptr;
   AnimationManager::Id m_underlineAnimation = 0;
+  AnimationManager::Id m_selectionAnimation = 0;
   std::optional<std::size_t> m_underlineSelection;
   float m_underlineTargetX = 0.0F;
+  float m_pillTargetX = -1.0F;
+  float m_pillTargetWidth = -1.0F;
   InputArea* m_focusArea = nullptr;
   std::size_t m_selected = 0;
   std::function<void(std::size_t)> m_onChange;
@@ -84,4 +97,5 @@ private:
   ColorRole m_surfaceRole = ColorRole::SurfaceContainer;
   bool m_enabled = true;
   bool m_quietActiveStyle = false;
+  bool m_embeddedStyle = false;
 };

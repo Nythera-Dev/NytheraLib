@@ -554,8 +554,10 @@ if build_tests
       'nmap_discovery', 'ws_discovery_protocol',
     ],
     'controls': [
-      'awakening_toggle', 'button_layout', 'color_picker_measure',
-      'grid_item_cursor', 'list_selection', 'picker_content', 'scrollbar_geometry', 'standard_toggle', 'stepper_input',
+      'awakening_toggle', 'button_layout', 'scene_animation', 'segmented', 'color_picker_measure',
+      'grid_item_cursor', 'list_selection', 'picker_content', 'preview_pane_frame',
+      'scrollbar_geometry', 'sidebar_pane', 'standard_toggle', 'stepper_input', 'table_header',
+      'virtual_list_view',
     ],
     'rendering': [
       'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
@@ -565,7 +567,8 @@ if build_tests
     ],
     'layout': [
       'calendar_view_passed_event', 'file_entry_row_layout',
-      'search_picker_selection', 'settings_layout', 'virtual_grid_view_gesture',
+      'search_picker_selection', 'settings_frame', 'settings_layout', 'settings_search_nav',
+      'virtual_grid_view_gesture',
     ],
     'configuration': [
       'cli_help', 'cli_parse',

@@ -394,6 +394,15 @@ Button::~Button() {
   }
 }
 
+void Button::setAnimationManager(AnimationManager* manager) {
+  if (manager == animationManager()) return;
+  Flex::setAnimationManager(manager);
+  if (m_animId) {
+    m_animId = 0;
+    applyColors(m_targetBg, m_targetBorder, m_targetLabel);
+  }
+}
+
 void Button::setText(std::string_view text) {
   // A glyph-only button must not grow the text-tier chrome (control height,
   // wider padding) just because its text was cleared: creating the label is
@@ -535,6 +544,18 @@ void Button::setHoverSuppressed(bool suppressed) {
 void Button::useForegroundHover() {
   m_foregroundHover = true;
   applyVisualState();
+}
+
+void Button::useForegroundActiveToggle() {
+  setVariant(ButtonVariant::Ghost);
+  useForegroundHover();
+  auto togglePalette = defaultPalette(ButtonVariant::Ghost);
+  togglePalette.selected = {
+      clearColorSpec(),
+      clearColorSpec(),
+      colorSpecFromRole(ColorRole::Primary),
+  };
+  setCustomPalette(togglePalette);
 }
 
 void Button::useEmbeddedAction(std::string_view icon) {
@@ -1009,7 +1030,7 @@ void Button::applyVisualState() {
             lerpColor(m_fromLabel, m_targetLabel, t)
         );
       },
-      [this] { m_animId = 0; }
+      [this] { m_animId = 0; }, this
   );
   markPaintDirty();
 }

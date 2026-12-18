@@ -57,7 +57,6 @@ private:
   };
 
   std::vector<Entry> m_animations;
-  Id m_nextId = 1;
 
   Id animateInternal(
       float from,

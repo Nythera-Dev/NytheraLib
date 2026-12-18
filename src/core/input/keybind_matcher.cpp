@@ -22,10 +22,22 @@ namespace KeybindMatcher {
       return false;
     }
     auto idx = static_cast<std::size_t>(action);
-    if (idx < g_matchers.size() && g_matchers[idx]) {
+    if (idx < g_matchers.size() && g_matchers[idx] && *g_matchers[idx]) {
       return (*g_matchers[idx])(sym, modifiers);
     }
-    return false;
+    // Standalone consumers inherit navigation without installing app-specific matchers.
+    switch (action) {
+    case KeybindAction::Validate:
+    case KeybindAction::Left:
+    case KeybindAction::Right:
+    case KeybindAction::Up:
+    case KeybindAction::Down:
+    case KeybindAction::TabNext:
+    case KeybindAction::TabPrevious:
+      return matchesConfiguredKeybind({}, action, sym, modifiers);
+    default:
+      return false;
+    }
   }
 
 } // namespace KeybindMatcher

@@ -3,6 +3,7 @@
 #include "config/appearance.h"
 #include "render/core/renderer.h"
 #include "ui/controls/flex.h"
+#include "ui/controls/input.h"
 #include "ui/controls/standard_toggle.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -17,6 +18,11 @@ class Label;
 class Node;
 
 namespace ui {
+
+  enum class FormInputWidth { Short, Medium, Wide };
+  [[nodiscard]] float maxFormInputWidth(FormInputWidth tier) noexcept;
+  void applyFormInputWidth(Input& input, FormInputWidth tier);
+  [[nodiscard]] std::unique_ptr<Flex> wrapFormInput(std::unique_ptr<Input> input, FormInputWidth tier);
 
   struct SettingsRowProps {
     std::string title;

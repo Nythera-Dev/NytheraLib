@@ -15,7 +15,9 @@
 #include <memory>
 #include <utility>
 
-Segmented::Segmented() {
+Segmented::Segmented() : m_embeddedStyle(Style::embeddedControls()) {
+  if (m_embeddedStyle)
+    m_surfaceRole = ColorRole::SurfaceContainerHigh;
   setDirection(FlexDirection::Horizontal);
   setAlign(FlexAlign::Stretch);
   setGap(0.0F);
@@ -53,6 +55,7 @@ std::size_t Segmented::addOption(std::string_view label, std::string_view glyph)
   auto btn = makeSegmentButton(label, glyph, index);
   Button* raw = btn.get();
   m_buttons.push_back(raw);
+  m_optionEnabled.push_back(true);
   m_rovingNav.registerItem(raw, [this, index] { setSelectedIndex(index); });
   addChild(std::move(btn));
   refreshVariants();
@@ -70,6 +73,7 @@ void Segmented::setSelectedIndexInternal(std::size_t index, bool notify) {
     return;
   }
   m_selected = index;
+  markLayoutDirty();
   refreshVariants();
   m_rovingNav.notifyExternalSelectionChanged();
   if (notify && m_onChange) {
@@ -77,11 +81,39 @@ void Segmented::setSelectedIndexInternal(std::size_t index, bool notify) {
   }
 }
 
+void Segmented::setEmbeddedStyle(bool enabled) {
+  if (m_embeddedStyle == enabled) {
+    return;
+  }
+  m_embeddedStyle = enabled;
+  if (m_embeddedStyle) {
+    m_surfaceRole = ColorRole::SurfaceContainerHigh;
+  } else if (m_selectionPill != nullptr) {
+    (void)removeChild(m_selectionPill);
+    m_selectionPill = nullptr;
+    m_pillTargetX = m_pillTargetWidth = -1.0F;
+    if (animationManager() != nullptr) {
+      animationManager()->cancel(m_selectionAnimation);
+    }
+  }
+  applyOuterStyle();
+  refreshVariants();
+  markLayoutDirty();
+}
+
 void Segmented::setQuietActiveStyle(bool enabled) {
   if (m_quietActiveStyle == enabled) {
     return;
   }
   m_quietActiveStyle = enabled;
+  if (m_selectionPill != nullptr) {
+    (void)removeChild(m_selectionPill);
+    m_selectionPill = nullptr;
+    m_pillTargetX = m_pillTargetWidth = -1.0F;
+    if (animationManager() != nullptr)
+      animationManager()->cancel(m_selectionAnimation);
+  }
+  applyOuterStyle();
   if (enabled) {
     auto underline = std::make_unique<Box>();
     m_activeUnderline = underline.get();
@@ -103,8 +135,12 @@ void Segmented::setFontSize(float size) {
   const float fs = effectiveFontSize();
   for (Button* btn : m_buttons) {
     if (btn != nullptr) {
-      btn->setFontSize(fs);
-      btn->setGlyphSize(fs);
+      if (btn->label() != nullptr) {
+        btn->setFontSize(fs);
+      }
+      if (btn->glyph() != nullptr) {
+        btn->setGlyphSize(fs);
+      }
     }
   }
 }
@@ -116,8 +152,12 @@ void Segmented::setScale(float scale) {
   for (Button* btn : m_buttons) {
     if (btn != nullptr) {
       applyButtonMetrics(*btn);
-      btn->setFontSize(fs);
-      btn->setGlyphSize(fs);
+      if (btn->label() != nullptr) {
+        btn->setFontSize(fs);
+      }
+      if (btn->glyph() != nullptr) {
+        btn->setGlyphSize(fs);
+      }
     }
   }
   const float ruleW = std::max(1.0F, Style::borderWidth * m_scale);
@@ -158,6 +198,13 @@ void Segmented::setPadding(float top, float right, float bottom, float left) {
   Flex::setPadding(top, right, bottom, left);
 }
 
+void Segmented::setOptionEnabled(std::size_t index, bool enabled) {
+  if (index >= m_buttons.size())
+    return;
+  m_optionEnabled[index] = enabled;
+  m_buttons[index]->setEnabled(m_enabled && enabled);
+}
+
 void Segmented::setOptionTooltip(std::size_t index, std::string_view text) {
   if (index < m_buttons.size() && m_buttons[index] != nullptr) {
     m_buttons[index]->setTooltip(text);
@@ -176,9 +223,19 @@ void Segmented::clearOptions() {
     }
   }
   m_buttons.clear();
+  m_optionEnabled.clear();
+  m_selectionAnimation = m_underlineAnimation = 0;
   m_separators.clear();
   m_rovingNav.clearItems();
   m_selected = 0;
+  if (animationManager())
+    animationManager()->cancelForOwner(this);
+  m_underlineSelection.reset();
+  if (m_activeUnderline)
+    m_activeUnderline->setSize(0, 0);
+  m_pillTargetX = m_pillTargetWidth = -1.0F;
+  if (m_selectionPill != nullptr)
+    m_selectionPill->setFrameSize(0.0F, 0.0F);
   markLayoutDirty();
 }
 
@@ -208,11 +265,9 @@ void Segmented::setEnabled(bool enabled) {
     return;
   }
   m_enabled = enabled;
-  for (Button* btn : m_buttons) {
-    if (btn != nullptr) {
-      btn->setEnabled(enabled);
-    }
-  }
+  m_focusArea->setEnabled(enabled);
+  for (std::size_t i = 0; i < m_buttons.size(); ++i)
+    m_buttons[i]->setEnabled(enabled && m_optionEnabled[i]);
   setOpacity(enabled ? 1.0F : 0.55F);
 }
 
@@ -270,13 +325,21 @@ void Segmented::setEqualSegmentWidths(bool equalWidths) {
 }
 
 void Segmented::refreshVariants() {
+  for (auto* sep : m_separators) {
+    sep->setVisible(!m_selectionPill);
+    sep->setParticipatesInLayout(!m_selectionPill);
+  }
   const std::size_t n = m_buttons.size();
   const float r = Style::scaledRadiusMd(m_scale);
   for (std::size_t i = 0; i < n; ++i) {
     if (m_buttons[i] == nullptr) {
       continue;
     }
-    m_buttons[i]->setVariant(i == m_selected ? ButtonVariant::TabActive : ButtonVariant::Tab);
+    const bool animatedSelection = m_embeddedStyle && !m_quietActiveStyle;
+    m_buttons[i]->setVariant(
+        animatedSelection ? ButtonVariant::Tab
+                          : (i == m_selected ? ButtonVariant::TabActive : ButtonVariant::Tab)
+    );
     if (m_quietActiveStyle && i == m_selected) {
       const auto state = [](ColorSpec bg, ColorSpec label) {
         return Button::ButtonStateColors{.bg = bg, .border = clearColorSpec(), .label = label};
@@ -310,6 +373,23 @@ void Segmented::refreshVariants() {
               .selected = std::nullopt,
           }
       );
+    } else if (animatedSelection) {
+      auto ink = i == m_selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
+      auto hoverInk = i == m_selected ? ColorRole::OnPrimary : ColorRole::Primary;
+      const auto state = [](ColorSpec bg, ColorSpec label) {
+        return Button::ButtonStateColors{.bg = bg, .border = clearColorSpec(), .label = label};
+      };
+      m_buttons[i]->setCustomPalette(
+          Button::ButtonPalette{
+              .borderWidth = 0.0F,
+              .normal = state(clearColorSpec(), colorSpecFromRole(ink)),
+              .hover = state(clearColorSpec(), colorSpecFromRole(hoverInk)),
+              .pressed = state(clearColorSpec(), colorSpecFromRole(hoverInk)),
+              .disabled =
+                  state(clearColorSpec(), colorSpecFromRole(ink, Style::disabledForegroundAlpha)),
+              .selected = std::nullopt,
+          }
+      );
     }
     Radii radii;
     if (n == 1) {
@@ -329,12 +409,61 @@ void Segmented::applyOuterStyle() {
   Flex::setPadding(m_outerPadding);
   setFill(colorSpecFromRole(m_surfaceRole, m_surfaceOpacity));
   clearBorder();
-  setRadius(Style::scaledRadiusMd(m_scale));
+  setRadius(
+      m_embeddedStyle && !m_quietActiveStyle ? Style::controlHeight * m_scale
+                                             : Style::scaledRadiusMd(m_scale)
+  );
+  if (m_embeddedStyle && !m_quietActiveStyle && m_selectionPill == nullptr) {
+    auto pill = std::make_unique<Box>();
+    m_selectionPill = pill.get();
+    m_selectionPill->setFill(colorSpecFromRole(ColorRole::Primary));
+    m_selectionPill->setHitTestVisible(false);
+    m_selectionPill->setParticipatesInLayout(false);
+    addChild(std::move(pill));
+    m_selectionPill->setZIndex(-1);
+  }
+}
+
+void Segmented::setAnimationManager(AnimationManager* manager) {
+  if (manager == animationManager())
+    return;
+  Flex::setAnimationManager(manager);
+  m_selectionAnimation = m_underlineAnimation = 0;
+  m_pillTargetWidth = -1;
+  m_underlineSelection.reset();
+  markLayoutDirty();
 }
 
 void Segmented::doLayout(Renderer& renderer) {
   Flex::doLayout(renderer);
   m_rovingNav.layoutOverlay(width(), height());
+  if (m_selectionPill != nullptr
+      && m_selected < m_buttons.size()
+      && m_buttons[m_selected] != nullptr) {
+    const float targetX = m_buttons[m_selected]->x();
+    const float targetWidth = m_buttons[m_selected]->width();
+    m_selectionPill->setRadius(height() * .5F);
+    m_selectionPill->setFrameSize(m_selectionPill->width(), height());
+    if (std::abs(targetX - m_pillTargetX) > .001F
+        || std::abs(targetWidth - m_pillTargetWidth) > .001F) {
+      const float fromX = m_selectionPill->x();
+      const float fromWidth = m_selectionPill->width();
+      const bool animate = animationManager() && m_pillTargetWidth > 0;
+      m_pillTargetX = targetX;
+      m_pillTargetWidth = targetWidth;
+      auto move = [this, fromX, fromWidth, targetX, targetWidth](float t) {
+        m_selectionPill->setPosition(std::lerp(fromX, targetX, t), 0);
+        m_selectionPill->setFrameSize(std::lerp(fromWidth, targetWidth, t), height());
+      };
+      if (animate) {
+        animationManager()->cancel(m_selectionAnimation);
+        m_selectionAnimation =
+            animationManager()->animate(0, 1, 180, Easing::EaseOutCubic, move, {}, this);
+        markPaintDirty();
+      } else
+        move(1);
+    }
+  }
   if (m_activeUnderline != nullptr
       && m_selected < m_buttons.size()
       && m_buttons[m_selected] != nullptr) {

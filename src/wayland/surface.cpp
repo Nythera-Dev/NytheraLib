@@ -270,7 +270,6 @@ Surface::~Surface() {
   SurfaceHaze::instance().detach(this);
   cancelQueuedFrameWork();
   cancelQueuedRender();
-  m_invalidationToken.reset();
   setSceneRoot(nullptr);
   destroySurface();
 }
@@ -529,9 +528,22 @@ void Surface::setOutputChangedCallback(OutputChangedCallback callback) {
   m_outputChangedCallback = std::move(callback);
 }
 
+void Surface::setAnimationManager(AnimationManager* manager) noexcept {
+  if (!m_invalidationToken.expired() && (!m_sceneRoot->animationManager()
+      || m_sceneRoot->animationManager() == m_animationManager)) {
+    m_sceneRoot->setAnimationManager(manager);
+  }
+  m_animationManager = manager;
+}
+
 void Surface::setSceneRoot(Node* root) {
-  if (m_sceneRoot == root) {
-    return;
+  // Only the installed callback owns this token. The root can die before its surface.
+  if (!m_invalidationToken.expired()) {
+    if (m_sceneRoot == root) return;
+    m_invalidationToken.lock()->surface = nullptr;
+    m_sceneRoot->setInvalidationCallback({});
+    if (m_sceneRoot->animationManager() == m_animationManager)
+      m_sceneRoot->setAnimationManager(nullptr);
   }
   m_sceneRoot = root;
   m_hazeBackgroundVisible = false;
@@ -540,9 +552,12 @@ void Surface::setSceneRoot(Node* root) {
     return;
   }
 
-  const std::weak_ptr<InvalidationToken> token = m_invalidationToken;
+  if (!root->animationManager()) root->setAnimationManager(m_animationManager);
+  auto token = std::make_shared<InvalidationToken>();
+  token->surface = this;
+  m_invalidationToken = token;
   m_sceneRoot->setInvalidationCallback([this, token](NodeInvalidation invalidation) {
-    if (token.expired()) {
+    if (m_invalidationToken.lock() != token) {
       return;
     }
     const UiPhase phase = currentUiPhase();
@@ -1581,7 +1596,7 @@ void Surface::cancelQueuedFrameWork() {
   m_pendingFrameDeltaMs = 0.0F;
 }
 
-void Surface::processQueuedFrameWork() {
+void Surface::processQueuedFrameWork(bool tickManager) {
   m_frameWorkQueued = false;
   recordSurfaceProfileEvent(*this, SurfaceProfileEvent::ProcessFrameWork);
   if (m_surface == nullptr || !m_configured) {
@@ -1598,7 +1613,7 @@ void Surface::processQueuedFrameWork() {
   if (runFrameTick) {
     ScopedBoolFlag frameHandler{m_inFrameHandler};
 
-    if (m_animationManager != nullptr) {
+    if (tickManager && m_animationManager != nullptr) {
       const float tickMs = elapsedMs([this, deltaMs] { m_animationManager->tick(deltaMs); });
       recordSurfaceProfileEvent(*this, SurfaceProfileEvent::AnimationTick, tickMs);
       logSlowSurfaceOperation(
@@ -1747,11 +1762,16 @@ void Surface::drainPendingFrameWork() {
 
   auto pending = std::move(queue);
   queue.clear();
+  std::vector<AnimationManager*> advanced;
   for (auto* surface : pending) {
     if (surface == nullptr || !surface->m_frameWorkQueued) {
       continue;
     }
-    surface->processQueuedFrameWork();
+    auto* manager = surface->m_animationManager;
+    const bool tick = manager && surface->m_frameTickPending && surface->m_configured
+        && surface->m_surface && std::ranges::find(advanced, manager) == advanced.end();
+    if (tick) advanced.push_back(manager);
+    surface->processQueuedFrameWork(tick);
   }
 }
 

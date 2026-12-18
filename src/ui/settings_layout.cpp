@@ -18,6 +18,36 @@ namespace ui {
     constexpr float kPrimaryNavPaddingH = 10.0F;
   } // namespace
 
+  float maxFormInputWidth(FormInputWidth tier) noexcept {
+    switch (tier) {
+    case FormInputWidth::Short: return 140.0F;
+    case FormInputWidth::Medium: return 360.0F;
+    case FormInputWidth::Wide: return 580.0F;
+    }
+    return 360.0F;
+  }
+
+  void applyFormInputWidth(Input& input, FormInputWidth tier) {
+    input.setControlHeight(Style::controlHeightSm);
+    switch (tier) {
+    case FormInputWidth::Short: input.setMinLayoutWidth(110.0F); break;
+    case FormInputWidth::Medium: input.setMinLayoutWidth(280.0F); break;
+    case FormInputWidth::Wide: input.setMinLayoutWidth(320.0F); break;
+    }
+  }
+
+  std::unique_ptr<Flex> wrapFormInput(std::unique_ptr<Input> input, FormInputWidth tier) {
+    applyFormInputWidth(*input, tier);
+    input->setFlexGrow(1.0F);
+    auto container = std::make_unique<Flex>();
+    container->setDirection(FlexDirection::Horizontal);
+    container->setAlign(FlexAlign::Center);
+    container->setFillWidth(true);
+    container->setMaxWidth(maxFormInputWidth(tier));
+    container->addChild(std::move(input));
+    return container;
+  }
+
   Flex* makeSettingsCard(Flex& parent, std::string_view title, float scale, float fillOpacity) {
     Flex* bodyRaw = nullptr;
     auto card = ui::column(

@@ -1,32 +1,59 @@
 #include "ui/controls/radio_button.h"
 
+#include "core/input/key_modifiers.h"
+#include "core/input/keybind_matcher.h"
+#include "render/animation/animation_manager.h"
 #include "render/scene/input_area.h"
 #include "ui/controls/box.h"
+#include "ui/controls/selection_style.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
 #include <algorithm>
 #include <memory>
+#include <xkbcommon/xkbcommon-keysyms.h>
 
 RadioButton::RadioButton() {
-  auto outer = std::make_unique<Box>();
-  m_outer = static_cast<Box*>(addChild(std::move(outer)));
-
   auto inner = std::make_unique<Box>();
+  m_outer =
+      static_cast<selection::Indicator*>(addChild(std::make_unique<selection::Indicator>(*inner)));
   m_inner = static_cast<Box*>(addChild(std::move(inner)));
 
   auto area = std::make_unique<InputArea>();
+  area->setFocusable(true);
+  area->setTabStop(true);
   area->setOnEnter([this](const InputArea::PointerData& /*data*/) { applyState(); });
   area->setOnLeave([this] { applyState(); });
   area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
-  area->setOnClick([this](const InputArea::PointerData& /*data*/) {
-    if (!m_enabled || m_checked) {
+  area->setOnFocusGain([this] { applyState(); });
+  area->setOnFocusLoss([this] { applyState(); });
+  area->setOnKeyDown([this](const InputArea::KeyData& key) {
+    if (!key.pressed
+        || key.repeat
+        || key.preedit
+        || !m_enabled
+        || (!KeybindMatcher::matches(KeybindAction::Validate, key.sym, key.modifiers)
+            && (key.sym != XKB_KEY_space
+                || (key.modifiers & (KeyMod::Ctrl | KeyMod::Shift | KeyMod::Alt | KeyMod::Super))
+                    != 0))) {
       return;
     }
-    m_checked = true;
-    applyState();
-    if (m_onChange) {
-      m_onChange(true);
+    if (!m_checked) {
+      setChecked(true);
+      if (m_onChange) {
+        m_onChange(true);
+      }
+    }
+  });
+  area->setOnClick([this](const InputArea::PointerData& /*data*/) {
+    if (!m_enabled) {
+      return;
+    }
+    if (!m_checked) {
+      setChecked(true);
+      if (m_onChange) {
+        m_onChange(true);
+      }
     }
   });
   m_inputArea = static_cast<InputArea*>(addChild(std::move(area)));
@@ -73,24 +100,13 @@ bool RadioButton::pressed() const noexcept {
 
 void RadioButton::doLayout(Renderer& /*renderer*/) {
   const float touchSize = Style::controlHeightSm * m_scale;
-  const float indicatorSize = (Style::fontSizeTitle + Style::spaceXs) * m_scale;
-  const float indicatorInset = (touchSize - indicatorSize) * 0.5F;
-  const float innerInset = (Style::spaceXs + Style::borderWidth) * m_scale;
-  const float innerSize = indicatorSize - innerInset * 2.0F;
-
+  const float innerSize = 15.0F * m_scale;
+  const float inset = (touchSize - innerSize) * .5F;
   setSize(touchSize, touchSize);
-
-  if (m_outer != nullptr) {
-    m_outer->setPosition(indicatorInset, indicatorInset);
-    m_outer->setFrameSize(indicatorSize, indicatorSize);
-    m_outer->setRadius(indicatorSize * 0.5F);
-  }
-
-  if (m_inner != nullptr) {
-    m_inner->setPosition(indicatorInset + innerInset, indicatorInset + innerInset);
-    m_inner->setFrameSize(innerSize, innerSize);
-    m_inner->setRadius(innerSize * 0.5F);
-  }
+  m_outer->layoutIndicator(m_scale, 11.0F * m_scale);
+  m_inner->setPosition(inset, inset);
+  m_inner->setFrameSize(innerSize, innerSize);
+  m_inner->setRadius(innerSize * .5F);
 
   if (m_inputArea != nullptr) {
     m_inputArea->setPosition(0.0F, 0.0F);
@@ -103,23 +119,8 @@ void RadioButton::applyState() {
     return;
   }
 
-  ColorSpec fill = colorSpecFromRole(ColorRole::Surface);
-  ColorSpec border = colorSpecFromRole(ColorRole::OutlineVariant);
-  if (m_checked) {
-    fill = colorSpecFromRole(ColorRole::Primary);
-    border = colorSpecFromRole(ColorRole::Primary);
-  } else if (hovered()) {
-    border = colorSpecFromRole(ColorRole::Hover);
-  }
-
-  m_outer->setFill(fill);
-  m_outer->setBorder(border, Style::borderWidth * m_scale);
-
-  const ColorSpec innerFill =
-      m_checked ? colorSpecFromRole(ColorRole::OnPrimary) : colorSpecFromRole(ColorRole::Surface);
-  m_inner->setFill(innerFill);
-  m_inner->setBorder(innerFill, 0.0F);
-  m_inner->setVisible(m_checked);
-
+  m_outer->update(m_checked, hovered(), m_inputArea->focused(), m_enabled);
+  m_inner->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
+  m_inner->setBorder(colorSpecFromRole(ColorRole::Primary, .42F), Style::borderWidth * m_scale);
   setOpacity(m_enabled ? 1.0F : 0.55F);
 }

@@ -93,7 +93,10 @@ AnimationManager::Id AnimationManager::animateInternal(
     return 0;
   }
 
-  Id id = m_nextId++;
+  // Recycled controls may retain an old id when moving between scene clocks.
+  static thread_local Id nextId = 1;
+  Id id = nextId++;
+  if (!id) id = nextId++;
   const auto now = std::chrono::steady_clock::now();
   m_animations.push_back(
       Entry{

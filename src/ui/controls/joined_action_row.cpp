@@ -11,6 +11,7 @@
 #include <utility>
 
 namespace {
+  class SplitAction final : public Flex {};
   void configureDecoration(Node& node) {
     node.setParticipatesInLayout(false);
     node.setHitTestVisible(false);
@@ -103,15 +104,21 @@ void JoinedActionRow::addSplitAction(std::unique_ptr<Button> button, std::unique
   appendAction(makeJoinedSplitAction(std::move(button), std::move(menu)), false);
 }
 
-void JoinedActionRow::setLeadingActionRevealed(Node& action, bool revealed) {
+void JoinedActionRow::setActionAvailability(Button& button, Availability availability) {
+  auto* split = dynamic_cast<SplitAction*>(button.parent());
+  Node& action = split ? static_cast<Node&>(*split) : static_cast<Node&>(button);
+  const bool revealed = availability != Availability::Hidden;
+  visitButtons(action, false, [availability](Button& part) {
+    part.setEnabled(availability == Availability::Enabled);
+  });
+  auto* parent = dynamic_cast<Flex*>(action.parent());
   if (auto* slot =
           action.parent() ? dynamic_cast<ActionReveal*>(action.parent()->parent()) : nullptr) {
     slot->setRevealed(revealed);
     return;
   }
-
-  auto* parent = dynamic_cast<Flex*>(action.parent());
-  if (!parent
+  if (revealed
+      || !parent
       || (!dynamic_cast<JoinedActionRow*>(parent)
           && !dynamic_cast<JoinedActionRow*>(parent->parent())))
     return;
@@ -119,9 +126,11 @@ void JoinedActionRow::setLeadingActionRevealed(Node& action, bool revealed) {
     return child.get() == &action;
   });
   const auto index = static_cast<std::size_t>(it - parent->children().begin());
-  // Leading slots carry their following gap so it contracts with the action.
-  auto slot = std::make_unique<ActionReveal>(parent->removeChild(&action), revealed, parent->gap());
+  const bool animate = action.width() > 0 && parent->animationManager();
+  auto slot = std::make_unique<ActionReveal>(parent->removeChild(&action), animate, parent->gap());
+  auto* reveal = slot.get();
   parent->setChildGapExcluded(parent->insertChildAt(index, std::move(slot)), true);
+  reveal->setRevealed(false);
 }
 
 Node* JoinedActionRow::appendAction(std::unique_ptr<Node> action, bool endCap) {
@@ -257,7 +266,7 @@ void JoinedActionRow::doArrange(Renderer& renderer, const LayoutRect& rect) {
 
 std::unique_ptr<Flex>
 makeJoinedSplitAction(std::unique_ptr<Button> action, std::unique_ptr<Button> menu) {
-  auto group = std::make_unique<Flex>();
+  auto group = std::make_unique<SplitAction>();
   const float radius = Style::scaledRadiusMd();
   constexpr float segmentHeight = Style::joinedActionHeight - 2.0F * Style::borderWidth;
   group->setAlign(FlexAlign::Stretch);

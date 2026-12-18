@@ -67,8 +67,10 @@ public:
   // Content scale of the hosting surface; scales the scrollbar geometry.
   void setContentScale(float scale);
   void scrollToIndex(std::size_t index);
+  void ensureIndexVisible(std::size_t index);
 
   [[nodiscard]] ScrollView& scrollView() noexcept { return *m_scroll; }
+  [[nodiscard]] float contentViewportWidth() const noexcept { return m_virtualWidth; }
 
 protected:
   void doLayout(Renderer& renderer) override;

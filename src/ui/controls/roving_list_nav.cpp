@@ -4,6 +4,7 @@
 #include "core/input/keybind_matcher.h"
 #include "render/scene/input_area.h"
 #include "ui/controls/button.h"
+#include "ui/style.h"
 
 #include <algorithm>
 #include <optional>
@@ -35,7 +36,7 @@ void RovingListNavController::bindFocusArea(InputArea* area) {
   m_focusArea->setOnFocusGain([this] { onFocusGain(); });
   m_focusArea->setOnFocusLoss([this] { onFocusLoss(); });
   m_focusArea->setOnKeyDown([this](const InputArea::KeyData& key) {
-    if (key.pressed) {
+    if (key.pressed && !key.preedit) {
       handleKey(key.sym, key.modifiers);
     }
   });
@@ -53,6 +54,7 @@ void RovingListNavController::clearItems() { m_items.clear(); }
 
 void RovingListNavController::notifyExternalSelectionChanged() {
   if (m_focusArea != nullptr && m_focusArea->focused()) {
+    syncKeyboardIndexToSelection();
     applyKeyboardHints();
   }
 }
@@ -80,11 +82,11 @@ void RovingListNavController::handleKey(std::uint32_t sym, std::uint32_t modifie
     return;
   }
   if (!vertical && KeybindMatcher::matches(KeybindAction::Left, sym, modifiers)) {
-    moveBy(-1);
+    moveBy(Style::rtl() ? 1 : -1);
     return;
   }
   if (!vertical && KeybindMatcher::matches(KeybindAction::Right, sym, modifiers)) {
-    moveBy(1);
+    moveBy(Style::rtl() ? -1 : 1);
     return;
   }
   if (KeySymbol::isHome(sym)) {
@@ -244,7 +246,7 @@ void RovingListNavController::moveBy(int direction) {
 }
 
 void RovingListNavController::activateKeyboardIndex() {
-  if (m_keyboardIndex < m_items.size() && m_items[m_keyboardIndex].activate) {
+  if (m_keyboardIndex < m_items.size() && isNavigable(m_items[m_keyboardIndex]) && m_items[m_keyboardIndex].activate) {
     m_items[m_keyboardIndex].activate();
   }
 }
