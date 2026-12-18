@@ -278,6 +278,7 @@ namespace ui {
         .icon = item.glyph,
         .tabFocusKey = item.tabFocusKey,
         .selected = item.selected,
+        .accentOnlySelection = true,
         .muted = item.muted,
         .submenu = item.indented,
         .scale = m_scale,
@@ -292,6 +293,9 @@ namespace ui {
       m_sidebarNav->registerItem(ptr, item.onSelect);
     }
     parent.addChild(std::move(btn));
+    if (item.afterItem) {
+      item.afterItem(parent);
+    }
   }
 
   void SettingsFrame::setSidebarItems(const std::vector<SettingsSidebarItem>& items) {
@@ -333,6 +337,7 @@ namespace ui {
             .icon = item.glyph,
             .tabFocusKey = item.tabFocusKey,
             .selected = item.selected,
+            .accentOnlySelection = true,
             .muted = item.muted,
             .submenu = true,
             .scale = m_scale,
@@ -346,10 +351,17 @@ namespace ui {
           nested->setDirection(FlexDirection::Vertical);
           nested->setAlign(FlexAlign::Stretch);
           nested->setPadding(0.0F, 0.0F, 0.0F, kSidebarSubmenuIndent * m_scale);
+          Flex* nestedPtr = nested.get();
           nested->addChild(std::move(btn));
+          if (item.afterItem) {
+            item.afterItem(*nestedPtr);
+          }
           section.body->addChild(std::move(nested));
         } else {
           section.body->addChild(std::move(btn));
+          if (item.afterItem) {
+            item.afterItem(*section.body);
+          }
         }
       }
       m_sidebarNav->addChild(std::move(section.root));
@@ -375,7 +387,6 @@ namespace ui {
       return;
     }
     auto seg = std::make_unique<Segmented>();
-    seg->setEmbeddedStyle(true);
     seg->setScale(m_scale);
     for (const auto& tab : tabs) {
       if (tab.glyph.empty()) {

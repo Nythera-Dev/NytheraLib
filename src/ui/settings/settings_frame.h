@@ -36,6 +36,7 @@ namespace ui {
     bool muted = false;
     std::function<void()> onSelect;
     std::function<void(float sceneX, float sceneY)> onRightClick;
+    std::function<void(Flex&)> afterItem;
   };
 
   struct SettingsSidebarGroup {

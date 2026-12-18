@@ -110,6 +110,21 @@ namespace ui {
     auto button = std::make_unique<Button>();
     button->setText(options.label);
     button->useNavigationRow(options.icon, options.muted);
+    if (options.accentOnlySelection) {
+      auto palette = Button::defaultPalette(ButtonVariant::Ghost);
+      palette.selected = Button::ButtonStateColors{
+          .bg = clearColorSpec(),
+          .border = clearColorSpec(),
+          .label = colorSpecFromRole(ColorRole::Primary),
+      };
+      if (options.muted) {
+        const auto mutedLabel = colorSpecFromRole(ColorRole::OnSurfaceVariant);
+        palette.normal.label = mutedLabel;
+        palette.hover.label = mutedLabel;
+        palette.pressed.label = mutedLabel;
+      }
+      button->setCustomPalette(palette);
+    }
     if (options.submenu) {
       button->setFontSize(Style::fontSizeCaption * scale);
       button->setControlHeight(30.0F * scale);

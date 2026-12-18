@@ -15,9 +15,7 @@
 #include <memory>
 #include <utility>
 
-Segmented::Segmented() : m_embeddedStyle(Style::embeddedControls()) {
-  if (m_embeddedStyle)
-    m_surfaceRole = ColorRole::SurfaceContainerHigh;
+Segmented::Segmented() {
   setDirection(FlexDirection::Horizontal);
   setAlign(FlexAlign::Stretch);
   setGap(0.0F);
@@ -79,55 +77,6 @@ void Segmented::setSelectedIndexInternal(std::size_t index, bool notify) {
   if (notify && m_onChange) {
     m_onChange(index);
   }
-}
-
-void Segmented::setEmbeddedStyle(bool enabled) {
-  if (m_embeddedStyle == enabled) {
-    return;
-  }
-  m_embeddedStyle = enabled;
-  if (m_embeddedStyle) {
-    m_surfaceRole = ColorRole::SurfaceContainerHigh;
-  } else if (m_selectionPill != nullptr) {
-    (void)removeChild(m_selectionPill);
-    m_selectionPill = nullptr;
-    m_pillTargetX = m_pillTargetWidth = -1.0F;
-    if (animationManager() != nullptr) {
-      animationManager()->cancel(m_selectionAnimation);
-    }
-  }
-  applyOuterStyle();
-  refreshVariants();
-  markLayoutDirty();
-}
-
-void Segmented::setQuietActiveStyle(bool enabled) {
-  if (m_quietActiveStyle == enabled) {
-    return;
-  }
-  m_quietActiveStyle = enabled;
-  if (m_selectionPill != nullptr) {
-    (void)removeChild(m_selectionPill);
-    m_selectionPill = nullptr;
-    m_pillTargetX = m_pillTargetWidth = -1.0F;
-    if (animationManager() != nullptr)
-      animationManager()->cancel(m_selectionAnimation);
-  }
-  applyOuterStyle();
-  if (enabled) {
-    auto underline = std::make_unique<Box>();
-    m_activeUnderline = underline.get();
-    m_activeUnderline->setFill(colorSpecFromRole(ColorRole::Primary));
-    m_activeUnderline->setZIndex(1);
-    m_activeUnderline->setParticipatesInLayout(false);
-    addChild(std::move(underline));
-  } else if (m_activeUnderline != nullptr) {
-    (void)removeChild(m_activeUnderline);
-    m_activeUnderline = nullptr;
-    m_underlineSelection.reset();
-  }
-  refreshVariants();
-  markLayoutDirty();
 }
 
 void Segmented::setFontSize(float size) {
@@ -224,15 +173,12 @@ void Segmented::clearOptions() {
   }
   m_buttons.clear();
   m_optionEnabled.clear();
-  m_selectionAnimation = m_underlineAnimation = 0;
+  m_selectionAnimation = 0;
   m_separators.clear();
   m_rovingNav.clearItems();
   m_selected = 0;
   if (animationManager())
     animationManager()->cancelForOwner(this);
-  m_underlineSelection.reset();
-  if (m_activeUnderline)
-    m_activeUnderline->setSize(0, 0);
   m_pillTargetX = m_pillTargetWidth = -1.0F;
   if (m_selectionPill != nullptr)
     m_selectionPill->setFrameSize(0.0F, 0.0F);
@@ -326,8 +272,8 @@ void Segmented::setEqualSegmentWidths(bool equalWidths) {
 
 void Segmented::refreshVariants() {
   for (auto* sep : m_separators) {
-    sep->setVisible(!m_selectionPill);
-    sep->setParticipatesInLayout(!m_selectionPill);
+    sep->setVisible(false);
+    sep->setParticipatesInLayout(false);
   }
   const std::size_t n = m_buttons.size();
   const float r = Style::scaledRadiusMd(m_scale);
@@ -335,62 +281,23 @@ void Segmented::refreshVariants() {
     if (m_buttons[i] == nullptr) {
       continue;
     }
-    const bool animatedSelection = m_embeddedStyle && !m_quietActiveStyle;
-    m_buttons[i]->setVariant(
-        animatedSelection ? ButtonVariant::Tab
-                          : (i == m_selected ? ButtonVariant::TabActive : ButtonVariant::Tab)
+    m_buttons[i]->setVariant(ButtonVariant::Tab);
+    auto ink = i == m_selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
+    auto hoverInk = i == m_selected ? ColorRole::OnPrimary : ColorRole::Primary;
+    const auto state = [](ColorSpec bg, ColorSpec label) {
+      return Button::ButtonStateColors{.bg = bg, .border = clearColorSpec(), .label = label};
+    };
+    m_buttons[i]->setCustomPalette(
+        Button::ButtonPalette{
+            .borderWidth = 0.0F,
+            .normal = state(clearColorSpec(), colorSpecFromRole(ink)),
+            .hover = state(clearColorSpec(), colorSpecFromRole(hoverInk)),
+            .pressed = state(clearColorSpec(), colorSpecFromRole(hoverInk)),
+            .disabled =
+                state(clearColorSpec(), colorSpecFromRole(ink, Style::disabledForegroundAlpha)),
+            .selected = std::nullopt,
+        }
     );
-    if (m_quietActiveStyle && i == m_selected) {
-      const auto state = [](ColorSpec bg, ColorSpec label) {
-        return Button::ButtonStateColors{.bg = bg, .border = clearColorSpec(), .label = label};
-      };
-      m_buttons[i]->setCustomPalette(
-          Button::ButtonPalette{
-              .borderWidth = 0.0F,
-              .normal = state(
-                  colorSpecFromRole(
-                      ColorRole::Primary,
-                      0.14F /* palette-alpha-exception: Quiet active segments keep a primary tint
-                               over the host surface. TabActive is opaque and changes the quiet
-                               preset. */
-                  ),
-                  colorSpecFromRole(ColorRole::OnSurface)
-              ),
-              .hover =
-                  state(colorSpecFromRole(ColorRole::Hover), colorSpecFromRole(ColorRole::OnHover)),
-              .pressed = state(
-                  colorSpecFromRole(ColorRole::SurfaceContainer),
-                  colorSpecFromRole(ColorRole::OnSurface)
-              ),
-              .disabled = state(
-                  colorSpecFromRole(
-                      ColorRole::Primary,
-                      0.08F /* palette-alpha-exception: Disabled quiet segments retain the selected
-                               tint over the host surface at lower opacity. */
-                  ),
-                  colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha)
-              ),
-              .selected = std::nullopt,
-          }
-      );
-    } else if (animatedSelection) {
-      auto ink = i == m_selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
-      auto hoverInk = i == m_selected ? ColorRole::OnPrimary : ColorRole::Primary;
-      const auto state = [](ColorSpec bg, ColorSpec label) {
-        return Button::ButtonStateColors{.bg = bg, .border = clearColorSpec(), .label = label};
-      };
-      m_buttons[i]->setCustomPalette(
-          Button::ButtonPalette{
-              .borderWidth = 0.0F,
-              .normal = state(clearColorSpec(), colorSpecFromRole(ink)),
-              .hover = state(clearColorSpec(), colorSpecFromRole(hoverInk)),
-              .pressed = state(clearColorSpec(), colorSpecFromRole(hoverInk)),
-              .disabled =
-                  state(clearColorSpec(), colorSpecFromRole(ink, Style::disabledForegroundAlpha)),
-              .selected = std::nullopt,
-          }
-      );
-    }
     Radii radii;
     if (n == 1) {
       radii = Radii{r, r, r, r};
@@ -409,11 +316,8 @@ void Segmented::applyOuterStyle() {
   Flex::setPadding(m_outerPadding);
   setFill(colorSpecFromRole(m_surfaceRole, m_surfaceOpacity));
   clearBorder();
-  setRadius(
-      m_embeddedStyle && !m_quietActiveStyle ? Style::controlHeight * m_scale
-                                             : Style::scaledRadiusMd(m_scale)
-  );
-  if (m_embeddedStyle && !m_quietActiveStyle && m_selectionPill == nullptr) {
+  setRadius(Style::controlHeight * m_scale);
+  if (m_selectionPill == nullptr) {
     auto pill = std::make_unique<Box>();
     m_selectionPill = pill.get();
     m_selectionPill->setFill(colorSpecFromRole(ColorRole::Primary));
@@ -428,9 +332,8 @@ void Segmented::setAnimationManager(AnimationManager* manager) {
   if (manager == animationManager())
     return;
   Flex::setAnimationManager(manager);
-  m_selectionAnimation = m_underlineAnimation = 0;
+  m_selectionAnimation = 0;
   m_pillTargetWidth = -1;
-  m_underlineSelection.reset();
   markLayoutDirty();
 }
 
@@ -462,49 +365,6 @@ void Segmented::doLayout(Renderer& renderer) {
         markPaintDirty();
       } else
         move(1);
-    }
-  }
-  if (m_activeUnderline != nullptr
-      && m_selected < m_buttons.size()
-      && m_buttons[m_selected] != nullptr) {
-    Button* active = m_buttons[m_selected];
-    const float targetX = active->x();
-    const float targetWidth = active->width();
-    const float underlineHeight = std::max(2.0F, Style::borderWidth * m_scale);
-    m_activeUnderline->setSize(targetWidth, underlineHeight);
-    m_activeUnderline->setPosition(
-        m_activeUnderline->x(),
-        std::max(0.0F, height() - underlineHeight)
-    );
-    const bool selectionChanged = !m_underlineSelection || *m_underlineSelection != m_selected;
-    const bool positionChanged = std::abs(targetX - m_underlineTargetX) > 0.5F;
-    if (selectionChanged || positionChanged) {
-      if (m_underlineAnimation != 0 && animationManager() != nullptr) {
-        animationManager()->cancel(m_underlineAnimation);
-      }
-      const float from = m_activeUnderline->x();
-      m_underlineSelection = m_selected;
-      m_underlineTargetX = targetX;
-      if (selectionChanged && animationManager() != nullptr && from != targetX) {
-        m_underlineAnimation = animationManager()->animate(
-            from,
-            targetX,
-            120.0F,
-            Easing::EaseOutCubic,
-            [this](float x) {
-              if (m_activeUnderline != nullptr) {
-                m_activeUnderline->setPosition(
-                    x,
-                    std::max(0.0F, height() - m_activeUnderline->height())
-                );
-              }
-            },
-            {},
-            this
-        );
-      } else {
-        m_activeUnderline->setPosition(targetX, std::max(0.0F, height() - underlineHeight));
-      }
     }
   }
 }

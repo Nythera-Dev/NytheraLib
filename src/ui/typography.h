@@ -39,10 +39,6 @@ inline void applyTypography(Label& label, TypographyRole role, float scale = 1.0
   label.setFontWeight(style.fontWeight);
 }
 
-// Preserve the original standalone picker heading for Shell.
 [[nodiscard]] inline TypographyStyle pickerTitleStyle(float scale) {
-  return typographyStyle(
-      Style::embeddedControls() ? TypographyRole::DialogueTitle : TypographyRole::SectionHeading,
-      scale
-  );
+  return typographyStyle(TypographyRole::DialogueTitle, scale);
 }

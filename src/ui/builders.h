@@ -23,7 +23,6 @@
 #include "ui/controls/spacer.h"
 #include "ui/controls/spinner.h"
 #include "ui/controls/stepper.h"
-#include "ui/controls/toggle.h"
 #include "ui/controls/virtual_grid_view.h"
 #include "ui/controls/virtual_list_view.h"
 #include "ui/palette.h"
@@ -496,23 +495,6 @@ namespace ui {
     std::function<void(SearchPicker&)> configure = nullptr;
   };
 
-  struct ToggleProps {
-    Toggle** out = nullptr;
-    std::optional<bool> checked = std::nullopt;
-    std::optional<bool> checkedImmediate = std::nullopt;
-    std::optional<bool> enabled = std::nullopt;
-    std::optional<ToggleSize> toggleSize = std::nullopt;
-    std::optional<float> scale = std::nullopt;
-    std::optional<float> width = std::nullopt;
-    std::optional<float> height = std::nullopt;
-    std::optional<float> flexGrow = std::nullopt;
-    std::optional<float> opacity = std::nullopt;
-    std::optional<bool> visible = std::nullopt;
-    std::optional<bool> participatesInLayout = std::nullopt;
-    std::function<void(bool)> onChange = nullptr;
-    std::function<void(Toggle&)> configure = nullptr;
-  };
-
   struct CheckboxProps {
     Checkbox** out = nullptr;
     std::optional<bool> checked = std::nullopt;
@@ -638,7 +620,6 @@ namespace ui {
   [[nodiscard]] std::unique_ptr<VirtualGridView> virtualGridView(VirtualGridViewProps props);
   [[nodiscard]] std::unique_ptr<VirtualListView> virtualListView(VirtualListViewProps props);
   [[nodiscard]] std::unique_ptr<SearchPicker> searchPicker(SearchPickerProps props);
-  [[nodiscard]] std::unique_ptr<Toggle> toggle(ToggleProps props);
   [[nodiscard]] std::unique_ptr<Checkbox> checkbox(CheckboxProps props);
   [[nodiscard]] std::unique_ptr<RadioButton> radioButton(RadioButtonProps props);
   [[nodiscard]] std::unique_ptr<Stepper> stepper(StepperProps props);

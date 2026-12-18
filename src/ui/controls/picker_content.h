@@ -84,8 +84,7 @@ namespace picker {
         SecondarySelect secondary = {},
         float categoryWidth = 180.0F
     ) const {
-      const bool compact = Style::embeddedControls();
-      const float height = (compact ? Style::controlHeightSm : Style::controlHeight) * scale;
+      const float height = Style::controlHeightSm * scale;
       auto filterRow = ui::row(
           {.align = FlexAlign::Center, .gap = Style::spaceSm * scale},
           ui::input(
@@ -104,8 +103,8 @@ namespace picker {
                .selectedIndex = initialCategory,
                .fontSize = Style::fontSizeBody * scale,
                .controlHeight = height,
-               .horizontalPadding = (compact ? Style::spaceXs : Style::spaceMd) * scale,
-               .glyphSize = (compact ? Style::dropdownChevronSize : Style::fontSizeBody) * scale,
+               .horizontalPadding = Style::spaceXs * scale,
+               .glyphSize = Style::dropdownChevronSize * scale,
                .width = categoryWidth * scale,
                .onSelectionChanged = [input = &search, filter](std::size_t, std::string_view) {
                  filter((*input)->value());
@@ -120,8 +119,8 @@ namespace picker {
                  .selectedIndex = secondary.initialIndex,
                  .fontSize = Style::fontSizeBody * scale,
                  .controlHeight = height,
-                 .horizontalPadding = (compact ? Style::spaceXs : Style::spaceMd) * scale,
-                 .glyphSize = (compact ? Style::dropdownChevronSize : Style::fontSizeBody) * scale,
+                 .horizontalPadding = Style::spaceXs * scale,
+                 .glyphSize = Style::dropdownChevronSize * scale,
                  .width = secondary.width * scale,
                  .onSelectionChanged = [input = &search, filter](std::size_t, std::string_view) {
                    filter((*input)->value());

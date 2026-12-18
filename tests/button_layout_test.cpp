@@ -229,7 +229,7 @@ namespace {
     if (!matches(ColorRole::Primary, false, "foreground hover"))
       return false;
     dispatcher.setFocus(button.inputArea());
-    if (!matches(ColorRole::OnHover, true, "input focus while hovered"))
+    if (!matches(ColorRole::Primary, false, "input focus while hovered"))
       return false;
     dispatcher.setFocus(nullptr);
     button.setKeyboardFocusHint(true);
@@ -241,7 +241,7 @@ namespace {
       return false;
     button.setSelected(false);
     button.setPressedVisual(true);
-    if (!matches(ColorRole::OnSurface, true, "press while hovered"))
+    if (!matches(ColorRole::Primary, false, "press while hovered"))
       return false;
     button.setPressedVisual(false);
     button.setHoveredVisual(false);
@@ -457,10 +457,6 @@ int main() {
     return 1;
   }
 
-  Button legacy;
-  if (!legacy.hasBackgroundFill())
-    return 1;
-  Style::setEmbeddedControls(true);
   {
     AnimationManager clock;
     Segmented tabs;

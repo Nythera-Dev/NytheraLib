@@ -64,7 +64,6 @@ namespace {
 } // namespace
 
 int main() {
-  Style::setEmbeddedControls(true);
   Segmented control;
   control.addOption("First");
   control.addOption("Unavailable");
@@ -95,7 +94,6 @@ int main() {
   StubRenderer renderer;
   AnimationManager anim;
   Segmented sectionBar;
-  sectionBar.setEmbeddedStyle(true);
   sectionBar.setAnimationManager(&anim);
   sectionBar.addOption("Theme");
   sectionBar.addOption("Interface");

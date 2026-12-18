@@ -9,7 +9,7 @@
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/label.h"
-#include "ui/controls/toggle.h"
+#include "ui/controls/standard_toggle.h"
 #include "ui/settings_layout.h"
 #include "ui/typography.h"
 
@@ -116,7 +116,7 @@ int main() {
       {
           .title = "Show menu bar",
           .subtitle = "Display the top application menu bar.",
-          .control = ui::toggle({.checked = true}),
+          .control = ui::makeSettingsToggle({.checked = true}),
           .showReset = true,
           .onReset = [&] { resetCalled = true; },
       }
@@ -130,7 +130,7 @@ int main() {
       {
           .title = "Custom styled row",
           .subtitle = "Indented bold row with custom spacing.",
-          .control = ui::toggle({.checked = false}),
+          .control = ui::makeSettingsToggle({.checked = false}),
           .titleWeight = FontWeight::Bold,
           .justify = FlexJustify::SpaceBetween,
           .labelIndent = 16.0F,

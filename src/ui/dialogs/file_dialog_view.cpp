@@ -521,16 +521,11 @@ void FileDialogView::create() {
         });
       },
   });
-  if (Style::embeddedControls()) {
-    auto actions = std::make_unique<JoinedActionRow>();
-    m_okButton->setText(i18n::tr("ui.dialogs.file.actions.open"));
-    actions->addAction(std::move(cancelButton));
-    actions->addAction(std::move(okButton), JoinedActionRow::Action::Primary);
-    footer->addChild(std::move(actions));
-  } else {
-    footer->addChild(std::move(cancelButton));
-    footer->addChild(std::move(okButton));
-  }
+  auto actions = std::make_unique<JoinedActionRow>();
+  m_okButton->setText(i18n::tr("ui.dialogs.file.actions.open"));
+  actions->addAction(std::move(cancelButton));
+  actions->addAction(std::move(okButton), JoinedActionRow::Action::Primary);
+  footer->addChild(std::move(actions));
   root->addChild(std::move(footer));
   setRoot(std::move(root));
 

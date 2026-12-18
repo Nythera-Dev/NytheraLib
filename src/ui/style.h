@@ -84,18 +84,6 @@ namespace Style {
   inline constexpr float windowSwitcherOutgoingCardSlide = 0.3F;
   inline constexpr float windowSwitcherRevealScale = 0.95F;
 
-  // Toggle preset geometry. Track height = thumb + 2 * inset; track width = thumb + 2 * inset +
-  // travel.
-  inline constexpr float toggleThumbSizeSm = 14.0F;
-  inline constexpr float toggleInsetSm = 2.0F;
-  inline constexpr float toggleTravelSm = 12.0F;
-  inline constexpr float toggleThumbSizeMd = 18.0F;
-  inline constexpr float toggleInsetMd = 3.0F;
-  inline constexpr float toggleTravelMd = 16.0F;
-  inline constexpr float toggleThumbSizeLg = 22.0F;
-  inline constexpr float toggleInsetLg = 4.0F;
-  inline constexpr float toggleTravelLg = 20.0F;
-
   // Slider geometry.
   inline constexpr float sliderDefaultWidth = 180.0F;
   inline constexpr float sliderTrackHeight = 8.0F;
@@ -107,9 +95,6 @@ namespace Style {
   [[nodiscard]] Signal<>& cornerRadiusChanged();
 
   [[nodiscard]] bool buttonBordersEnabled() noexcept;
-  // Select the action defaults once, before the application creates controls.
-  void setEmbeddedControls(bool enabled) noexcept;
-  [[nodiscard]] bool embeddedControls() noexcept;
   void setButtonBordersEnabled(bool enabled);
   Signal<>& buttonBordersChanged();
 

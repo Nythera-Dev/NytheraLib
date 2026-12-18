@@ -36,14 +36,14 @@ namespace {
 
   bool usesEmbeddedPalette(ButtonVariant variant) {
     return variant == ButtonVariant::Embedded
-        || (Style::embeddedControls()
-            && (variant == ButtonVariant::Default || variant == ButtonVariant::Outline));
+        || variant == ButtonVariant::Default
+        || variant == ButtonVariant::Outline;
   }
 
   bool usesPrimaryCapsule(ButtonVariant variant) {
     return variant == ButtonVariant::PrimaryCapsule
         || variant == ButtonVariant::SingleActionCapsule
-        || (Style::embeddedControls() && variant == ButtonVariant::Primary);
+        || variant == ButtonVariant::Primary;
   }
 
   Button::ButtonPalette paletteForVariant(ButtonVariant variant) {
@@ -932,8 +932,7 @@ void Button::resolveVisualStateColors(
     targetBorder = resolveColorSpec(m_palette.disabled.border);
     targetLabel = resolveColorSpec(m_palette.disabled.label);
   } else if (
-      Style::embeddedControls()
-      && m_variant == ButtonVariant::Ghost
+      m_variant == ButtonVariant::Ghost
       && m_foregroundHover
       && !m_customPalette
       && !isSelected
@@ -956,6 +955,10 @@ void Button::resolveVisualStateColors(
     targetLabel = resolveColorSpec(
         primaryFill && m_selectedForeground ? *m_selectedForeground : m_palette.selected->label
     );
+    if (targetBg.a <= 0.0F && isHovered) {
+      targetBg = resolveColorSpec(m_palette.hover.bg);
+      targetBorder = resolveColorSpec(m_palette.hover.border);
+    }
   } else if (keyboardNavFocus) {
     targetBg = resolveColorSpec(colorSpecFromRole(ColorRole::Secondary));
     targetBorder = resolveColorSpec(clearColorSpec());

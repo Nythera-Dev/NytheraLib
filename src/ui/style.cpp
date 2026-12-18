@@ -6,7 +6,6 @@ namespace {
 
   float g_cornerRadiusScale = 1.0F;
   bool g_buttonBordersEnabled = true;
-  bool g_embeddedControls = false;
   bool g_inputBordersEnabled = true;
   bool g_popupBordersEnabled = true;
   bool g_rtl = false;
@@ -35,10 +34,6 @@ namespace Style {
   }
 
   bool buttonBordersEnabled() noexcept { return g_buttonBordersEnabled; }
-
-  void setEmbeddedControls(bool enabled) noexcept { g_embeddedControls = enabled; }
-
-  bool embeddedControls() noexcept { return g_embeddedControls; }
 
   void setButtonBordersEnabled(bool enabled) {
     if (g_buttonBordersEnabled == enabled) {

@@ -63,7 +63,6 @@ namespace {
   }
 
   void glyphs(Renderer& renderer) {
-    Style::setEmbeddedControls(false);
     GlyphPicker picker(1.0F);
     std::optional<GlyphPickerResult> applied;
     bool cancelled = false;
@@ -104,7 +103,6 @@ namespace {
     TEST_CHECK(picker.enabled());
   }
   void icons(Renderer& renderer) {
-    Style::setEmbeddedControls(true);
     const std::string name = "folder-a-very-long-name";
     Button apply;
     IconPickerOptions options;
@@ -192,7 +190,6 @@ namespace {
   }
 
   void iconScrollClickAndTooltip(Renderer& renderer) {
-    Style::setEmbeddedControls(true);
     std::vector<std::string> names;
     names.reserve(80);
     for (int i = 0; i < 80; ++i) {

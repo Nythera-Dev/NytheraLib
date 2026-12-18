@@ -65,6 +65,7 @@ namespace ui {
     std::string tabFocusKey;
     std::string tooltip;
     bool selected = false;
+    bool accentOnlySelection = false;
     bool muted = false;
     bool enabled = true;
     bool submenu = false;

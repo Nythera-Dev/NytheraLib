@@ -711,18 +711,12 @@ void SearchPickerPopup::
            });
          }}
     );
-    if (Style::embeddedControls()) {
-      // The app chooser already places Open first. Keep the existing visual and tab order.
-      auto actions = std::make_unique<JoinedActionRow>();
-      if (openButton)
-        actions->addAction(std::move(openButton), JoinedActionRow::Action::Primary);
-      actions->addAction(std::move(cancelButton));
-      footer->addChild(std::move(actions));
-    } else {
-      if (openButton)
-        footer->addChild(std::move(openButton));
-      footer->addChild(std::move(cancelButton));
-    }
+    // The app chooser already places Open first. Keep the existing visual and tab order.
+    auto actions = std::make_unique<JoinedActionRow>();
+    if (openButton)
+      actions->addAction(std::move(openButton), JoinedActionRow::Action::Primary);
+    actions->addAction(std::move(cancelButton));
+    footer->addChild(std::move(actions));
     content->addChild(std::move(footer));
   }
   contentParent->addChild(std::move(content));

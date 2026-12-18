@@ -3,6 +3,7 @@
 #include "render/scene/input_dispatcher.h"
 #include "test_check.h"
 #include "ui/controls/button.h"
+#include "ui/controls/glyph.h"
 #include "ui/controls/flex.h"
 #include "ui/controls/label.h"
 #include "ui/controls/roving_list_nav.h"
@@ -205,6 +206,15 @@ int main() {
   const auto* firstItem = static_cast<const Button*>(sectionBody->children().front().get());
   TEST_CHECK(firstItem->label()->fontSize() == Style::fontSizeCaption);
   TEST_CHECK(firstItem->label()->font().weight == FontWeight::Normal);
+  TEST_CHECK(!firstItem->hasBackgroundFill());
+  TEST_CHECK(firstItem->label()->color() == colorForRole(ColorRole::Primary));
+  TEST_CHECK(firstItem->glyph() != nullptr);
+  auto* firstItemMutable = static_cast<Button*>(sectionBody->children().front().get());
+  firstItemMutable->setHoveredVisual(true);
+  TEST_CHECK(firstItemMutable->hasBackgroundFill());
+  TEST_CHECK(firstItemMutable->label()->color() == colorForRole(ColorRole::Primary));
+  firstItemMutable->setHoveredVisual(false);
+  TEST_CHECK(!firstItemMutable->hasBackgroundFill());
 
   // Verify nested indented item inside setSidebarGroups gets extra 16px indent.
   const auto& secondSection = frame.sidebarNav()->children().back();
