@@ -17,6 +17,8 @@
 #include "ui/dialogs/file_icon.h"
 #include "ui/palette.h"
 #include "ui/style.h"
+#include "ui/views/table_header.h"
+#include "ui/views/table_row_viewport.h"
 
 #include <algorithm>
 #include <cmath>
@@ -78,14 +80,13 @@ FileEntryRow::FileEntryRow(float scale, float iconSize, ThumbnailService* thumbn
   });
   m_background = static_cast<Box*>(addChild(std::move(background)));
 
-  auto row = ui::row({
-      .align = FlexAlign::Center,
-      .gap = Style::spaceSm * scale,
-      .configure = [scale](Flex& container) {
-        container.setPadding(Style::spaceXs * scale, Style::spaceSm * scale);
-      },
-  });
-  m_row = static_cast<Flex*>(addChild(std::move(row)));
+  auto viewport = std::make_unique<ui::TableRowViewport>(
+      Style::spaceSm * scale,
+      Style::spaceXs * scale,
+      Style::spaceSm * scale
+  );
+  m_viewport = static_cast<ui::TableRowViewport*>(addChild(std::move(viewport)));
+  m_row = m_viewport->strip();
 
   for (const auto column : filemanager::kFileColumns) {
     const auto index = columnIndex(column);
@@ -208,13 +209,17 @@ void FileEntryRow::setColumns(
   for (auto column : columns) {
     auto* cell = m_cells[columnIndex(column)];
     const float width = widths[column] * m_scale;
-    cell->setFlexGrow(0.0F);
-    cell->setMinWidth(width);
-    cell->setMaxWidth(width);
-    if ((orderChanged || !m_columnsConfigured) && column != FileColumn::Name) {
+    const bool updateInset = (orderChanged || !m_columnsConfigured) && column != FileColumn::Name;
+    if (updateInset) {
       const float inset =
-          filemanager::fileColumnTextInset(column == columns.back(), Style::spaceSm) * m_scale;
-      cell->setPadding(0.0F, 0.0F, 0.0F, inset);
+          ui::tableColumnTextInset(column == columns.back(), Style::spaceSm) * m_scale;
+      ui::TableRowViewport::configureCell(*cell, width, inset);
+    } else {
+      cell->setClipChildren(true);
+      cell->setMirrorInRtl(false);
+      cell->setFlexGrow(0.0F);
+      cell->setMinWidth(width);
+      cell->setMaxWidth(width);
     }
   }
   m_columnsConfigured = true;
@@ -264,17 +269,17 @@ void FileEntryRow::setColumns(std::span<const Cell> columns) {
   std::size_t nextExtra = 0;
   for (const auto& column : columns) {
     auto* cell = column.column ? m_cells[columnIndex(*column.column)] : extra[nextExtra++];
-    if (column.column != FileColumn::Name) {
-      const auto inset =
-          filemanager::fileColumnTextInset(&column == &columns.back(), Style::spaceSm) * m_scale;
-      cell->setPadding(0.0F, 0.0F, 0.0F, inset);
-    }
     if (!column.column) {
-      cell->setMinWidth(column.width * m_scale);
-      cell->setMaxWidth(column.width * m_scale);
+      const float inset =
+          ui::tableColumnTextInset(&column == &columns.back(), Style::spaceSm) * m_scale;
+      ui::TableRowViewport::configureCell(*cell, column.width * m_scale, inset);
       auto* label = static_cast<Label*>(cell->children().front().get());
       label->setFontFeatures(column.numeric ? "tnum" : "");
       label->setText(column.text);
+    } else if (column.column != FileColumn::Name) {
+      const auto inset =
+          ui::tableColumnTextInset(&column == &columns.back(), Style::spaceSm) * m_scale;
+      cell->setPadding(0.0F, 0.0F, 0.0F, inset);
     }
     order.push_back(cell);
   }
@@ -288,15 +293,11 @@ void FileEntryRow::setColumns(std::span<const Cell> columns) {
 }
 
 void FileEntryRow::setColumnSidePadding(float padding) {
-  m_row->setPadding(Style::spaceXs * m_scale, padding * m_scale);
+  m_viewport->setSidePadding(padding * m_scale);
 }
 
 void FileEntryRow::setColumnViewport(Renderer& renderer, float contentWidth, float scrollOffset) {
-  setClipChildren(true);
-  m_row->setMirrorInRtl(false);
-  m_row->setPosition(-scrollOffset, 0);
-  m_row->setSize(contentWidth, m_rowHeight);
-  m_row->layout(renderer);
+  m_viewport->applyViewport(renderer, contentWidth, m_rowHeight, scrollOffset);
 }
 
 std::string FileEntryRow::columnText(
@@ -370,6 +371,7 @@ void FileEntryRow::bind(
   setEnabled(true);
   setSize(width, m_rowHeight);
   m_background->setSize(width, m_rowHeight);
+  m_viewport->setSize(width, m_rowHeight);
   m_row->setSize(width, m_rowHeight);
 
   const bool thumbnailEligible = m_manageThumbnail

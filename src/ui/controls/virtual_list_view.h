@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -68,6 +69,7 @@ public:
   void setContentScale(float scale);
   void scrollToIndex(std::size_t index);
   void ensureIndexVisible(std::size_t index);
+  void visitVisibleItems(const std::function<void(Node&, std::size_t)>& visitor);
 
   [[nodiscard]] ScrollView& scrollView() noexcept { return *m_scroll; }
   [[nodiscard]] float contentViewportWidth() const noexcept { return m_virtualWidth; }

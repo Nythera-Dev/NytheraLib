@@ -1,14 +1,17 @@
+#include "core/input/key_modifiers.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_dispatcher.h"
 #include "test_check.h"
 #include "ui/controls/flex.h"
 #include "ui/views/table_header.h"
+#include "ui/views/table_row_viewport.h"
 #include "wayland/wayland_seat.h"
 
 #include <cmath>
 #include <linux/input-event-codes.h>
 #include <vector>
+#include <wayland-client-protocol.h>
 
 namespace {
 
@@ -110,14 +113,16 @@ int main() {
   // Dragging a column header must reorder and NEVER trigger sort.
   const float dragStartX = nameBounds.left + 20.0F;
   const float dragStartY = 18.0F;
-  PointerEvent press{.type = PointerEvent::Type::Button, .time = 10, .button = BTN_LEFT, .pressed = true};
+  PointerEvent
+      press{.type = PointerEvent::Type::Button, .time = 10, .button = BTN_LEFT, .pressed = true};
   TEST_CHECK(!header.handlePointer(press, dragStartX, dragStartY));
 
   const float dragEndX = modBounds.right - 10.0F;
   PointerEvent move{.type = PointerEvent::Type::Motion, .time = 20};
   TEST_CHECK(header.handlePointer(move, dragEndX, dragStartY));
 
-  PointerEvent release{.type = PointerEvent::Type::Button, .time = 30, .button = BTN_LEFT, .pressed = false};
+  PointerEvent
+      release{.type = PointerEvent::Type::Button, .time = 30, .button = BTN_LEFT, .pressed = false};
   TEST_CHECK(header.handlePointer(release, dragEndX, dragStartY));
   TEST_CHECK(sortedCalls.empty());
   TEST_CHECK(header.visibleColumns() == (std::vector<ui::TableColumnId>{2, 3, 1}));
@@ -137,17 +142,32 @@ int main() {
   // Double-click on divider auto-fits column.
   const float edgeX = newSizeBounds.right + header.gap() * 0.5F;
   TEST_CHECK(header.handlePointer(
-      PointerEvent{.type = PointerEvent::Type::Button, .time = 100, .button = BTN_LEFT, .pressed = true},
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 100,
+          .button = BTN_LEFT,
+          .pressed = true
+      },
       edgeX,
       dragStartY
   ));
   TEST_CHECK(header.handlePointer(
-      PointerEvent{.type = PointerEvent::Type::Button, .time = 110, .button = BTN_LEFT, .pressed = false},
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 110,
+          .button = BTN_LEFT,
+          .pressed = false
+      },
       edgeX,
       dragStartY
   ));
   TEST_CHECK(header.handlePointer(
-      PointerEvent{.type = PointerEvent::Type::Button, .time = 200, .button = BTN_LEFT, .pressed = true},
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 200,
+          .button = BTN_LEFT,
+          .pressed = true
+      },
       edgeX,
       dragStartY
   ));
@@ -157,7 +177,12 @@ int main() {
 
   // Right-click opens context menu.
   TEST_CHECK(header.handlePointer(
-      PointerEvent{.type = PointerEvent::Type::Button, .time = 300, .button = BTN_RIGHT, .pressed = true},
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 300,
+          .button = BTN_RIGHT,
+          .pressed = true
+      },
       clickX,
       dragStartY
   ));
@@ -179,6 +204,212 @@ int main() {
   TEST_CHECK(flexHeader.columnBounds(1).width() > 150.0F);
   TEST_CHECK(flexHeader.columnBounds(2).width() > 150.0F);
   TEST_CHECK(std::abs(flexHeader.columnBounds(3).width() - 74.0F) < 1.0F);
+
+  // autoFill + sibling flexWeight must not under-count fixedSum.
+  const std::vector<ui::TableColumnSpec> mixedSpecs = {
+      {.id = 1,
+       .label = "Title",
+       .minWidth = 100.0F,
+       .defaultWidth = 0.0F,
+       .flexWeight = 1.4F,
+       .autoFill = true},
+      {.id = 2, .label = "Artist", .minWidth = 80.0F, .defaultWidth = 160.0F, .flexWeight = 1.0F},
+      {.id = 3, .label = "Duration", .minWidth = 60.0F, .defaultWidth = 80.0F},
+  };
+  const auto mixedWidths = ui::computeTableColumnWidths(
+      mixedSpecs,
+      std::array<ui::TableColumnId, 3>{1, 2, 3},
+      {},
+      600.0F
+  );
+  TEST_CHECK(std::abs(mixedWidths.at(2) - 160.0F) < 1.0F);
+  TEST_CHECK(std::abs(mixedWidths.at(3) - 80.0F) < 1.0F);
+  TEST_CHECK(mixedWidths.at(1) > 300.0F && mixedWidths.at(1) < 360.0F);
+
+  // Adaptive compression matches Files when viewport narrows after explicit primary width.
+  const std::unordered_map<ui::TableColumnId, float> explicitWidths =
+      {{1, 500.0F}, {2, 160.0F}, {3, 80.0F}};
+  const auto compressed = ui::computeTableColumnWidths(
+      mixedSpecs,
+      std::array<ui::TableColumnId, 3>{1, 2, 3},
+      explicitWidths,
+      400.0F,
+      Style::spaceSm,
+      Style::spaceSm,
+      true
+  );
+  TEST_CHECK(compressed.at(1) < 500.0F);
+  TEST_CHECK(compressed.at(1) >= std::clamp(400.0F * 0.35F, 100.0F, 180.0F) - 0.5F);
+
+  // Shared TableRowViewport + syncLayout + horizontal wheel via containsBodyPoint.
+  ui::TableHeader::Callbacks bodyCb;
+  bodyCb.containsBodyPoint = [](float x, float y) {
+    return x >= 0.0F && x < 300.0F && y >= 36.0F && y < 200.0F;
+  };
+  ui::TableHeader syncHeader(bodyCb);
+  const std::vector<ui::TableColumnSpec> syncSpecs = {
+      {.id = 1, .label = "Title", .minWidth = 140.0F, .defaultWidth = 0.0F, .autoFill = true},
+      {.id = 2, .label = "Artist", .minWidth = 100.0F, .defaultWidth = 160.0F},
+      {.id = 3, .label = "Duration", .minWidth = 72.0F, .defaultWidth = 80.0F},
+  };
+  syncHeader.setColumns(syncSpecs, {.order = {1, 2, 3}, .visible = {1, 2, 3}});
+  syncHeader.applyDefaultColumnTextInsets(1, 0.0F);
+  TEST_CHECK(std::abs(syncHeader.columnTextInset(1) - 0.0F) < 0.01F);
+  TEST_CHECK(std::abs(syncHeader.columnTextInset(2) - ui::tableColumnTextInset(false)) < 0.01F);
+  TEST_CHECK(std::abs(syncHeader.columnTextInset(3) - ui::tableColumnTextInset(true)) < 0.01F);
+  auto syncRoot = syncHeader.buildHeader();
+  syncRoot->setSize(300.0F, 36.0F);
+  syncRoot->layout(renderer);
+  (void)syncHeader.syncLayout(renderer, 300.0F, 0.0F);
+  TEST_CHECK(syncHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Axis,
+          .axis = WL_POINTER_AXIS_HORIZONTAL_SCROLL,
+          .axisValue = 32.0
+      },
+      50.0F,
+      80.0F
+  ));
+  TEST_CHECK(syncHeader.scrollOffset() > 0.0F);
+  TEST_CHECK(syncHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Axis,
+          .axis = WL_POINTER_AXIS_VERTICAL_SCROLL,
+          .axisValue = 32.0
+      },
+      50.0F,
+      80.0F,
+      KeyMod::Shift
+  ));
+  TEST_CHECK(syncHeader.scrollOffset() > 0.0F);
+
+  ui::TableRowViewport viewport(Style::spaceSm, 0.0F, Style::spaceSm);
+  auto cell = ui::TableRowViewport::makeCell(160.0F, ui::tableColumnTextInset(false));
+  TEST_CHECK(cell->clipChildren());
+  viewport.strip()->addChild(std::move(cell));
+  viewport.setSize(300.0F, 32.0F);
+  viewport.applyViewport(renderer, syncHeader.contentWidth(), 32.0F, syncHeader.scrollOffset());
+  TEST_CHECK(viewport.clipChildren());
+  TEST_CHECK(std::abs(viewport.strip()->x() + syncHeader.scrollOffset()) < 0.01F);
+
+  // Resizing must fire onDisplayWidthsChanged immediately during Motion (before release)
+  // for both secondary columns (with live autoFill absorption) and the primary autoFill column.
+  int displayChangedCount = 0;
+  std::unordered_map<ui::TableColumnId, float> lastDisplayWidths;
+  ui::TableHeader::Callbacks resizeCb;
+  resizeCb.onDisplayWidthsChanged = [&](const std::unordered_map<ui::TableColumnId, float>& w) {
+    ++displayChangedCount;
+    lastDisplayWidths = w;
+  };
+  ui::TableHeader resizeHeader(resizeCb);
+  resizeHeader.setColumns(syncSpecs, {.order = {1, 2, 3}, .visible = {1, 2, 3}});
+  auto resizeRoot = resizeHeader.buildHeader();
+  resizeRoot->setSize(600.0F, 36.0F);
+  resizeRoot->layout(renderer);
+  (void)resizeHeader.syncLayout(renderer, 600.0F, 0.0F);
+  const float initialTitleW = resizeHeader.columnBounds(1).width();
+  const float initialArtistW = resizeHeader.columnBounds(2).width();
+  const float artistEdge = resizeHeader.columnBounds(2).right + resizeHeader.gap() * 0.5F;
+  displayChangedCount = 0;
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 10,
+          .button = BTN_LEFT,
+          .pressed = true
+      },
+      artistEdge,
+      18.0F
+  ));
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{.type = PointerEvent::Type::Motion, .time = 20},
+      artistEdge + 40.0F,
+      18.0F
+  ));
+  TEST_CHECK(displayChangedCount >= 1);
+  TEST_CHECK(std::abs(lastDisplayWidths.at(2) - (initialArtistW + 40.0F)) < 1.0F);
+  TEST_CHECK(lastDisplayWidths.at(1) < initialTitleW - 30.0F);
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 30,
+          .button = BTN_LEFT,
+          .pressed = false
+      },
+      artistEdge + 40.0F,
+      18.0F
+  ));
+
+  const float titleBeforePrimaryDrag = resizeHeader.columnBounds(1).width();
+  const float titleEdge = resizeHeader.columnBounds(1).right + resizeHeader.gap() * 0.5F;
+  displayChangedCount = 0;
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 40,
+          .button = BTN_LEFT,
+          .pressed = true
+      },
+      titleEdge,
+      18.0F
+  ));
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{.type = PointerEvent::Type::Motion, .time = 50},
+      titleEdge + 30.0F,
+      18.0F
+  ));
+  TEST_CHECK(displayChangedCount >= 1);
+  TEST_CHECK(std::abs(lastDisplayWidths.at(1) - (titleBeforePrimaryDrag + 30.0F)) < 1.0F);
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 60,
+          .button = BTN_LEFT,
+          .pressed = false
+      },
+      titleEdge + 30.0F,
+      18.0F
+  ));
+
+  // Dragging the primary autoFill column past the viewport edge must retain its chosen width
+  // after release (overflow via horizontal scrolling) instead of snapping back to fit.
+  const float titleBeforeOverflow = resizeHeader.columnBounds(1).width();
+  const float overflowEdge = resizeHeader.columnBounds(1).right + resizeHeader.gap() * 0.5F;
+  const float overflowDelta = 420.0F;
+  const float expectedOverflowTitle = titleBeforeOverflow + overflowDelta;
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 70,
+          .button = BTN_LEFT,
+          .pressed = true
+      },
+      overflowEdge,
+      18.0F
+  ));
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{.type = PointerEvent::Type::Motion, .time = 80},
+      overflowEdge + overflowDelta,
+      18.0F
+  ));
+  TEST_CHECK(resizeHeader.handlePointer(
+      PointerEvent{
+          .type = PointerEvent::Type::Button,
+          .time = 90,
+          .button = BTN_LEFT,
+          .pressed = false
+      },
+      overflowEdge + overflowDelta,
+      18.0F
+  ));
+  (void)resizeHeader.syncLayout(renderer, 600.0F, 0.0F);
+  TEST_CHECK(std::abs(resizeHeader.columnBounds(1).width() - expectedOverflowTitle) < 1.0F);
+  TEST_CHECK(resizeHeader.contentWidth() > 600.0F);
+
+  // Shrinking the window narrower than the resize viewport re-enables adaptive compression.
+  (void)resizeHeader.syncLayout(renderer, 400.0F, 0.0F);
+  TEST_CHECK(resizeHeader.columnBounds(1).width() < expectedOverflowTitle);
+  TEST_CHECK(resizeHeader.columnBounds(1).width() >= 140.0F - 0.5F);
 
   return 0;
 }

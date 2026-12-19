@@ -1,7 +1,9 @@
 #include "ui/views/table_header.h"
 
+#include "core/input/key_modifiers.h"
 #include "cursor-shape-v1-client-protocol.h"
 #include "render/core/renderer.h"
+#include "render/scene/input_area.h"
 #include "render/scene/node.h"
 #include "ui/controls/button.h"
 #include "ui/controls/flex.h"
@@ -17,6 +19,7 @@
 #include <linux/input-event-codes.h>
 #include <ranges>
 #include <unordered_set>
+#include <wayland-client-protocol.h>
 
 namespace ui {
 
@@ -188,9 +191,13 @@ namespace ui {
         continue;
       }
       if (spec && spec->flexWeight > 0.0F && (!hasPref || prefIt->second <= 0.0F)) {
-        flexWeightSum += spec->flexWeight;
-        result[id] = minW;
-        continue;
+        if (!autoFillCol) {
+          flexWeightSum += spec->flexWeight;
+          result[id] = minW;
+          continue;
+        }
+        // When an autoFill column is already active, treat sibling flexWeight columns as fixed
+        // defaults so fixedSum is never under-counted.
       }
       const float raw = hasPref ? prefIt->second : (spec ? spec->defaultWidth : 120.0F);
       const float clamped = std::clamp(raw, minW, kMaxColumnWidth);
@@ -214,14 +221,25 @@ namespace ui {
           result[id] = std::max(spec->minWidth, std::floor(share));
         }
       }
-    } else if (allowCompression && fixedSum > available && available > 0.0F) {
-      // Adaptive compression for autoFill column even when it has a preferred width.
+    } else if (
+        allowCompression && fixedSum > available && available > 0.0F && visibleColumns.size() > 1
+    ) {
+      // Match Files' adaptive compression for the primary autoFill column when a narrow window
+      // makes it fill or exceed the viewport, without snapping back ordinary overflow resizes.
+      float minOtherWidth = kMaxColumnWidth;
+      for (TableColumnId otherId : visibleColumns) {
+        const auto* otherSpec = specMap.contains(otherId) ? specMap[otherId] : nullptr;
+        if (!otherSpec || !otherSpec->autoFill) {
+          minOtherWidth = std::min(minOtherWidth, otherSpec ? otherSpec->minWidth : 32.0F);
+        }
+      }
       for (TableColumnId id : visibleColumns) {
         const auto* spec = specMap.contains(id) ? specMap[id] : nullptr;
-        if (spec && spec->autoFill) {
-          const float excess = fixedSum - available;
-          const float shrunk = std::max(spec->minWidth, result[id] - excess);
-          result[id] = shrunk;
+        if (spec && spec->autoFill && result[id] >= viewportWidth - minOtherWidth) {
+          const float minAdaptive =
+              std::clamp(viewportWidth * 0.35F, spec->minWidth, std::max(spec->minWidth, 180.0F));
+          const float availableForCol = result[id] - (fixedSum - available);
+          result[id] = std::min(result[id], std::max(minAdaptive, availableForCol));
           break;
         }
       }
@@ -284,6 +302,18 @@ namespace ui {
     strip->setPadding(5.0F, m_sidePadding);
     m_strip = static_cast<Flex*>(m_viewport->addChild(std::move(strip)));
 
+    auto divider = std::make_unique<Separator>();
+    divider->setParticipatesInLayout(false);
+    divider->setHitTestVisible(false);
+    divider->setOrientation(SeparatorOrientation::HorizontalRule);
+    divider->setThickness(1.0F);
+    divider->setGradientEdges(false);
+    divider->setColor(colorSpecFromRole(
+        ColorRole::OutlineVariant,
+        kTableHeaderDividerOpacity /* palette-alpha-exception: Subtle list header divider. */
+    ));
+    m_bottomDivider = static_cast<Separator*>(headerRoot->addChild(std::move(divider)));
+
     rebuildStrip();
     return headerRoot;
   }
@@ -314,6 +344,7 @@ namespace ui {
     m_headers.clear();
     m_markers.clear();
     m_dropMarker = nullptr;
+    m_bottomDivider = nullptr;
   }
 
   void TableHeader::setColumns(
@@ -325,6 +356,7 @@ namespace ui {
     m_layout = std::move(layout);
     m_layout.normalize(m_specs);
     m_preferredWidths = std::move(preferredWidths);
+    m_explicitResizeViewport = 0.0F;
     m_visibleColumns = m_layout.visibleColumns();
     m_displayWidths = computeTableColumnWidths(
         m_specs,
@@ -340,6 +372,7 @@ namespace ui {
 
   void TableHeader::setPreferredWidths(std::unordered_map<TableColumnId, float> widths) {
     m_preferredWidths = std::move(widths);
+    m_explicitResizeViewport = 0.0F;
   }
 
   void TableHeader::setColumnLayout(TableColumnLayout layout) {
@@ -359,6 +392,27 @@ namespace ui {
     if (const auto it = m_headers.find(id); it != m_headers.end() && it->second != nullptr) {
       it->second->setPadding(0.0F, 0.0F, 0.0F, inset);
     }
+  }
+
+  void TableHeader::applyDefaultColumnTextInsets(
+      std::optional<TableColumnId> primaryColumn,
+      float primaryInset
+  ) {
+    if (m_visibleColumns.empty()) {
+      return;
+    }
+    const TableColumnId primary = primaryColumn.value_or(m_visibleColumns.front());
+    const TableColumnId trailing = m_visibleColumns.back();
+    for (TableColumnId id : m_visibleColumns) {
+      const float inset =
+          (id == primary) ? primaryInset : tableColumnTextInset(id == trailing, m_gap);
+      setColumnTextInset(id, inset);
+    }
+  }
+
+  float TableHeader::columnTextInset(TableColumnId id) const {
+    const auto* spec = findSpec(id);
+    return spec ? spec->textInset : 0.0F;
   }
 
   void TableHeader::setSort(std::optional<TableColumnId> column, TableSortOrder order) {
@@ -407,11 +461,8 @@ namespace ui {
 
     const auto styleHeader = [](Button& button, bool sortable) {
       auto headerPalette = Button::defaultPalette(ButtonVariant::Ghost);
-      headerPalette.normal = {
-          clearColorSpec(),
-          clearColorSpec(),
-          colorSpecFromRole(ColorRole::OnSurfaceVariant)
-      };
+      headerPalette.normal =
+          {clearColorSpec(), clearColorSpec(), colorSpecFromRole(ColorRole::OnSurfaceVariant)};
       if (sortable) {
         headerPalette.hover = {
             colorSpecFromRole(ColorRole::Hover, kColumnHeaderHoverOpacity),
@@ -532,7 +583,9 @@ namespace ui {
     m_leftGutter = leftGutter;
     m_viewportWidth = viewportWidth;
 
-    const auto& sourceWidths = m_resizingColumn ? m_displayWidths : m_preferredWidths;
+    const auto& sourceWidths = m_resizingColumn ? m_resizeWidths : m_preferredWidths;
+    const bool allowCompression = !m_resizingColumn.has_value()
+        && (m_explicitResizeViewport <= 0.0F || viewportWidth < m_explicitResizeViewport - 0.5F);
     auto widths = computeTableColumnWidths(
         m_specs,
         m_visibleColumns,
@@ -540,7 +593,7 @@ namespace ui {
         viewportWidth,
         m_gap,
         m_sidePadding,
-        !m_resizingColumn.has_value()
+        allowCompression
     );
     const bool changed = widths != m_displayWidths;
     m_displayWidths = std::move(widths);
@@ -591,6 +644,11 @@ namespace ui {
       m_horizontalScrollbar->update(m_viewportWidth, contentWidth(), m_scrollOffset);
       m_horizontalScrollbar->layout(renderer);
     }
+    if (m_bottomDivider) {
+      m_bottomDivider->setPosition(0.0F, std::max(0.0F, m_header->height() - 1.0F));
+      m_bottomDivider->setSize(m_header->width(), 1.0F);
+      m_bottomDivider->layout(renderer);
+    }
   }
 
   void TableHeader::positionColumnMarkers() {
@@ -610,8 +668,7 @@ namespace ui {
           0.0F,
           m_sidePadding
       );
-      const float edge =
-          bounds.right + (id == m_visibleColumns.back() ? 0.0F : m_gap * 0.5F);
+      const float edge = bounds.right + (id == m_visibleColumns.back() ? 0.0F : m_gap * 0.5F);
       it->second->setPosition(
           edge - kColumnMarkerWidth * 0.5F,
           (m_header->height() - kColumnMarkerHeight) * 0.5F
@@ -631,6 +688,26 @@ namespace ui {
     if (m_dropMarker && m_dropMarker->visible()) {
       m_dropMarker->layout(renderer);
     }
+  }
+
+  bool TableHeader::syncLayout(
+      Renderer& renderer,
+      float viewportWidth,
+      float leftGutter,
+      const std::function<void()>& onRelayout
+  ) {
+    if (!m_header || !m_visible || m_visibleColumns.empty()) {
+      return false;
+    }
+    applyPendingFit(renderer);
+    const bool changed = applyColumnWidths(viewportWidth, leftGutter);
+    if (changed && onRelayout) {
+      onRelayout();
+    }
+    arrangeAfterWidthChange(renderer);
+    positionColumnMarkers();
+    layoutVisibleMarkers(renderer);
+    return changed;
   }
 
   std::unordered_map<TableColumnId, float> TableHeader::previewWidths() const {
@@ -677,6 +754,7 @@ namespace ui {
       const float width = std::max(headerWidth, measured) + spec->textInset + m_gap;
       m_preferredWidths[id] = clampColumnWidth(id, std::ceil(width));
     }
+    m_explicitResizeViewport = m_viewportWidth;
     if (m_callbacks.onPreferredWidthsChanged) {
       m_callbacks.onPreferredWidthsChanged(m_preferredWidths);
     }
@@ -686,10 +764,9 @@ namespace ui {
     const auto resize = m_resizingColumn;
     m_dividerPress.reset();
     m_resizingColumn.reset();
+    m_resizeWidths.clear();
     if (resize && m_markers.contains(*resize) && m_markers[*resize]) {
-      m_markers[*resize]->setColor(
-          colorSpecFromRole(ColorRole::Primary, kResizeMarkerIdleOpacity)
-      );
+      m_markers[*resize]->setColor(colorSpecFromRole(ColorRole::Primary, kResizeMarkerIdleOpacity));
     }
     if (m_hoverBoundary && m_markers.contains(*m_hoverBoundary) && m_markers[*m_hoverBoundary]) {
       m_markers[*m_hoverBoundary]->setColor(
@@ -787,11 +864,33 @@ namespace ui {
     }
   }
 
-  bool TableHeader::handlePointer(const PointerEvent& event, float x, float y) {
+  bool
+  TableHeader::handlePointer(const PointerEvent& event, float x, float y, std::uint32_t modifiers) {
     if (!m_visible
         || !m_header
         || m_visibleColumns.empty()
         || (m_callbacks.canHandlePointer && !m_callbacks.canHandlePointer())) {
+      return false;
+    }
+
+    if (event.type == PointerEvent::Type::Axis
+        && (event.axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL
+            || (event.axis == WL_POINTER_AXIS_VERTICAL_SCROLL
+                && (modifiers & KeyMod::Shift) != 0U))) {
+      const bool overBody = m_callbacks.containsBodyPoint && m_callbacks.containsBodyPoint(x, y);
+      if (headerAt(x, y) || overBody) {
+        const InputArea::PointerData scroll{
+            .axis = event.axis,
+            .axisSource = event.axisSource,
+            .axisValue = event.axisValue,
+            .axisDiscrete = event.axisDiscrete,
+            .axisValue120 = event.axisValue120,
+            .axisLines = event.axisLines,
+        };
+        if (scrollHorizontally(scroll.scrollDelta(32.0F))) {
+          return true;
+        }
+      }
       return false;
     }
 
@@ -827,7 +926,7 @@ namespace ui {
         }
         const float startW =
             m_resizeStartWidths.contains(column) ? m_resizeStartWidths[column] : 0.0F;
-        m_displayWidths[column] = clampColumnWidth(column, startW + x - m_dragX);
+        m_resizeWidths[column] = clampColumnWidth(column, startW + x - m_dragX);
         applyColumnWidths(m_viewportWidth, m_leftGutter);
         if (m_callbacks.onRequestLayout) {
           m_callbacks.onRequestLayout();
@@ -841,6 +940,9 @@ namespace ui {
         const auto nextPreferred = previewWidths();
         const bool changed = nextPreferred != m_preferredWidths;
         m_preferredWidths = nextPreferred;
+        if (changed) {
+          m_explicitResizeViewport = m_viewportWidth;
+        }
         cancelGesture();
         if (m_callbacks.onCancelPointerCapture) {
           m_callbacks.onCancelPointerCapture();
@@ -1001,6 +1103,18 @@ namespace ui {
       m_resizingColumn = boundary;
       m_dragX = x;
       m_resizeStartWidths = m_displayWidths;
+      m_resizeWidths.clear();
+      for (TableColumnId id : m_visibleColumns) {
+        const auto* spec = findSpec(id);
+        const auto prefIt = m_preferredWidths.find(id);
+        const bool hasPref = prefIt != m_preferredWidths.end() && prefIt->second > 0.0F;
+        if (spec && spec->autoFill && !hasPref) {
+          continue;
+        }
+        if (const auto dispIt = m_displayWidths.find(id); dispIt != m_displayWidths.end()) {
+          m_resizeWidths[id] = dispIt->second;
+        }
+      }
       if (m_markers.contains(*boundary) && m_markers[*boundary]) {
         m_markers[*boundary]->setColor(colorSpecFromRole(ColorRole::Primary));
       }

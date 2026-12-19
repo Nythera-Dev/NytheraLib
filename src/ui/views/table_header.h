@@ -23,6 +23,12 @@ struct PointerEvent;
 namespace ui {
 
   inline constexpr float kTableHeaderHeight = 36.0F;
+  inline constexpr float kTableHeaderDividerOpacity = 0.45F;
+
+  [[nodiscard]] constexpr float
+  tableColumnTextInset(bool trailing, float gap = Style::spaceSm) noexcept {
+    return trailing ? 12.0F : 12.0F - gap * 0.5F;
+  }
 
   using TableColumnId = std::uint32_t;
 
@@ -107,6 +113,7 @@ namespace ui {
       std::function<void(std::uint32_t shape)> onSetCursorShape;
       std::function<void()> onCancelPointerCapture;
       std::function<void()> onPointerLeave;
+      std::function<bool(float sceneX, float sceneY)> containsBodyPoint;
     };
 
     explicit TableHeader(Callbacks callbacks = {});
@@ -123,6 +130,11 @@ namespace ui {
     void setPreferredWidths(std::unordered_map<TableColumnId, float> widths);
     void setColumnLayout(TableColumnLayout layout);
     void setColumnTextInset(TableColumnId id, float inset);
+    void applyDefaultColumnTextInsets(
+        std::optional<TableColumnId> primaryColumn = std::nullopt,
+        float primaryInset = 0.0F
+    );
+    [[nodiscard]] float columnTextInset(TableColumnId id) const;
     void setSort(std::optional<TableColumnId> column, TableSortOrder order);
     void setSidePadding(float padding);
     void setGap(float gap);
@@ -132,19 +144,26 @@ namespace ui {
     void arrangeAfterWidthChange(Renderer& renderer);
     void positionColumnMarkers();
     void layoutVisibleMarkers(Renderer& renderer);
+    bool syncLayout(
+        Renderer& renderer,
+        float viewportWidth,
+        float leftGutter = 0.0F,
+        const std::function<void()>& onRelayout = {}
+    );
 
     void requestFit(std::optional<TableColumnId> column = std::nullopt);
     void applyPendingFit(Renderer& renderer);
 
     void cancelGesture();
-    bool handlePointer(const PointerEvent& event, float x, float y);
+    bool handlePointer(const PointerEvent& event, float x, float y, std::uint32_t modifiers = 0);
     bool scrollHorizontally(float delta);
     void setScrollOffset(float offset);
     void revealColumn(TableColumnId id);
 
     [[nodiscard]] bool headerAt(float x, float y) const;
     [[nodiscard]] std::optional<TableColumnId> columnAt(float x) const;
-    [[nodiscard]] TableColumnBounds columnBounds(TableColumnId id, bool includeScroll = false) const;
+    [[nodiscard]] TableColumnBounds
+    columnBounds(TableColumnId id, bool includeScroll = false) const;
     [[nodiscard]] float contentWidth() const;
     [[nodiscard]] float scrollOffset() const noexcept { return m_scrollOffset; }
     [[nodiscard]] float viewportWidth() const noexcept { return m_viewportWidth; }
@@ -197,6 +216,7 @@ namespace ui {
     std::unordered_map<TableColumnId, float> m_preferredWidths;
     std::unordered_map<TableColumnId, float> m_displayWidths;
     std::unordered_map<TableColumnId, float> m_resizeStartWidths;
+    std::unordered_map<TableColumnId, float> m_resizeWidths;
 
     Flex* m_header = nullptr;
     Flex* m_viewport = nullptr;
@@ -206,6 +226,7 @@ namespace ui {
     std::unordered_map<TableColumnId, Button*> m_headers;
     std::unordered_map<TableColumnId, Separator*> m_markers;
     Separator* m_dropMarker = nullptr;
+    Separator* m_bottomDivider = nullptr;
 
     std::optional<TableColumnId> m_sortColumn;
     TableSortOrder m_sortOrder = TableSortOrder::Ascending;
@@ -221,6 +242,7 @@ namespace ui {
     float m_scrollOffset = 0.0F;
     float m_leftGutter = 0.0F;
     float m_viewportWidth = 0.0F;
+    float m_explicitResizeViewport = 0.0F;
     float m_sidePadding = Style::spaceSm;
     float m_gap = Style::spaceSm;
     bool m_visible = true;

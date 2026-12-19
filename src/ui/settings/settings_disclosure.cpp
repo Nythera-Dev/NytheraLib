@@ -79,7 +79,7 @@ namespace ui {
       if (expanded) {
         m_collapsedKeys.erase(key);
       } else {
-        m_collapsedKeys.insert(std::move(key));
+        m_collapsedKeys.insert(key);
       }
       return;
     }

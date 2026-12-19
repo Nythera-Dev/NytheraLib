@@ -168,7 +168,9 @@ void VirtualListView::scrollToIndex(std::size_t index) {
 }
 
 void VirtualListView::ensureIndexVisible(std::size_t index) {
-  if (m_scroll == nullptr || index >= m_itemCount || index >= m_itemOffsets.size()
+  if (m_scroll == nullptr
+      || index >= m_itemCount
+      || index >= m_itemOffsets.size()
       || index >= m_itemHeights.size()) {
     scrollToIndex(index);
     return;
@@ -182,6 +184,20 @@ void VirtualListView::ensureIndexVisible(std::size_t index) {
     m_scroll->requestScrollToOffset(itemTop);
   } else if (itemBottom > scrollY + viewportH) {
     m_scroll->requestScrollToOffset(std::max(0.0F, itemBottom - viewportH));
+  }
+}
+
+void VirtualListView::visitVisibleItems(const std::function<void(Node&, std::size_t)>& visitor) {
+  if (!visitor) {
+    return;
+  }
+  for (Slot* slot : m_pool) {
+    if (slot != nullptr
+        && slot->visible()
+        && slot->boundIndex().has_value()
+        && slot->item() != nullptr) {
+      visitor(*slot->item(), *slot->boundIndex());
+    }
   }
 }
 

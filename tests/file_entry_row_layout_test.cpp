@@ -20,6 +20,7 @@
 #include "ui/dialogs/file_icon.h"
 #include "ui/dialogs/file_view_metrics.h"
 #include "ui/style.h"
+#include "ui/views/table_row_viewport.h"
 
 #include <algorithm>
 #include <cassert>
@@ -147,8 +148,13 @@ int main(int argc, char** argv) {
     FileEntryTile tile(1.0F, nullptr);
     row.setAllowThumbnailsAndMetadata(false);
     tile.setAllowThumbnailsAndMetadata(false);
-    const auto& rowName =
-        dynamic_cast<const Label&>(*row.children()[1]->children().front()->children()[2]);
+    const auto& rowName = dynamic_cast<const Label&>(
+        *dynamic_cast<const ui::TableRowViewport*>(row.children()[1].get())
+             ->strip()
+             ->children()
+             .front()
+             ->children()[2]
+    );
     const auto tileLabel = std::ranges::find_if(tile.children(), [](const auto& child) {
       return dynamic_cast<const Label*>(child.get()) != nullptr;
     });
@@ -181,7 +187,8 @@ int main(int argc, char** argv) {
     row.bind(renderer, entry, 0, 800.0F, false, false, false);
     row.setSearchLocation("/scope/folder");
     row.layout(renderer);
-    const auto& cells = row.children()[1]->children();
+    const auto& cells =
+        dynamic_cast<const ui::TableRowViewport*>(row.children()[1].get())->strip()->children();
     const auto& name =
         dynamic_cast<const Label&>(*cells[cells.size() - columns.size()]->children()[2]);
     const auto& location =
@@ -226,7 +233,7 @@ int main(int argc, char** argv) {
   for (const float zoom : {0.8F, 1.0F, 1.8F}) {
     const auto metrics = filemanager::fileViewMetrics(zoom);
     FileEntryRow row(1.0F, metrics.listIcon);
-    auto& flex = *dynamic_cast<Flex*>(row.children()[1].get());
+    auto& flex = *dynamic_cast<ui::TableRowViewport*>(row.children()[1].get())->strip();
     auto& nameCell = *flex.children()[0];
     auto& icon = *nameCell.children()[0];
     auto& image = *dynamic_cast<Image*>(nameCell.children()[1].get());
@@ -277,7 +284,7 @@ int main(int argc, char** argv) {
 
   {
     FileEntryRow row(1.0F);
-    auto& flex = *dynamic_cast<Flex*>(row.children()[1].get());
+    auto& flex = *dynamic_cast<ui::TableRowViewport*>(row.children()[1].get())->strip();
     auto* nameCell = flex.children()[0].get();
     auto* sizeCell = flex.children()[1].get();
     auto* typeCell = flex.children()[3].get();
@@ -541,7 +548,7 @@ int main(int argc, char** argv) {
     near(filemanager::fileEntryIconNameAlpha(false, false, false, false, false), 1.0F);
 
     FileEntryRow row(1.0F);
-    auto& flex = *dynamic_cast<Flex*>(row.children()[1].get());
+    auto& flex = *dynamic_cast<ui::TableRowViewport*>(row.children()[1].get())->strip();
     auto& nameCell = *flex.children()[0];
     auto& image = *dynamic_cast<Image*>(nameCell.children()[1].get());
     const FileEntry entry{
@@ -580,7 +587,7 @@ int main(int argc, char** argv) {
   // columns identically aligned across short, medium, and long filenames.
   {
     FileEntryRow row(1.0F);
-    auto& flex = *dynamic_cast<Flex*>(row.children()[1].get());
+    auto& flex = *dynamic_cast<ui::TableRowViewport*>(row.children()[1].get())->strip();
     auto* nameCell = flex.children()[0].get();
     auto* sizeCell = flex.children()[1].get();
     auto* dateCell = flex.children()[2].get();

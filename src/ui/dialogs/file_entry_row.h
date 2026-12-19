@@ -23,6 +23,10 @@ struct TextureHandle;
 class ThumbnailService;
 class Input;
 
+namespace ui {
+  class TableRowViewport;
+}
+
 class FileEntryRow final : public InputArea {
 public:
   using IndexCallback = std::function<void(std::size_t)>;
@@ -134,6 +138,7 @@ private:
   ColorSpec m_selectedBackground = colorSpecFromRole(ColorRole::Primary);
   ColorSpec m_selectedForeground = colorSpecFromRole(ColorRole::OnPrimary);
   Box* m_background = nullptr;
+  ui::TableRowViewport* m_viewport = nullptr;
   Flex* m_row = nullptr;
   FileIcon* m_icon = nullptr;
   Image* m_image = nullptr;
