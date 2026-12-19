@@ -554,7 +554,7 @@ if build_tests
       'nmap_discovery', 'ws_discovery_protocol',
     ],
     'controls': [
-      'awakening_toggle', 'button_layout', 'scene_animation', 'segmented', 'color_picker_measure',
+      'awakening_toggle', 'branded_application_bar', 'button_layout', 'scene_animation', 'segmented', 'color_picker_measure',
       'grid_item_cursor', 'list_selection', 'picker_content', 'preview_pane_frame',
       'scrollbar_geometry', 'sidebar_pane', 'standard_toggle', 'stepper_input', 'table_header',
       'virtual_list_view',
