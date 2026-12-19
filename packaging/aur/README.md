@@ -8,6 +8,19 @@ After the coordinated publication, install `nythera-files-git` with an AUR helpe
 
 If you have the old aggregate installed, close Files and any other local consumers. Remove those packages first, then uninstall the old `nythera-lib-git` package. Reinstall `nythera-files-git` after the modular packages and updated Files recipe are available. Your AUR helper will pull in the required modules. Rebuild any other consumers against the new modules before reinstalling them. Keep pacman dependency checks enabled.
 
+### Upgrading from NytheraLib 0.8.0 (SONAME 1) to 0.9.0 (SONAME 2)
+
+NytheraLib `0.9.0` bumps the SONAME from `1` to `2` for five ABI-broken modules (`filesystem`, `theme`, `gui`, `widgets`, and `filedialogs`). The remaining nine modules stay at SONAME `1`.
+
+Because AUR helpers build and install `nythera-lib-*-git` sequentially before building `nythera-files-git`, `pacman` refuses to install `0.9.0-1` while `nythera-files-git 0.4.2-1` (pinning `=1-64`) is still installed. Existing AUR users should:
+
+1. Close Nythera Files and any other running consumers.
+2. Remove `nythera-files-git` (`sudo pacman -R nythera-files-git`), keeping the `nythera-lib-*-git` modules.
+3. Upgrade `nythera-lib-*-git` to `0.9.0-1` (for example with `paru -Syu` or `yay -Syu`).
+4. Reinstall `nythera-files-git` (`0.5.0-1`), which builds against `=2-64` and links cleanly.
+
+If installing prebuilt packages from a single transaction (for example a local `pacman -U` with all 15 `.pkg.tar.zst` packages built in a clean chroot), `pacman` upgrades both `nythera-lib-*-git 0.9.0-1` and `nythera-files-git 0.5.0-1` atomically without removing `nythera-files-git` first.
+
 Files includes its own artwork, desktop entry, archive backend, image preview support and Polkit helpers. Install the optional packages listed by pacman for features such as network browsing, video/PDF previews and content search. Administrator Mode requires a running Polkit authentication agent in the desktop session. On a previously hand-installed system, follow the [Files installation conventions][files-install] before migrating. The development and packaged helpers use different binary paths and share the same policy filenames.
 
 Remove Files with `sudo pacman -Rns nythera-files-git`. Keep any modules still required by other consumers.

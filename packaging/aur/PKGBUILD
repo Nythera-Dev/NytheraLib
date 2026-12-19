@@ -85,7 +85,7 @@ package_nythera-lib-filesystem-git() {
     "nythera-lib-core=${pkgver}"
     'libnythera_core.so=1-64'
   )
-  provides=("nythera-lib-filesystem=${pkgver}" 'libnythera_filesystem.so=1-64')
+  provides=("nythera-lib-filesystem=${pkgver}" 'libnythera_filesystem.so=2-64')
   _install_module 'filesystem' 'nythera-filesystem'
   install -Dm644 "$srcdir/build/meson-private/nythera-checksum.pc" "$pkgdir/usr/lib/pkgconfig/nythera-checksum.pc"
 }
@@ -218,9 +218,9 @@ package_nythera-lib-theme-git() {
     "nythera-lib-core=${pkgver}"
     'libnythera_core.so=1-64'
     "nythera-lib-filesystem=${pkgver}"
-    'libnythera_filesystem.so=1-64'
+    'libnythera_filesystem.so=2-64'
   )
-  provides=("nythera-lib-theme=${pkgver}" 'libnythera_theme.so=1-64')
+  provides=("nythera-lib-theme=${pkgver}" 'libnythera_theme.so=2-64')
   _install_module 'theme' 'nythera-theme'
 }
 
@@ -240,13 +240,13 @@ package_nythera-lib-gui-git() {
     'fontconfig'
     'libxkbcommon'
     "nythera-lib-theme=${pkgver}"
-    'libnythera_theme.so=1-64'
+    'libnythera_theme.so=2-64'
     "nythera-lib-imaging=${pkgver}"
     'libnythera_imaging.so=1-64'
     "nythera-lib-core=${pkgver}"
     'libnythera_core.so=1-64'
   )
-  provides=("nythera-lib-gui=${pkgver}" 'libnythera_gui.so=1-64')
+  provides=("nythera-lib-gui=${pkgver}" 'libnythera_gui.so=2-64')
   _install_module 'gui' 'nythera-gui'
 }
 
@@ -261,17 +261,17 @@ package_nythera-lib-widgets-git() {
     'md4c'
     'wayland'
     "nythera-lib-gui=${pkgver}"
-    'libnythera_gui.so=1-64'
+    'libnythera_gui.so=2-64'
     "nythera-lib-filesystem=${pkgver}"
-    'libnythera_filesystem.so=1-64'
+    'libnythera_filesystem.so=2-64'
     "nythera-lib-theme=${pkgver}"
-    'libnythera_theme.so=1-64'
+    'libnythera_theme.so=2-64'
     "nythera-lib-core=${pkgver}"
     'libnythera_core.so=1-64'
     "nythera-lib-imaging=${pkgver}"
     'libnythera_imaging.so=1-64'
   )
-  provides=("nythera-lib-widgets=${pkgver}" 'libnythera_widgets.so=1-64')
+  provides=("nythera-lib-widgets=${pkgver}" 'libnythera_widgets.so=2-64')
   _install_module 'widgets' 'nythera-widgets'
 }
 
@@ -286,18 +286,18 @@ package_nythera-lib-filedialogs-git() {
     'wayland'
     'libxkbcommon'
     "nythera-lib-widgets=${pkgver}"
-    'libnythera_widgets.so=1-64'
+    'libnythera_widgets.so=2-64'
     "nythera-lib-filesystem=${pkgver}"
-    'libnythera_filesystem.so=1-64'
+    'libnythera_filesystem.so=2-64'
     "nythera-lib-imaging=${pkgver}"
     'libnythera_imaging.so=1-64'
     "nythera-lib-gui=${pkgver}"
-    'libnythera_gui.so=1-64'
+    'libnythera_gui.so=2-64'
     "nythera-lib-theme=${pkgver}"
-    'libnythera_theme.so=1-64'
+    'libnythera_theme.so=2-64'
     "nythera-lib-core=${pkgver}"
     'libnythera_core.so=1-64'
   )
-  provides=("nythera-lib-filedialogs=${pkgver}" 'libnythera_filedialogs.so=1-64')
+  provides=("nythera-lib-filedialogs=${pkgver}" 'libnythera_filedialogs.so=2-64')
   _install_module 'filedialogs' 'nythera-filedialogs'
 }

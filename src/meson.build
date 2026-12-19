@@ -116,7 +116,7 @@ _modules = {
     'dependencies': [nlohmann_dep, glib_dep],
   },
   'filesystem': {
-    'soversion': '1',
+    'soversion': '2',
     'sources': files(
       'util/checksum.cpp',
       'core/files/directory_scanner.cpp',
@@ -257,7 +257,7 @@ _modules = {
     'dependencies': [gio_dep, exiv2_dep, pixbuf_dep],
   },
   'theme': {
-    'soversion': '1',
+    'soversion': '2',
     'sources': files(
       'render/animation/animation.cpp',
       'render/animation/animation_manager.cpp',
@@ -320,7 +320,7 @@ _modules = {
     'dependencies': [mcu_dep],
   },
   'gui': {
-    'soversion': '1',
+    'soversion': '2',
     'parents': ['theme', 'imaging'],
     'public_dependencies': [wayland_client_dep, egl_dep, gles2_dep, cairo_dep, pango_dep, gio_dep],
     'sources': files(
@@ -495,7 +495,7 @@ _modules = {
     ] + dynamic_loader_deps,
   },
   'widgets': {
-    'soversion': '1',
+    'soversion': '2',
     'parents': ['gui', 'filesystem'],
     'sources': files(
       'shell/surface/shadow.cpp',
@@ -672,7 +672,7 @@ _modules = {
     'dependencies': [glib_dep, xkbcommon_dep, md4c_dep],
   },
   'filedialogs': {
-    'soversion': '1',
+    'soversion': '2',
     'parents': ['widgets', 'filesystem', 'imaging'],
     'sources': files(
       'render/core/thumbnail_service.cpp',
