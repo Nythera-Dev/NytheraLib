@@ -4,6 +4,7 @@
 #include "ui/palette.h"
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 class AudioVisualizer : public AudioSpectrumNode {
@@ -12,6 +13,8 @@ public:
   explicit AudioVisualizer(const AudioSpectrumStroke& stroke);
 
   void setStroke(const AudioSpectrumStroke& stroke);
+  // An engaged value enables the trail glow. Zero retains its resting illumination.
+  void setStrokeGlow(std::optional<float> intensity);
   void clearValues();
   [[nodiscard]] int requestedBands(int configured) const noexcept;
 

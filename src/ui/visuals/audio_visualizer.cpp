@@ -33,6 +33,13 @@ public:
     }
   }
 
+  void setGlow(std::optional<float> intensity) {
+    if (m_glow != intensity) {
+      m_glow = intensity;
+      markPaintDirty();
+    }
+  }
+
   void draw(RenderBackend& backend, const CustomDrawContext& context) const override {
     auto style = m_visualizer.style();
     style.color1.a *= context.opacity;
@@ -49,13 +56,15 @@ public:
         style,
         m_visualizer.values(),
         context.transform,
-        m_stroke
+        m_stroke,
+        m_glow
     );
   }
 
 private:
   const AudioVisualizer& m_visualizer;
   AudioSpectrumStroke m_stroke;
+  std::optional<float> m_glow;
 };
 
 AudioVisualizer::AudioVisualizer() : AudioVisualizer(NodeType::AudioSpectrum) {}
@@ -74,6 +83,15 @@ void AudioVisualizer::setStroke(const AudioSpectrumStroke& stroke) {
   for (const auto& child : children()) {
     if (auto* presentation = dynamic_cast<Stroke*>(child.get())) {
       presentation->setPresentation(stroke);
+      return;
+    }
+  }
+}
+
+void AudioVisualizer::setStrokeGlow(std::optional<float> intensity) {
+  for (const auto& child : children()) {
+    if (auto* presentation = dynamic_cast<Stroke*>(child.get())) {
+      presentation->setGlow(intensity);
       return;
     }
   }

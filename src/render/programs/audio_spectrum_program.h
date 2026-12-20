@@ -4,6 +4,7 @@
 #include "render/core/shader_program.h"
 
 #include <GLES2/gl2.h>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -68,6 +69,20 @@ public:
       std::span<const float> values,
       const Mat3& transform,
       const AudioSpectrumStroke& stroke
+  ) const;
+
+  void drawStroke(
+      float surfaceWidth,
+      float surfaceHeight,
+      float pixelScaleX,
+      float pixelScaleY,
+      float width,
+      float height,
+      const AudioSpectrumStyle& style,
+      std::span<const float> values,
+      const Mat3& transform,
+      const AudioSpectrumStroke& stroke,
+      std::optional<float> glow
   ) const;
 
 private:

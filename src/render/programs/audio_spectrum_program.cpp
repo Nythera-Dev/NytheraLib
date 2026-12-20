@@ -235,6 +235,69 @@ void main() {
     return length > 0.0F ? Vec2{-dy / length, dx / length} : Vec2{0.0F, 1.0F};
   }
 
+  // Integrate soft radial samples along the stroke. Wide offset strips fold over
+  // themselves inside tight pulse bends, producing hard seams in the light.
+  void pushGlow(
+      std::vector<GLfloat>& vertices,
+      std::span<const Vec2> path,
+      bool horizontal,
+      Color accent,
+      float level
+  ) {
+    constexpr std::size_t kSlices = 12;
+    static const auto directions = [] {
+      std::array<Vec2, kSlices + 1> result{};
+      for (std::size_t i = 0; i < kSlices; ++i) {
+        const float angle = 2.0F * std::numbers::pi_v<float> * static_cast<float>(i) / kSlices;
+        result[i] = {std::cos(angle), std::sin(angle)};
+      }
+      result.back() = result.front();
+      return result;
+    }();
+    // A bright inner falloff and a broad, diffuse outer tail, sampled every
+    // four logical pixels. Scale the last sample for partial steps during seeks.
+    constexpr std::array radii{0.F, 4.F, 8.F, 13.F, 19.F, 26.F};
+    constexpr std::array weights{0.80F, 0.53F, 0.175F, 0.065F, 0.019F, 0.F};
+    constexpr float spacing = 4.F;
+    const float width = path.back().x;
+    const float strength = accent.a * std::lerp(0.78F, 1.08F, level);
+    std::size_t next = 1;
+    for (float start = 0; start < width; start += spacing) {
+      const float step = std::min(spacing, width - start);
+      const float x = start + step * 0.5F;
+      while (next + 1 < path.size() && path[next].x < x) {
+        ++next;
+      }
+      const auto a = path[next - 1];
+      const auto b = path[next];
+      const float y = std::lerp(a.y, b.y, (x - a.x) / (b.x - a.x));
+      const float t = x / width;
+      // Keep light along the full trail and concentrate the extra bloom at the tip.
+      const float cubic = t * t * t;
+      const float ramp = 0.015F + 0.39F * t + 0.27F * t * t + 0.44F * cubic * cubic;
+      const float opacity = strength * ramp * step / spacing;
+      const auto emit = [&](std::size_t ring, Vec2 direction) {
+        const float u = x + direction.x * radii[ring];
+        const float v = y + direction.y * radii[ring];
+        auto color = accent;
+        color.a = opacity * weights[ring];
+        pushVertex(vertices, horizontal ? u : v, horizontal ? v : u, color);
+      };
+      for (std::size_t i = 1; i < directions.size(); ++i) {
+        for (std::size_t r = 1; r < radii.size(); ++r) {
+          emit(r - 1, directions[i - 1]);
+          emit(r, directions[i - 1]);
+          emit(r, directions[i]);
+          if (r > 1) {
+            emit(r, directions[i]);
+            emit(r - 1, directions[i]);
+            emit(r - 1, directions[i - 1]);
+          }
+        }
+      }
+    }
+  }
+
   void pushStroke(
       std::vector<GLfloat>& vertices,
       std::span<const Vec2> path,
@@ -294,7 +357,8 @@ void main() {
           (previousNormal.y + nextNormal.y) * inverse,
       };
       const auto current = section(path[i], join);
-      const Color color = colorAt(style.color1, style.color2, path[i].x / path.back().x);
+      const float progress = path[i].x / path.back().x;
+      const Color color = colorAt(style.color1, style.color2, progress);
       quad(
           previous[0],
           current[0],
@@ -725,6 +789,34 @@ void AudioSpectrumProgram::drawStroke(
     const Mat3& transform,
     const AudioSpectrumStroke& stroke
 ) const {
+  drawStroke(
+      surfaceWidth,
+      surfaceHeight,
+      pixelScaleX,
+      pixelScaleY,
+      width,
+      height,
+      style,
+      values,
+      transform,
+      stroke,
+      std::nullopt
+  );
+}
+
+void AudioSpectrumProgram::drawStroke(
+    float surfaceWidth,
+    float surfaceHeight,
+    float pixelScaleX,
+    float pixelScaleY,
+    float width,
+    float height,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values,
+    const Mat3& transform,
+    const AudioSpectrumStroke& stroke,
+    std::optional<float> glow
+) const {
   if (!m_program.isValid()) {
     return;
   }
@@ -741,8 +833,14 @@ void AudioSpectrumProgram::drawStroke(
   const float radius = std::min(stroke.thickness, horizontal ? height : width) * 0.5F;
 
   m_vertices.clear();
-  m_vertices.reserve((path.size() - 1U) * 108U + 1296U);
-  pushStroke(m_vertices, path, radius, 0.5F / crossPixelScale, horizontal, style);
+  const std::size_t strokeSize = (path.size() - 1U) * 108U + 1296U;
+  m_vertices.reserve(strokeSize);
+  auto core = style;
+  if (glow) {
+    pushGlow(m_vertices, path, horizontal, style.color2, std::clamp(*glow, 0.0F, 1.0F));
+    core.color2 = colorAt(style.color2, Color{1.F, 1.F, 1.F, style.color2.a}, 0.35F);
+  }
+  pushStroke(m_vertices, path, radius, 0.5F / crossPixelScale, horizontal, core);
   drawVertices(surfaceWidth, surfaceHeight, safePixelScaleX, safePixelScaleY, transform, false);
 }
 
