@@ -16,6 +16,7 @@
 #include <format>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <poll.h>
 #include <stdexcept>
 #include <string>
@@ -407,6 +408,13 @@ void MainLoop::run() {
     resetIdleProfile(idleProfile(), std::chrono::steady_clock::now());
   }
 
+#ifndef NDEBUG
+  // A zero aggregate timeout can also come from queued frames or alternating
+  // sources. Only diagnose a source that itself continually requests zero.
+  std::unordered_map<PollSource*, std::chrono::steady_clock::time_point> zeroSince;
+  std::optional<std::chrono::steady_clock::time_point> lastSpinWarning;
+#endif
+
   while (m_shouldStop && !m_shouldStop()) {
     if (idleProfileEnabled()) {
       ++idleProfile().iterations;
@@ -518,6 +526,11 @@ void MainLoop::run() {
       }
     }
 
+#ifndef NDEBUG
+    std::erase_if(zeroSince, [&](const auto& entry) {
+      return !std::ranges::contains(sources, entry.first);
+    });
+#endif
     const auto nowBeforePoll = std::chrono::steady_clock::now();
     for (auto* source : sources) {
       const std::size_t startIdx = source->addPollFds(pollFds);
@@ -525,6 +538,13 @@ void MainLoop::run() {
       sourceFdCounts.push_back(pollFds.size() - startIdx);
 
       const int t = source->pollTimeoutMs();
+#ifndef NDEBUG
+      if (t == 0 && !flushBlocked) {
+        zeroSince.try_emplace(source, nowBeforePoll);
+      } else if (!zeroSince.empty()) {
+        zeroSince.erase(source);
+      }
+#endif
       if (idleProfileEnabled()) {
         auto& stats = sourceIdleProfile(idleProfile(), *source);
         if (t >= 0) {
@@ -584,30 +604,12 @@ void MainLoop::run() {
     );
 
 #ifndef NDEBUG
-    // Spin canary: if a source votes pollTimeoutMs()==0 for >100ms continuously,
-    // the loop is hot-looping. Asymmetric guards between pollTimeoutMs() and
-    // dispatch() are the usual cause. Throttled to one warn per 5s.
-    {
-      using SteadyClock = std::chrono::steady_clock;
-      static std::optional<SteadyClock::time_point> s_zeroSince;
-      static std::optional<SteadyClock::time_point> s_lastWarn;
-      const auto now = SteadyClock::now();
-      if (pollTimeout == 0) {
-        if (!s_zeroSince) {
-          s_zeroSince = now;
-        } else if (
-            now - *s_zeroSince > std::chrono::milliseconds(100)
-            && (!s_lastWarn || now - *s_lastWarn > std::chrono::seconds(5))
-        ) {
-          s_lastWarn = now;
-          for (auto* src : sources) {
-            if (src->pollTimeoutMs() == 0) {
-              kLog.warn("main loop spin: {} keeps voting timeout=0", typeid(*src).name());
-            }
-          }
+    if (!lastSpinWarning || nowBeforePoll - *lastSpinWarning > std::chrono::seconds(5)) {
+      for (const auto& [source, since] : zeroSince) {
+        if (nowBeforePoll - since > std::chrono::milliseconds(100)) {
+          kLog.warn("main loop spin: {} keeps voting timeout=0", typeid(*source).name());
+          lastSpinWarning = nowBeforePoll;
         }
-      } else {
-        s_zeroSince.reset();
       }
     }
 #endif
