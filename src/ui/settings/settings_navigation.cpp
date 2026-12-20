@@ -60,6 +60,8 @@ namespace ui {
   std::unique_ptr<Flex> makeSettingsRelatedLinksRow(
       std::string_view heading,
       std::span<const SettingsRelatedLink> links,
+      // Keep the exported by-value callback signature for existing consumers.
+      // NOLINTNEXTLINE(performance-unnecessary-value-param)
       std::function<void(const SettingsDestination&)> onNavigate,
       float scale
   ) {

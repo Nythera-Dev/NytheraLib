@@ -17,7 +17,7 @@ public:
   Button* addAction(std::unique_ptr<Button> button, Action action = Action::Secondary);
   void addSplitAction(std::unique_ptr<Button> button, std::unique_ptr<Button> menu);
   // Hidden leading actions retract with their gap; Disabled actions remain visible and inert.
-  static void setActionAvailability(Button& action, Availability availability);
+  static void setActionAvailability(Button& button, Availability availability);
   // Keep the final pair together, with a gap and no separator between them.
   void joinFinalActions(Node& first, Node& last);
 

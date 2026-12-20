@@ -466,7 +466,7 @@ int main() {
     auto arrange = [&] { tabs.arrange(renderer, {0, 0, 320, 32}); };
     arrange();
     Box* pill = nullptr;
-    for (auto& child : tabs.children())
+    for (const auto& child : tabs.children())
       if (auto* box = dynamic_cast<Box*>(child.get()); box && !box->participatesInLayout()) pill = box;
     TEST_CHECK(pill && !pill->hitTestVisible() && pill->width() > 0);
     const float start = pill->x(), narrow = pill->width();

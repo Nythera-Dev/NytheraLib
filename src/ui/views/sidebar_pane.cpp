@@ -75,7 +75,7 @@ namespace ui {
 
     Button* headingPtr = heading.get();
     Flex* bodyPtr = body.get();
-    headingPtr->setOnClick([headingPtr, bodyPtr, onToggle = std::move(options.onToggle)]() {
+    headingPtr->setOnClick([headingPtr, bodyPtr, onToggle = std::move(options.onToggle)] {
       const bool next = !bodyPtr->visible();
       headingPtr->setGlyph(next ? "chevron-down" : "chevron-right");
       bodyPtr->setVisible(next);

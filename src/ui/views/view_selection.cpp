@@ -119,7 +119,7 @@ namespace ui {
       return std::nullopt;
     }
 
-    m_focusIndex = *target;
+    m_focusIndex = target;
     if ((modifiers & KeyMod::Ctrl) == 0U || (modifiers & KeyMod::Shift) != 0U) {
       m_selection.select(*target, itemCount, modifiers);
     }

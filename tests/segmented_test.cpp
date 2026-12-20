@@ -110,10 +110,8 @@ int main() {
       buttons.push_back(btn);
       TEST_CHECK(btn->glyph() == nullptr);
       TEST_CHECK(btn->label() != nullptr);
-    } else if (auto* box = dynamic_cast<Box*>(child.get())) {
-      if (box->zIndex() < 0) {
-        pill = box;
-      }
+    } else if (auto* box = dynamic_cast<Box*>(child.get()); box && (box->zIndex() < 0)) {
+      pill = box;
     }
   }
   TEST_CHECK(buttons.size() == 4);
