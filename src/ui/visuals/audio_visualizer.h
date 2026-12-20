@@ -9,6 +9,11 @@
 class AudioVisualizer : public AudioSpectrumNode {
 public:
   AudioVisualizer();
+  explicit AudioVisualizer(const AudioSpectrumStroke& stroke);
+
+  void setStroke(const AudioSpectrumStroke& stroke);
+  void clearValues();
+  [[nodiscard]] int requestedBands(int configured) const noexcept;
 
   bool setValues(const std::vector<float>& values);
   void setGradient(const ColorSpec& color1, const ColorSpec& color2);
@@ -29,6 +34,8 @@ public:
   [[nodiscard]] bool converged() const noexcept { return m_converged; }
 
 private:
+  class Stroke;
+  explicit AudioVisualizer(NodeType presentation);
   void syncPalette();
   void doLayout(Renderer& renderer) override;
 

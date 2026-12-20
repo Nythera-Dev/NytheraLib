@@ -506,8 +506,10 @@ if build_tests
     'log': [core_test_dep, glib_dep],
     'process': [core_test_dep],
     'single_instance_lock': [core_test_dep],
+    'spectrum_response': [core_test_dep],
     'string_utils': [core_test_dep],
     'work_scheduler': [core_test_dep],
+    'audio_visualizer': [test_deps['widgets']],
     'awakening_toggle': [test_deps['widgets'], librsvg_dep],
     'cairo_text_renderer': [test_deps['gui'], fontconfig_dep, pangocairo_dep, pangoft2_dep],
     'metadata_service': [
@@ -543,7 +545,7 @@ if build_tests
   _cpp_tests_by_suite = {
     'services': [
       'animation_manager', 'log', 'process',
-      'single_instance_lock', 'string_utils', 'time_format', 'work_scheduler',
+      'single_instance_lock', 'spectrum_response', 'string_utils', 'time_format', 'work_scheduler',
     ],
     'filesystem': [
       'application_paths', 'checksum_engine', 'file_dialog_mode', 'inotify',
@@ -560,7 +562,7 @@ if build_tests
       'virtual_list_view',
     ],
     'rendering': [
-      'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
+      'audio_visualizer', 'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
       'icon_resolver', 'image_draw_alignment', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
       'jxl_decoder', 'scheme', 'theme_service', 'surface_blur_region', 'surface_haze_render',
       'webp_decoder',

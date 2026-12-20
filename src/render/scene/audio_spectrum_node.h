@@ -31,6 +31,9 @@ public:
     return true;
   }
 
+protected:
+  explicit AudioSpectrumNode(NodeType presentation) : Node(presentation) {}
+
 private:
   AudioSpectrumStyle m_style;
   std::vector<float> m_values;

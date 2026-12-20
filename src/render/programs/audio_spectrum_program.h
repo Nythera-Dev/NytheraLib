@@ -9,6 +9,30 @@
 
 struct AudioSpectrumStyle;
 
+struct AudioSpectrumStroke;
+
+// The filled wave's primary top edge. Coordinates use main and cross axes.
+[[nodiscard]] std::vector<Vec2> makeAudioSpectrumWavePath(
+    float width,
+    float height,
+    float pixelScaleX,
+    float pixelScaleY,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values
+);
+
+// The renderer's stroke centerline. x is the main axis, y is the cross axis;
+// empty means there is no played trail. Colors and rounding are applied on draw.
+[[nodiscard]] std::vector<Vec2> makeAudioSpectrumStrokePath(
+    float width,
+    float height,
+    float pixelScaleX,
+    float pixelScaleY,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values,
+    const AudioSpectrumStroke& stroke
+);
+
 class AudioSpectrumProgram {
 public:
   AudioSpectrumProgram() = default;
@@ -33,7 +57,29 @@ public:
       const Mat3& transform = Mat3::identity()
   ) const;
 
+  void drawStroke(
+      float surfaceWidth,
+      float surfaceHeight,
+      float pixelScaleX,
+      float pixelScaleY,
+      float width,
+      float height,
+      const AudioSpectrumStyle& style,
+      std::span<const float> values,
+      const Mat3& transform,
+      const AudioSpectrumStroke& stroke
+  ) const;
+
 private:
+  void drawVertices(
+      float surfaceWidth,
+      float surfaceHeight,
+      float pixelScaleX,
+      float pixelScaleY,
+      const Mat3& transform,
+      bool snapToDevice
+  ) const;
+
   ShaderProgram m_program;
   GLint m_positionLocation = -1;
   GLint m_colorLocation = -1;

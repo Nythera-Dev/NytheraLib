@@ -185,6 +185,13 @@ enum class AudioSpectrumOrientation : std::uint8_t {
 // many spectrum bands and ignore their `bands` setting.
 inline constexpr int kAudioSpectrumWaveBands = 32;
 
+struct AudioSpectrumStroke {
+  float playedWidth = 0.0F;
+  float thickness = 5.0F;
+  bool restingPulse = true;
+  bool operator==(const AudioSpectrumStroke&) const = default;
+};
+
 struct AudioSpectrumStyle {
   Color color1{};
   Color color2{};

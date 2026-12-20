@@ -3,7 +3,9 @@
 #include "render/core/render_styles.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 #include <vector>
 
@@ -82,6 +84,281 @@ void main() {
 
   float snapToPixel(float value, float pixelScale) {
     return std::floor(value * pixelScale + 0.5F) / pixelScale;
+  }
+
+  template <typename Float> Float smoothstep(Float t) {
+    const Float u = std::clamp(t, Float{0}, Float{1});
+    return u * u * (Float{3} - Float{2} * u);
+  }
+
+  float barDisplacement(
+      std::span<const float> values,
+      const AudioSpectrumStyle& style,
+      int index,
+      float extent
+  ) {
+    const int count = static_cast<int>(values.size());
+    const int band = style.mirrored ? (index < count ? count - 1 - index : index - count) : index;
+    const int source = style.reversed ? count - 1 - band : band;
+    return std::clamp(values[static_cast<std::size_t>(source)], 0.0F, 1.0F) * extent;
+  }
+
+  std::vector<float>
+  waveControlPoints(std::span<const float> values, const AudioSpectrumStyle& style) {
+    const int barCount = static_cast<int>(values.size()) * (style.mirrored ? 2 : 1);
+    // Wave renders from a fixed number of control points pooled from the band data, so
+    // hill width follows the widget size; wave widgets request exactly this many bands.
+    // The baseline lifts valleys so the silhouette reads as one rolling wave, not teeth.
+    constexpr float kWaveBaseline = 0.10F;
+    const int pointCount = std::min(barCount, kAudioSpectrumWaveBands);
+    std::vector<float> wavePoints(static_cast<std::size_t>(pointCount));
+    for (int i = 0; i < pointCount; ++i) {
+      const int s0 = i * barCount / pointCount;
+      const int s1 = std::max(s0 + 1, (i + 1) * barCount / pointCount);
+      float sum = 0.0F;
+      for (int j = s0; j < s1; ++j) {
+        sum += barDisplacement(values, style, j, 1.0F);
+      }
+      wavePoints[static_cast<std::size_t>(i)] = kWaveBaseline
+          + (1.0F - kWaveBaseline) * std::pow(sum / static_cast<float>(s1 - s0), 0.4F);
+    }
+
+    // Blur across control points so raw FFT comb structure doesn't cut narrow teeth.
+    std::vector<float> smoothed(wavePoints.size());
+    for (int i = 0; i < pointCount; ++i) {
+      const auto get = [&wavePoints, pointCount](int idx) -> float {
+        return wavePoints[static_cast<std::size_t>(std::clamp(idx, 0, pointCount - 1))];
+      };
+      smoothed[static_cast<std::size_t>(i)] =
+          0.25F * get(i - 1) + 0.5F * get(i) + 0.25F * get(i + 1);
+    }
+    return smoothed;
+  }
+
+  float sampleWave(std::span<const float> points, float position) {
+    const int pointCount = static_cast<int>(points.size());
+    const float clamped = std::clamp(position, 0.0F, static_cast<float>(pointCount) - 1.0F);
+    const float fi = std::floor(clamped);
+    const int i = static_cast<int>(fi);
+    const float frac = clamped - fi;
+    const auto get = [points, pointCount](int idx) -> float {
+      return points[static_cast<std::size_t>(std::clamp(idx, 0, pointCount - 1))];
+    };
+    // Filled Wave retains its accepted response at control-point samples.
+    if (frac == 0.0F) {
+      return get(i);
+    }
+    const float p0 = get(i - 1);
+    const float p1 = get(i);
+    const float p2 = get(i + 1);
+    const float p3 = get(i + 2);
+    const float t2 = frac * frac;
+    const float t3 = t2 * frac;
+    return (1.0F / 6.0F)
+        * ((-t3 + 3.0F * t2 - 3.0F * frac + 1.0F) * p0
+           + (3.0F * t3 - 6.0F * t2 + 4.0F) * p1
+           + (-3.0F * t3 + 3.0F * t2 + 3.0F * frac + 1.0F) * p2
+           + t3 * p3);
+  }
+
+  float waveEdgeFadeAt(float progress) {
+    constexpr float kWaveEdgeFade = 0.18F;
+    return smoothstep(progress / kWaveEdgeFade)
+        * smoothstep((progress - 1.0F) / ((1.0F - kWaveEdgeFade) - 1.0F));
+  }
+
+  float waveEdgeFade(float position, int pointCount) {
+    return waveEdgeFadeAt(pointCount <= 1 ? 0.0F : position / static_cast<float>(pointCount - 1));
+  }
+
+  int waveSlices(float length, float pixelScale, int pointCount) {
+    constexpr int kTessellation = 4;
+    const auto minSlices = static_cast<int>(length * pixelScale / 3.0F);
+    return std::clamp(minSlices, pointCount * kTessellation, 1024);
+  }
+
+  float waveHeight(
+      std::span<const float> points,
+      float position,
+      float crossAxisLength,
+      float crossPixelScale,
+      float scale
+  ) {
+    return std::max(1.0F / crossPixelScale, sampleWave(points, position) * scale * crossAxisLength);
+  }
+
+  float wavePositionAtSlice(int slice, int totalSlices, int pointCount) {
+    return static_cast<float>(slice)
+        * static_cast<float>(pointCount)
+        / static_cast<float>(totalSlices);
+  }
+
+  float waveTop(
+      std::span<const float> points,
+      float position,
+      float crossAxisLength,
+      float crossPixelScale,
+      float offset,
+      float scale
+  ) {
+    return crossAxisLength
+        - waveHeight(points, position + offset, crossAxisLength, crossPixelScale, scale)
+        * waveEdgeFade(position, static_cast<int>(points.size()));
+  }
+
+  constexpr float kPulseLength = 152.0F;
+
+  float restingPulse(double progress, float span, float crossAxis) {
+    constexpr std::array lobes{0.72, 0.84, 1.0, 0.93, 1.0, 0.83, 0.94};
+    const double t = progress;
+    const double phase = (1.0 - (1.0 - t) * span / kPulseLength) * lobes.size();
+    const double centre = std::clamp(phase - 0.5, 0.0, lobes.size() - 1.0);
+    const auto left = static_cast<std::size_t>(centre);
+    const auto right = std::min(left + 1, lobes.size() - 1);
+    const double lobe =
+        std::lerp(lobes[left], lobes[right], smoothstep(centre - static_cast<double>(left)));
+    const double amplitude = std::min({crossAxis * 0.33, span * 0.10, 11.0});
+    return static_cast<float>(
+        amplitude
+        * 0.43
+        * lobe
+        * smoothstep(progress / 0.8)
+        * smoothstep((1.0 - progress) / 0.07)
+        * std::sin(std::numbers::pi * phase)
+    );
+  }
+
+  Vec2 segmentNormal(Vec2 from, Vec2 to) {
+    const float dx = to.x - from.x;
+    const float dy = to.y - from.y;
+    const float length = std::hypot(dx, dy);
+    return length > 0.0F ? Vec2{-dy / length, dx / length} : Vec2{0.0F, 1.0F};
+  }
+
+  void pushStroke(
+      std::vector<GLfloat>& vertices,
+      std::span<const Vec2> path,
+      float radius,
+      float antialias,
+      bool horizontal,
+      const AudioSpectrumStyle& style
+  ) {
+    const auto emit = [&](Vec2 point, const Color& color) {
+      pushVertex(vertices, horizontal ? point.x : point.y, horizontal ? point.y : point.x, color);
+    };
+    const auto offset = [](Vec2 point, Vec2 normal, float distance) {
+      return Vec2{point.x + normal.x * distance, point.y + normal.y * distance};
+    };
+    const auto clear = [](Color color) {
+      color.a = 0.0F;
+      return color;
+    };
+    const auto quad = [&](Vec2 a,
+                          Vec2 b,
+                          Vec2 c,
+                          Vec2 d,
+                          Color colorA,
+                          Color colorB,
+                          Color colorC,
+                          Color colorD) {
+      emit(a, colorA);
+      emit(b, colorB);
+      emit(c, colorC);
+      emit(c, colorC);
+      emit(b, colorB);
+      emit(d, colorD);
+    };
+    const auto section = [&](Vec2 point, Vec2 normal) {
+      return std::array{
+          offset(point, normal, -radius - antialias),
+          offset(point, normal, -radius),
+          offset(point, normal, radius),
+          offset(point, normal, radius + antialias)
+      };
+    };
+
+    const auto firstNormal = segmentNormal(path[0], path[1]);
+    const auto lastNormal = segmentNormal(path[path.size() - 2], path.back());
+    Vec2 previousNormal = firstNormal;
+    auto previous = section(path.front(), firstNormal);
+    Color previousColor = style.color1;
+    for (std::size_t i = 1; i < path.size(); ++i) {
+      const auto nextNormal =
+          i + 1 < path.size() ? segmentNormal(path[i], path[i + 1]) : lastNormal;
+      const float dot = previousNormal.x * nextNormal.x + previousNormal.y * nextNormal.y;
+      // The bisector meets both sides of the adjacent stroke segments. Limit its length at
+      // sharp bends so one join cannot spike past the rest of the stroke.
+      const float inverse = 1.0F / std::max(1.0F + dot, 0.5F);
+      const Vec2 join{
+          (previousNormal.x + nextNormal.x) * inverse,
+          (previousNormal.y + nextNormal.y) * inverse,
+      };
+      const auto current = section(path[i], join);
+      const Color color = colorAt(style.color1, style.color2, path[i].x / path.back().x);
+      quad(
+          previous[0],
+          current[0],
+          previous[1],
+          current[1],
+          clear(previousColor),
+          clear(color),
+          previousColor,
+          color
+      );
+      quad(
+          previous[1],
+          current[1],
+          previous[2],
+          current[2],
+          previousColor,
+          color,
+          previousColor,
+          color
+      );
+      quad(
+          previous[2],
+          current[2],
+          previous[3],
+          current[3],
+          previousColor,
+          color,
+          clear(previousColor),
+          clear(color)
+      );
+      previousNormal = nextNormal;
+      previous = current;
+      previousColor = color;
+    }
+
+    const auto cap = [&](Vec2 endpoint, Vec2 normal, float direction, Color color) {
+      constexpr int kCapSlices = 12;
+      const Vec2 tangent{normal.y, -normal.x};
+      auto unit = normal;
+      for (int i = 1; i <= kCapSlices; ++i) {
+        const float angle = std::numbers::pi_v<float> * static_cast<float>(i) / kCapSlices;
+        const float cosine = std::cos(angle);
+        const float sine = std::sin(angle) * direction;
+        const Vec2 next{cosine * normal.x + sine * tangent.x, cosine * normal.y + sine * tangent.y};
+        const Vec2 inner = offset(endpoint, unit, radius);
+        const Vec2 nextInner = offset(endpoint, next, radius);
+        emit(endpoint, color);
+        emit(inner, color);
+        emit(nextInner, color);
+        quad(
+            inner,
+            nextInner,
+            offset(endpoint, unit, radius + antialias),
+            offset(endpoint, next, radius + antialias),
+            color,
+            color,
+            clear(color),
+            clear(color)
+        );
+        unit = next;
+      }
+    };
+    cap(path.front(), firstNormal, -1.0F, style.color1);
+    cap(path.back(), lastNormal, 1.0F, style.color2);
   }
 
 } // namespace
@@ -179,111 +456,21 @@ void AudioSpectrumProgram::draw(
   m_vertices.reserve(static_cast<std::size_t>(barCount) * 6U * 6U);
 
   if (style.wave) {
-    constexpr int kTessellation = 4;
-
-    std::vector<float> bandValues(static_cast<std::size_t>(barCount));
-    for (int i = 0; i < barCount; ++i) {
-      const int baseIndex =
-          style.mirrored ? (i < valueCount ? valueCount - 1 - i : i - valueCount) : i;
-      const int valueIndex = style.reversed ? valueCount - 1 - baseIndex : baseIndex;
-      bandValues[static_cast<std::size_t>(i)] = valueIndex >= 0 && valueIndex < valueCount
-          ? std::clamp(values[static_cast<std::size_t>(valueIndex)], 0.0F, 1.0F)
-          : 0.0F;
-    }
-
-    // Wave renders from a fixed number of control points pooled from the band data, so
-    // hill width follows the widget size; wave widgets request exactly this many bands.
-    // The baseline lifts valleys so the silhouette reads as one rolling wave, not teeth.
-    constexpr float kWaveBaseline = 0.10F;
-    const int pointCount = std::min(barCount, kAudioSpectrumWaveBands);
-    std::vector<float> wavePoints(static_cast<std::size_t>(pointCount));
-    for (int i = 0; i < pointCount; ++i) {
-      const int s0 = i * barCount / pointCount;
-      const int s1 = std::max(s0 + 1, (i + 1) * barCount / pointCount);
-      float sum = 0.0F;
-      for (int j = s0; j < s1; ++j) {
-        sum += bandValues[static_cast<std::size_t>(j)];
-      }
-      wavePoints[static_cast<std::size_t>(i)] = kWaveBaseline
-          + (1.0F - kWaveBaseline) * std::pow(sum / static_cast<float>(s1 - s0), 0.4F);
-    }
-    bandValues = std::move(wavePoints);
-
-    // Blur across control points so raw FFT comb structure doesn't cut narrow teeth.
-    std::vector<float> smoothed(bandValues.size());
-    for (int i = 0; i < pointCount; ++i) {
-      const auto get = [&bandValues, pointCount](int idx) -> float {
-        return bandValues[static_cast<std::size_t>(std::clamp(idx, 0, pointCount - 1))];
-      };
-      smoothed[static_cast<std::size_t>(i)] =
-          0.25F * get(i - 1) + 0.5F * get(i) + 0.25F * get(i + 1);
-    }
-    bandValues = std::move(smoothed);
-
-    auto sampleValue = [&bandValues](float position) {
-      const auto count = static_cast<float>(bandValues.size());
-      const float clamped = std::clamp(position, 0.0F, count - 1.0F);
-      const float fi = std::floor(clamped);
-      const int i = static_cast<int>(fi);
-      const float frac = clamped - fi;
-      const auto get = [&bandValues](int idx) -> float {
-        return bandValues[static_cast<std::size_t>(
-            std::clamp(idx, 0, static_cast<int>(bandValues.size()) - 1)
-        )];
-      };
-      if (frac == 0.0F) {
-        return get(i);
-      }
-      const float p0 = get(i - 1);
-      const float p1 = get(i);
-      const float p2 = get(i + 1);
-      const float p3 = get(i + 2);
-      const float t2 = frac * frac;
-      const float t3 = t2 * frac;
-      return (1.0F / 6.0F)
-          * ((-t3 + 3.0F * t2 - 3.0F * frac + 1.0F) * p0
-             + (3.0F * t3 - 6.0F * t2 + 4.0F) * p1
-             + (-3.0F * t3 + 3.0F * t2 + 3.0F * frac + 1.0F) * p2
-             + t3 * p3);
-    };
-
-    // Keep the polyline dense enough that wide surfaces don't reveal straight segments.
-    const auto minSlices = static_cast<int>(mainAxisLen * mainPixelScale / 3.0F);
-    const int totalSlices = std::clamp(minSlices, pointCount * kTessellation, 1024);
+    const auto points = waveControlPoints(values, style);
+    const int pointCount = static_cast<int>(points.size());
+    const int totalSlices = waveSlices(mainAxisLen, mainPixelScale, pointCount);
     m_vertices.reserve(static_cast<std::size_t>(totalSlices) * 24U * 6U);
-    // Half-device-pixel skirt with a per-vertex alpha ramp acts as edge antialiasing;
-    // the rasterizer would otherwise stair-step the curved top.
+    // Half-device-pixel skirt with a per-vertex alpha ramp acts as edge antialiasing.
     const float aa = 0.5F / crossPixelScale;
     const float sliceWidth = mainAxisLen / static_cast<float>(totalSlices);
-    // Taper the wave into the baseline at both ends instead of ending in a vertical cliff.
-    constexpr float kWaveEdgeFade = 0.18F;
-    const auto edgeFade = [pointCount](float position) {
-      const auto smooth = [](float e0, float e1, float x) {
-        const float t = std::clamp((x - e0) / (e1 - e0), 0.0F, 1.0F);
-        return t * t * (3.0F - 2.0F * t);
-      };
-      const float u = pointCount <= 1 ? 0.0F : position / static_cast<float>(pointCount - 1);
-      return smooth(0.0F, kWaveEdgeFade, u) * smooth(1.0F, 1.0F - kWaveEdgeFade, u);
-    };
-
-    auto waveCross = [&](float position, float offset, float scale) -> float {
-      const float raw =
-          std::max(1.0F / crossPixelScale, sampleValue(position + offset) * scale * crossAxisLen);
-      return raw * edgeFade(position);
-    };
-
     const auto emitWaveLayer = [&](float offset, float scale, bool solidColor2) {
       for (int s = 0; s < totalSlices; ++s) {
-        const float pos0 = static_cast<float>(s)
-            * static_cast<float>(pointCount)
-            / static_cast<float>(totalSlices);
-        const float pos1 = static_cast<float>(s + 1)
-            * static_cast<float>(pointCount)
-            / static_cast<float>(totalSlices);
+        const float pos0 = wavePositionAtSlice(s, totalSlices, pointCount);
+        const float pos1 = wavePositionAtSlice(s + 1, totalSlices, pointCount);
         const float x0 = static_cast<float>(s) * sliceWidth;
         const float x1 = static_cast<float>(s + 1) * sliceWidth;
-        const float topY0 = crossAxisLen - waveCross(pos0, offset, scale);
-        const float topY1 = crossAxisLen - waveCross(pos1, offset, scale);
+        const float topY0 = waveTop(points, pos0, crossAxisLen, crossPixelScale, offset, scale);
+        const float topY1 = waveTop(points, pos1, crossAxisLen, crossPixelScale, offset, scale);
         const float bottomY = crossAxisLen;
 
         const float t0 = pointCount <= 1
@@ -337,14 +524,8 @@ void AudioSpectrumProgram::draw(
     emitWaveLayer(static_cast<float>(pointCount) * kWaveSecondaryOffset, kWaveSecondaryScale, true);
   } else {
     for (int i = 0; i < barCount; ++i) {
-      const int baseIndex =
-          style.mirrored ? (i < valueCount ? valueCount - 1 - i : i - valueCount) : i;
-      const int valueIndex = style.reversed ? valueCount - 1 - baseIndex : baseIndex;
-      const float rawValue = valueIndex >= 0 && valueIndex < valueCount
-          ? std::clamp(values[static_cast<std::size_t>(valueIndex)], 0.0F, 1.0F)
-          : 0.0F;
-      float crossPixels =
-          std::max(1.0F, std::floor(rawValue * crossAxisLen * crossPixelScale + 0.5F));
+      const float extent = barDisplacement(values, style, i, crossAxisLen);
+      float crossPixels = std::max(1.0F, std::floor(extent * crossPixelScale + 0.5F));
       if (style.centered && crossPixels > 1.0F) {
         crossPixels = std::max(2.0F, std::round(crossPixels * 0.5F) * 2.0F);
       }
@@ -387,16 +568,200 @@ void AudioSpectrumProgram::draw(
     }
   }
 
+  const bool canSnapToDevice =
+      !compactBars && std::abs(transform.m[1]) < 0.0001F && std::abs(transform.m[3]) < 0.0001F;
+  drawVertices(
+      surfaceWidth,
+      surfaceHeight,
+      safePixelScaleX,
+      safePixelScaleY,
+      transform,
+      canSnapToDevice
+  );
+}
+
+std::vector<Vec2> makeAudioSpectrumWavePath(
+    float width,
+    float height,
+    float pixelScaleX,
+    float pixelScaleY,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values
+) {
+  if (width <= 0.0F || height <= 0.0F || values.empty()) {
+    return {};
+  }
+  const bool horizontal = style.orientation == AudioSpectrumOrientation::Horizontal;
+  const float mainPixelScale = std::max(0.001F, horizontal ? pixelScaleX : pixelScaleY);
+  const float crossPixelScale = std::max(0.001F, horizontal ? pixelScaleY : pixelScaleX);
+  const float mainAxis = horizontal ? width : height;
+  const float crossAxis = horizontal ? height : width;
+
+  const auto points = waveControlPoints(values, style);
+  const auto pointCount = static_cast<int>(points.size());
+  const int slices = waveSlices(mainAxis, mainPixelScale, pointCount);
+  const float sliceWidth = mainAxis / static_cast<float>(slices);
+  std::vector<Vec2> path;
+  path.reserve(static_cast<std::size_t>(slices) + 1U);
+  for (int i = 0; i <= slices; ++i) {
+    const float position = wavePositionAtSlice(i, slices, pointCount);
+    path.push_back({
+        static_cast<float>(i) * sliceWidth,
+        waveTop(points, position, crossAxis, crossPixelScale, 0.0F, 1.0F),
+    });
+  }
+  return path;
+}
+
+std::vector<Vec2> makeAudioSpectrumStrokePath(
+    float width,
+    float height,
+    float pixelScaleX,
+    float pixelScaleY,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values,
+    const AudioSpectrumStroke& stroke
+) {
+  if (width <= 0.0F || height <= 0.0F || stroke.playedWidth <= 0.0F || stroke.thickness <= 0.0F) {
+    return {};
+  }
+
+  const float safePixelScaleX = std::max(0.001F, pixelScaleX);
+  const float safePixelScaleY = std::max(0.001F, pixelScaleY);
+  const bool horizontal = style.orientation == AudioSpectrumOrientation::Horizontal;
+  const float mainPixelScale = horizontal ? safePixelScaleX : safePixelScaleY;
+  const float crossPixelScale = horizontal ? safePixelScaleY : safePixelScaleX;
+  const float played = std::min(stroke.playedWidth, horizontal ? width : height);
+  const float crossAxis = horizontal ? height : width;
+  const float centre = crossAxis * 0.5F;
+  const float radius = std::min(stroke.thickness, crossAxis) * 0.5F;
+  const float antialias = 0.5F / crossPixelScale;
+
+  std::vector<Vec2> path{{0.0F, centre}};
+  if (stroke.restingPulse) {
+    constexpr float kActivityFloor = 0.04F;
+    const float peak = values.empty() ? 0.0F : *std::ranges::max_element(values);
+    const float activity = smoothstep(peak / kActivityFloor);
+    const float span = std::min(played, kPulseLength);
+    // Anchor the complete active contour at the playhead. The played width
+    // controls visibility only, never the band groups, signs or knot spacing.
+    const float length = activity > 0.0F ? kPulseLength : span;
+    const float join = played - length;
+    // Keep disjoint frequency ranges wide enough for the stroke. A narrow transient
+    // reaches its full bar height even when adjacent bands in the range are quiet.
+    const int barCount = static_cast<int>(values.size()) * (style.mirrored ? 2 : 1);
+    const int capacity = std::clamp(
+        static_cast<int>(kPulseLength / (2.5F * stroke.thickness)),
+        1,
+        kAudioSpectrumWaveBands
+    );
+    const int count = activity > 0.0F ? std::min(barCount, capacity) : 0;
+    const float travel = std::max(0.0F, centre - radius - antialias);
+    std::array<float, kAudioSpectrumWaveBands + 2> knots{};
+    for (int i = 0; i < count; ++i) {
+      float extent = 0.0F;
+      for (int j = i * barCount / count; j < (i + 1) * barCount / count; ++j) {
+        extent = std::max(extent, barDisplacement(values, style, j, travel));
+      }
+      knots[static_cast<std::size_t>(i + 1)] = i % 2 == 0 ? -extent : extent;
+    }
+
+    // Include every extremum in the mesh. The two zero anchors give a level
+    // join and return to the playhead without tapering the last (bass) band.
+    const int segments = count + 1;
+    const int restingSlices = std::max(1, static_cast<int>(std::ceil(length * 1.5F)));
+    const int desired = count > 0
+        ? std::max(waveSlices(length, mainPixelScale, count), restingSlices)
+        : restingSlices;
+    const int perSegment = (desired + segments - 1) / segments;
+    const int slices = perSegment * segments;
+    path.reserve(static_cast<std::size_t>(slices) + 2U);
+    if (join > 0.0F) {
+      path.push_back({join, centre});
+    }
+
+    Vec2 previous{join, centre};
+    for (int i = 1; i <= slices; ++i) {
+      const double t = static_cast<double>(i) / slices;
+      const float x = i == slices ? played : join + static_cast<float>(t * length);
+      const auto left = static_cast<std::size_t>(i / perSegment);
+      const float local = static_cast<float>(i % perSegment) / static_cast<float>(perSegment);
+      float displacement = 0.0F;
+      if (i < slices) {
+        displacement = std::lerp(knots[left], knots[left + 1], smoothstep(local));
+        if (activity < 1.0F) {
+          const double restT = join < 0.0F ? std::max(0.0F, x) / span : t;
+          displacement = std::lerp(restingPulse(restT, span, crossAxis), displacement, activity);
+        }
+      }
+      const Vec2 point{x, centre + displacement};
+      if (x <= 0.0F) {
+        previous = point;
+        continue;
+      }
+      if (join < 0.0F && path.size() == 1) {
+        // Intersect the first visible segment with the start of the rail.
+        // Forcing the cut back to centre would stretch the emerging lobe.
+        path.front().y = std::lerp(previous.y, point.y, -previous.x / (x - previous.x));
+      }
+      path.push_back(point);
+    }
+  } else {
+    path.push_back({played, centre});
+  }
+
+  return path;
+}
+
+void AudioSpectrumProgram::drawStroke(
+    float surfaceWidth,
+    float surfaceHeight,
+    float pixelScaleX,
+    float pixelScaleY,
+    float width,
+    float height,
+    const AudioSpectrumStyle& style,
+    std::span<const float> values,
+    const Mat3& transform,
+    const AudioSpectrumStroke& stroke
+) const {
+  if (!m_program.isValid()) {
+    return;
+  }
+  const auto path =
+      makeAudioSpectrumStrokePath(width, height, pixelScaleX, pixelScaleY, style, values, stroke);
+  if (path.empty()) {
+    return;
+  }
+
+  const float safePixelScaleX = std::max(0.001F, pixelScaleX);
+  const float safePixelScaleY = std::max(0.001F, pixelScaleY);
+  const bool horizontal = style.orientation == AudioSpectrumOrientation::Horizontal;
+  const float crossPixelScale = horizontal ? safePixelScaleY : safePixelScaleX;
+  const float radius = std::min(stroke.thickness, horizontal ? height : width) * 0.5F;
+
+  m_vertices.clear();
+  m_vertices.reserve((path.size() - 1U) * 108U + 1296U);
+  pushStroke(m_vertices, path, radius, 0.5F / crossPixelScale, horizontal, style);
+  drawVertices(surfaceWidth, surfaceHeight, safePixelScaleX, safePixelScaleY, transform, false);
+}
+
+void AudioSpectrumProgram::drawVertices(
+    float surfaceWidth,
+    float surfaceHeight,
+    float pixelScaleX,
+    float pixelScaleY,
+    const Mat3& transform,
+    bool snapToDevice
+) const {
   if (m_vertices.empty()) {
     return;
   }
 
   glUseProgram(m_program.id());
   glUniform2f(m_surfaceSizeLocation, surfaceWidth, surfaceHeight);
-  glUniform2f(m_pixelScaleLocation, safePixelScaleX, safePixelScaleY);
-  const bool canSnapToDevice =
-      !compactBars && std::abs(transform.m[1]) < 0.0001F && std::abs(transform.m[3]) < 0.0001F;
-  glUniform1f(m_snapToDeviceLocation, canSnapToDevice ? 1.0F : 0.0F);
+  glUniform2f(m_pixelScaleLocation, pixelScaleX, pixelScaleY);
+  glUniform1f(m_snapToDeviceLocation, snapToDevice ? 1.0F : 0.0F);
   glUniformMatrix3fv(m_transformLocation, 1, GL_FALSE, transform.m.data());
 
   constexpr auto kStride = static_cast<GLsizei>(sizeof(GLfloat) * 6U);

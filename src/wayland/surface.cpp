@@ -529,8 +529,9 @@ void Surface::setOutputChangedCallback(OutputChangedCallback callback) {
 }
 
 void Surface::setAnimationManager(AnimationManager* manager) noexcept {
-  if (!m_invalidationToken.expired() && (!m_sceneRoot->animationManager()
-      || m_sceneRoot->animationManager() == m_animationManager)) {
+  if (!m_invalidationToken.expired()
+      && (!m_sceneRoot->animationManager()
+          || m_sceneRoot->animationManager() == m_animationManager)) {
     m_sceneRoot->setAnimationManager(manager);
   }
   m_animationManager = manager;
@@ -539,7 +540,8 @@ void Surface::setAnimationManager(AnimationManager* manager) noexcept {
 void Surface::setSceneRoot(Node* root) {
   // Only the installed callback owns this token. The root can die before its surface.
   if (!m_invalidationToken.expired()) {
-    if (m_sceneRoot == root) return;
+    if (m_sceneRoot == root)
+      return;
     m_invalidationToken.lock()->surface = nullptr;
     m_sceneRoot->setInvalidationCallback({});
     if (m_sceneRoot->animationManager() == m_animationManager)
@@ -552,7 +554,8 @@ void Surface::setSceneRoot(Node* root) {
     return;
   }
 
-  if (!root->animationManager()) root->setAnimationManager(m_animationManager);
+  if (!root->animationManager())
+    root->setAnimationManager(m_animationManager);
   auto token = std::make_shared<InvalidationToken>();
   token->surface = this;
   m_invalidationToken = token;
@@ -1345,6 +1348,12 @@ void Surface::requestFrameTick() {
   if (!m_running || !m_configured) {
     return;
   }
+  // A compositor callback may already have queued this tick before the poll
+  // sources ran. Keep its elapsed time instead of replacing it with the few
+  // microseconds since handleFrameDone.
+  if (m_frameWorkQueued && m_frameTickPending) {
+    return;
+  }
 
   float deltaMs = 0.0F;
   const auto now = std::chrono::steady_clock::now();
@@ -1558,17 +1567,14 @@ void Surface::kickFrameLoop() {
     return;
   }
 
-  // Anchor the animation clock at "now" instead of clearing it. On the next
-  // handleFrameDone, deltaMs is computed against this anchor, so animations
-  // that start while the surface was idle get a real first-tick deltaMs
-  // instead of zero (which would waste the first tick at t=0).
-  m_lastFrameAt = std::chrono::steady_clock::now();
-
   if (m_updateRequested || m_layoutRequested) {
+    // Preparing content isn't a frame tick. A poll source can request a tick
+    // in this same batch and still needs the previous frame's timestamp.
     queueFrameWork();
     return;
   }
 
+  m_lastFrameAt = std::chrono::steady_clock::now();
   queueRenderIfNeeded();
 }
 
@@ -1657,6 +1663,12 @@ void Surface::processQueuedFrameWork(bool tickManager) {
   }
 
   preparePendingFrame();
+  if (!runFrameTick
+      && (m_redrawRequested || (m_animationManager && m_animationManager->hasActive()))) {
+    // Anchor the first compositor callback after idle only once the update
+    // actually starts a redraw or an animation.
+    m_lastFrameAt = std::chrono::steady_clock::now();
+  }
   queueRenderIfNeeded();
   // Frame loop stops here when idle. Restarted by requestRedraw().
 }
@@ -1768,9 +1780,13 @@ void Surface::drainPendingFrameWork() {
       continue;
     }
     auto* manager = surface->m_animationManager;
-    const bool tick = manager && surface->m_frameTickPending && surface->m_configured
-        && surface->m_surface && std::ranges::find(advanced, manager) == advanced.end();
-    if (tick) advanced.push_back(manager);
+    const bool tick = manager
+        && surface->m_frameTickPending
+        && surface->m_configured
+        && surface->m_surface
+        && std::ranges::find(advanced, manager) == advanced.end();
+    if (tick)
+      advanced.push_back(manager);
     surface->processQueuedFrameWork(tick);
   }
 }

@@ -1,13 +1,96 @@
 #include "ui/visuals/audio_visualizer.h"
 
+#include "render/backend/render_backend.h"
+#include "render/programs/audio_spectrum_program.h"
+#include "render/scene/custom_draw_node.h"
 #include "ui/palette.h"
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
-AudioVisualizer::AudioVisualizer() {
+namespace {
+  class AudioSpectrumStrokeProgram final : public RenderExtension {
+  public:
+    void destroy() override { program.destroy(); }
+    void abandon() noexcept override { program.abandon(); }
+
+    AudioSpectrumProgram program;
+  };
+} // namespace
+
+class AudioVisualizer::Stroke final : public CustomDrawNode {
+public:
+  Stroke(const AudioVisualizer& visualizer, const AudioSpectrumStroke& stroke)
+      : m_visualizer(visualizer), m_stroke(stroke) {
+    setHitTestVisible(false);
+  }
+
+  void setPresentation(const AudioSpectrumStroke& stroke) {
+    if (m_stroke != stroke) {
+      m_stroke = stroke;
+      markPaintDirty();
+    }
+  }
+
+  void draw(RenderBackend& backend, const CustomDrawContext& context) const override {
+    auto style = m_visualizer.style();
+    style.color1.a *= context.opacity;
+    style.color2.a *= context.opacity;
+    auto& program = backend.extension<AudioSpectrumStrokeProgram>().program;
+    program.ensureInitialized();
+    program.drawStroke(
+        context.surfaceWidth,
+        context.surfaceHeight,
+        context.pixelScaleX,
+        context.pixelScaleY,
+        m_visualizer.width(),
+        m_visualizer.height(),
+        style,
+        m_visualizer.values(),
+        context.transform,
+        m_stroke
+    );
+  }
+
+private:
+  const AudioVisualizer& m_visualizer;
+  AudioSpectrumStroke m_stroke;
+};
+
+AudioVisualizer::AudioVisualizer() : AudioVisualizer(NodeType::AudioSpectrum) {}
+
+AudioVisualizer::AudioVisualizer(const AudioSpectrumStroke& stroke)
+    : AudioVisualizer(NodeType::Base) {
+  addChild(std::make_unique<Stroke>(*this, stroke));
+}
+
+AudioVisualizer::AudioVisualizer(NodeType presentation) : AudioSpectrumNode(presentation) {
   syncPalette();
   m_paletteConn = paletteChanged().connect([this] { syncPalette(); });
+}
+
+void AudioVisualizer::setStroke(const AudioSpectrumStroke& stroke) {
+  for (const auto& child : children()) {
+    if (auto* presentation = dynamic_cast<Stroke*>(child.get())) {
+      presentation->setPresentation(stroke);
+      return;
+    }
+  }
+}
+
+void AudioVisualizer::clearValues() {
+  m_targetValues.clear();
+  m_displayValues.clear();
+  m_converged = true;
+  m_valuesAtRest = true;
+  m_newValues = false;
+  m_msSinceTick = 0.0F;
+  setSpectrumValues(m_displayValues);
+}
+
+int AudioVisualizer::requestedBands(int configured) const noexcept {
+  return style().wave ? kAudioSpectrumWaveBands : configured;
 }
 
 bool AudioVisualizer::setValues(const std::vector<float>& values) {
