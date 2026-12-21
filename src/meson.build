@@ -582,6 +582,7 @@ _modules = {
       'ui/views/view_selection.cpp',
       'ui/visuals/audio_visualizer.cpp',
       'ui/visuals/fancy_audio_visualizer.cpp',
+      'ui/visuals/waveform.cpp',
     ),
     'public_headers': files(
       'ui/controls/icon_presentation.h',
@@ -676,6 +677,7 @@ _modules = {
       'ui/tooltip/tooltip_manager.h',
       'ui/visuals/audio_visualizer.h',
       'ui/visuals/fancy_audio_visualizer.h',
+      'ui/visuals/waveform.h',
     ),
     'dependencies': [glib_dep, xkbcommon_dep, md4c_dep],
   },

@@ -510,6 +510,7 @@ if build_tests
     'string_utils': [core_test_dep],
     'work_scheduler': [core_test_dep],
     'audio_visualizer': [test_deps['widgets']],
+    'waveform_render': [test_deps['widgets'], egl_dep, gles2_dep],
     'awakening_toggle': [test_deps['widgets'], librsvg_dep],
     'cairo_text_renderer': [test_deps['gui'], fontconfig_dep, pangocairo_dep, pangoft2_dep],
     'metadata_service': [
@@ -565,7 +566,7 @@ if build_tests
       'audio_visualizer', 'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
       'icon_resolver', 'image_draw_alignment', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
       'jxl_decoder', 'scheme', 'theme_service', 'surface_blur_region', 'surface_haze_render',
-      'webp_decoder',
+      'waveform_render', 'webp_decoder',
     ],
     'layout': [
       'calendar_view_passed_event', 'file_entry_row_layout',
