@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 import zipfile
 
 from participation import ACTIVE_CONSUMERS, CONSUMERS
-from plan import MODULES, PACKAGES, REPOSITORIES, module_package
+from plan import PACKAGES, REPOSITORIES, published_outputs
 
 LIB = REPOSITORIES["lib"]
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
@@ -88,8 +88,8 @@ def validate_archive(bundle, project, revision=None):
             raise ValueError("Package archive revision differs from the requested revision")
     outputs = re.findall(r"^\s*pkgname = (\S+)$", info, re.M)
     expected = {PACKAGES[project]}
-    if project == "lib" and (set(outputs) != expected or ".r" not in versions[0]):
-        expected = {module_package(module) for module in MODULES}
+    if project == "lib":
+        published_outputs(info)
     if len(outputs) != len(expected) or set(outputs) != expected:
         raise ValueError("Unexpected package names in archive metadata")
     packages = set(names) - metadata

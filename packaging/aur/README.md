@@ -1,29 +1,24 @@
 # Nythera AUR testing packages
 
-The `nythera-lib-git` AUR package base builds fourteen separately installable module packages from one approved `testing` snapshot. There is no aggregate runtime package. All outputs share the release version. Each module owns its headers, library and pkg-config metadata. Core owns shared resources and Filesystem includes the static checksum helper. Building even one module from source can require the full set of build dependencies.
+The `nythera-lib-git` recipe builds one package containing all fourteen shared libraries, their SONAME providers, public headers and pkg-config interfaces, shared assets and the static checksum helper. Applications declare one package minimum and the SONAMEs they use. Each executable still loads only its linked modules and their prerequisites.
 
 ## Install, update and remove
 
-After the coordinated publication, install `nythera-files-git` with an AUR helper to pull in all fourteen modules. For a library-only installation select the needed outputs, for example `nythera-lib-core-git`.
+After the coordinated publication, install `nythera-files-git` with an AUR helper or select `nythera-lib-git` for the library alone. Pacman installs the full external dependency set in either case.
 
-If you have the old aggregate installed, close Files and any other local consumers. Remove those packages first, then uninstall the old `nythera-lib-git` package. Reinstall `nythera-files-git` after the modular packages and updated Files recipe are available. Your AUR helper will pull in the required modules. Rebuild any other consumers against the new modules before reinstalling them. Keep pacman dependency checks enabled.
+### Retiring the split outputs
 
-### Upgrading from NytheraLib 0.8.0 (SONAME 1) to 0.9.0 (SONAME 2)
+The fourteen old names are outputs of the **same** [AUR package base](https://aur.archlinux.org/pkgbase/nythera-lib-git). Keep that base and its Git history. The new `.SRCINFO` replaces its package list with one `pkgname = nythera-lib-git`. No separate AUR deletion requests, transitional provides or automatic replacements are needed.
 
-NytheraLib `0.9.0` bumps the SONAME from `1` to `2` for five ABI-broken modules (`filesystem`, `theme`, `gui`, `widgets`, and `filedialogs`). The remaining nine modules stay at SONAME `1`.
+1. For the first release, request Lib and Files together. The orchestrator records the reviewed Files successor in Lib even if the previous coordination pin was already satisfied. Check that the generated Lib metadata has one output and all fourteen SONAME providers. Check that Files requires the new output and all fourteen SONAMEs.
+2. Once both releases are authorised, publish Lib first. Verify the AUR package base lists only `nythera-lib-git` and the new revision. Check the old `nythera-lib-<module>-git` names for core, config, filesystem, network, discovery, imaging, metadata-core, metadata-documents, metadata-media, metadata-images, theme, gui, widgets and filedialogs have left the index. Allow for index refresh.
+3. Publish the coordinated Files revision and verify its AUR dependency list. The previous Files recipe requires the retired outputs, so a fresh Files install can fail between publications.
 
-Because AUR helpers build and install `nythera-lib-*-git` sequentially before building `nythera-files-git`, `pacman` refuses to install `0.9.0-1` while `nythera-files-git 0.4.2-1` (pinning `=1-64`) is still installed. Existing AUR users should:
-
-1. Close Nythera Files and any other running consumers.
-2. Remove `nythera-files-git` (`sudo pacman -R nythera-files-git`), keeping the `nythera-lib-*-git` modules.
-3. Upgrade `nythera-lib-*-git` to `0.9.0-1` (for example with `paru -Syu` or `yay -Syu`).
-4. Reinstall `nythera-files-git` (`0.5.0-1`), which builds against `=2-64` and links cleanly.
-
-If installing prebuilt packages from a single transaction (for example a local `pacman -U` with all 15 `.pkg.tar.zst` packages built in a clean chroot), `pacman` upgrades both `nythera-lib-*-git 0.9.0-1` and `nythera-files-git 0.5.0-1` atomically without removing `nythera-files-git` first.
+Existing split installations require manual removal of dependent applications and split packages before reinstalling. Close affected applications first and keep dependency checks enabled.
 
 Files includes its own artwork, desktop entry, archive backend, image preview support and Polkit helpers. Install the optional packages listed by pacman for features such as network browsing, video/PDF previews and content search. Administrator Mode requires a running Polkit authentication agent in the desktop session. On a previously hand-installed system, follow the [Files installation conventions][files-install] before migrating. The development and packaged helpers use different binary paths and share the same policy filenames.
 
-Remove Files with `sudo pacman -Rns nythera-files-git`. Keep any modules still required by other consumers.
+Remove Files with `sudo pacman -Rns nythera-files-git`. Keep NytheraLib while other consumers require it.
 
 ## Lightweight AUR metadata publication
 
@@ -62,7 +57,7 @@ After workflow success, the command fetches `github/dev` and fast-forwards each 
 
 Release Please proposes independent `VERSION` updates on `dev`. Use Conventional Commit messages on `dev` or for squash merges. A `fix:` increments the patch, a `feat:` increments the minor, and a breaking change increments the minor while the version is below 1.0. Documentation alone leaves the version unchanged. The merged version change establishes the next calculation's checkpoint.
 
-Promote approved snapshots from `dev` to `testing` through `orchestrate-release.yml` (or directly on `testing`). A `testing` push runs unit tests, generates and validates `PKGBUILD` and `.SRCINFO` in `VERSION-pkgrel` format without `pkgver()`, and publishes changed metadata to the AUR. Files' changelog job reads `pkgver` and `pkgrel` from the `aur-metadata` artefact to publish `VERSION-pkgrel` patch notes.
+Promote approved snapshots from `dev` to `testing` through `orchestrate-release.yml`. A `testing` push runs unit tests, generates and validates `PKGBUILD` and `.SRCINFO` in `VERSION-pkgrel` format without `pkgver()`, and publishes changed metadata to the AUR. Files' changelog job reads `pkgver` and `pkgrel` from the `aur-metadata` artefact to publish `VERSION-pkgrel` patch notes.
 
 The published recipe continues to follow `#branch=testing`. Consumers declare only minimum-version and per-module SONAME dependencies on NytheraLib, with no upper-version dependency limits. Shell runs its own development checks and stays outside Lib and Files compatibility and publication decisions until its first AUR release is approved.
 

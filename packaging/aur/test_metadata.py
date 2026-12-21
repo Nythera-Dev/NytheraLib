@@ -66,9 +66,8 @@ class MetadataGenerationTests(unittest.TestCase):
             "pkgver=0.3.0\n"
             "pkgrel=1\n"
             "arch=(x86_64)\n"
-            "depends=(cairo " + " ".join(
-                f"'{plan.module_package(name)}>={minimum}' {plan.module_soname(name)}"
-                for name in plan.MODULES
+            f"depends=(cairo 'nythera-lib-git>={minimum}' " + " ".join(
+                plan.module_soname(name) for name in plan.MODULES
             ) + ")\n"
             "provides=(\"nythera-files=${pkgver}\")\n"
             "source=(nythera-files::git+https://github.com/Nythera-Dev/Nythera-Files.git#branch=testing)\n"
@@ -102,18 +101,16 @@ class MetadataGenerationTests(unittest.TestCase):
                 root = Path(tmp)
                 source = self.files_source(root, source_min)
                 lib = {"version": lib_version, "pkgrel": lib_pkgrel,
-                       "outputs": [plan.module_package(name) for name in plan.MODULES]}
+                       "outputs": ["nythera-lib-git"]}
                 with (
                     patch.object(metadata, "git_head_revision", return_value="b" * 40),
                     patch.object(metadata, "published", side_effect=[None, lib]) as published,
                 ):
                     result = metadata.generate("files", source, root / "output", from_aur=True)
                 self.assertEqual(published.call_args_list, [call("files", "files"), call("lib", "files")])
-                dependencies = ["cairo"]
-                for name in plan.MODULES:
-                    dependency = f"{plan.module_package(name)}>={expected}"
-                    self.assertIn(f"'{dependency}'", Path(result["pkgbuild"]).read_text(encoding="utf-8"))
-                    dependencies.extend([dependency, plan.module_soname(name)])
+                dependency = f"nythera-lib-git>={expected}"
+                self.assertIn(f"'{dependency}'", Path(result["pkgbuild"]).read_text(encoding="utf-8"))
+                dependencies = ["cairo", dependency] + [plan.module_soname(name) for name in plan.MODULES]
                 srcinfo = Path(result["srcinfo"]).read_text(encoding="utf-8")
                 self.assertEqual(metadata.parse_srcinfo(srcinfo)["depends"], dependencies)
                 if shutil.which("makepkg"):
@@ -121,15 +118,16 @@ class MetadataGenerationTests(unittest.TestCase):
                         ["makepkg", "--printsrcinfo"], cwd=root / "output", text=True,
                     ))
 
-    def test_files_rejects_legacy_single_output_lib_before_writing(self):
+    def test_files_rejects_split_lib_before_writing(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = self.files_source(root, "0.7.0")
-            legacy = {"version": "0.7.0-1", "pkgrel": 1, "outputs": ["nythera-lib-git"]}
+            legacy = {"version": "0.9.0-1", "pkgrel": 1,
+                      "outputs": [plan.module_package(name) for name in plan.MODULES]}
             with (
                 patch.object(metadata, "git_head_revision", return_value="b" * 40),
                 patch.object(metadata, "published", side_effect=[None, legacy]),
-                self.assertRaisesRegex(ValueError, "Modular NytheraLib must be published"),
+                self.assertRaisesRegex(ValueError, "single nythera-lib-git package must be published"),
             ):
                 metadata.generate("files", source, root / "output", from_aur=True)
             self.assertFalse((root / "output" / "PKGBUILD").exists())
@@ -137,7 +135,7 @@ class MetadataGenerationTests(unittest.TestCase):
     def test_retry_preserves_published_files_minimum_and_pkgrel(self):
         revision = "b" * 40
         state = {"revision": revision, "version": "0.3.0-2", "base_version": "0.3.0", "pkgrel": 2,
-                 "lib_minimums": {name: f"0.5.{index}-1" for index, name in enumerate(plan.MODULES)}}
+                 "lib_minimum": "0.5.1-1"}
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = self.files_source(root, "0.1.1")
@@ -149,9 +147,8 @@ class MetadataGenerationTests(unittest.TestCase):
             published.assert_called_once_with("files", "files")
             self.assertEqual(result["pkgver"], "0.3.0-2")
             srcinfo = metadata.parse_srcinfo(Path(result["srcinfo"]).read_text(encoding="utf-8"))
-            self.assertEqual(srcinfo["depends"], ["cairo"] + [
-                dep for name in plan.MODULES for dep in
-                (f"{plan.module_package(name)}>={state['lib_minimums'][name]}", plan.module_soname(name))
+            self.assertEqual(srcinfo["depends"], ["cairo", "nythera-lib-git>=0.5.1-1"] + [
+                plan.module_soname(name) for name in plan.MODULES
             ])
 
     def test_rejects_upper_dependency_limit(self):
@@ -224,7 +221,9 @@ class DualFormatPublishedTests(unittest.TestCase):
             "\tpkgver = 0.2.2\n"
             "\tpkgrel = 3\n"
             "\tsource = nythera-lib::git+https://github.com/Nythera-Dev/NytheraLib.git#branch=testing\n"
-            "pkgname = nythera-lib-git\n"
+            "\tprovides = nythera-lib=0.2.2\n"
+            + "".join(f"\tprovides = {plan.module_soname(m)}=1-64\n" for m in plan.MODULES)
+            + "pkgname = nythera-lib-git\n"
         )
         pkgbuild = f"# Maintainer: Nythera Dev\n# nythera-revision: {sha}\n"
         with patch.object(plan, "git", side_effect=self._mock_clone(srcinfo, pkgbuild, sha)):
@@ -241,7 +240,9 @@ class DualFormatPublishedTests(unittest.TestCase):
             f"\tpkgver = 0.2.1.r104.g{sha[:12]}\n"
             "\tpkgrel = 1\n"
             "\tsource = nythera-lib::git+https://github.com/Nythera-Dev/NytheraLib.git#branch=testing\n"
-            "pkgname = nythera-lib-git\n"
+            f"\tprovides = nythera-lib=0.2.1.r104.g{sha[:12]}\n"
+            + "".join(f"\tprovides = {plan.module_soname(m)}=1-64\n" for m in plan.MODULES)
+            + "pkgname = nythera-lib-git\n"
         )
         with patch.object(plan, "git", side_effect=self._mock_clone(srcinfo, "", sha)):
             state = plan.published("lib", "lib")

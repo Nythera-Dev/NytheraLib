@@ -4,7 +4,7 @@ NytheraLib provides fourteen independently linkable C++23 modules. Nythera Shell
 
 ## Build and install
 
-On Arch Linux, build the package from a checkout using `makepkg -si` in `packaging/arch`. The split recipe builds fourteen packages. Pacman tracks each installed module and its dependencies. For the testing AUR package, see the [AUR installation and maintainer guide](packaging/aur/README.md).
+On Arch Linux, build the package from a checkout using `makepkg -si` in `packaging/arch`. The checkout recipe produces one `nythera-lib` package containing all fourteen shared libraries and their full runtime dependency set. Applications select the modules they use through pkg-config. For the testing AUR package, see the [AUR installation and maintainer guide](packaging/aur/README.md).
 
 Local builds require Meson 1.11 or newer, CMake and the system header-only toml11 development package (4.4 or newer within v4) for comment-preserving configuration writes. toml++ remains the parser used by configuration loading, schema validation and StateStore.
 

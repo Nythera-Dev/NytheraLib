@@ -1,4 +1,4 @@
-"""Exercise the actual split recipe even on runners without makepkg."""
+"""Exercise the actual Lib recipe even on runners without makepkg."""
 
 from pathlib import Path
 import re
@@ -14,15 +14,33 @@ import release
 HERE = Path(__file__).resolve().parent
 
 
-class SplitTests(unittest.TestCase):
-    def test_output_ownership_and_dependency_pairs(self):
+class PackageTests(unittest.TestCase):
+    def test_single_output_provides_all_module_sonames(self):
         info = metadata.generate_srcinfo(HERE / "PKGBUILD")
         self.assertEqual(info, (HERE / ".SRCINFO").read_text())
-        self.assertEqual(plan.published_outputs(info), [plan.module_package(m) for m in plan.MODULES])
+        self.assertEqual(plan.published_outputs(info), ["nythera-lib-git"])
         for broken in (
             info.replace("provides = libnythera_core.so", "provides = libnythera_gui.so"),
-            info.replace("depends = libnythera_core.so", "depends = libnythera_gui.so"),
-            info.replace("depends = nythera-lib-core=", "depends = nythera-lib-core=99."),
+            info.replace("depends = glibc", "depends = libnythera_core.so"),
+            info.replace("provides = nythera-lib=", "provides = nythera-lib=99."),
+            info + "pkgname = nythera-lib-filedialogs-git\n",
+        ):
+            with self.assertRaises(ValueError):
+                plan.published_outputs(broken)
+
+    def test_previous_split_baseline_requires_consistent_dependency_pairs(self):
+        info = "pkgbase = nythera-lib-git\n\tpkgver = 0.9.0\n"
+        for module in plan.MODULES:
+            info += (
+                f"pkgname = {plan.module_package(module)}\n"
+                f"\tprovides = nythera-lib-{module}=0.9.0\n"
+                f"\tprovides = {plan.module_soname(module)}=1-64\n"
+            )
+        info += "\tdepends = nythera-lib-core=0.9.0\n\tdepends = libnythera_core.so=1-64\n"
+        self.assertCountEqual(plan.published_outputs(info), [plan.module_package(m) for m in plan.MODULES])
+        for broken in (
+            info.replace("depends = libnythera_core.so=1", "depends = libnythera_core.so=2"),
+            info.replace("depends = nythera-lib-core=0.9.0", "depends = nythera-lib-core=0.7.0"),
             info.split("pkgname = nythera-lib-filedialogs-git")[0],
         ):
             with self.assertRaises(ValueError):
@@ -33,25 +51,26 @@ class SplitTests(unittest.TestCase):
         current = re.search(r"provides = (libnythera_metadata_core\.so=(\d+)-64)", info)
         bumped = f"libnythera_metadata_core.so={int(current[2]) + 1}-64"
         independent = info.replace(current[1], bumped)
-        self.assertEqual(plan.published_outputs(independent), [plan.module_package(m) for m in plan.MODULES])
-
-        mismatched_pair = independent.replace(f"depends = {bumped}", f"depends = {current[1]}", 1)
-        with self.assertRaises(ValueError):
-            plan.published_outputs(mismatched_pair)
+        self.assertEqual(plan.published_outputs(independent), ["nythera-lib-git"])
 
     def test_checkout_and_aur_have_the_same_module_contracts(self):
         checkout = HERE.parent / "arch/PKGBUILD"
         if not checkout.exists():
             self.skipTest("Only the AUR scripts are checked out")
-        # Compare packaging functions, allowing the AUR's versioned virtual names.
-        aur = (HERE / "PKGBUILD").read_text().split("_install_module()", 1)[1]
-        local = checkout.read_text().split("_install_module()", 1)[1]
-        normalized = re.sub(r'provides=\("nythera-lib-[a-z-]+=\$\{pkgver\}" ', 'provides=(', aur)
-        self.assertEqual(local, normalized.replace("-git()", "()"))
+        aur = (HERE / "PKGBUILD").read_text()
+        local = checkout.read_text()
+        for recipe in (aur, local):
+            self.assertIn("package() {", recipe)
+            self.assertNotIn("--tags", recipe)
+        self.assertEqual(aur.split("package() {")[1], local.split("package() {")[1])
+        self.assertEqual(aur.split("\ndepends=(")[1].split("provides=(")[0],
+                         local.split("\ndepends=(")[1].split("provides=(")[0])
+        sonames = r"libnythera_\w+\.so=\d+-64"
+        self.assertCountEqual(re.findall(sonames, aur), re.findall(sonames, local))
 
-    def test_files_needs_the_pinned_split_and_every_floor(self):
+    def test_files_needs_the_pinned_library_and_package_floor(self):
         library = (HERE / "PKGBUILD").read_text()
-        consumer = " ".join(f"'{plan.module_package(m)}>=0.7.0' {plan.module_soname(m)}" for m in plan.MODULES)
+        consumer = "'nythera-lib-git>=0.7.0' " + " ".join(plan.module_soname(m) for m in plan.MODULES)
 
         def read(project, revision, path, **kwargs):
             if path.endswith("lib-revision"):
@@ -65,7 +84,7 @@ class SplitTests(unittest.TestCase):
             ancestor.return_value = False
             self.assertTrue(release.needs_lib("files", "candidate", "lib"))
             ancestor.return_value = True
-            consumer = consumer.replace("core-git>=0.7.0", "core-git>=0.7.0-2", 1)
+            consumer = consumer.replace("lib-git>=0.7.0", "lib-git>=0.7.0-2", 1)
             self.assertFalse(release.needs_lib("files", "candidate", "lib"))
             consumer = consumer.replace("0.7.0-2", "0.8.0-2")
             self.assertTrue(release.needs_lib("files", "candidate", "lib"))
