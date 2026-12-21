@@ -1,5 +1,6 @@
 #include "render/programs/audio_spectrum_program.h"
 #include "ui/visuals/audio_visualizer.h"
+#include "ui/visuals/playing_indicator.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,49 @@ namespace {
 } // namespace
 
 int main() {
+  PlayingIndicator indicator;
+  const auto restingBars = indicator.values();
+  require(
+      !indicator.hitTestVisible()
+          && restingBars.size() == 5
+          && std::ranges::all_of(restingBars, [](float level) { return level > 0.0F; }),
+      "Playing indicator must remain visible at rest without taking pointer input"
+  );
+  constexpr std::size_t centre = 2;
+  const auto checkProportions = [&](const std::array<float, 5>& bands) {
+    indicator.setBands(bands);
+    const auto& heights = indicator.values();
+    require(
+        &*std::ranges::max_element(heights) == &heights[centre],
+        "A rim bar overtook the centre bar"
+    );
+    for (std::size_t i = 0; i < heights.size(); ++i) {
+      require(
+          std::abs(heights[i] / heights[centre] - restingBars[i] / restingBars[centre]) < 0.001F,
+          "Playing indicator changed the resting silhouette during playback"
+      );
+    }
+    return heights[centre] / restingBars[centre];
+  };
+  const float isolated = checkProportions({0.65F, 0.0F, 0.0F, 0.0F, 0.0F});
+  const float moderate = checkProportions({0.5F, 0.45F, 0.4F, 0.35F, 0.3F});
+  const float peak = checkProportions({0.9F, 0.8F, 1.0F, 0.7F, 0.8F});
+  require(
+      isolated >= 1.20F
+          && isolated <= 1.30F
+          && moderate > 1.0F
+          && moderate <= 1.20F
+          && peak >= 1.5F
+          && peak > moderate,
+      "Playing indicator did not reserve stronger growth for a broad peak"
+  );
+  require(
+      checkProportions({1.0F, 1.0F, 1.0F, 1.0F, 1.0F}) <= 1.81F,
+      "Playing indicator exceeded the peak height limit"
+  );
+  indicator.setBands({});
+  require(indicator.values() == restingBars, "Silence did not restore the resting indicator");
+
   AudioVisualizer filled;
   filled.setWave(true);
   filled.setOrientation(AudioSpectrumOrientation::Vertical);
