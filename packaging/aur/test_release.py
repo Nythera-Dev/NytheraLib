@@ -49,16 +49,20 @@ class SelectionTests(unittest.TestCase):
                 release.prepare({"lib"})
         checkpoint.assert_not_called()
 
-    def test_first_split_uses_normal_version_scoped_coordination(self):
+    def test_single_package_transition_requires_and_records_files_successor(self):
+        self.next["files"] = self.testing["files"]
         release.read.side_effect = lambda project, revision, path, **kw: {
-            "VERSION": "0.8.0",
+            "VERSION": "0.9.0",
             "packaging/aur/PKGBUILD": "package_nythera-lib-core-git()",
-            release.COORDINATION: json.dumps({"version": "0.7.0", "consumers": {"files": self.dev["files"]}}),
         }.get(path, "present")
-        release.published.side_effect = lambda *_: {"outputs": ["nythera-lib-git"]}
-        targets, _, successors = release.resolve({"lib"})
-        self.assertEqual(set(targets), {"lib"})
-        self.assertEqual(successors, {})
+        with patch.object(release, "checkpoint") as checkpoint:
+            with self.assertRaisesRegex(ValueError, "Explicitly authorise Files"):
+                release.prepare({"lib"})
+            checkpoint.assert_not_called()
+        with patch.object(release, "record_successors", return_value="a" * 40) as record:
+            result = release.prepare({"lib", "files"})
+        record.assert_called_once_with(self.dev["lib"], {"files": self.dev["files"]})
+        self.assertEqual(result["validation"]["lib"], "a" * 40)
 
     def test_dormant_shell_cannot_be_added_to_a_release(self):
         for requested in ({"shell"}, {"lib", "shell"}, {"files", "shell"}):
@@ -186,16 +190,16 @@ class TransitionTests(unittest.TestCase):
             release.promote(release_plan, "files")
         publish.assert_not_called()
 
-    def test_exact_revision_without_all_outputs_cannot_promote_files(self):
+    def test_exact_revision_with_split_outputs_cannot_promote_files(self):
         release_plan = {
             "validation": {"lib": "approved", "aur": {"files": {}, "lib": {}}},
             "promotions": {"lib": {"sha": "approved"}, "files": {"sha": "files"}},
         }
         with (
             patch.object(release, "state", return_value=("previous", "previous")),
-            patch.object(release, "published", side_effect=[{}, {"revision": "approved", "outputs": ["nythera-lib-git"]}]),
+            patch.object(release, "published", side_effect=[{}, {"revision": "approved", "outputs": [plan.module_package(m) for m in plan.MODULES]}]),
             patch.object(release, "publish") as publish,
-            self.assertRaisesRegex(ValueError, "complete module set"),
+            self.assertRaisesRegex(ValueError, "single nythera-lib-git package"),
         ):
             release.promote(release_plan, "files")
         publish.assert_not_called()
@@ -208,7 +212,7 @@ class TransitionTests(unittest.TestCase):
             "promotions": {"lib": {"sha": "approved"}, "files": promotion},
         }
         approved = {"revision": "approved", "recipe": "current recipe",
-                    "outputs": [plan.module_package(m) for m in plan.MODULES]}
+                    "outputs": ["nythera-lib-git"]}
         with (
             patch.object(release, "state", return_value=("previous", "previous")),
             patch.object(release, "published", side_effect=[baseline["files"], approved]),
@@ -349,7 +353,7 @@ class VersionMigrationGuardTests(unittest.TestCase):
             "pkgrel": 1,
         }
         lib_aur = {
-            "outputs": [plan.module_package(m) for m in plan.MODULES],
+            "outputs": ["nythera-lib-git"],
             "revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754",
             "version": "0.2.1.r104.ga02bac72cbc3",
             "base_version": "0.2.1",
@@ -392,7 +396,7 @@ class VersionMigrationGuardTests(unittest.TestCase):
             "pkgrel": 1,
         }
         lib_aur = {
-            "outputs": [plan.module_package(m) for m in plan.MODULES],
+            "outputs": ["nythera-lib-git"],
             "revision": "a02bac72cbc35f7cf7b626b440b98b30298f9754",
             "version": "0.2.1.r104.ga02bac72cbc3",
             "base_version": "0.2.1",

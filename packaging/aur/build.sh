@@ -23,14 +23,14 @@ import sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from metadata import render_pkgbuild
-from plan import MODULES, module_package, module_soname
+from plan import MODULES, PACKAGES, module_soname
 source, inputs = map(Path, sys.argv[2:])
 template = (source / "packaging/aur/PKGBUILD").read_text()
 version = (source / "VERSION").read_text().strip()
 revision = (inputs / "revision").read_text().strip()
 (inputs / "PKGBUILD").write_text(render_pkgbuild(template, version, 1, revision))
 for module in MODULES:
-    print(module, module_package(module), module_soname(module), sep="\t")
+    print(module, PACKAGES["lib"], module_soname(module), sep="\t")
 PY
 if [[ -n $library ]]; then
   shopt -s nullglob

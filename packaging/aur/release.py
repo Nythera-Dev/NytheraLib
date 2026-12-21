@@ -16,7 +16,7 @@ from metadata import compute_pkgrel, validate_version_transition
 from participation import ACTIVE_CONSUMERS, ACTIVE_PROJECTS
 from plan import (
     MODULES, REPOSITORIES, SHA, active_aur_state, coordination_pins, git,
-    module_minimums, module_package, module_soname, pkgver, published,
+    PACKAGES, module_soname, pkgver, published,
 )
 
 COORDINATION = "packaging/aur/coordination.json"
@@ -127,13 +127,13 @@ def needs_lib(project, revision, library, *, published_library=False):
     recipe = read(project, revision, "packaging/aur/PKGBUILD")
     version = semver(read("lib", library, "VERSION"))
     if re.search(r"nythera-lib-[a-z-]+-git|libnythera_(?!lib\.)", recipe):
-        floors = module_minimums(re.findall(r"""['"](nythera-lib-[a-z-]+-git>=[^'"]+)['"]""", recipe))
-        if not floors or any(module_soname(name) not in recipe for name in MODULES):
-            raise ValueError(f"{project} requires module minimums and SONAMEs")
-        if any(version < semver(bound) for bound in floors.values()):
-            return True
+        if (re.search(r"nythera-lib-[a-z-]+-git", recipe)
+                or len(re.findall(r"""['"]nythera-lib-git>=[^'"]+['"]""", recipe)) != 1
+                or any(module_soname(name) not in recipe for name in MODULES)):
+            raise ValueError(f"{project} requires a nythera-lib-git minimum and all module SONAMEs")
         library_recipe = read("lib", library, "packaging/aur/PKGBUILD")
-        if any(f"package_{module_package(name)}()" not in library_recipe for name in MODULES):
+        if (not re.search(r"^pkgname=nythera-lib-git$", library_recipe, re.M)
+                or any(module_soname(name) not in library_recipe for name in MODULES)):
             return True
     for operator, bound in re.findall(r"""['"]nythera-lib-git([<>=]+)([^'"]+)['"]""", recipe):
         # The package carries a .r<count>.g<sha> suffix after VERSION.
@@ -215,6 +215,15 @@ def resolve(requested):
         if library != library_published and pending:
             raise ValueError("Complete the current Lib handoff before advancing Lib: " + ", ".join(pending))
         required = pending_successors(successors)
+        # The current Files recipe depends on the split package names. Capture
+        # its approved successor even when VERSION and the old pin are unchanged.
+        previous_recipe = read("lib", library_published, "packaging/aur/PKGBUILD")
+        if "package_nythera-lib-core-git()" in previous_recipe:
+            if "files" not in targets:
+                raise ValueError("Explicitly authorise Files with Lib for the single-package transition")
+            if "files" not in required:
+                successors = {**successors, "files": targets["files"]["source"]}
+                targets["files"]["coordinated"] = True
         if missing := required.keys() - requested:
             raise ValueError("Explicitly authorise the required coordinated successors: " + ", ".join(sorted(missing)))
         for project, pinned in required.items():
@@ -391,8 +400,8 @@ def promote(release, project):
         if project != "lib" and key == "lib":
             if (aur["lib"] or {}).get("revision") != validated_lib:
                 raise ValueError("The validated Lib revision is not the current published Lib")
-            if set(aur["lib"].get("outputs", [])) != {module_package(m) for m in MODULES}:
-                raise ValueError("The published Lib does not provide the complete module set")
+            if aur["lib"].get("outputs") != [PACKAGES["lib"]]:
+                raise ValueError("The published Lib must provide the single nythera-lib-git package")
             if "lib" in release["promotions"]:
                 continue  # Lib just published the exact revision retained by this release.
         if aur[key] != expected:

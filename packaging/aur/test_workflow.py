@@ -119,12 +119,12 @@ class ReuseTests(unittest.TestCase):
     def test_download_keeps_the_package_and_hidden_publication_metadata(self):
         data = io.BytesIO()
         files = {
-            **{f"{reuse.module_package(module)}-0.1.0-1-x86_64.pkg.tar.zst": b"package"
-               for module in reuse.MODULES},
+            "nythera-lib-git-0.1.0-1-x86_64.pkg.tar.zst": b"package",
             "metadata/lib/PKGBUILD": b"pkgver=0.1.0\npkgrel=1\n",
             "metadata/lib/.SRCINFO": (
-                "pkgver = 0.1.0\npkgrel = 1\n"
-                + "".join(f"pkgname = {reuse.module_package(module)}\n" for module in reuse.MODULES)
+                "pkgbase = nythera-lib-git\npkgver = 0.1.0\npkgrel = 1\nprovides = nythera-lib=0.1.0\n"
+                + "".join(f"provides = {plan.module_soname(module)}=1-64\n" for module in plan.MODULES)
+                + "pkgname = nythera-lib-git\n"
             ).encode(),
         }
         with zipfile.ZipFile(data, "w") as archive:
@@ -242,8 +242,12 @@ class PublishedAuthTests(unittest.TestCase):
                 checkout = Path(args[-1])
                 checkout.mkdir(parents=True, exist_ok=True)
                 (checkout / ".SRCINFO").write_text(
+                    "pkgbase = nythera-lib-git\n"
                     f"\tpkgver = 0.2.1.r1.g{suffix}\n"
                     "\tsource = lib::git+https://github.com/Nythera-Dev/NytheraLib.git#branch=testing\n"
+                    f"\tprovides = nythera-lib=0.2.1.r1.g{suffix}\n"
+                    + "".join(f"\tprovides = {plan.module_soname(m)}=1-64\n" for m in plan.MODULES)
+                    + "pkgname = nythera-lib-git\n"
                 )
                 (checkout / "PKGBUILD").write_text("pkgver=0.2.1\npkgrel=1\n")
                 return ""

@@ -19,8 +19,6 @@ REPOSITORIES = {
     "shell": "Nythera-Dev/Nythera-Shell",
 }
 PACKAGES = {"lib": "nythera-lib-git", "files": "nythera-files-git", "shell": "nythera-git"}
-# PACKAGES identifies AUR Git repositories by package base. Lib has no
-# installable package named after its base.
 MODULES = (
     "core", "config", "filesystem", "network", "discovery", "imaging",
     "metadata-core", "metadata-documents", "metadata-media", "metadata-images",
@@ -50,34 +48,29 @@ def recipe_hash(path):
     return hashlib.sha256(recipe.encode()).hexdigest()
 
 
-def module_minimums(dependencies):
-    floors = {}
-    for dep in dependencies:
-        match = re.fullmatch(r"nythera-lib-([a-z-]+)-git>=(\S+)", dep)
-        if match:
-            name, bound = match.groups()
-            if name in floors or name not in MODULES:
-                raise ValueError(f"Unexpected or duplicate Lib dependency: {dep}")
-            floors[name] = bound
-    if floors and floors.keys() != set(MODULES):
-        raise ValueError("Incomplete set of Files module dependencies")
-    return floors
-
-
 def published_outputs(info):
     sections = re.split(r"^pkgname = (\S+)$", info, flags=re.M)
     outputs = sections[1::2]
-    # The pre-transition aggregate remains a valid publication baseline.
-    if outputs == [PACKAGES["lib"]] or (not outputs and re.search(r"pkgver = .*\.r\d+\.g[0-9a-f]+", info)):
-        return outputs
-    expected = {module_package(name) for name in MODULES}
-    if len(outputs) != len(expected) or set(outputs) != expected:
-        raise ValueError("Incomplete or unexpected published Lib outputs")
     if not re.search(r"^pkgbase = nythera-lib-git$", info, re.M):
         raise ValueError("Unexpected Lib package base")
     version = re.search(r"^\s*pkgver = (\S+)$", info, re.M)
     if not version:
         raise ValueError("Missing Lib package version")
+    if outputs == [PACKAGES["lib"]]:
+        provides = re.findall(r"^\s*provides = (\S+)$", info, re.M)
+        expected = {module_soname(name) for name in MODULES}
+        sonames = re.findall(r"^\s*provides = (libnythera_\w+\.so)=\d+-64$", info, re.M)
+        if (len(provides) != len(expected) + 1 or f"nythera-lib={version[1]}" not in provides
+                or set(sonames) != expected):
+            raise ValueError("Unexpected Lib provides or missing module SONAME")
+        if re.search(r"^\s*depends = (?:nythera-lib|libnythera_)", info, re.M):
+            raise ValueError("NytheraLib cannot depend on its own modules")
+        return outputs
+
+    # The last split release remains a valid baseline for the first single-package publication.
+    expected = {module_package(name) for name in MODULES}
+    if len(outputs) != len(expected) or set(outputs) != expected:
+        raise ValueError("Incomplete or unexpected published Lib outputs")
     # Collect every provider before checking edges so package order doesn't matter.
     providers = {}
     for package, section in zip(outputs, sections[2::2]):
@@ -155,9 +148,6 @@ def published(project, target):
         if project == "lib":
             state["outputs"] = published_outputs(info)
         if project == "files":
-            floors = module_minimums(re.findall(r"^\s*depends = (\S+)$", info, re.M))
-            if floors:
-                state["lib_minimums"] = floors
             minimum = re.search(rf"^\s*depends = {LIB_MINIMUM}(\S+)$", info, re.M)
             if minimum:
                 state["lib_minimum"] = minimum.group(1)

@@ -48,21 +48,12 @@ if [[ $project != lib ]]; then
   # -U resolves official runtime dependencies from the same Arch snapshot.
   shopt -s nullglob
   library_packages=(/inputs/*.pkg.tar.zst)
-  module_count=$(wc -l < /inputs/modules)
-  if (( ${#library_packages[@]} != module_count )); then
-    echo "Expected $module_count library packages, got ${#library_packages[@]}" >&2
+  if (( ${#library_packages[@]} != 1 )); then
+    echo "Expected one NytheraLib package, got ${#library_packages[@]}" >&2
     exit 1
   fi
-  selected=()
-  while IFS=$'\t' read -r module name soname; do
-    if [[ $project == shell && ( $module == discovery || $module == metadata-* ) ]]; then
-      continue
-    fi
-    matches=(/inputs/"$name"-*.pkg.tar.zst)
-    test "${#matches[@]}" = 1
-    selected+=("${matches[0]}")
-  done < /inputs/modules
-  pacman -U --needed --noconfirm "${selected[@]}"
+  bsdtar -xOf "${library_packages[0]}" .PKGINFO | grep -Fx 'pkgname = nythera-lib-git'
+  pacman -U --needed --noconfirm "${library_packages[0]}"
 fi
 if [[ $project == shell && ( $SHELL_CHECKS == true || $SHELL_CHECKS == release ) ]]; then
   # Development CI runs the debug checks. A release also needs an installable package.
@@ -86,34 +77,23 @@ fi
 runuser -u builder -- makepkg --syncdeps --noconfirm
 shopt -s nullglob
 packages=(./*.pkg.tar.zst)
-expected_count=1
-if [[ $project == lib ]]; then
-  expected_count=$(wc -l < /inputs/modules)
-fi
-if (( ${#packages[@]} != expected_count )); then
-  echo "Expected $expected_count runtime packages for $project, got ${#packages[@]}" >&2
+if (( ${#packages[@]} != 1 )); then
+  echo "Expected one runtime package for $project, got ${#packages[@]}" >&2
   exit 1
 fi
-declare -A package_files=()
-for package in "${packages[@]}"; do
-  name=$(bsdtar -xOf "$package" .PKGINFO | sed -n 's/^pkgname = //p')
-  test -n "$name"
-  if [[ -n ${package_files[$name]:-} ]]; then
-    echo "Duplicate package $name" >&2
+case "$project" in
+  lib) name=nythera-lib-git ;;
+  files) name=nythera-files-git ;;
+  shell) name=nythera-git ;;
+esac
+bsdtar -xOf "${packages[0]}" .PKGINFO > /tmp/nythera-pkginfo
+grep -Fxq "pkgname = $name" /tmp/nythera-pkginfo
+if [[ $project != lib ]]; then
+  grep -Eq '^depend = nythera-lib-git>=.+' /tmp/nythera-pkginfo
+  if grep -Eq '^depend = nythera-lib-.+-git' /tmp/nythera-pkginfo; then
+    echo 'Unexpected split package dependency' >&2
     exit 1
   fi
-  package_files[$name]=$package
-done
-if [[ $project == lib ]]; then
-  while IFS=$'\t' read -r module name soname; do
-    test -n "${package_files[$name]:-}"
-  done < /inputs/modules
-else
-  case "$project" in
-    files) name=nythera-files-git ;;
-    shell) name=nythera-git ;;
-  esac
-  test -n "${package_files[$name]:-}"
 fi
 pacman -U --needed --noconfirm "${packages[@]}"
 runuser -u builder -- makepkg --printsrcinfo | diff -u .SRCINFO -
@@ -129,13 +109,19 @@ check_owner() {
   test "$(pacman -Qqo "$1")" = "$2"
 }
 
+check_application_modules() {
+  check_linkage "$1"
+  # All modules are installed. Compare the loader's selection with the application contract.
+  sed -n 's/^depend = \(libnythera_[a-z_]*\.so\)=.*/\1/p' /tmp/nythera-pkginfo |
+    sort > /tmp/nythera-required
+  sed -n 's/^[[:space:]]*\(libnythera_[a-z_]*\.so\)\.[0-9]* => .*/\1/p' /tmp/nythera-linkage |
+    sort | diff -u /tmp/nythera-required -
+}
+
 check_modules() {
   local module name soname soname_version soname_major
   while IFS=$'\t' read -r module name soname; do
-    # Shell deliberately does not use Discovery or the metadata modules.
-    if [[ $project == shell && ( $module == discovery || $module == metadata-* ) ]]; then
-      continue
-    fi
+    test "$name" = nythera-lib-git
     pkgconf --exists "nythera-$module"
     check_owner "/usr/lib/$soname" "$name"
     check_owner "/usr/lib/pkgconfig/nythera-$module.pc" "$name"
@@ -150,30 +136,27 @@ check_modules() {
     readelf -d "/usr/lib/$soname_version" | grep -Fq "[$soname_version]"
     check_linkage "/usr/lib/$soname"
     if [[ $project == lib ]]; then
-      bsdtar -xOf "${package_files[$name]}" .PKGINFO |
-        grep -Fxq "provides = $soname=$soname_major-64"
-      case "$module" in
-        metadata-documents|metadata-media|metadata-images) ;;
-        *)
-          pacman -Qlq "$name" | grep -E '^/usr/include/nythera-lib/.*\.h(pp)?$' >/dev/null
-          ;;
-      esac
+      grep -Fxq "provides = $soname=$soname_major-64" /tmp/nythera-pkginfo
+    elif [[ $project == shell && ( $module == discovery || $module == metadata-* ) ]]; then
+      if grep -Fq "depend = $soname=" /tmp/nythera-pkginfo; then
+        echo "Unexpected Shell dependency on $module" >&2
+        exit 1
+      fi
     else
       local dependency
-      dependency=$(bsdtar -xOf "${packages[0]}" .PKGINFO |
-        sed -n "s/^depend = \\(${soname//./\\.}=$soname_major\\(-64\\)\\?\\)$/\\1/p")
+      dependency=$(sed -n "s/^depend = \\(${soname//./\\.}=$soname_major\\(-64\\)\\?\\)$/\\1/p" /tmp/nythera-pkginfo)
       test -n "$dependency"
       pacman -T "$dependency"
-      bsdtar -xOf "${packages[0]}" .PKGINFO |
-        grep -Eq "^depend = $name([<>=].*)?$"
     fi
   done < /inputs/modules
 }
 
 check_modules
 if [[ $project == lib ]]; then
-  check_owner /usr/share/nythera-lib/assets/fonts/NytheraDisplay-Regular.ttf nythera-lib-core-git
-  check_owner /usr/lib/pkgconfig/nythera-checksum.pc nythera-lib-filesystem-git
+  check_owner /usr/share/nythera-lib/assets/fonts/NytheraDisplay-Regular.ttf nythera-lib-git
+  check_owner /usr/lib/pkgconfig/nythera-checksum.pc nythera-lib-git
+  check_owner /usr/lib/libnythera_checksum.a nythera-lib-git
+  pacman -Qlq nythera-lib-git | grep -E '^/usr/include/nythera-lib/.*\.h(pp)?$' >/dev/null
   pkgconf --exists nythera-checksum
   test -r /usr/share/nythera-lib/assets/fonts/NytheraDisplay-Regular.ttf
   test -r /usr/share/nythera-lib/assets/fonts/tabler.json
@@ -181,10 +164,7 @@ if [[ $project == lib ]]; then
 fi
 
 if [[ $project == files ]]; then
-  check_linkage /usr/bin/nythera-file-manager
-  if grep -q 'libnythera_lib' /tmp/nythera-linkage; then
-    exit 1
-  fi
+  check_application_modules /usr/bin/nythera-file-manager
   grep -q 'libarchive\.so' /tmp/nythera-linkage
   grep -q 'libgdk_pixbuf-2\.0\.so' /tmp/nythera-linkage
   pkgconf --exists nythera-checksum libblake3 libxxhash cairo
@@ -206,10 +186,7 @@ if [[ $project == files ]]; then
     grep -Fq ">$helper</annotate>" "$policy"
   done
 elif [[ $project == shell ]]; then
-  check_linkage /usr/bin/nythera
-  if grep -Eq 'libnythera_(lib|discovery|metadata_)' /tmp/nythera-linkage; then
-    exit 1
-  fi
+  check_application_modules /usr/bin/nythera
   test -r /usr/share/applications/dev.nythera.Nythera.desktop
   test -r /usr/share/icons/hicolor/scalable/apps/nythera.svg
   test -r /usr/share/bash-completion/completions/nythera.bash

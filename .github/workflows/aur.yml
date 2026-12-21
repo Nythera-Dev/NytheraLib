@@ -121,6 +121,12 @@ jobs:
           PKGBASE: ${{ needs.metadata.outputs.pkgbase }}
           PKGVER: ${{ needs.metadata.outputs.pkgver }}
         run: |
+          # The AUR replaces the package base's entire output list on push.
+          outputs=$(sed -n 's/^pkgname = //p' "metadata/${PROJECT}/.SRCINFO")
+          if [[ $outputs != "$PKGBASE" ]]; then
+            echo "::error::Expected exactly one package named $PKGBASE"
+            exit 1
+          fi
           remote=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/testing)
           if [[ ${remote%%$'\t'*} != "$GITHUB_SHA" ]]; then
             echo 'A newer testing snapshot superseded this run'

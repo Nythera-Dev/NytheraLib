@@ -38,7 +38,7 @@ meson install --no-rebuild -C build-debug
 
 ## Arch Linux packaging
 
-On Arch Linux, build and install from `packaging/arch` to produce fourteen split packages from one recipe. Building from source requires the full build dependency set.
+The checkout recipe builds one `nythera-lib` package containing all fourteen modules and their development files. Pacman installs the external dependencies for the full set. Applications link individual modules through pkg-config.
 
 ```sh
 cd packaging/arch

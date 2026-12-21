@@ -8,7 +8,7 @@ from unittest.mock import call, patch
 from zipfile import ZipFile
 
 import handoff
-from plan import MODULES, module_package
+from plan import MODULES, module_soname
 from reuse import validate_archive
 
 
@@ -94,16 +94,15 @@ class HandoffTests(unittest.TestCase):
                 self.restore(dest)
             self.assertFalse(dest.exists())
 
-    def test_lib_retained_archive_requires_every_split_output(self):
-        packages = {
-            f"{module_package(module)}-{self.version}-1-x86_64.pkg.tar.zst": b"package"
-            for module in MODULES
-        }
+    def test_lib_retained_archive_requires_the_single_package(self):
+        packages = {f"nythera-lib-git-{self.version}-1-x86_64.pkg.tar.zst": b"package"}
         self.contents = packages | {
             "metadata/lib/PKGBUILD": self.recipe,
             "metadata/lib/.SRCINFO": (
-                f"pkgver = {self.version}\npkgrel = 1\n"
-                + "".join(f"pkgname = {module_package(module)}\n" for module in MODULES)
+                f"pkgbase = nythera-lib-git\npkgver = {self.version}\npkgrel = 1\n"
+                f"provides = nythera-lib={self.version}\n"
+                + "".join(f"provides = {module_soname(module)}=1-64\n" for module in MODULES)
+                + "pkgname = nythera-lib-git\n"
             ),
         }
         with self.make_archive() as archive, ZipFile(archive) as bundle:

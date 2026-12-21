@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from plan import MODULES, PACKAGES, module_package, module_soname, published, published_outputs
+from plan import MODULES, PACKAGES, LIB_MINIMUM, module_soname, published, published_outputs
 
 REVISION_COMMENT_RE = re.compile(r"^#\s*nythera-revision:\s*([0-9a-f]{7,40})\s*$", re.MULTILINE)
 LEGACY_GIT_SHA_RE = re.compile(r"\.g([0-9a-f]{7,40})$")
@@ -329,8 +329,7 @@ def validate_metadata(
     expected_pkgname = PACKAGES[project]
     if srcinfo.get("pkgbase") != [expected_pkgname]:
         raise ValueError(f"{srcinfo_path} pkgbase mismatch for {project}")
-    expected_names = [module_package(name) for name in MODULES] if project == "lib" else [expected_pkgname]
-    if srcinfo.get("pkgname") != expected_names:
+    if srcinfo.get("pkgname") != [expected_pkgname]:
         raise ValueError(f"{srcinfo_path} pkgname mismatch for {project}")
     if srcinfo.get("pkgver") != [expected_version]:
         raise ValueError(f"{srcinfo_path} pkgver {srcinfo.get('pkgver')} != {expected_version}")
@@ -354,11 +353,14 @@ def validate_metadata(
         if f"nythera-files={expected_version}" not in provides:
             raise ValueError(f"{srcinfo_path} missing expected files provides: {provides}")
         depends = srcinfo.get("depends", [])
+        lib_deps = [dep for dep in depends if dep.startswith("nythera-lib")]
+        if len(lib_deps) != 1 or not re.fullmatch(rf"{LIB_MINIMUM}\S+", lib_deps[0]):
+            raise ValueError(f"{srcinfo_path} requires one nythera-lib-git minimum")
         for name in MODULES:
-            if not any(dep.startswith(f"{module_package(name)}>=") for dep in depends) or not any(
+            if not any(
                 re.fullmatch(rf"{re.escape(module_soname(name))}(?:=\d+(?:-64)?)?", dep) for dep in depends
             ):
-                raise ValueError(f"{srcinfo_path} missing required {name} minimum/SONAME depends: {depends}")
+                raise ValueError(f"{srcinfo_path} missing required {name} SONAME depends: {depends}")
         if "cairo" not in depends:
             raise ValueError(f"{srcinfo_path} missing cairo dependency")
 
@@ -394,39 +396,27 @@ def generate(
     pkgbuild_text = render_pkgbuild(template_path.read_text(encoding="utf-8"), version, pkgrel, revision)
 
     if project == "files" and from_aur:
-        # Pin each module to the published Lib version, preserving stricter
-        # template floors and the exact floors on a retry of the same revision.
-        patterns = {
-            name: re.compile(rf"""(['"]){re.escape(module_package(name))}>=(?P<version>[^'"\s]+)\1""")
-            for name in MODULES
-        }
-        matches = {name: list(pattern.finditer(pkgbuild_text)) for name, pattern in patterns.items()}
-        if any(len(found) != 1 for found in matches.values()):
-            raise ValueError(f"{template_path} must define one quoted minimum for each Lib module")
+        # Preserve the exact published floor on retry, even if Lib has since advanced.
+        matches = list(re.finditer(rf"""(['"]){LIB_MINIMUM}(?P<version>[^'"\s]+)\1""", pkgbuild_text))
+        if len(matches) != 1:
+            raise ValueError(f"{template_path} must define one quoted nythera-lib-git minimum")
+        match = matches[0]
         retry = bool(aur_state and _same_revision(str(aur_state.get("revision") or ""), revision))
         if retry:
-            bounds = aur_state.get("lib_minimums") or {
-                name: aur_state.get("lib_minimum") for name in MODULES
-            }
+            bound = aur_state.get("lib_minimum")
         else:
             lib = published("lib", "files")
-            if not lib or set(lib.get("outputs", [])) != {module_package(name) for name in MODULES}:
-                raise ValueError("Modular NytheraLib must be published before Files")
+            if not lib or lib.get("outputs") != [PACKAGES["lib"]]:
+                raise ValueError("The single nythera-lib-git package must be published before Files")
             bound = lib["version"]
             if _split_evr(bound)[2] is None:
                 bound = f"{bound}-{lib['pkgrel']}"
-            bounds = {name: bound for name in MODULES}
-        replacements = []
-        for name, found in matches.items():
-            match = found[0]
-            bound = bounds.get(name)
-            if not isinstance(bound, str) or not re.fullmatch(r"[a-zA-Z0-9._+:-]+", bound):
-                raise ValueError(f"Published Files metadata has invalid {name} minimum: {bound!r}")
-            if not retry and vercmp(match["version"], bound) > 0:
-                bound = match["version"]
-            replacements.append((*match.span("version"), bound))
-        for start, end, bound in sorted(replacements, reverse=True):
-            pkgbuild_text = pkgbuild_text[:start] + bound + pkgbuild_text[end:]
+        if not isinstance(bound, str) or not re.fullmatch(r"[a-zA-Z0-9._+:-]+", bound):
+            raise ValueError(f"Published Lib minimum is invalid: {bound!r}")
+        if not retry and vercmp(match["version"], bound) > 0:
+            bound = match["version"]
+        start, end = match.span("version")
+        pkgbuild_text = pkgbuild_text[:start] + bound + pkgbuild_text[end:]
 
     output_dir.mkdir(parents=True, exist_ok=True)
     pkgbuild_out = output_dir / "PKGBUILD"
