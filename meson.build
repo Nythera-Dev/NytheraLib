@@ -524,7 +524,7 @@ if build_tests
     'checksum_engine': [core_test_dep, module_deps['filesystem']],
   }
 
-  foreach test_name : ['animation_manager', 'fixed_palette_json', 'scheme', 'theme_service']
+  foreach test_name : ['animation_manager', 'application_theme', 'fixed_palette_json', 'scheme', 'theme_service']
     _test_dependencies += {test_name: [test_deps['theme']]}
   endforeach
   foreach test_name : ['cairo_glyph_renderer', 'input_area', 'input_dispatcher', 'surface_blur_region',
@@ -557,15 +557,15 @@ if build_tests
       'nmap_discovery', 'ws_discovery_protocol',
     ],
     'controls': [
-      'awakening_toggle', 'branded_application_bar', 'button_layout', 'scene_animation', 'segmented', 'color_picker_measure',
+      'application_theme_settings', 'awakening_toggle', 'branded_application_bar', 'button_layout', 'detached_window', 'scene_animation', 'segmented', 'color_picker_measure',
       'grid_item_cursor', 'list_selection', 'picker_content', 'preview_pane_frame',
       'scrollbar_geometry', 'sidebar_pane', 'standard_toggle', 'stepper_input', 'table_header',
-      'virtual_list_view',
+      'virtual_list_view', 'window_decorations',
     ],
     'rendering': [
       'audio_visualizer', 'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
       'icon_resolver', 'image_draw_alignment', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
-      'jxl_decoder', 'scheme', 'theme_service', 'surface_blur_region', 'surface_haze_render',
+      'jxl_decoder', 'scheme', 'application_theme', 'theme_service', 'surface_blur_region', 'surface_haze_render',
       'waveform_render', 'webp_decoder',
     ],
     'layout': [

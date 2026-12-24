@@ -53,6 +53,10 @@ namespace ui {
     config.minWidth = std::min(config.minWidth, config.width);
     config.minHeight = std::min(config.minHeight, config.height);
     config.parent = parent ? parent->xdgToplevel() : nullptr;
+    if (!config.enableDecorationNegotiation) {
+      config.enableDecorationNegotiation = true;
+      config.decorationPreference = ToplevelDecorationPreference::ClientSide;
+    }
     return initialize(present ? selected->output : nullptr, config);
   }
 

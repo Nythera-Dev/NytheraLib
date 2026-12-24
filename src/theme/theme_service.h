@@ -3,6 +3,7 @@
 #include "config/appearance.h"
 #include "core/timer_manager.h"
 #include "render/animation/animation_manager.h"
+#include "theme/application_theme_overrides.h"
 #include "theme/palette.h"
 #include "theme/palette_download.h"
 #include "theme/scheme.h"
@@ -59,6 +60,13 @@ namespace nythera::theme {
 
     void setChangeCallback(ChangeCallback callback);
     void setResolvedCallback(ResolvedCallback callback);
+
+    void setApplicationOverrides(ApplicationThemeOverrides overrides, bool animate = true);
+    [[nodiscard]] const ApplicationThemeOverrides& applicationOverrides() const noexcept {
+      return m_overrides;
+    }
+    [[nodiscard]] const Palette& darkPalette() const noexcept { return m_effectiveDarkPalette; }
+    [[nodiscard]] const Palette& lightPalette() const noexcept { return m_effectiveLightPalette; }
 
   protected:
     // Decodes on the calling thread; for startup and the explicit save action.
@@ -137,6 +145,9 @@ namespace nythera::theme {
 
     AnimationManager m_animations;
     Timer m_transitionTimer;
+    ApplicationThemeOverrides m_overrides;
+    Palette m_effectiveDarkPalette{};
+    Palette m_effectiveLightPalette{};
     Palette m_fromPalette{};
     Palette m_targetPalette{};
     AnimationManager::Id m_transitionAnimId = 0;

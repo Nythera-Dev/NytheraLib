@@ -51,6 +51,7 @@ namespace ui {
         title->setText(options.sidebarTitle);
         applyTypography(*title, TypographyRole::SectionHeading, m_scale);
         title->setColor(colorSpecFromRole(ColorRole::OnSurface));
+        title->setHitTestVisible(false);
         m_sidebar->addChild(std::move(title));
       }
 
@@ -64,7 +65,9 @@ namespace ui {
           search->inputArea()->setTabFocusKey("settings-search");
         }
         if (options.onSearchChanged) {
-          search->setOnChange([cb = options.onSearchChanged](const std::string& text) { cb(text); });
+          search->setOnChange([cb = options.onSearchChanged](const std::string& text) {
+            cb(text);
+          });
         }
         m_searchInput = static_cast<Input*>(m_sidebar->addChild(std::move(search)));
       } else {
@@ -115,7 +118,10 @@ namespace ui {
                 [this](float proposed) {
                   float upper = m_maxSidebarWidth;
                   if (m_root && m_root->width() > 0.0F) {
-                    upper = std::min(upper, std::max(m_minSidebarWidth, m_root->width() / m_scale - 340.0F));
+                    upper = std::min(
+                        upper,
+                        std::max(m_minSidebarWidth, m_root->width() / m_scale - 340.0F)
+                    );
                   }
                   return std::clamp(proposed, m_minSidebarWidth, upper);
                 },
@@ -175,6 +181,7 @@ namespace ui {
     headerGlyph->setColor(colorSpecFromRole(ColorRole::Primary));
     headerGlyph->setVisible(!options.headerGlyph.empty());
     headerGlyph->setParticipatesInLayout(!options.headerGlyph.empty());
+    headerGlyph->setHitTestVisible(false);
     m_headerGlyph = static_cast<Glyph*>(m_headerRow->addChild(std::move(headerGlyph)));
 
     auto headerTitle = std::make_unique<Label>();
@@ -182,6 +189,7 @@ namespace ui {
     applyTypography(*headerTitle, TypographyRole::PageHeading, m_scale);
     headerTitle->setColor(colorSpecFromRole(ColorRole::OnSurface));
     headerTitle->setFlexGrow(1.0F);
+    headerTitle->setHitTestVisible(false);
     m_headerTitle = static_cast<Label*>(m_headerRow->addChild(std::move(headerTitle)));
 
     auto headerActions = std::make_unique<Flex>();
@@ -452,14 +460,12 @@ namespace ui {
     while (!m_emptyHost->children().empty()) {
       m_emptyHost->removeChild(m_emptyHost->children().back().get());
     }
-    m_emptyHost->addChild(
-        makeSettingsEmptyCategoryState(
-            std::string(title),
-            std::string(description),
-            "settings",
-            m_scale
-        )
-    );
+    m_emptyHost->addChild(makeSettingsEmptyCategoryState(
+        std::string(title),
+        std::string(description),
+        "settings",
+        m_scale
+    ));
   }
 
   void SettingsFrame::showEmptyState(bool show) {

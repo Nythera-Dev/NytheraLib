@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -18,7 +19,7 @@ public:
       float height,
       ColorRole role = ColorRole::Primary
   )
-      : m_path(paths::assetPath("dialogue-window-artwork/" + std::string(filename)).string()) {
+      : m_path(resolvePath(filename)) {
     setHitTestVisible(false);
     setParticipatesInLayout(false);
     setForegroundTint(colorSpecFromRole(role));
@@ -30,6 +31,18 @@ public:
     return setSourceFile(renderer, m_path, targetSize);
   }
 
+  [[nodiscard]] const std::string& resolvedPath() const noexcept { return m_path; }
+
 private:
+  static std::string resolvePath(std::string_view filename) {
+    const std::string relative = "dialogue-window-artwork/" + std::string(filename);
+    const auto shared = paths::sharedAssetPath(relative);
+    std::error_code ec;
+    if (!shared.empty() && std::filesystem::exists(shared, ec) && !ec) {
+      return shared.string();
+    }
+    return paths::assetPath(relative).string();
+  }
+
   std::string m_path;
 };

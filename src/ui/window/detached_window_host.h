@@ -30,6 +30,7 @@ namespace ui {
 
     using ResizeEdges = std::array<InputArea*, 8>;
     [[nodiscard]] ResizeEdges addResizeEdges(Node& root);
+    void keepOpen() { setRunning(true); }
     static void layoutResizeEdges(
         const ResizeEdges& edges,
         float width,

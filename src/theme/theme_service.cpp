@@ -156,6 +156,14 @@ namespace nythera::theme {
     m_resolvedCallback = std::move(callback);
   }
 
+  void ThemeService::setApplicationOverrides(ApplicationThemeOverrides overrides, bool animate) {
+    if (m_overrides == overrides) {
+      return;
+    }
+    m_overrides = std::move(overrides);
+    resolveAndSet(animate);
+  }
+
   void
   ThemeService::queueResolvedCallback(const GeneratedPalette& generated, std::string_view mode) {
     if (!m_resolvedCallback) {
@@ -387,10 +395,22 @@ namespace nythera::theme {
       return *scheduleNight ? "dark" : "light";
     };
     const std::string mode = modeName(cfg.mode);
-    const std::string shellMode = modeName(shellThemeMode(cfg));
+    const std::string shellMode = m_overrides.modeOverride.has_value()
+        ? modeName(*m_overrides.modeOverride)
+        : (m_overrides.inheritShellTheme ? modeName(shellThemeMode(cfg)) : std::string("dark"));
 
     std::optional<ResolvedTheme> resolved;
-    if (cfg.source == PaletteSource::Custom && !cfg.customPalette.empty()) {
+    if (!m_overrides.inheritShellTheme) {
+      const auto* builtin = findBuiltinPalette("nythera");
+      const GeneratedPalette generated = expandBuiltinPalette(*builtin);
+      resolved = ResolvedTheme{
+          .generated = generated,
+          .palette =
+              mapGeneratedPaletteMode(shellMode == "light" ? generated.light : generated.dark),
+          .mode = mode,
+          .shellMode = shellMode,
+      };
+    } else if (cfg.source == PaletteSource::Custom && !cfg.customPalette.empty()) {
       const auto path = customPalettePath(cfg.customPalette);
       if (std::filesystem::exists(path)) {
         if (auto parsed = parsePaletteFile(path)) {
@@ -457,20 +477,37 @@ namespace nythera::theme {
     // Every source funnels through here, so the transform covers wallpaper-generated,
     // builtin, community and custom palettes alike. It runs after the wallpaper cache,
     // which keeps storing the untransformed palette, so toggling this cannot serve a stale one.
-    if (cfg.pureBlackDark) {
-      applyPureBlackDark(resolved->generated);
-    }
-    if (m_config.accessibilityConfig().highContrast) {
-      applyHighContrast(resolved->generated);
-    }
-
-    if (cfg.pureBlackDark || m_config.accessibilityConfig().highContrast) {
-      if (resolved->shellMode != "light") {
-        resolved->palette = mapGeneratedPaletteMode(resolved->generated.dark);
-      } else {
-        resolved->palette = mapGeneratedPaletteMode(resolved->generated.light);
+    if (m_overrides.inheritShellTheme) {
+      if (cfg.pureBlackDark) {
+        applyPureBlackDark(resolved->generated);
+      }
+      if (m_config.accessibilityConfig().highContrast) {
+        applyHighContrast(resolved->generated);
       }
     }
+
+    Palette effectiveDark = mapGeneratedPaletteMode(resolved->generated.dark);
+    Palette effectiveLight = mapGeneratedPaletteMode(resolved->generated.light);
+    if (!m_overrides.themeFile.empty()) {
+      if (const auto file = parseUiPaletteFile(m_overrides.themeFile)) {
+        effectiveDark = file->dark;
+        effectiveLight = file->light;
+      } else {
+        kLog.warn(
+            "application theme file '{}' not found or invalid; retaining base palette",
+            m_overrides.themeFile.string()
+        );
+      }
+    }
+    if (!m_overrides.colorOverrides.empty()) {
+      effectiveDark = applyColorRoleOverrides(effectiveDark, m_overrides.colorOverrides);
+      effectiveLight = applyColorRoleOverrides(effectiveLight, m_overrides.colorOverrides);
+    }
+
+    m_effectiveDarkPalette = effectiveDark;
+    m_effectiveLightPalette = effectiveLight;
+    resolved->palette =
+        resolved->shellMode == "light" ? m_effectiveLightPalette : m_effectiveDarkPalette;
 
     queueResolvedCallback(resolved->generated, resolved->mode);
     m_isLightMode = resolved->mode == "light";
@@ -519,6 +556,12 @@ namespace nythera::theme {
   }
 
   bool ThemeService::hasAutoMode() const noexcept {
+    if (m_overrides.modeOverride.has_value()) {
+      return *m_overrides.modeOverride == ThemeMode::Auto;
+    }
+    if (!m_overrides.inheritShellTheme) {
+      return false;
+    }
     const auto& theme = m_config.themeConfig();
     return theme.mode == ThemeMode::Auto || shellThemeMode(theme) == ThemeMode::Auto;
   }
