@@ -611,13 +611,30 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
         fixedMain += item.main;
       }
     }
-    const float remaining = std::max(0.0F, containerMain - fixedMain);
-    for (auto& item : items) {
-      if (item.node->flexGrow() <= 0.0F) {
-        continue;
+    float remaining = std::max(0.0F, containerMain - fixedMain);
+    std::vector<bool> frozen(items.size(), false);
+    float activeGrow = totalGrow;
+    while (activeGrow > 1e-6F) {
+      bool clampedAny = false;
+      const float passRemaining = remaining;
+      const float passGrow = activeGrow;
+      for (std::size_t i = 0; i < items.size(); ++i) {
+        auto& item = items[i];
+        if (frozen[i] || item.node->flexGrow() <= 0.0F) {
+          continue;
+        }
+        const float share = passRemaining * (item.node->flexGrow() / passGrow);
+        measureItem(item, true, share);
+        if (item.main + 0.5F < share) {
+          frozen[i] = true;
+          remaining = std::max(0.0F, remaining - item.main);
+          activeGrow -= item.node->flexGrow();
+          clampedAny = true;
+        }
       }
-      const float share = remaining * (item.node->flexGrow() / totalGrow);
-      measureItem(item, true, share);
+      if (!clampedAny) {
+        break;
+      }
     }
   }
 

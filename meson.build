@@ -569,7 +569,7 @@ if build_tests
       'waveform_render', 'webp_decoder',
     ],
     'layout': [
-      'calendar_view_passed_event', 'file_entry_row_layout',
+      'calendar_view_passed_event', 'file_entry_row_layout', 'flex_layout',
       'search_picker_selection', 'settings_frame', 'settings_layout', 'settings_search_nav',
       'virtual_grid_view_gesture',
     ],
