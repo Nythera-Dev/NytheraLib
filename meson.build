@@ -513,6 +513,9 @@ if build_tests
     'waveform_render': [test_deps['widgets'], egl_dep, gles2_dep],
     'awakening_toggle': [test_deps['widgets'], librsvg_dep],
     'cairo_text_renderer': [test_deps['gui'], fontconfig_dep, pangocairo_dep, pangoft2_dep],
+    'http_client': [core_test_dep, module_deps['network']],
+    'pango_caret_map': [test_deps['gui'], pangocairo_dep],
+    'selectable_label': [test_deps['widgets'], test_deps['gui'], pangocairo_dep],
     'metadata_service': [
       core_test_dep, module_deps['metadata_documents'], module_deps['metadata_media'], module_deps['metadata_images'],
       archive_dep, exiv2_dep, pixbuf_dep, sqlite_dep, gio_dep,
@@ -553,17 +556,17 @@ if build_tests
       'file_watcher', 'inotify', 'resource_paths', 'thumbnail_service', 'metadata_service',
     ],
     'network': [
-      'avahi_discovery', 'network_discovery_merger', 'network_discovery_service', 'network_interfaces',
+      'avahi_discovery', 'http_client', 'network_discovery_merger', 'network_discovery_service', 'network_interfaces',
       'nmap_discovery', 'ws_discovery_protocol',
     ],
     'controls': [
-      'application_theme_settings', 'awakening_toggle', 'branded_application_bar', 'button_layout', 'detached_window', 'scene_animation', 'segmented', 'color_picker_measure',
+      'application_theme_settings', 'awakening_toggle', 'branded_application_bar', 'button_layout', 'detached_window', 'scene_animation', 'segmented', 'selectable_label', 'color_picker_measure',
       'grid_item_cursor', 'list_selection', 'picker_content', 'preview_pane_frame',
       'scrollbar_geometry', 'sidebar_pane', 'standard_toggle', 'stepper_input', 'table_header',
       'virtual_list_view', 'window_decorations',
     ],
     'rendering': [
-      'audio_visualizer', 'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder',
+      'audio_visualizer', 'cairo_glyph_renderer', 'cairo_text_renderer', 'fixed_palette_json', 'ico_decoder', 'pango_caret_map',
       'icon_resolver', 'image_draw_alignment', 'image_file_loader_data_uri', 'image_resize', 'image_source_log',
       'jxl_decoder', 'scheme', 'application_theme', 'theme_service', 'surface_blur_region', 'surface_haze_render',
       'waveform_render', 'webp_decoder',

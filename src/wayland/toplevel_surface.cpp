@@ -68,8 +68,6 @@ bool ToplevelSurface::initialize(wl_output* output, const ToplevelSurfaceConfig&
   m_decorationMode = ToplevelDecorationMode::Unknown;
   m_pendingDecorationMode.reset();
   m_requestedDecorationPreference.reset();
-  m_lastToplevelWidth = 0;
-  m_lastToplevelHeight = 0;
 
   m_xdgSurface = xdg_wm_base_get_xdg_surface(m_connection.xdgWmBase(), m_surface);
   if (m_xdgSurface == nullptr) {
@@ -229,8 +227,6 @@ void ToplevelSurface::resizeClient(std::uint32_t width, std::uint32_t height) {
   }
   m_pendingWidth = width;
   m_pendingHeight = height;
-  m_lastToplevelWidth = 0;
-  m_lastToplevelHeight = 0;
   Surface::onConfigure(width, height);
 }
 
@@ -331,17 +327,7 @@ void ToplevelSurface::handleXdgSurfaceConfigure(
     }
   }
 
-  std::uint32_t width = self->m_pendingWidth;
-  std::uint32_t height = self->m_pendingHeight;
-  if (self->m_lastToplevelWidth > 0) {
-    width = static_cast<std::uint32_t>(self->m_lastToplevelWidth);
-  }
-  if (self->m_lastToplevelHeight > 0) {
-    height = static_cast<std::uint32_t>(self->m_lastToplevelHeight);
-  }
-  width = std::max<std::uint32_t>(1, width);
-  height = std::max<std::uint32_t>(1, height);
-  self->Surface::onConfigure(width, height);
+  self->Surface::onConfigure(self->m_pendingWidth, self->m_pendingHeight);
 }
 
 void ToplevelSurface::handleToplevelConfigure(
@@ -377,8 +363,6 @@ void ToplevelSurface::handleToplevelConfigure(
     if (self->m_suspendedCallback)
       self->m_suspendedCallback(suspended);
   }
-  self->m_lastToplevelWidth = width;
-  self->m_lastToplevelHeight = height;
   if (width > 0) {
     self->m_pendingWidth = static_cast<std::uint32_t>(width);
     if (floating) {

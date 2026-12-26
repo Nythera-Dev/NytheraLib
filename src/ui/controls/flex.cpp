@@ -1,12 +1,13 @@
 #include "ui/controls/flex.h"
 
+#include "render/core/render_math.h"
 #include "render/core/render_styles.h"
+#include "render/core/renderer.h"
 #include "render/scene/rect_node.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 
 #include <algorithm>
-#include <cmath>
 #include <deque>
 #include <memory>
 #include <vector>
@@ -693,6 +694,7 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
     setSizeFromLayout(desired.width, desired.height);
 
     if (arrangeChildren) {
+      const float pixelScale = renderer.renderScale();
       float crossCursor = padCrossStart;
       for (std::size_t line = 0; line < numLines; ++line) {
         const std::size_t begin = lineBreaks[line];
@@ -719,7 +721,8 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
 
         float cursor = padMainStart;
         if (m_justify == FlexJustify::Center) {
-          cursor += std::floor(std::max(0.0F, (innerMain - lineContentMain) * 0.5F));
+          cursor +=
+              floorToBufferPixel(std::max(0.0F, (innerMain - lineContentMain) * 0.5F), pixelScale);
         } else if (m_justify == FlexJustify::End) {
           cursor += std::max(0.0F, innerMain - lineContentMain);
         }
@@ -742,7 +745,7 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
           } else {
             const float extraCross = bandCross - childCross;
             if (m_align == FlexAlign::Center) {
-              crossPos += std::floor(extraCross * 0.5F);
+              crossPos += floorToBufferPixel(extraCross * 0.5F, pixelScale);
             } else if (m_align == FlexAlign::End) {
               crossPos += extraCross;
             }
@@ -755,8 +758,8 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
               renderer,
               rectFromAxes(
                   horizontal,
-                  std::round(mainPos),
-                  std::round(crossPosPhysical),
+                  snapToBufferPixel(mainPos, pixelScale),
+                  snapToBufferPixel(crossPosPhysical, pixelScale),
                   items[i].main,
                   childCross
               )
@@ -792,6 +795,7 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
     setSizeFromLayout(desired.width, desired.height);
 
     if (arrangeChildren) {
+      const float pixelScale = renderer.renderScale();
       const float finalMain = horizontal ? width() : height();
       const float finalCross = horizontal ? height() : width();
       const float innerMain = std::max(
@@ -817,7 +821,10 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
 
       float cursor = mainPaddingStart(*this, horizontal);
       if (m_justify == FlexJustify::Center) {
-        cursor += std::floor(std::max(0.0F, (innerMain - arrangedContentMain) * 0.5F));
+        cursor += floorToBufferPixel(
+            std::max(0.0F, (innerMain - arrangedContentMain) * 0.5F),
+            pixelScale
+        );
       } else if (m_justify == FlexJustify::End) {
         cursor += std::max(0.0F, innerMain - arrangedContentMain);
       }
@@ -840,7 +847,7 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
         } else {
           const float extraCross = finalInnerCross - childCross;
           if (m_align == FlexAlign::Center) {
-            crossPos += std::floor(extraCross * 0.5F);
+            crossPos += floorToBufferPixel(extraCross * 0.5F, pixelScale);
           } else if (m_align == FlexAlign::End) {
             crossPos += extraCross;
           }
@@ -853,8 +860,8 @@ Flex::runLayout(Renderer& renderer, const LayoutConstraints& constraints, bool a
             renderer,
             rectFromAxes(
                 horizontal,
-                std::round(mainPos),
-                std::round(crossPosPhysical),
+                snapToBufferPixel(mainPos, pixelScale),
+                snapToBufferPixel(crossPosPhysical, pixelScale),
                 item.main,
                 childCross
             )

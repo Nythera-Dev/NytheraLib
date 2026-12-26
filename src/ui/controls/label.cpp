@@ -775,4 +775,8 @@ LayoutSize Label::measureWithConstraints(
 
 float Label::textOriginX() const noexcept { return m_textNode->x(); }
 
+bool Label::useMarkup() const noexcept { return m_textNode->useMarkup(); }
+
+int Label::textMaxLines() const noexcept { return m_textNode->maxLines(); }
+
 float Label::textWrapWidth() const noexcept { return m_textNode->maxWidth(); }

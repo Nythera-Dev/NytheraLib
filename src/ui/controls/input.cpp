@@ -790,6 +790,9 @@ void Input::setEnabled(bool enabled) {
   }
   setOpacity(enabled ? 1.0F : 0.55F);
   applyVisualState();
+  if (!enabled) {
+    textInputResetPreedit();
+  }
 }
 
 void Input::setTextClipboard(TextClipboard* clipboard) noexcept { g_clipboard = clipboard; }
@@ -956,7 +959,7 @@ TextInputState Input::textInputState() const {
 }
 
 void Input::textInputApplyEdit(const TextInputEdit& edit) {
-  if (m_readOnly)
+  if (m_readOnly || !m_inputArea->enabled())
     return;
   clampEditState();
 
@@ -1394,6 +1397,13 @@ void Input::handleKey(
     bool preedit,
     bool repeat
 ) {
+  if (!m_inputArea->enabled()) {
+    return;
+  }
+  if ((preedit && utf32 == 0) || (m_preeditLen != 0 && KeySymbol::isBackspace(sym))) {
+    textInputResetPreedit();
+    return;
+  }
   // onSubmit/onKeyEvent below can synchronously destroy this Input (e.g. closing a
   // dialog that owns it). Bail before touching members if that happens.
   const std::weak_ptr<int> alive = m_aliveToken;
@@ -1667,43 +1677,43 @@ void Input::handleKey(
       const auto revision = advancePasteRevision(*m_aliveToken);
       const EditSnapshot snapshot = currentEditSnapshot();
       const bool wasFocused = (m_inputArea != nullptr && m_inputArea->focused());
-      g_clipboard->requestClipboardText(
-          [this, alive, revision, snapshot, wasFocused](std::optional<std::string> rawText) {
-            if (alive.expired() || revision != *m_aliveToken || m_readOnly || !m_enabled) {
-              return;
-            }
-            if (wasFocused && (m_inputArea == nullptr || !m_inputArea->focused())) {
-              return;
-            }
-            clampEditState();
-            if (currentEditSnapshot() != snapshot) {
-              return;
-            }
-            if (!rawText.has_value()) {
-              return;
-            }
-            const auto text = sanitizeClipboardPaste(*rawText, m_multiline);
-            if (!text.has_value()) {
-              return;
-            }
-            pushUndoSnapshot(EditCoalesceKind::Discrete);
-            if (hasSelection()) {
-              deleteSelection();
-            }
-            m_value.insert(m_cursorPos, *text);
-            m_cursorPos += text->size();
-            m_selectionAnchor = m_cursorPos;
-            updateDisplayText();
-            markTextContentChanged();
-            revealCursor();
-            notifyTextInputStateChanged(TextInputChangeCause::Other);
-            // The handler may destroy this field while processing the change.
-            if (const auto onChange = m_onChange) {
-              const auto value = m_value;
-              onChange(value);
-            }
-          }
-      );
+      g_clipboard->requestClipboardText([this, alive, revision, snapshot, wasFocused](
+                                            std::optional<std::string> rawText
+                                        ) {
+        if (alive.expired() || revision != *m_aliveToken || m_readOnly || !m_inputArea->enabled()) {
+          return;
+        }
+        if (wasFocused && (m_inputArea == nullptr || !m_inputArea->focused())) {
+          return;
+        }
+        clampEditState();
+        if (currentEditSnapshot() != snapshot) {
+          return;
+        }
+        if (!rawText.has_value()) {
+          return;
+        }
+        const auto text = sanitizeClipboardPaste(*rawText, m_multiline);
+        if (!text.has_value()) {
+          return;
+        }
+        pushUndoSnapshot(EditCoalesceKind::Discrete);
+        if (hasSelection()) {
+          deleteSelection();
+        }
+        m_value.insert(m_cursorPos, *text);
+        m_cursorPos += text->size();
+        m_selectionAnchor = m_cursorPos;
+        updateDisplayText();
+        markTextContentChanged();
+        revealCursor();
+        notifyTextInputStateChanged(TextInputChangeCause::Other);
+        // The handler may destroy this field while processing the change.
+        if (const auto onChange = m_onChange) {
+          const auto value = m_value;
+          onChange(value);
+        }
+      });
       return;
     }
   } else if (noAltSuper && KeySymbol::isBackspace(sym)) {
@@ -2082,7 +2092,7 @@ bool Input::isReadOnlyVisual() const noexcept {
 }
 
 void Input::clearFromButton() {
-  if (m_readOnly || m_value.empty()) {
+  if (m_readOnly || !m_inputArea->enabled() || m_value.empty()) {
     return;
   }
   pushUndoSnapshot(EditCoalesceKind::Discrete);

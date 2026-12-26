@@ -66,6 +66,16 @@ public:
       std::vector<TextCursorStop>& outStops,
       const TextFont& font = {}
   ) override;
+  std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
+      std::string_view text,
+      float fontSize,
+      const TextFont& font,
+      float maxWidth,
+      int maxLines,
+      TextAlign align,
+      TextEllipsize ellipsize,
+      bool markup
+  ) override;
   void measureTextCharSpans(
       std::string_view text,
       float fontSize,

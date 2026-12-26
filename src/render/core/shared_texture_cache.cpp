@@ -209,13 +209,20 @@ void SharedTextureCache::abandonGpuResources() noexcept {
   if (m_textureManager != nullptr) {
     m_textureManager->abandonGpuResources();
   }
+  m_deferredEvictions.clear();
   // A reset loses every context, including the per-backend ones.
-  for (auto& [key, entry] : m_entries) {
-    (void)key;
+  for (auto it = m_entries.begin(); it != m_entries.end();) {
+    if (it->second.refCount == 0) {
+      it = m_entries.erase(it);
+      continue;
+    }
+    auto& entry = it->second;
+    entry.evictionQueued = false;
     if (entry.state == EntryState::Ready) {
       entry.handle = {};
       entry.state = EntryState::Loading;
     }
+    ++it;
   }
 }
 
@@ -297,6 +304,16 @@ void SharedTextureCache::dispatch(const std::vector<pollfd>& fds, std::size_t st
     const auto onChange = it->second.onChange;
     onChange();
   }
+  for (const auto& key : std::exchange(m_deferredEvictions, {})) {
+    const auto it = m_entries.find(key);
+    if (it == m_entries.end()) {
+      continue;
+    }
+    it->second.evictionQueued = false;
+    if (it->second.refCount == 0) {
+      evictEntry(it);
+    }
+  }
 }
 
 void SharedTextureCache::retainEntry(const EntryKey& key) {
@@ -315,6 +332,24 @@ void SharedTextureCache::releaseEntry(const EntryKey& key) {
   if (--it->second.refCount > 0) {
     return;
   }
+  // Defer evicting resident shared-context textures until dispatch() so recycled virtual-list slots
+  // that release and re-acquire the same key during one layout pass reuse the GPU texture
+  // seamlessly.
+  if (key.backend == nullptr && it->second.state == EntryState::Ready && m_eventFd >= 0) {
+    if (!it->second.evictionQueued) {
+      it->second.evictionQueued = true;
+      m_deferredEvictions.push_back(key);
+      signalMain();
+    }
+    return;
+  }
+  evictEntry(it);
+}
+
+void SharedTextureCache::evictEntry(
+    std::unordered_map<EntryKey, Entry, EntryKeyHash>::iterator it
+) {
+  const EntryKey key = it->first;
   unloadEntry(it->first, it->second);
   m_entries.erase(it);
   kLog.info("evicted {}", key.request.path);

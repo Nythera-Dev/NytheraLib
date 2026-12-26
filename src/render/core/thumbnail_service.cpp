@@ -1245,6 +1245,15 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
           if (tryAbortIfCanceled(key)) {
             continue;
           }
+          if (!sourceStillCurrent(path, inspectedStat)) {
+            std::scoped_lock lock(m_queueMutex);
+            if (m_canceled.erase(key) != 0) {
+              m_inFlight.erase(key);
+            } else {
+              m_jobQueue.push_back(std::move(key));
+            }
+            continue;
+          }
           result.rgba = std::move(cached->pixels);
           result.width = cached->width;
           result.height = cached->height;
@@ -1599,6 +1608,16 @@ void ThumbnailService::workerLoop(const std::filesystem::path& privateCacheDir) 
     }
 
     if (tryAbortIfCanceled(key)) {
+      continue;
+    }
+
+    if (webpCache && !sourceStillCurrent(path, openedStat)) {
+      std::scoped_lock lock(m_queueMutex);
+      if (m_canceled.erase(key) != 0) {
+        m_inFlight.erase(key);
+      } else {
+        m_jobQueue.push_back(std::move(key));
+      }
       continue;
     }
 

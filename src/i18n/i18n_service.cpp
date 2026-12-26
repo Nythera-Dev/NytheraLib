@@ -146,7 +146,10 @@ namespace i18n {
 
     if (candidate.empty() || candidate == "en") {
       m_active = m_fallback;
-      m_language = "en";
+      {
+        std::scoped_lock lock(m_languageMutex);
+        m_language = "en";
+      }
       m_rtl = false;
       kLog.info("language: en");
       return;
@@ -154,12 +157,15 @@ namespace i18n {
 
     for (const std::string& lang : detail::catalogLanguageCandidates(candidate)) {
       if (loadCatalog(lang, m_sharedDir, m_appDir, m_active)) {
-        m_language = lang;
-        m_rtl = detail::isRtlLanguage(m_language);
+        {
+          std::scoped_lock lock(m_languageMutex);
+          m_language = lang;
+        }
+        m_rtl = detail::isRtlLanguage(lang);
         if (lang == candidate) {
-          kLog.info("language: {}", m_language);
+          kLog.info("language: {}", lang);
         } else {
-          kLog.info("language: {} (from {})", m_language, candidate);
+          kLog.info("language: {} (from {})", lang, candidate);
         }
         return;
       }
@@ -167,7 +173,10 @@ namespace i18n {
 
     kLog.warn("no catalog for '{}', falling back to English", candidate);
     m_active = m_fallback;
-    m_language = "en";
+    {
+      std::scoped_lock lock(m_languageMutex);
+      m_language = "en";
+    }
     m_rtl = false;
   }
 
@@ -184,6 +193,11 @@ namespace i18n {
     } else {
       init(lang);
     }
+  }
+
+  std::string Service::language() const {
+    std::scoped_lock lock(m_languageMutex);
+    return m_language;
   }
 
   std::string_view Service::lookup(std::string_view dottedKey) const {

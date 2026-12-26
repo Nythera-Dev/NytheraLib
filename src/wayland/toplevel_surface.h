@@ -124,6 +124,4 @@ private:
   std::uint32_t m_pendingHeight = 0;
   std::uint32_t m_floatingWidth = 0;
   std::uint32_t m_floatingHeight = 0;
-  std::int32_t m_lastToplevelWidth = 0;
-  std::int32_t m_lastToplevelHeight = 0;
 };

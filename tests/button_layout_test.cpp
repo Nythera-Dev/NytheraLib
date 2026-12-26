@@ -1,6 +1,3 @@
-#include "ui/controls/segmented.h"
-#include "ui/controls/box.h"
-#include "test_check.h"
 #include "render/animation/animation_manager.h"
 #include "render/animation/motion_service.h"
 #include "render/core/renderer.h"
@@ -9,13 +6,17 @@
 #include "render/scene/input_area.h"
 #include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
+#include "test_check.h"
 #include "ui/controls/action_reveal.h"
 #include "ui/controls/application_menu_bar.h"
+#include "ui/controls/box.h"
 #include "ui/controls/button.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/input.h"
 #include "ui/controls/joined_action_row.h"
 #include "ui/controls/label.h"
+#include "ui/controls/segmented.h"
+#include "ui/controls/separator.h"
 #include "ui/palette.h"
 #include "ui/style.h"
 #include "wayland/wayland_connection.h"
@@ -102,7 +103,11 @@ namespace {
     }
 
     TextureManager& textureManager() override { std::abort(); }
-    [[nodiscard]] float renderScale() const noexcept override { return 1.0F; }
+    void setRenderScale(float scale) noexcept { m_scale = scale; }
+    [[nodiscard]] float renderScale() const noexcept override { return m_scale; }
+
+  private:
+    float m_scale = 1.0F;
   };
 
   bool near(float actual, float expected) { return std::abs(actual - expected) < 0.001F; }
@@ -467,7 +472,8 @@ int main() {
     arrange();
     Box* pill = nullptr;
     for (const auto& child : tabs.children())
-      if (auto* box = dynamic_cast<Box*>(child.get()); box && !box->participatesInLayout()) pill = box;
+      if (auto* box = dynamic_cast<Box*>(child.get()); box && !box->participatesInLayout())
+        pill = box;
     TEST_CHECK(pill && !pill->hitTestVisible() && pill->width() > 0);
     const float start = pill->x(), narrow = pill->width();
     tabs.setSelectedIndex(1);
@@ -567,7 +573,8 @@ int main() {
   const float expandedWidth = backing.width();
   JoinedActionRow::setActionAvailability(*secondaryAction, JoinedActionRow::Availability::Disabled);
   arrangeActions();
-  if (!secondaryAction->visible() || secondaryAction->enabled()
+  if (!secondaryAction->visible()
+      || secondaryAction->enabled()
       || !near(backing.width(), expandedWidth)) {
     std::println(stderr, "Disabled action was hidden or removed from row geometry");
     return 1;
@@ -821,6 +828,56 @@ int main() {
     field.arrange(renderer, {0.0F, 0.0F, 200.0F, Style::controlHeightSm});
     if (std::abs(field.width() - 200.0F) > 0.5F) {
       std::println(stderr, "Input::doLayout overrode arranged width 200px with {}", field.width());
+      return 1;
+    }
+  }
+
+  // Fractional layout centering lands on exact 1.25x buffer pixels (10.4 * 1.25 = 13.0).
+  {
+    StubRenderer fractionalRenderer;
+    fractionalRenderer.setRenderScale(1.25F);
+
+    Flex flex;
+    flex.setDirection(FlexDirection::Horizontal);
+    flex.setJustify(FlexJustify::Center);
+    flex.setAlign(FlexAlign::Center);
+    auto* child = static_cast<Box*>(flex.addChild(std::make_unique<Box>()));
+    child->setSize(10.0F, 10.0F);
+    flex.arrange(
+        fractionalRenderer,
+        LayoutRect{.x = 0.0F, .y = 0.0F, .width = 31.0F, .height = 31.0F}
+    );
+    if (!near(child->x(), 10.4F) || !near(child->y(), 10.4F)) {
+      std::println(
+          stderr,
+          "Flex centering expected (10.4, 10.4), got ({}, {})",
+          child->x(),
+          child->y()
+      );
+      return 1;
+    }
+
+    // Separator's abutting gradient halves split on an exact 1.25x buffer pixel (15.2 * 1.25
+    // = 19.0).
+    Separator separator;
+    separator.setOrientation(SeparatorOrientation::HorizontalRule);
+    separator.setThickness(1.0F);
+    separator.setSize(31.0F, 1.0F);
+    separator.layout(fractionalRenderer);
+    if (separator.children().size() != 2U) {
+      return 1;
+    }
+    const Node* startHalf = separator.children()[0].get();
+    const Node* endHalf = separator.children()[1].get();
+    if (!near(startHalf->width(), 15.2F)
+        || !near(endHalf->x(), 15.2F)
+        || !near(startHalf->width() + endHalf->width(), 31.0F)) {
+      std::println(
+          stderr,
+          "Separator split expected 15.2 / 31.0, got {} / {}",
+          startHalf->width(),
+          startHalf->width() + endHalf->width()
+      );
       return 1;
     }
   }

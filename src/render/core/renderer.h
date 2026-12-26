@@ -1,8 +1,11 @@
 #pragma once
 
+#include "render/core/mat3.h"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -83,6 +86,20 @@ struct TextMetrics {
   float alignOffsetX = 0.0F;
 };
 
+struct TextSelectionRect {
+  float x, y, width, height;
+  bool operator==(const TextSelectionRect&) const = default;
+};
+
+// A shaped layout with geometry relative to the drawn text's first baseline.
+class TextSelectionLayout {
+public:
+  virtual ~TextSelectionLayout() = default;
+  virtual std::string_view text() const = 0;
+  virtual std::size_t indexAt(Vec2 point) const = 0;
+  virtual std::vector<TextSelectionRect> rects(std::size_t begin, std::size_t end) const = 0;
+};
+
 class Renderer {
 public:
   virtual AsyncTextureCache* asyncTextureCache() noexcept { return nullptr; }
@@ -128,6 +145,18 @@ public:
       std::vector<TextCursorStop>& outStops,
       const TextFont& font = {}
   ) = 0;
+  virtual std::unique_ptr<TextSelectionLayout> makeTextSelectionLayout(
+      std::string_view /*text*/,
+      float /*fontSize*/,
+      const TextFont& /*font*/,
+      float /*maxWidth*/,
+      int /*maxLines*/,
+      TextAlign /*align*/,
+      TextEllipsize /*ellipsize*/,
+      bool /*markup*/
+  ) {
+    return nullptr;
+  }
   // Horizontal extent of each character on screen: span i covers the bytes from byteOffsets[i] to
   // byteOffsets[i + 1], laid out on one line like measureTextCursorStops. Right-to-left runs put
   // the spans out of byte order. Leaves outSpans empty when the renderer cannot shape text.

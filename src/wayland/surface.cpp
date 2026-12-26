@@ -1609,7 +1609,7 @@ void Surface::cancelQueuedFrameWork() {
     return;
   }
   auto& queue = pendingFrameWorkQueue();
-  std::erase(queue, this);
+  std::ranges::replace(queue, this, nullptr);
   m_frameWorkQueued = false;
   m_frameTickPending = false;
   m_pendingFrameDeltaMs = 0.0F;
@@ -1724,7 +1724,7 @@ void Surface::cancelQueuedRender() {
     return;
   }
   auto& queue = pendingRenderQueue();
-  std::erase(queue, this);
+  std::ranges::replace(queue, this, nullptr);
   m_renderQueued = false;
 }
 
@@ -1755,9 +1755,17 @@ bool Surface::ensureRenderTargetReady() {
   return m_renderTarget.isReady();
 }
 
-bool Surface::hasPendingRenders() { return !pendingRenderQueue().empty(); }
+bool Surface::hasPendingRenders() {
+  return std::ranges::any_of(pendingRenderQueue(), [](Surface* surface) {
+    return surface != nullptr;
+  });
+}
 
-bool Surface::hasPendingFrameWork() { return !pendingFrameWorkQueue().empty(); }
+bool Surface::hasPendingFrameWork() {
+  return std::ranges::any_of(pendingFrameWorkQueue(), [](Surface* surface) {
+    return surface != nullptr;
+  });
+}
 
 SurfaceIdleProfileSnapshot Surface::takeIdleProfileSnapshot(bool reset) {
   SurfaceIdleProfileSnapshot snapshot;
@@ -1781,14 +1789,10 @@ SurfaceIdleProfileSnapshot Surface::takeIdleProfileSnapshot(bool reset) {
 
 void Surface::drainPendingFrameWork() {
   auto& queue = pendingFrameWorkQueue();
-  if (queue.empty()) {
-    return;
-  }
-
-  auto pending = std::move(queue);
-  queue.clear();
+  const auto count = queue.size();
   std::vector<AnimationManager*> advanced;
-  for (auto* surface : pending) {
+  for (std::size_t i = 0; i < count; ++i) {
+    Surface* surface = std::exchange(queue[i], nullptr);
     if (surface == nullptr || !surface->m_frameWorkQueued) {
       continue;
     }
@@ -1802,20 +1806,18 @@ void Surface::drainPendingFrameWork() {
       advanced.push_back(manager);
     surface->processQueuedFrameWork(tick);
   }
+  queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(count));
 }
 
 void Surface::drainPendingRenders() {
   auto& queue = pendingRenderQueue();
-  if (queue.empty()) {
-    return;
-  }
-
-  auto pending = std::move(queue);
-  queue.clear();
-  for (auto* surface : pending) {
+  const auto count = queue.size();
+  for (std::size_t i = 0; i < count; ++i) {
+    Surface* surface = std::exchange(queue[i], nullptr);
     if (surface == nullptr || !surface->m_renderQueued) {
       continue;
     }
     surface->renderQueuedFrame();
   }
+  queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(count));
 }

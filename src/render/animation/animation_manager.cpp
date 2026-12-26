@@ -96,7 +96,8 @@ AnimationManager::Id AnimationManager::animateInternal(
   // Recycled controls may retain an old id when moving between scene clocks.
   static thread_local Id nextId = 1;
   Id id = nextId++;
-  if (!id) id = nextId++;
+  if (!id)
+    id = nextId++;
   const auto now = std::chrono::steady_clock::now();
   m_animations.push_back(
       Entry{
@@ -157,9 +158,7 @@ void AnimationManager::cancelForOwner(const void* owner) {
 }
 
 void AnimationManager::tick(float /*deltaMs*/) {
-  // Collect completed callbacks separately — onComplete may call animate()
-  // which would push_back and invalidate iterators during iteration.
-  std::vector<std::function<void()>> completedCallbacks;
+  bool hasCompletions = false;
 
   const auto now = std::chrono::steady_clock::now();
 
@@ -188,16 +187,24 @@ void AnimationManager::tick(float /*deltaMs*/) {
       anim.setter(value);
     }
 
-    if (anim.finished && anim.onComplete) {
-      completedCallbacks.push_back(std::move(anim.onComplete));
+    hasCompletions |= anim.finished && static_cast<bool>(anim.onComplete);
+  }
+
+  // A completion can cancel another owner or append animations. Keep callbacks cancellable until
+  // invoked.
+  if (hasCompletions) {
+    for (;;) {
+      auto it = std::ranges::find_if(m_animations, [](const Entry& entry) {
+        return entry.animation.finished && entry.animation.onComplete;
+      });
+      if (it == m_animations.end()) {
+        break;
+      }
+      auto callback = std::exchange(it->animation.onComplete, nullptr);
+      callback();
     }
   }
-
   std::erase_if(m_animations, [](const Entry& e) { return e.animation.finished; });
-
-  for (auto& cb : completedCallbacks) {
-    cb();
-  }
 }
 
 bool AnimationManager::hasActive() const { return !m_animations.empty(); }

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -88,7 +89,8 @@ namespace i18n {
     );
 
     void setLanguage(std::string_view lang);
-    [[nodiscard]] std::string_view language() const noexcept { return m_language; }
+    // Safe to read from other threads while the language changes.
+    [[nodiscard]] std::string language() const;
     [[nodiscard]] std::string_view requestedLanguage() const noexcept {
       return m_requestedLanguage;
     }
@@ -110,6 +112,7 @@ namespace i18n {
     Catalog m_fallback;
     std::filesystem::path m_sharedDir;
     std::filesystem::path m_appDir;
+    mutable std::mutex m_languageMutex;
     std::string m_language;
     std::string m_requestedLanguage;
     bool m_rtl = false;

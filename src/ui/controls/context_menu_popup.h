@@ -117,6 +117,7 @@ private:
   wl_surface* m_wlSurface = nullptr;
   wl_surface* m_pointerParentSurface = nullptr;
   bool m_pointerInside = false;
+  bool m_dismissedDuringOpen = false;
   bool m_pointerHoverArmed = false;
   bool m_hasPointerAnchor = false;
   float m_pointerAnchorX = 0.0F;
@@ -152,9 +153,8 @@ private:
   std::function<void()> m_onDismissed;
   std::function<void(int)> m_onBoundaryHorizontalMove;
   ShadowConfig m_shadowConfig;
-  // Deferred popup callbacks must not dereference this after an owner (for
-  // example, a plugin panel being unregistered) destroys the popup.
-  std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
+  // close(), including during destruction, invalidates work from the previous opening.
+  std::shared_ptr<std::uint64_t> m_generation = std::make_shared<std::uint64_t>(0);
 
   // Parent layer surface (e.g. a bar) whose keyboard interactivity is flipped to
   // OnDemand while the menu is open so the grabbing popup inherits keyboard

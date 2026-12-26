@@ -5,6 +5,7 @@
 #include "render/core/texture_manager.h"
 #include "render/text/font_registry.h"
 #include "render/text/font_weight_catalog.h"
+#include "render/text/pango_caret_map.h"
 
 #include <algorithm>
 #include <bit>
@@ -14,7 +15,6 @@
 #include <fontconfig/fontconfig.h>
 #include <functional>
 #include <hb-ot.h>
-#include <limits>
 #include <pango/pango-attributes.h>
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
@@ -23,6 +23,108 @@
 namespace {
 
   constexpr Logger kLog("text");
+
+  // Pango measures the rest of an unbreakable word again for every line it wraps, which is
+  // quadratic in the word's length, but never looks past the end of an item. Restating a default
+  // attribute over every other stretch of a long word divides it into items. Stretches meet between
+  // two ASCII characters, where the division costs at most a ligature or a kern.
+  void splitLongWords(PangoAttrList* attrs, std::string_view text) {
+    constexpr std::size_t kMinStretch = 4096;
+    const auto isPrintableAscii = [](char c) { return c > ' ' && c <= '~'; };
+    std::size_t start = 0;
+    bool restate = false;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+      if (static_cast<unsigned char>(text[i]) <= ' ') {
+        start = i + 1;
+        restate = false;
+      } else if (
+          i - start >= kMinStretch && isPrintableAscii(text[i - 1]) && isPrintableAscii(text[i])
+      ) {
+        if (restate) {
+          PangoAttribute* fallback = pango_attr_fallback_new(TRUE);
+          fallback->start_index = static_cast<guint>(start);
+          fallback->end_index = static_cast<guint>(i);
+          pango_attr_list_insert(attrs, fallback);
+        }
+        start = i;
+        restate = !restate;
+      }
+    }
+  }
+
+  class PangoSelectionLayout final : public TextSelectionLayout {
+  public:
+    PangoSelectionLayout(PangoLayout* layout, float scale)
+        : m_layout(layout), m_unit(scale * PANGO_SCALE) {
+      PangoRectangle logical{};
+      pango_layout_get_extents(layout, nullptr, &logical);
+      m_left = logical.x / PANGO_SCALE * PANGO_SCALE;
+      m_baseline = pango_layout_get_baseline(layout);
+    }
+
+    ~PangoSelectionLayout() override { g_object_unref(m_layout); }
+
+    std::string_view text() const override { return pango_layout_get_text(m_layout); }
+
+    std::size_t indexAt(Vec2 point) const override {
+      int index = 0, trailing = 0;
+      pango_layout_xy_to_index(
+          m_layout,
+          m_left + static_cast<int>(point.x * m_unit),
+          m_baseline + static_cast<int>(point.y * m_unit),
+          &index,
+          &trailing
+      );
+      const char* start = pango_layout_get_text(m_layout);
+      return static_cast<std::size_t>(g_utf8_offset_to_pointer(start + index, trailing) - start);
+    }
+
+    std::vector<TextSelectionRect> rects(std::size_t begin, std::size_t end) const override {
+      std::vector<TextSelectionRect> result;
+      if (begin >= end || end > text().size()) {
+        return result;
+      }
+      auto* iterator = pango_layout_get_iter(m_layout);
+      do {
+        auto* line = pango_layout_iter_get_line_readonly(iterator);
+        if (begin >= static_cast<std::size_t>(line->start_index + line->length)
+            || end <= static_cast<std::size_t>(line->start_index)) {
+          continue;
+        }
+        int* ranges = nullptr;
+        int count = 0, top = 0, bottom = 0;
+        pango_layout_line_get_x_ranges(
+            line,
+            static_cast<int>(begin),
+            static_cast<int>(end),
+            &ranges,
+            &count
+        );
+        pango_layout_iter_get_line_yrange(iterator, &top, &bottom);
+        for (int i = 0; i < count; ++i) {
+          const int left = ranges[i * 2];
+          const int right = ranges[i * 2 + 1];
+          if (right > left) {
+            result.push_back(
+                {static_cast<float>(left - m_left) / m_unit,
+                 static_cast<float>(top - m_baseline) / m_unit,
+                 static_cast<float>(right - left) / m_unit,
+                 static_cast<float>(bottom - top) / m_unit}
+            );
+          }
+        }
+        g_free(ranges);
+      } while (pango_layout_iter_next_line(iterator));
+      pango_layout_iter_free(iterator);
+      return result;
+    }
+
+  private:
+    PangoLayout* m_layout;
+    float m_unit;
+    int m_left = 0;
+    int m_baseline = 0;
+  };
 
   void compactMiddleEllipsis(PangoLayout* layout) {
     if (!pango_layout_is_ellipsized(layout) || pango_layout_get_line_count(layout) != 1) {
@@ -511,6 +613,9 @@ PangoLayout* CairoTextRenderer::buildLayout(
       hyphens->start_index = 0;
       hyphens->end_index = PANGO_ATTR_INDEX_TO_TEXT_END;
       pango_attr_list_insert(attrs, hyphens);
+      if (!useMarkup) {
+        splitLongWords(attrs, text);
+      }
     }
     pango_layout_set_attributes(layout, attrs);
     pango_attr_list_unref(attrs);
@@ -731,15 +836,10 @@ void CairoTextRenderer::measureCursorStops(
   PangoLayout* layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
   const float invScale = 1.0F / contentScale;
   const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
+  const PangoCaretMap carets(layout);
   for (const std::size_t offset : byteOffsets) {
-    const std::size_t clampedOffset = std::min(offset, text.size());
-    const int index = clampedOffset > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        ? std::numeric_limits<int>::max()
-        : static_cast<int>(clampedOffset);
-    PangoRectangle strong{};
-    PangoRectangle weak{};
-    pango_layout_get_cursor_pos(layout, index, &strong, &weak);
-    outStops.push_back(static_cast<float>(strong.x) * pscale * invScale);
+    const auto caret = carets.caretAt(offset);
+    outStops.push_back(static_cast<float>(caret.x) * pscale * invScale);
   }
 
   g_object_unref(layout);
@@ -773,24 +873,50 @@ void CairoTextRenderer::measureCursorStopsWrapped(
       buildLayout(contentScale, text, fontSize, font, maxWidth * contentScale, 0, TextAlign::Start);
   const float invScale = 1.0F / contentScale;
   const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
+  const PangoCaretMap carets(layout);
   for (const std::size_t offset : byteOffsets) {
-    const std::size_t clampedOffset = std::min(offset, text.size());
-    const int index = clampedOffset > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        ? std::numeric_limits<int>::max()
-        : static_cast<int>(clampedOffset);
-    PangoRectangle strong{};
-    PangoRectangle weak{};
-    pango_layout_get_cursor_pos(layout, index, &strong, &weak);
+    const auto caret = carets.caretAt(offset);
     outStops.push_back(
         TextCursorStop{
-            static_cast<float>(strong.x) * pscale * invScale,
-            static_cast<float>(strong.y) * pscale * invScale,
-            static_cast<float>(strong.height) * pscale * invScale,
+            static_cast<float>(caret.x) * pscale * invScale,
+            static_cast<float>(caret.y) * pscale * invScale,
+            static_cast<float>(caret.height) * pscale * invScale,
         }
     );
   }
 
   g_object_unref(layout);
+}
+
+std::unique_ptr<TextSelectionLayout> CairoTextRenderer::makeTextSelectionLayout(
+    float scale,
+    std::string_view text,
+    float fontSize,
+    const TextFont& font,
+    float maxWidth,
+    int maxLines,
+    TextAlign align,
+    TextEllipsize ellipsize,
+    bool markup
+) {
+  maybeSyncFontConfig();
+  if (m_pangoContext == nullptr || text.empty()) {
+    return nullptr;
+  }
+  return std::make_unique<PangoSelectionLayout>(
+      buildLayout(
+          scale,
+          text,
+          fontSize,
+          font,
+          maxWidth * scale,
+          maxLines,
+          align,
+          ellipsize,
+          markup
+      ),
+      scale
+  );
 }
 
 void CairoTextRenderer::measureCharSpans(
@@ -812,16 +938,11 @@ void CairoTextRenderer::measureCharSpans(
   PangoLayout* layout = buildLayout(contentScale, text, fontSize, font, 0.0F, 0, TextAlign::Start);
   const float invScale = 1.0F / contentScale;
   const float pscale = 1.0F / static_cast<float>(PANGO_SCALE);
+  const PangoCaretMap carets(layout);
   for (std::size_t i = 0; i + 1 < byteOffsets.size(); ++i) {
-    const std::size_t clampedOffset = std::min(byteOffsets[i], text.size());
-    const int index = clampedOffset > static_cast<std::size_t>(std::numeric_limits<int>::max())
-        ? std::numeric_limits<int>::max()
-        : static_cast<int>(clampedOffset);
-    PangoRectangle pos{};
-    // Width is negative for a right-to-left character.
-    pango_layout_index_to_pos(layout, index, &pos);
-    const float x0 = static_cast<float>(pos.x) * pscale * invScale;
-    const float x1 = static_cast<float>(pos.x + pos.width) * pscale * invScale;
+    const auto edges = carets.charEdgesAt(byteOffsets[i]);
+    const float x0 = static_cast<float>(edges.leading) * pscale * invScale;
+    const float x1 = static_cast<float>(edges.trailing) * pscale * invScale;
     outSpans.push_back(TextCharSpan{std::min(x0, x1), std::max(x0, x1)});
   }
 

@@ -36,15 +36,15 @@ ContextMenuPopup* ContextMenuPopup::s_openMenu = nullptr;
 ContextMenuPopup::ContextMenuPopup(WaylandConnection& wayland, RenderContext& renderContext)
     : m_wayland(wayland), m_renderContext(renderContext) {}
 
-ContextMenuPopup::~ContextMenuPopup() {
-  if (m_alive != nullptr) {
-    *m_alive = false;
-  }
-  close();
-}
+ContextMenuPopup::~ContextMenuPopup() { close(); }
 
 void ContextMenuPopup::open(ContextMenuPopupRequest request) {
+  const auto generation = m_generation;
+  const auto opening = *generation + 1;
   close();
+  if (*generation != opening) {
+    return;
+  }
 
   // maxVisible caps the popup viewport; all entries remain reachable via scroll.
   std::size_t maxVisible = request.maxVisible > 0
@@ -342,14 +342,15 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       self->m_child->setHighlightOnOpen(self->m_keyboardOpeningSubmenu);
       self->m_childEntryId = entry.id;
       ContextMenuPopup* childPtr = self->m_child.get();
-      self->m_child->setOnDismissed(
-          [self, alive = std::weak_ptr<bool>(self->m_alive), childPtr, clearOpenSubmenuVisuals] {
-            const auto token = alive.lock();
-            if (token == nullptr || !*token || self->m_child.get() != childPtr)
-              return;
-            clearOpenSubmenuVisuals();
-          }
-      );
+      self->m_child->setOnDismissed([self,
+                                     generation = self->m_generation,
+                                     opening = *self->m_generation,
+                                     childPtr,
+                                     clearOpenSubmenuVisuals] {
+        if (*generation != opening || self->m_child.get() != childPtr)
+          return;
+        clearOpenSubmenuVisuals();
+      });
       self->m_child->setOnActivate([self](const ContextMenuControlEntry& leaf) {
         ContextMenuPopup* root = self;
         while (root->m_parentPopup != nullptr)
@@ -448,9 +449,10 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
                 popup_chrome::HorizontalAttachment::Left
             );
           }
-          const auto alive = self->m_alive;
+          const auto repoGeneration = self->m_generation;
+          const auto repoOpening = *repoGeneration;
           (void)self->m_child->m_surface->repositionAnchor(updated, true, true);
-          if (!*alive)
+          if (*repoGeneration != repoOpening)
             return;
         }
         self->m_child->m_openedDirection = actualDirection;
@@ -492,7 +494,13 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
     self->m_surface->setSceneRoot(self->m_sceneRoot.get());
   });
 
-  m_surface->setDismissedCallback([self] { self->deferClose(); });
+  m_surface->setDismissedCallback([self] {
+    if (self->m_wlSurface == nullptr) {
+      self->m_dismissedDuringOpen = true;
+    } else {
+      self->deferClose();
+    }
+  });
 
   // Layer-shell popups inherit their parent's keyboard interactivity. A bar is
   // None, so flip it to OnDemand before the popup maps or the grabbing popup
@@ -513,6 +521,14 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
       : (request.parent.attach
              ? m_surface->initialize(request.parent.attach, request.parent.output, popupCfg)
              : m_surface->initialize(request.parent.layerSurface, request.parent.output, popupCfg));
+  // The initial roundtrip can dispatch input that closes or replaces this menu.
+  if (*generation != opening) {
+    return;
+  }
+  if (m_dismissedDuringOpen) {
+    close();
+    return;
+  }
   if (!initialized) {
     kLog.warn("failed to create context menu popup");
     restoreParentKeyboardInteractivity();
@@ -529,6 +545,8 @@ void ContextMenuPopup::open(ContextMenuPopupRequest request) {
 
 void ContextMenuPopup::close() {
   ++m_openGeneration;
+  ++*m_generation;
+  m_dismissedDuringOpen = false;
   const bool wasOpen = m_surface != nullptr;
   if (wasOpen) {
     m_wayland.stopKeyRepeat();
@@ -573,15 +591,15 @@ bool ContextMenuPopup::isOpen() const noexcept { return m_surface != nullptr; }
 
 void ContextMenuPopup::deferActivation(ContextMenuControlEntry entry) {
   auto* self = this;
-  const std::weak_ptr<bool> alive = m_alive;
+  const auto opening = *m_generation;
   auto onActivate = m_onActivate;
   DeferredCall::callLater([self,
-                           alive,
-                           generation = m_openGeneration,
+                           generation = m_generation,
+                           opening,
+                           openGen = m_openGeneration,
                            onActivate = std::move(onActivate),
                            entry = std::move(entry)] {
-    const auto token = alive.lock();
-    if (token == nullptr || !*token || self->m_openGeneration != generation) {
+    if (*generation != opening || self->m_openGeneration != openGen) {
       return;
     }
     // Close before running the action. The action may open another popup (e.g. the
@@ -606,10 +624,9 @@ void ContextMenuPopup::deferActivation(ContextMenuControlEntry entry) {
 
 void ContextMenuPopup::deferClose() {
   auto* self = this;
-  const std::weak_ptr<bool> alive = m_alive;
-  DeferredCall::callLater([self, alive, generation = m_openGeneration] {
-    const auto token = alive.lock();
-    if (token != nullptr && *token && self->m_openGeneration == generation) {
+  const auto opening = *m_generation;
+  DeferredCall::callLater([self, generation = m_generation, opening, openGen = m_openGeneration] {
+    if (*generation == opening && self->m_openGeneration == openGen) {
       self->close();
     }
   });

@@ -145,6 +145,7 @@ private:
     TextureHandle handle;
     int refCount = 0;
     EntryState state = EntryState::Loading;
+    bool evictionQueued = false;
   };
 
   struct LeaseRecord {
@@ -167,6 +168,7 @@ private:
 
   void retainEntry(const EntryKey& key);
   void releaseEntry(const EntryKey& key);
+  void evictEntry(std::unordered_map<EntryKey, Entry, EntryKeyHash>::iterator it);
   void releaseLease(std::uint64_t id);
   [[nodiscard]] const Entry* findLeaseEntry(std::uint64_t id) const;
   void setLeaseCoverage(std::uint64_t id, TextureCoverage coverage);
@@ -209,6 +211,9 @@ private:
   std::unordered_map<std::uint64_t, LeaseRecord> m_leases;
   // Leases whose pending coverage was already resident when set; dispatch() switches them.
   std::vector<std::uint64_t> m_deferredSwitches;
+  // Resident shared-context entries whose refCount hit zero; swept at the end of dispatch() so
+  // release-then-reacquire within one layout pass reuses the GPU texture without flickering.
+  std::vector<EntryKey> m_deferredEvictions;
   std::uint64_t m_nextLeaseId = 0;
   std::shared_ptr<int> m_lifetimeToken = std::make_shared<int>(0);
 };

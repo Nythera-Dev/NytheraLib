@@ -107,6 +107,33 @@ namespace {
     return 0;
   }
 
+  // A word far wider than the line fills every line with as many characters as fit, however long it
+  // is.
+  int longWordWrapsEvenlyCase(CairoTextRenderer& renderer) {
+    const TextFont font{.family = "monospace"};
+    constexpr std::size_t kColumns = 60;
+    const float width =
+        renderer.measure(1.0F, std::string(kColumns, 'x'), 14.0F, font).width + 1.0F;
+    for (const std::size_t length : {std::size_t{600}, std::size_t{8193}, std::size_t{20000}}) {
+      const auto metrics = renderer.measure(1.0F, std::string(length, 'x'), 14.0F, font, width);
+      const int expectedLines = static_cast<int>((length + kColumns - 1) / kColumns);
+      if (metrics.lineCount != expectedLines || metrics.width > width) {
+        std::println(
+            stderr,
+            "cairo_text_renderer_test: FAIL: long word len={} got lines={} (expected {}), width={} "
+            "(max {})",
+            length,
+            metrics.lineCount,
+            expectedLines,
+            metrics.width,
+            width
+        );
+        return 1;
+      }
+    }
+    return 0;
+  }
+
 } // namespace
 
 int main() {
@@ -187,6 +214,9 @@ int main() {
   }
 
   if (const int rc = scaleKeyedCacheCase(renderer); rc != 0) {
+    return rc;
+  }
+  if (const int rc = longWordWrapsEvenlyCase(renderer); rc != 0) {
     return rc;
   }
   return wrappingBoundaryCase(renderer);
