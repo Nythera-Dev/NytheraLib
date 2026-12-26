@@ -4,6 +4,7 @@
 #include "render/core/shader_program.h"
 
 #include <GLES2/gl2.h>
+#include <cstdint>
 
 struct SpinnerStyle;
 
@@ -22,6 +23,8 @@ public:
   void draw(
       float surfaceWidth,
       float surfaceHeight,
+      std::uint32_t viewportWidth,
+      std::uint32_t viewportHeight,
       float width,
       float height,
       const SpinnerStyle& style,
@@ -35,6 +38,7 @@ private:
   GLint m_quadSizeLocation = -1;
   GLint m_rectOriginLocation = -1;
   GLint m_rectSizeLocation = -1;
+  GLint m_pixelScaleLocation = -1;
   GLint m_colorLocation = -1;
   GLint m_thicknessLocation = -1;
   GLint m_transformLocation = -1;

@@ -310,7 +310,7 @@ namespace ui {
     divider->setGradientEdges(false);
     divider->setColor(colorSpecFromRole(
         ColorRole::OutlineVariant,
-        kTableHeaderDividerOpacity /* palette-alpha-exception: Subtle list header divider. */
+        kTableHeaderDividerOpacity /* Subtle list header divider. */
     ));
     m_bottomDivider = static_cast<Separator*>(headerRoot->addChild(std::move(divider)));
 

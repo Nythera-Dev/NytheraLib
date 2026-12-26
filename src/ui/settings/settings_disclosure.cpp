@@ -15,10 +15,8 @@
 
 namespace ui {
 
-  std::string SettingsDisclosureState::makeKey(
-      std::string_view scopeKey,
-      std::string_view groupId
-  ) {
+  std::string
+  SettingsDisclosureState::makeKey(std::string_view scopeKey, std::string_view groupId) {
     if (scopeKey.empty()) {
       return std::string(groupId);
     }
@@ -55,10 +53,8 @@ namespace ui {
     }
   }
 
-  bool SettingsDisclosureState::isExpanded(
-      std::string_view scopeKey,
-      std::string_view groupId
-  ) const {
+  bool
+  SettingsDisclosureState::isExpanded(std::string_view scopeKey, std::string_view groupId) const {
     if (m_mode == Mode::DefaultExpanded) {
       return !m_collapsedKeys.contains(makeKey(scopeKey, groupId));
     }
@@ -135,10 +131,8 @@ namespace ui {
     }
   }
 
-  SettingsCollapsibleCard addSettingsCollapsibleCard(
-      Flex& parent,
-      SettingsCollapsibleCardOptions options
-  ) {
+  SettingsCollapsibleCard
+  addSettingsCollapsibleCard(Flex& parent, SettingsCollapsibleCardOptions options) {
     SettingsCollapsibleCard result;
     const float scale = options.scale;
     const bool effectiveExpanded = options.forceExpanded || options.expanded;
@@ -198,8 +192,9 @@ namespace ui {
     result.header = static_cast<Flex*>(card->addChild(std::move(header)));
 
     if (options.showSeparator && effectiveExpanded) {
+      constexpr float kDisclosureSeparatorOpacity = 0.45F;
       auto sep = std::make_unique<Separator>();
-      sep->setColor(colorSpecFromRole(ColorRole::OutlineVariant, 0.45F));
+      sep->setColor(colorSpecFromRole(ColorRole::OutlineVariant, kDisclosureSeparatorOpacity));
       card->addChild(std::move(sep));
     }
 

@@ -451,13 +451,15 @@ namespace ui {
         wrapper->setAlign(FlexAlign::Stretch);
         wrapper->addChild(std::make_unique<ClickableHeader>(std::move(header), std::move(hit)));
         auto rule = std::make_unique<Separator>();
-        rule->setColor(colorSpecFromRole(ColorRole::OutlineVariant, 0.42F));
+        constexpr float kGroupRuleOpacity = 0.42F;
+        rule->setColor(colorSpecFromRole(ColorRole::OutlineVariant, kGroupRuleOpacity));
         wrapper->addChild(std::move(rule));
         cardBody.addChild(std::move(wrapper));
       } else {
         cardBody.addChild(std::move(header));
         auto rule = std::make_unique<Separator>();
-        rule->setColor(colorSpecFromRole(ColorRole::OutlineVariant, 0.42F));
+        constexpr float kGroupRuleOpacity = 0.42F;
+        rule->setColor(colorSpecFromRole(ColorRole::OutlineVariant, kGroupRuleOpacity));
         cardBody.addChild(std::move(rule));
       }
 

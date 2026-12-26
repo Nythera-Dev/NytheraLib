@@ -4,6 +4,7 @@
 #include "core/input/keybind_matcher.h"
 #include "render/animation/animation_manager.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "ui/controls/box.h"
 #include "ui/controls/selection_style.h"
 #include "ui/palette.h"
@@ -27,6 +28,7 @@ RadioButton::RadioButton() {
   area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
   area->setOnFocusGain([this] { applyState(); });
   area->setOnFocusLoss([this] { applyState(); });
+  area->setOnKeyboardModalityChange([this] { applyState(); });
   area->setOnKeyDown([this](const InputArea::KeyData& key) {
     if (!key.pressed
         || key.repeat
@@ -119,8 +121,17 @@ void RadioButton::applyState() {
     return;
   }
 
-  m_outer->update(m_checked, hovered(), m_inputArea->focused(), m_enabled);
+  m_outer->update(
+      m_checked,
+      hovered(),
+      m_inputArea->focused() && InputDispatcher::keyboardModality(),
+      m_enabled
+  );
+  constexpr float kRadioInnerBorderAlpha = 0.42F;
   m_inner->setFill(colorSpecFromRole(ColorRole::SurfaceContainerHigh));
-  m_inner->setBorder(colorSpecFromRole(ColorRole::Primary, .42F), Style::borderWidth * m_scale);
+  m_inner->setBorder(
+      colorSpecFromRole(ColorRole::Primary, kRadioInnerBorderAlpha),
+      Style::borderWidth * m_scale
+  );
   setOpacity(m_enabled ? 1.0F : 0.55F);
 }

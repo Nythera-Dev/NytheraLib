@@ -208,31 +208,33 @@ namespace {
         std::optional<ColorSpec> filledSelectionForeground = std::nullopt
     ) {
       if (highlighted) {
-        setFill(colorSpecFromRole(ColorRole::Primary));
-      } else if (hovered) {
-        setFill(colorSpecFromRole(ColorRole::Hover));
-      } else if (selected) {
-        setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
+        const ItemStateColors colors = highlightedItemColors();
+        setFill(colors.fill);
+        setBorder(focusRingColorSpec(), Style::focusRingWidth);
+        const auto foreground = filledSelectionForeground.value_or(colors.label);
+        return {foreground, foreground};
+      }
+      clearBorder();
+      const ItemStateColors rest{
+          clearColorSpec(),
+          enabled ? colorSpecFromRole(ColorRole::OnSurface)
+                  : colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha),
+      };
+      const ItemStateColors colors = itemStateColors(selected && enabled, hovered, rest);
+      if (colors.fill.role.has_value()) {
+        setFill(colors.fill);
       } else {
         setFill(clearColorSpec());
       }
-
-      if (highlighted) {
-        const auto foreground =
-            filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimary));
+      if (selected && enabled) {
+        const auto foreground = filledSelectionForeground.value_or(colors.label);
         return {foreground, foreground};
       }
       if (hovered) {
-        return {colorSpecFromRole(ColorRole::OnHover), colorSpecFromRole(ColorRole::OnHover)};
-      }
-      if (selected && enabled) {
-        const auto foreground =
-            filledSelectionForeground.value_or(colorSpecFromRole(ColorRole::OnPrimaryContainer));
-        return {foreground, foreground};
+        return {colors.label, colors.label};
       }
       return {
-          enabled ? colorSpecFromRole(ColorRole::OnSurface)
-                  : colorSpecFromRole(ColorRole::OnSurface, Style::disabledForegroundAlpha),
+          colors.label,
           colorSpecFromRole(
               ColorRole::OnSurfaceVariant,
               enabled ? 1.0F : Style::disabledForegroundAlpha

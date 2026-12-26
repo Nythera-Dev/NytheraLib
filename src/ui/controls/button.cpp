@@ -5,8 +5,10 @@
 #include "render/animation/animation_manager.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/icon_presentation.h"
+#include "ui/controls/image.h"
 #include "ui/controls/label.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -146,9 +148,9 @@ namespace {
       return Button::ButtonPalette{
           .borderWidth = Style::borderWidth,
           .normal = makeState(
-              colorSpecFromRole(ColorRole::Secondary),
+              colorSpecFromRole(ColorRole::SecondaryContainer),
               colorSpecFromRole(ColorRole::OutlineVariant),
-              colorSpecFromRole(ColorRole::OnSecondary)
+              colorSpecFromRole(ColorRole::OnSecondaryContainer)
           ),
           .hover = makeState(
               colorSpecFromRole(ColorRole::Hover),
@@ -161,9 +163,9 @@ namespace {
               colorSpecFromRole(ColorRole::OnPrimary)
           ),
           .disabled = makeState(
-              colorSpecFromRole(ColorRole::Secondary, kDisabledAlpha),
+              colorSpecFromRole(ColorRole::SecondaryContainer, kDisabledAlpha),
               colorSpecFromRole(ColorRole::OutlineVariant, Style::disabledOutlineAlpha),
-              colorSpecFromRole(ColorRole::OnSecondary)
+              colorSpecFromRole(ColorRole::OnSecondaryContainer, kDisabledAlpha)
           ),
           .selected = selectedState(),
       };
@@ -354,8 +356,9 @@ Button::Button() {
     }
   });
   area->setFocusable(true);
-  area->setOnFocusGain([this] { applyVisualState(); });
-  area->setOnFocusLoss([this] { applyVisualState(); });
+  area->setOnFocusGain([this] { refreshFocusVisual(); });
+  area->setOnFocusLoss([this] { refreshFocusVisual(); });
+  area->setOnKeyboardModalityChange([this] { refreshFocusVisual(); });
   area->setOnKeyDown([this](const InputArea::KeyData& key) {
     if (!key.pressed || key.repeat || !m_enabled || !m_onClick) {
       return;
@@ -395,7 +398,8 @@ Button::~Button() {
 }
 
 void Button::setAnimationManager(AnimationManager* manager) {
-  if (manager == animationManager()) return;
+  if (manager == animationManager())
+    return;
   Flex::setAnimationManager(manager);
   if (m_animId) {
     m_animId = 0;
@@ -420,6 +424,34 @@ void Button::setGlyph(std::string_view name) {
   m_glyph->setGlyph(name);
 }
 
+void Button::setGlyphImageSource(
+    Renderer& renderer,
+    const std::string& path,
+    float width,
+    float height
+) {
+  ensureGlyphImage();
+  m_glyphImage->setSize(std::max(1.0F, width), std::max(1.0F, height));
+  const int targetSize = static_cast<int>(std::round(std::max(width, height)));
+  m_glyphImage->setSourceFile(renderer, path, {.targetSize = targetSize, .mipmap = true});
+}
+
+void Button::clearGlyphImage() {
+  if (m_glyphImage == nullptr) {
+    return;
+  }
+  removeChild(m_glyphImage);
+  m_glyphImage = nullptr;
+}
+
+void Button::clearGlyph() {
+  if (m_glyph == nullptr) {
+    return;
+  }
+  removeChild(m_glyph);
+  m_glyph = nullptr;
+}
+
 void Button::setTrailingGlyph(std::string_view name) {
   ensureLabel();
   setGlyph(name);
@@ -438,7 +470,10 @@ void Button::setLeadingIcon(std::unique_ptr<Node> icon, float width) {
   const auto& kids = children();
   std::size_t insertAt = kids.size();
   for (std::size_t i = 0; i < kids.size(); ++i) {
-    if (kids[i].get() == m_glyph || kids[i].get() == m_label || kids[i].get() == m_badge) {
+    if (kids[i].get() == m_glyph
+        || kids[i].get() == m_glyphImage
+        || kids[i].get() == m_label
+        || kids[i].get() == m_badge) {
       insertAt = i;
       break;
     }
@@ -626,8 +661,9 @@ void Button::useNavigationRow(std::string_view icon, bool muted) {
     setGlyph(icon);
   }
   auto buttonPalette = defaultPalette(ButtonVariant::Ghost);
+  constexpr float kNavigationRowSelectedBgAlpha = 0.42F;
   buttonPalette.selected = ButtonStateColors{
-      .bg = colorSpecFromRole(ColorRole::PrimaryContainer, 0.42F),
+      .bg = colorSpecFromRole(ColorRole::PrimaryContainer, kNavigationRowSelectedBgAlpha),
       .border = clearColorSpec(),
       .label = fixedColorSpec(rgba(1.0F, 1.0F, 1.0F, 1.0F)),
   };
@@ -695,7 +731,29 @@ void Button::setKeyboardFocusHint(bool hint) {
     return;
   }
   m_keyboardFocusHint = hint;
+  refreshFocusVisual();
+}
+
+void Button::refreshFocusVisual() {
+  setBorder(m_targetBorder, effectiveBorderWidth());
   applyVisualState();
+}
+
+bool Button::showsFocus() const noexcept {
+  if (!m_enabled) {
+    return false;
+  }
+  if (m_keyboardFocusHint) {
+    return true;
+  }
+  return m_focusHighlightEnabled
+      && m_inputArea != nullptr
+      && m_inputArea->focused()
+      && InputDispatcher::keyboardModality();
+}
+
+bool Button::showsFocusRing() const noexcept {
+  return showsFocus() && !(m_selected && m_palette.selected.has_value());
 }
 
 void Button::ensureBadge() {
@@ -817,7 +875,7 @@ void Button::ensureLabel() {
   m_label = static_cast<Label*>(addChild(std::move(label)));
   setMinHeight(Style::controlHeight);
   setPadding(Style::spaceSm, Style::spaceMd);
-  if (m_glyph != nullptr) {
+  if (m_glyph != nullptr || m_glyphImage != nullptr) {
     setDirection(FlexDirection::Horizontal);
     setGap(Style::spaceXs);
   }
@@ -852,6 +910,32 @@ void Button::ensureGlyph() {
   applyColors(m_targetBg, m_targetBorder, m_targetLabel);
 }
 
+void Button::ensureGlyphImage() {
+  if (m_glyphImage != nullptr) {
+    return;
+  }
+  Node* anchor = m_label != nullptr ? static_cast<Node*>(m_label) : static_cast<Node*>(m_glyph);
+  auto image = std::make_unique<Image>();
+  if (anchor != nullptr) {
+    const auto& kids = children();
+    std::size_t anchorIndex = 0;
+    for (std::size_t i = 0; i < kids.size(); ++i) {
+      if (kids[i].get() == anchor) {
+        anchorIndex = i;
+        break;
+      }
+    }
+    m_glyphImage = static_cast<Image*>(insertChildAt(anchorIndex, std::move(image)));
+  } else {
+    m_glyphImage = static_cast<Image*>(addChild(std::move(image)));
+  }
+  if (anchor != nullptr) {
+    setDirection(FlexDirection::Horizontal);
+    setGap(Style::spaceXs);
+  }
+  applyColors(m_targetBg, m_targetBorder, m_targetLabel);
+}
+
 void Button::applyColors(const Color& bg, const Color& border, const Color& label) {
   m_displayedBg = bg;
   m_displayedBorder = border;
@@ -874,8 +958,15 @@ void Button::applyColors(const Color& bg, const Color& border, const Color& labe
       m_glyph->setColor(label);
     }
   }
+  if (m_glyphImage != nullptr) {
+    // Render-time alpha-mask tint, like a font glyph: animation frames never re-decode the file.
+    m_glyphImage->setForegroundTint(fixedColorSpec(label));
+  }
   for (const auto& child : children()) {
-    if (child.get() == m_label || child.get() == m_glyph || child.get() == m_badge) {
+    if (child.get() == m_label
+        || child.get() == m_glyph
+        || child.get() == m_glyphImage
+        || child.get() == m_badge) {
       continue;
     }
     if (auto* lbl = dynamic_cast<Label*>(child.get())) {
@@ -908,6 +999,9 @@ void Button::applyColors(const Color& bg, const Color& border, const Color& labe
 }
 
 float Button::effectiveBorderWidth() const noexcept {
+  if (showsFocusRing()) {
+    return Style::focusRingWidth;
+  }
   return Style::buttonBordersEnabled() ? m_palette.borderWidth : 0.0F;
 }
 
@@ -916,16 +1010,15 @@ void Button::resolveVisualStateColors(
     Color& targetBorder,
     Color& targetLabel
 ) const {
+  const bool keyboardFocused = showsFocus();
   const bool isKeyboardFocused = m_enabled && m_keyboardFocusHint;
-  const bool isInputFocused = m_enabled && m_inputArea != nullptr && m_inputArea->focused();
   const bool keyboardNavFocus = isKeyboardFocused
       && (m_variant == ButtonVariant::TabActive
           || m_variant == ButtonVariant::Tab
           || m_variant == ButtonVariant::Ghost);
   const bool isHovered = m_enabled && (m_hoveredVisual || (!m_hoverSuppressed && hovered()));
-  const bool showFocusHighlight = isInputFocused && m_focusHighlightEnabled;
-  bool isPressed = m_enabled && (m_pressedVisual || pressed());
-  bool isSelected = m_enabled && m_selected;
+  const bool isPressed = m_enabled && (m_pressedVisual || pressed());
+  const bool isSelected = m_enabled && m_selected;
 
   if (!m_enabled) {
     targetBg = resolveColorSpec(m_palette.disabled.bg);
@@ -937,37 +1030,52 @@ void Button::resolveVisualStateColors(
       && !m_customPalette
       && !isSelected
       && !keyboardNavFocus
-      && (isHovered || showFocusHighlight || isPressed)
+      && (isHovered || keyboardFocused || isPressed)
   ) {
     targetBg = clearColor();
-    targetBorder = clearColor();
+    targetBorder = keyboardFocused ? resolveColorSpec(focusRingColorSpec()) : clearColor();
     targetLabel = colorForRole(ColorRole::Primary);
   } else if (isPressed) {
     targetBg = resolveColorSpec(m_palette.pressed.bg);
     targetBorder = resolveColorSpec(m_palette.pressed.border);
     targetLabel = resolveColorSpec(m_palette.pressed.label);
   } else if (isSelected && m_palette.selected.has_value()) {
-    targetBg = resolveColorSpec(m_palette.selected->bg);
-    targetBorder = resolveColorSpec(m_palette.selected->border);
-    const auto role = m_palette.selected->bg.role;
-    const bool primaryFill =
-        targetBg.a > 0.0F && (role == ColorRole::Primary || role == ColorRole::PrimaryContainer);
-    targetLabel = resolveColorSpec(
-        primaryFill && m_selectedForeground ? *m_selectedForeground : m_palette.selected->label
-    );
-    if (targetBg.a <= 0.0F && isHovered) {
-      targetBg = resolveColorSpec(m_palette.hover.bg);
-      targetBorder = resolveColorSpec(m_palette.hover.border);
+    if (keyboardFocused && !m_customPalette) {
+      targetBg = resolveColorSpec(colorSpecFromRole(ColorRole::Secondary));
+      targetBorder = resolveColorSpec(clearColorSpec());
+      targetLabel = resolveColorSpec(colorSpecFromRole(ColorRole::OnSecondary));
+    } else {
+      targetBg = resolveColorSpec(m_palette.selected->bg);
+      targetBorder = resolveColorSpec(m_palette.selected->border);
+      const auto role = m_palette.selected->bg.role;
+      const bool primaryFill =
+          targetBg.a > 0.0F && (role == ColorRole::Primary || role == ColorRole::PrimaryContainer);
+      targetLabel = resolveColorSpec(
+          primaryFill && m_selectedForeground ? *m_selectedForeground : m_palette.selected->label
+      );
+      if (targetBg.a <= 0.0F && isHovered) {
+        targetBg = resolveColorSpec(m_palette.hover.bg);
+        targetBorder = resolveColorSpec(m_palette.hover.border);
+      }
     }
   } else if (keyboardNavFocus) {
     targetBg = resolveColorSpec(colorSpecFromRole(ColorRole::Secondary));
     targetBorder = resolveColorSpec(clearColorSpec());
     targetLabel = resolveColorSpec(colorSpecFromRole(ColorRole::OnSecondary));
-  } else if (isHovered && m_foregroundHover && !isSelected && !showFocusHighlight) {
+  } else if (isHovered && m_foregroundHover && !isSelected && !keyboardFocused) {
     targetBg = clearColor();
     targetBorder = clearColor();
     targetLabel = colorForRole(ColorRole::Primary);
-  } else if (isHovered || isSelected || showFocusHighlight) {
+  } else if (keyboardFocused) {
+    if (isHovered) {
+      targetBg = resolveColorSpec(m_palette.hover.bg);
+      targetLabel = resolveColorSpec(m_palette.hover.label);
+    } else {
+      targetBg = resolveColorSpec(m_palette.normal.bg);
+      targetLabel = resolveColorSpec(m_palette.normal.label);
+    }
+    targetBorder = resolveColorSpec(focusRingColorSpec());
+  } else if (isHovered || isSelected) {
     targetBg = resolveColorSpec(m_palette.hover.bg);
     targetBorder = resolveColorSpec(m_palette.hover.border);
     targetLabel = resolveColorSpec(m_palette.hover.label);
@@ -1033,7 +1141,8 @@ void Button::applyVisualState() {
             lerpColor(m_fromLabel, m_targetLabel, t)
         );
       },
-      [this] { m_animId = 0; }, this
+      [this] { m_animId = 0; },
+      this
   );
   markPaintDirty();
 }
@@ -1058,7 +1167,11 @@ void Button::applyLabelMaxWidth(bool honorAssignedBox) {
   // buttons such as the control-center tiles) the label owns the full inner width.
   const bool glyphSharesRow =
       m_glyph != nullptr && m_glyph->visible() && direction() == FlexDirection::Horizontal;
+  const bool glyphImageSharesRow = m_glyphImage != nullptr
+      && m_glyphImage->visible()
+      && direction() == FlexDirection::Horizontal;
   const float glyphW = (glyphSharesRow ? m_glyph->width() + gap() : 0.0F)
+      + (glyphImageSharesRow ? m_glyphImage->width() + gap() : 0.0F)
       + (m_leadingIcon != nullptr && m_leadingIcon->visible() ? m_leadingIconWidth + gap() : 0.0F);
   // Ceil: Label ceils its own box, so a cap derived back out of that box can land a fraction
   // under the text it already fits and ellipsize a label that does not overflow.
@@ -1074,7 +1187,7 @@ void Button::doLayout(Renderer& renderer) {
   const float assignedWidth = useCurrentSize ? width() : 0.0F;
   const float assignedHeight = useCurrentSize ? height() : 0.0F;
   const bool hasVisibleLabel = m_label != nullptr && m_label->visible();
-  const bool glyphOnly = m_glyph != nullptr && !hasVisibleLabel;
+  const bool glyphOnly = (m_glyph != nullptr || m_glyphImage != nullptr) && !hasVisibleLabel;
 
   // The label's budget subtracts the glyph's measured width, so the glyph measures first.
   if (m_glyph != nullptr) {

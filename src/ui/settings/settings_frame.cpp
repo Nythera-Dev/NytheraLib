@@ -147,10 +147,11 @@ namespace ui {
         });
         root->addChild(m_sidebarDivider.buildNode());
       } else {
+        constexpr float kSidebarDividerOpacity = 0.45F;
         m_sidebarDivider.detachNode();
         auto sep = std::make_unique<Separator>();
         sep->setOrientation(SeparatorOrientation::VerticalRule);
-        sep->setColor(colorSpecFromRole(ColorRole::OutlineVariant, 0.45F));
+        sep->setColor(colorSpecFromRole(ColorRole::OutlineVariant, kSidebarDividerOpacity));
         root->addChild(std::move(sep));
       }
     } else {

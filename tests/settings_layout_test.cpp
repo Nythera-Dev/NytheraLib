@@ -1,4 +1,3 @@
-#include "ui/window/window_size.h"
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_area.h"
@@ -12,6 +11,7 @@
 #include "ui/controls/standard_toggle.h"
 #include "ui/settings_layout.h"
 #include "ui/typography.h"
+#include "ui/window/window_size.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -166,7 +166,8 @@ int main() {
 
   auto navBtn = ui::makeSettingsSidebarNavButton("settings", "General", 1.0F, true, [] {});
   TEST_CHECK(navBtn != nullptr);
-  TEST_CHECK(navBtn->variant() == ButtonVariant::TabActive);
+  TEST_CHECK(navBtn->variant() == ButtonVariant::Tab);
+  TEST_CHECK(navBtn->selected());
   root->addChild(std::move(navBtn));
 
   auto emptyState = ui::makeSettingsEmptyCategoryState("General", "Planned for a future update.");
@@ -225,8 +226,17 @@ int main() {
   const auto saved = ui::serializeWindowSize(900, 680);
   TEST_CHECK(saved == "900x680");
   TEST_CHECK(ui::parseWindowSize(saved, 440, 400) == (ui::WindowSize{900, 680}));
-  for (const auto* invalid : {"", "900X680", "900x", "x680", "900x680x9", "900x0",
-                              "900x 680", "4294967296x680", "439x680", "900x399"})
+  for (const auto* invalid :
+       {"",
+        "900X680",
+        "900x",
+        "x680",
+        "900x680x9",
+        "900x0",
+        "900x 680",
+        "4294967296x680",
+        "439x680",
+        "900x399"})
     TEST_CHECK(!ui::parseWindowSize(invalid, 440, 400));
   TEST_CHECK(ui::restoredWindowSize(900, 680, 440, 400, 800, 600) == (ui::WindowSize{800, 600}));
   TEST_CHECK(ui::restoredWindowSize(900, 680, 440, 400, 400, 320) == (ui::WindowSize{400, 320}));

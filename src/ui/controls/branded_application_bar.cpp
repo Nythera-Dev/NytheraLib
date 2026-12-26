@@ -67,8 +67,8 @@ namespace ui {
     setBorder(
         colorSpecFromRole(
             ColorRole::Primary,
-            kBrandedAppBarBorderOpacity /* palette-alpha-exception: Muted accent rim for the
-                                           shared branded application bar. */
+            kBrandedAppBarBorderOpacity /* Muted accent rim for the shared branded application bar.
+                                         */
         ),
         Style::borderWidth
     );

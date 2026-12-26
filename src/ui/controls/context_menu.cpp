@@ -2,6 +2,7 @@
 
 #include "core/ui_phase.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/text/glyph_registry.h"
 #include "ui/builders.h"
 #include "ui/controls/box.h"
@@ -814,14 +815,24 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
                       i](bool highlighted) {
         // Gaps and separators retain the row selected by the pointer.
         const bool pointerHighlighted = highlighted && m_lastPointerHoverRow == i;
-        const auto highlightColor =
-            colorSpecFromRole(pointerHighlighted ? ColorRole::Primary : ColorRole::OnHover);
+        const bool keyboardHighlighted =
+            highlighted && !pointerHighlighted && InputDispatcher::keyboardModality();
+        const ItemStateColors kbColors = highlightedItemColors();
+        const auto highlightColor = pointerHighlighted ? colorSpecFromRole(ColorRole::Primary)
+            : keyboardHighlighted                      ? kbColors.label
+                                                       : colorSpecFromRole(ColorRole::OnHover);
         const auto itemColor =
             highlighted ? highlightColor : (interactive ? enabledItemColor() : disabledItemColor());
-        rowBgPtr->setFill(
-            highlighted && !pointerHighlighted ? colorSpecFromRole(ColorRole::Hover)
-                                               : clearColorSpec()
-        );
+        if (keyboardHighlighted) {
+          rowBgPtr->setFill(kbColors.fill);
+          rowBgPtr->setBorder(focusRingColorSpec(), Style::focusRingWidth);
+        } else if (highlighted && !pointerHighlighted) {
+          rowBgPtr->setFill(colorSpecFromRole(ColorRole::Hover));
+          rowBgPtr->clearBorder();
+        } else {
+          rowBgPtr->setFill(clearColorSpec());
+          rowBgPtr->clearBorder();
+        }
         if (separator || header) {
           labelPtr->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
         } else {

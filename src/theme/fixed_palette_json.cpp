@@ -47,7 +47,7 @@ namespace nythera::theme {
       std::string_view version1;
     };
 
-    constexpr std::array<Version1Key, 16> kVersion1RoleKeys{{
+    constexpr std::array<Version1Key, 15> kVersion1RoleKeys{{
         {"primary", "primary"},
         {"on_primary", "onPrimary"},
         {"secondary", "secondary"},
@@ -61,7 +61,6 @@ namespace nythera::theme {
         {"surface_container", "surfaceVariant"},
         {"on_surface_variant", "onSurfaceVariant"},
         {"outline_variant", "outline"},
-        {"shadow", "shadow"},
         {"hover", "hover"},
         {"on_hover", "onHover"},
     }};

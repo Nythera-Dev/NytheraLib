@@ -159,7 +159,6 @@ if get_option('system_libraries')
   endif
   _wuffs_inc = []
   fzy_dep = cc.find_library('fzy', has_headers: ['fzy/match.h'])
-  mcu_dep = cpp.find_library('material-color-utilities', has_headers: ['cpp/cam/hct.h'])
 else
   _wuffs_inc = [include_directories('third_party/wuffs', is_system: true)]
 
@@ -176,50 +175,6 @@ else
   fzy_dep = declare_dependency(
     link_whole: _fzy_lib,
     include_directories: _fzy_inc,
-  )
-
-  # ── Vendored: Material Color Utilities (Google) ───────────────────────────────
-  # Upstream uses #include "cpp/..." prefixes, so the include root is the
-  # material_color_utilities/ dir itself. Built as a quiet static library.
-  _mcu_sources = files(
-    'third_party/material_color_utilities/cpp/blend/blend.cc',
-    'third_party/material_color_utilities/cpp/cam/cam.cc',
-    'third_party/material_color_utilities/cpp/cam/hct.cc',
-    'third_party/material_color_utilities/cpp/cam/hct_solver.cc',
-    'third_party/material_color_utilities/cpp/cam/viewing_conditions.cc',
-    'third_party/material_color_utilities/cpp/contrast/contrast.cc',
-    'third_party/material_color_utilities/cpp/dislike/dislike.cc',
-    'third_party/material_color_utilities/cpp/dynamiccolor/dynamic_color.cc',
-    'third_party/material_color_utilities/cpp/dynamiccolor/dynamic_scheme.cc',
-    'third_party/material_color_utilities/cpp/dynamiccolor/material_dynamic_colors.cc',
-    'third_party/material_color_utilities/cpp/palettes/tones.cc',
-    'third_party/material_color_utilities/cpp/quantize/celebi.cc',
-    'third_party/material_color_utilities/cpp/quantize/lab.cc',
-    'third_party/material_color_utilities/cpp/quantize/wsmeans.cc',
-    'third_party/material_color_utilities/cpp/quantize/wu.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_content.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_expressive.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_fidelity.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_fruit_salad.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_monochrome.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_neutral.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_rainbow.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_tonal_spot.cc',
-    'third_party/material_color_utilities/cpp/scheme/scheme_vibrant.cc',
-    'third_party/material_color_utilities/cpp/score/score.cc',
-    'third_party/material_color_utilities/cpp/temperature/temperature_cache.cc',
-    'third_party/material_color_utilities/cpp/utils/utils.cc',
-  )
-  _mcu_lib = static_library('material_color_utilities',
-    _mcu_sources,
-    include_directories: include_directories('third_party/material_color_utilities', is_system: true),
-    cpp_args: ['-Wno-pedantic', '-Wno-conversion', '-Wno-shadow', '-Wno-unused-parameter'],
-    override_options: ['warning_level=0'],
-    pic: true,
-  )
-  mcu_dep = declare_dependency(
-    link_whole: _mcu_lib,
-    include_directories: include_directories('third_party/material_color_utilities', is_system: true),
   )
 
 endif
@@ -332,48 +287,8 @@ awakening_glyph_data = custom_target('awakening-glyph-data',
 alias_target('generated-headers', _protocol_headers + [awakening_glyph_data])
 
 pkg = import('pkgconfig')
-# Shell's template renderer also uses the library's Material Color Utilities.
-# Install its headers with the implementation it was linked against.
 pkg_extra_cflags = []
 pkg_extra_libraries = []
-if not get_option('system_libraries')
-  install_subdir('third_party/material_color_utilities/cpp',
-    install_dir: get_option('includedir') / 'nythera-lib' / 'detail',
-    install_tag: 'theme',
-    exclude_files: [
-      'blend/blend.cc',
-      'cam/cam.cc',
-      'cam/hct.cc',
-      'cam/hct_solver.cc',
-      'cam/viewing_conditions.cc',
-      'contrast/contrast.cc',
-      'dislike/dislike.cc',
-      'dynamiccolor/dynamic_color.cc',
-      'dynamiccolor/dynamic_scheme.cc',
-      'dynamiccolor/material_dynamic_colors.cc',
-      'palettes/tones.cc',
-      'quantize/celebi.cc',
-      'quantize/lab.cc',
-      'quantize/wsmeans.cc',
-      'quantize/wu.cc',
-      'scheme/scheme_content.cc',
-      'scheme/scheme_expressive.cc',
-      'scheme/scheme_fidelity.cc',
-      'scheme/scheme_fruit_salad.cc',
-      'scheme/scheme_monochrome.cc',
-      'scheme/scheme_neutral.cc',
-      'scheme/scheme_rainbow.cc',
-      'scheme/scheme_tonal_spot.cc',
-      'scheme/scheme_vibrant.cc',
-      'score/score.cc',
-      'temperature/temperature_cache.cc',
-      'utils/utils.cc',
-    ],
-  )
-  pkg_extra_cflags += ['-isystem${includedir}/nythera-lib/detail']
-else
-  pkg_extra_libraries += [mcu_dep]
-endif
 
 # Extracted services have their own SONAME and pkg-config interface.
 # Discovery uses curl directly and has no dependency on the HTTP client.
@@ -463,10 +378,6 @@ if not get_option('system_libraries')
   install_data('third_party/fzy/LICENSE',
     install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
     rename: 'fzy.txt', install_tag: 'core',
-  )
-  install_data('third_party/material_color_utilities/LICENSE',
-    install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
-    rename: 'material-color-utilities.txt', install_tag: 'theme',
   )
   install_data('third_party/wuffs/LICENSE-APACHE', 'third_party/wuffs/LICENSE-MIT',
     install_dir: get_option('datadir') / 'licenses' / 'nythera-lib',
@@ -561,7 +472,7 @@ if build_tests
     ],
     'controls': [
       'application_theme_settings', 'awakening_toggle', 'branded_application_bar', 'button_layout', 'detached_window', 'scene_animation', 'segmented', 'selectable_label', 'color_picker_measure',
-      'grid_item_cursor', 'list_selection', 'picker_content', 'preview_pane_frame',
+      'grid_item_cursor', 'key_chord', 'list_selection', 'picker_content', 'preview_pane_frame',
       'scrollbar_geometry', 'sidebar_pane', 'standard_toggle', 'stepper_input', 'table_header',
       'virtual_list_view', 'window_decorations',
     ],
@@ -610,13 +521,11 @@ if build_tests
     endforeach
   endforeach
 
-  if not get_option('system_libraries')
-    material_color_math_test = executable('material_color_math_test',
-      sources: files('tests/material_color_math_test.cpp'),
-      dependencies: [test_deps['theme'], mcu_dep.partial_dependency(includes: true)],
-    )
-    test('material_color_math', material_color_math_test, suite: 'rendering')
-  endif
+  material_color_math_test = executable('material_color_math_test',
+    sources: files('tests/material_color_math_test.cpp'),
+    dependencies: [test_deps['theme']],
+  )
+  test('material_color_math', material_color_math_test, suite: 'rendering')
 
   tooltip_manager_test_exe = executable('tooltip_manager_test',
     sources: files('tests/tooltip_manager_test.cpp'),

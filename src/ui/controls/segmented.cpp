@@ -43,6 +43,10 @@ std::size_t Segmented::addOption(std::string_view label) {
   return addOption(label, std::string_view{});
 }
 
+Button* Segmented::segmentButton(std::size_t index) const noexcept {
+  return index < m_buttons.size() ? m_buttons[index] : nullptr;
+}
+
 std::size_t Segmented::addOption(std::string_view label, std::string_view glyph) {
   const std::size_t index = m_buttons.size();
   if (index > 0) {
@@ -286,6 +290,7 @@ void Segmented::refreshVariants() {
       continue;
     }
     m_buttons[i]->setVariant(ButtonVariant::Tab);
+    m_buttons[i]->setSelected(i == m_selected);
     auto ink = i == m_selected ? ColorRole::OnPrimary : ColorRole::OnSurface;
     auto hoverInk = i == m_selected ? ColorRole::OnPrimary : ColorRole::Primary;
     const auto state = [](ColorSpec bg, ColorSpec label) {

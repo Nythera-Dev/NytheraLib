@@ -3,6 +3,7 @@
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "render/animation/animation_manager.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/scene/standard_toggle_visual.h"
 #include "ui/controls/label.h"
 #include "ui/style.h"
@@ -58,10 +59,14 @@ StandardToggle::StandardToggle(StandardToggleVariant variant, StandardToggleSize
   input->setTabStop(true);
   input->setRetainsFocusOnPointerRelease(true);
   input->setOnFocusGain([this] {
-    m_pointerFocus = false;
+    m_pointerFocus = !InputDispatcher::keyboardModality();
     updateStyle();
   });
   input->setOnFocusLoss([this] { updateStyle(); });
+  input->setOnKeyboardModalityChange([this] {
+    m_pointerFocus = !InputDispatcher::keyboardModality();
+    updateStyle();
+  });
   input->setOnPress([this](const InputArea::PointerData& pointer) {
     if (pointer.pressed) {
       m_pointerFocus = true;
@@ -165,7 +170,13 @@ void StandardToggle::doArrange(Renderer& renderer, const LayoutRect& rect) {
 }
 
 void StandardToggle::updateStyle() {
-  m_visual->setAppearance(m_progress, m_input->enabled() && m_input->focused() && !m_pointerFocus);
+  m_visual->setAppearance(
+      m_progress,
+      m_input->enabled()
+          && m_input->focused()
+          && !m_pointerFocus
+          && InputDispatcher::keyboardModality()
+  );
   m_label->setColor(
       colorSpecFromRole(m_input->hovered() ? ColorRole::OnSurface : ColorRole::OnSurfaceVariant)
   );

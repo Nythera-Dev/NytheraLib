@@ -647,7 +647,16 @@ void GlesRenderBackend::drawRect(
     const Mat3& transform
 ) {
   m_rectProgram.ensureInitialized();
-  m_rectProgram.draw(surfaceWidth, surfaceHeight, width, height, style, transform);
+  m_rectProgram.draw(
+      surfaceWidth,
+      surfaceHeight,
+      m_viewportWidth,
+      m_viewportHeight,
+      width,
+      height,
+      style,
+      transform
+  );
 }
 
 void GlesRenderBackend::drawImage(const RenderImageDraw& draw) {
@@ -656,6 +665,8 @@ void GlesRenderBackend::drawImage(const RenderImageDraw& draw) {
       draw.texture,
       draw.surfaceWidth,
       draw.surfaceHeight,
+      m_viewportWidth,
+      m_viewportHeight,
       draw.width,
       draw.height,
       draw.tint,
@@ -722,7 +733,16 @@ void GlesRenderBackend::drawSpinner(
     const Mat3& transform
 ) {
   m_spinnerProgram.ensureInitialized();
-  m_spinnerProgram.draw(surfaceWidth, surfaceHeight, width, height, style, transform);
+  m_spinnerProgram.draw(
+      surfaceWidth,
+      surfaceHeight,
+      m_viewportWidth,
+      m_viewportHeight,
+      width,
+      height,
+      style,
+      transform
+  );
 }
 
 void GlesRenderBackend::drawCountdownRing(

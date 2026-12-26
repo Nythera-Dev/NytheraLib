@@ -9,6 +9,7 @@
 #include "notification/notifications.h"
 #include "render/core/renderer.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/label.h"
 #include "ui/palette.h"
@@ -51,7 +52,9 @@ KeybindRecorder::KeybindRecorder() {
   area->setFocusable(true);
   area->setOnFocusGain([this] {
     if (!m_recording) {
-      applyVisualState(VisualState::Focused);
+      applyVisualState(
+          InputDispatcher::keyboardModality() ? VisualState::Focused : VisualState::Idle
+      );
       markPaintDirty();
     }
   });
@@ -62,6 +65,16 @@ KeybindRecorder::KeybindRecorder() {
       applyVisualState(VisualState::Idle);
       markPaintDirty();
     }
+  });
+  area->setOnKeyboardModalityChange([this] {
+    if (m_recording) {
+      applyVisualState(VisualState::Recording);
+    } else if (m_inputArea != nullptr && m_inputArea->focused()) {
+      applyVisualState(
+          InputDispatcher::keyboardModality() ? VisualState::Focused : VisualState::Idle
+      );
+    }
+    markPaintDirty();
   });
   area->setOnPress([this](const InputArea::PointerData& data) {
     if (data.pressed && m_enabled && !m_recording) {
@@ -180,6 +193,8 @@ void KeybindRecorder::reject(KeybindRejection reason) {
 
 void KeybindRecorder::setModifierPolicy(ModifierPolicy policy) { m_modifierPolicy = policy; }
 
+void KeybindRecorder::setAllowSuper(bool allowed) { m_allowSuper = allowed; }
+
 void KeybindRecorder::setTabFocusKey(std::string key) {
   if (m_inputArea != nullptr) {
     m_inputArea->setTabFocusKey(std::move(key));
@@ -214,7 +229,7 @@ void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) 
   }
 
   // Must run before the modifier-preview branch so a bare Super press is also caught.
-  if ((modifiers & KeyMod::Super) != 0 || KeySymbol::isSuperModifier(sym)) {
+  if (!m_allowSuper && ((modifiers & KeyMod::Super) != 0 || KeySymbol::isSuperModifier(sym))) {
     reject(KeybindRejection::Super);
     return;
   }
@@ -247,7 +262,7 @@ void KeybindRecorder::handleKeyDown(std::uint32_t sym, std::uint32_t modifiers) 
     return;
   }
 
-  const std::uint32_t cleanModifiers = modifiers & ~KeyMod::Super;
+  const std::uint32_t cleanModifiers = m_allowSuper ? modifiers : modifiers & ~KeyMod::Super;
   KeyChord chord{.sym = sym, .modifiers = cleanModifiers};
   m_chord = chord;
   if (m_onCommit) {
@@ -284,7 +299,11 @@ void KeybindRecorder::exitRecording(bool /*commit*/) {
   m_recording = false;
   m_inputArea->setCapturesAllKeys(false);
   m_pendingModifiers = 0;
-  applyVisualState(VisualState::Idle);
+  applyVisualState(
+      m_inputArea != nullptr && m_inputArea->focused() && InputDispatcher::keyboardModality()
+          ? VisualState::Focused
+          : VisualState::Idle
+  );
   refreshLabel();
 }
 
@@ -305,6 +324,9 @@ void KeybindRecorder::refreshLabel() {
       }
       if ((preview.modifiers & KeyMod::Shift) != 0) {
         text += "Shift + ";
+      }
+      if ((preview.modifiers & KeyMod::Super) != 0) {
+        text += "Super + ";
       }
       text += "…";
       m_label->setText(text);
@@ -368,15 +390,19 @@ void KeybindRecorder::applyVisualState(VisualState state) {
       m_glyph->setColor(colorSpecFromRole(ColorRole::OnSurfaceVariant));
     }
     break;
-  case VisualState::Recording:
-    setFill(colorSpecFromRole(ColorRole::PrimaryContainer));
-    setBorder(colorSpecFromRole(ColorRole::Primary), Style::borderWidth);
+  case VisualState::Recording: {
+    const bool kb = InputDispatcher::keyboardModality();
+    const auto bgRole = kb ? ColorRole::Secondary : ColorRole::Primary;
+    const auto fgRole = kb ? ColorRole::OnSecondary : ColorRole::OnPrimary;
+    setFill(colorSpecFromRole(bgRole));
+    setBorder(clearColorSpec(), Style::borderWidth);
     if (m_label != nullptr) {
-      m_label->setColor(colorSpecFromRole(ColorRole::OnPrimaryContainer));
+      m_label->setColor(colorSpecFromRole(fgRole));
     }
     if (m_glyph != nullptr) {
-      m_glyph->setColor(colorSpecFromRole(ColorRole::OnPrimaryContainer));
+      m_glyph->setColor(colorSpecFromRole(fgRole));
     }
     break;
+  }
   }
 }

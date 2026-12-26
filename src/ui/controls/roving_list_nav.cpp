@@ -3,6 +3,7 @@
 #include "core/input/key_symbols.h"
 #include "core/input/keybind_matcher.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "ui/controls/button.h"
 #include "ui/style.h"
 
@@ -35,6 +36,7 @@ void RovingListNavController::bindFocusArea(InputArea* area) {
   }
   m_focusArea->setOnFocusGain([this] { onFocusGain(); });
   m_focusArea->setOnFocusLoss([this] { onFocusLoss(); });
+  m_focusArea->setOnKeyboardModalityChange([this] { applyKeyboardHints(); });
   m_focusArea->setOnKeyDown([this](const InputArea::KeyData& key) {
     if (key.pressed && !key.preedit) {
       handleKey(key.sym, key.modifiers);
@@ -177,7 +179,7 @@ void RovingListNavController::syncKeyboardIndexToSelection() {
   }
 
   for (std::size_t i = 0; i < m_items.size(); ++i) {
-    if (isNavigable(m_items[i]) && m_items[i].button->variant() == ButtonVariant::TabActive) {
+    if (isNavigable(m_items[i]) && m_items[i].button->selected()) {
       setKeyboardIndex(i, false);
       return;
     }
@@ -206,7 +208,8 @@ void RovingListNavController::setKeyboardIndex(std::size_t index, bool scrollInt
 }
 
 void RovingListNavController::applyKeyboardHints() {
-  const bool focused = m_focusArea != nullptr && m_focusArea->focused();
+  const bool focused =
+      m_focusArea != nullptr && m_focusArea->focused() && InputDispatcher::keyboardModality();
   for (std::size_t i = 0; i < m_items.size(); ++i) {
     if (m_items[i].button != nullptr) {
       m_items[i].button->setKeyboardFocusHint(focused && i == m_keyboardIndex);
@@ -246,7 +249,9 @@ void RovingListNavController::moveBy(int direction) {
 }
 
 void RovingListNavController::activateKeyboardIndex() {
-  if (m_keyboardIndex < m_items.size() && isNavigable(m_items[m_keyboardIndex]) && m_items[m_keyboardIndex].activate) {
+  if (m_keyboardIndex < m_items.size()
+      && isNavigable(m_items[m_keyboardIndex])
+      && m_items[m_keyboardIndex].activate) {
     m_items[m_keyboardIndex].activate();
   }
 }

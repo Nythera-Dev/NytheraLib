@@ -852,6 +852,7 @@ void ContextMenuPopup::onKeyboardEvent(const KeyboardEvent& event) {
   if (m_menu == nullptr) {
     return;
   }
+  m_menu->setHighlightedIndex(m_menu->highlightedIndex());
 
   const bool moveLeft = KeySymbol::isLeft(sym) || sym == XKB_KEY_KP_Left;
   const bool moveRight = KeySymbol::isRight(sym) || sym == XKB_KEY_KP_Right;

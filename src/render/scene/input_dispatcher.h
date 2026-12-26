@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 class InputArea;
 class Node;
@@ -23,7 +24,7 @@ public:
     std::optional<std::string> key;
   };
 
-  InputDispatcher() = default;
+  InputDispatcher();
   ~InputDispatcher();
   InputDispatcher(const InputDispatcher&) = delete;
   InputDispatcher& operator=(const InputDispatcher&) = delete;
@@ -91,8 +92,22 @@ public:
   [[nodiscard]] InputArea* focusedArea() const noexcept { return m_focusedArea; }
   [[nodiscard]] InputArea* hoveredArea() const noexcept { return m_hoveredArea; }
   [[nodiscard]] bool pointerCaptured() const noexcept { return m_capturedArea != nullptr; }
+  // True when the last press on any surface was a key rather than a pointer button, so focus that
+  // code moves shows its indicator only to keyboard users (like CSS :focus-visible).
+  [[nodiscard]] static bool keyboardModality() noexcept { return s_keyboardModality; }
+  // WaylandSeat reports every press here before the application sees it, whichever path the
+  // application then routes it through. Modifier keys alone do not count as keyboard navigation.
+  static void noteKeyPress(std::uint32_t sym);
+  static void notePointerPress();
 
 private:
+  static inline bool s_keyboardModality = false;
+  static inline std::vector<InputDispatcher*> s_instances;
+
+  // Updates the modality and tells every dispatcher's focused area, whose focus indicator depends
+  // on it.
+  static void setKeyboardModality(bool keyboard);
+
   InputArea* findInputAreaAt(float x, float y);
   [[nodiscard]] bool isAttachedToScene(const InputArea* area) const;
   void pruneDetachedAreas();

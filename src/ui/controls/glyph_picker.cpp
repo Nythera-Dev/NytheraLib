@@ -87,21 +87,18 @@ public:
     auto* flex = static_cast<Flex*>(&tile);
     auto* glyph = static_cast<Glyph*>(flex->userData());
 
-    if (selected) {
-      flex->setFill(colorSpecFromRole(ColorRole::Primary));
-      if (glyph != nullptr) {
-        glyph->setColor(colorSpecFromRole(ColorRole::OnPrimary));
-      }
-    } else if (hovered) {
-      flex->setFill(colorSpecFromRole(ColorRole::Hover));
-      if (glyph != nullptr) {
-        glyph->setColor(colorSpecFromRole(ColorRole::OnHover));
-      }
+    const ItemStateColors colors = itemStateColors(
+        selected,
+        hovered,
+        {clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)}
+    );
+    if (colors.fill.role.has_value()) {
+      flex->setFill(colors.fill);
     } else {
       flex->clearFill();
-      if (glyph != nullptr) {
-        glyph->setColor(colorSpecFromRole(ColorRole::OnSurface));
-      }
+    }
+    if (glyph != nullptr) {
+      glyph->setColor(colors.label);
     }
     if (glyph != nullptr) {
       glyph->setGlyph(entry.name);

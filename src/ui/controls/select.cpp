@@ -7,6 +7,7 @@
 #include "render/animation/animation_manager.h"
 #include "render/core/render_styles.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/scene/node.h"
 #include "render/scene/rect_node.h"
 #include "ui/controls/box.h"
@@ -87,6 +88,10 @@ Select::Select() {
     markPaintDirty();
   });
   triggerArea->setOnFocusLoss([this] {
+    applyVisualState();
+    markPaintDirty();
+  });
+  triggerArea->setOnKeyboardModalityChange([this] {
     applyVisualState();
     markPaintDirty();
   });
@@ -381,7 +386,8 @@ void Select::applyVisualState() {
 
   const bool triggerHovered = m_triggerArea != nullptr && m_triggerArea->hovered();
   const bool triggerPressed = m_triggerArea != nullptr && m_triggerArea->pressed();
-  const bool triggerFocused = m_triggerArea != nullptr && m_triggerArea->focused();
+  const bool triggerFocused =
+      m_triggerArea != nullptr && m_triggerArea->focused() && InputDispatcher::keyboardModality();
 
   ColorSpec triggerText = selectedText().empty()
       ? colorSpecFromRole(ColorRole::OnSurfaceVariant, kPlaceholderAlpha)
@@ -501,10 +507,7 @@ void Select::openPopupDropdown(std::optional<std::uint32_t> inputSerial) {
             m_open = false;
             setSelectedIndex(index);
           },
-      .onDismiss =
-          [this] {
-            m_open = false;
-          },
+      .onDismiss = [this] { m_open = false; },
   };
 
   m_open = true;

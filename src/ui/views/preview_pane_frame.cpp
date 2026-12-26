@@ -13,11 +13,12 @@
 namespace ui {
 
   void stylePreviewPaneSurface(Flex& pane) {
+    constexpr float kPreviewPaneSurfaceOpacity = 0.38F;
     pane.setDirection(FlexDirection::Vertical);
     pane.setAlign(FlexAlign::Stretch);
     pane.setGap(Style::spaceSm);
     pane.setPadding(0.0F, Style::spaceMd, Style::spaceMd, Style::spaceMd);
-    pane.setFill(colorSpecFromRole(ColorRole::Surface, 0.38F));
+    pane.setFill(colorSpecFromRole(ColorRole::Surface, kPreviewPaneSurfaceOpacity));
     pane.setRadius(Style::radiusMd);
     pane.setClipChildren(true);
   }

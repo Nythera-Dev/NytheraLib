@@ -135,8 +135,8 @@ private:
   bool m_manageThumbnail = true;
   bool m_allowThumbnailsAndMetadata = true;
   nythera::files::FileDisplayFormat m_displayFormat{};
-  ColorSpec m_selectedBackground = colorSpecFromRole(ColorRole::Primary);
-  ColorSpec m_selectedForeground = colorSpecFromRole(ColorRole::OnPrimary);
+  ColorSpec m_selectedBackground = colorSpecFromRole(ColorRole::PrimaryContainer);
+  ColorSpec m_selectedForeground = colorSpecFromRole(ColorRole::OnPrimaryContainer);
   Box* m_background = nullptr;
   ui::TableRowViewport* m_viewport = nullptr;
   Flex* m_row = nullptr;

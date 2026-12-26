@@ -20,9 +20,12 @@ namespace ui {
 
   float maxFormInputWidth(FormInputWidth tier) noexcept {
     switch (tier) {
-    case FormInputWidth::Short: return 140.0F;
-    case FormInputWidth::Medium: return 360.0F;
-    case FormInputWidth::Wide: return 580.0F;
+    case FormInputWidth::Short:
+      return 140.0F;
+    case FormInputWidth::Medium:
+      return 360.0F;
+    case FormInputWidth::Wide:
+      return 580.0F;
     }
     return 360.0F;
   }
@@ -30,9 +33,15 @@ namespace ui {
   void applyFormInputWidth(Input& input, FormInputWidth tier) {
     input.setControlHeight(Style::controlHeightSm);
     switch (tier) {
-    case FormInputWidth::Short: input.setMinLayoutWidth(110.0F); break;
-    case FormInputWidth::Medium: input.setMinLayoutWidth(280.0F); break;
-    case FormInputWidth::Wide: input.setMinLayoutWidth(320.0F); break;
+    case FormInputWidth::Short:
+      input.setMinLayoutWidth(110.0F);
+      break;
+    case FormInputWidth::Medium:
+      input.setMinLayoutWidth(280.0F);
+      break;
+    case FormInputWidth::Wide:
+      input.setMinLayoutWidth(320.0F);
+      break;
     }
   }
 
@@ -254,14 +263,15 @@ namespace ui {
         .fontSize = Style::fontSizeCaption * scale,
         .glyphSize = kPrimaryNavGlyphSize * scale,
         .contentAlign = ButtonContentAlign::Start,
-        .variant = selected ? ButtonVariant::TabActive : ButtonVariant::Tab,
+        .variant = ButtonVariant::Tab,
         .minHeight = Style::controlHeightSm * scale,
         .paddingV = Style::spaceXs * scale,
         .paddingH = kPrimaryNavPaddingH * scale,
         .gap = kPrimaryNavGap * scale,
         .radius = Style::scaledRadiusMd(scale),
         .onClick = std::move(onClick),
-        .configure = [](Button& button) {
+        .configure = [selected](Button& button) {
+          button.setSelected(selected);
           if (button.label() != nullptr) {
             button.label()->setFontWeight(FontWeight::Bold);
           }

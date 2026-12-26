@@ -3,6 +3,7 @@
 #include "core/input/key_modifiers.h"
 #include "core/input/keybind_matcher.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "ui/controls/glyph.h"
 #include "ui/controls/selection_style.h"
 #include "ui/palette.h"
@@ -29,6 +30,7 @@ Checkbox::Checkbox() {
   area->setOnPress([this](const InputArea::PointerData& /*data*/) { applyState(); });
   area->setOnFocusGain([this] { applyState(); });
   area->setOnFocusLoss([this] { applyState(); });
+  area->setOnKeyboardModalityChange([this] { applyState(); });
   area->setOnKeyDown([this](const InputArea::KeyData& key) {
     if (!key.pressed || key.repeat || key.preedit || !m_enabled) {
       return;
@@ -132,7 +134,7 @@ void Checkbox::applyState() {
   m_box->update(
       m_checked,
       hovered(),
-      m_inputArea->focused(),
+      m_inputArea->focused() && InputDispatcher::keyboardModality(),
       m_enabled,
       m_checkedFill,
       m_checkedBorder

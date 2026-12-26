@@ -5,6 +5,7 @@
 #include "render/animation/animation_manager.h"
 #include "render/scene/awakening_glyph_node.h"
 #include "render/scene/input_area.h"
+#include "render/scene/input_dispatcher.h"
 #include "render/scene/rect_node.h"
 #include "ui/palette.h"
 #include "ui/style.h"
@@ -56,10 +57,14 @@ AwakeningToggle::AwakeningToggle(AwakeningVariant variant)
   input->setOnEnter([this](const auto&) { updateStyle(); });
   input->setOnLeave([this] { updateStyle(); });
   input->setOnFocusGain([this, area] {
-    area->pointerFocus = false;
+    area->pointerFocus = !InputDispatcher::keyboardModality();
     updateStyle();
   });
   input->setOnFocusLoss([this] { updateStyle(); });
+  input->setOnKeyboardModalityChange([this, area] {
+    area->pointerFocus = !InputDispatcher::keyboardModality();
+    updateStyle();
+  });
   input->setOnClick([this](const auto&) { activate(); });
   input->setOnKeyDown([this, area](const InputArea::KeyData& key) {
     if (key.pressed
@@ -211,8 +216,9 @@ void AwakeningToggle::updateGeometry() {
 void AwakeningToggle::updateStyle() {
   auto style = m_housing->style();
   style.fill = colorForRole(ColorRole::SurfaceContainerLow);
-  const bool showFocus =
-      focused() && !static_cast<const AwakeningInputArea*>(m_input)->pointerFocus;
+  const bool showFocus = focused()
+      && !static_cast<const AwakeningInputArea*>(m_input)->pointerFocus
+      && InputDispatcher::keyboardModality();
   style.border = showFocus ? resolveColorSpec(focusRingColorSpec())
       : hovered()          ? colorForRole(ColorRole::Hover)
                            : colorForRole(ColorRole::OutlineVariant);

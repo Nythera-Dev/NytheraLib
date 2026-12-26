@@ -6,6 +6,7 @@
 #include "render/core/shader_program.h"
 
 #include <GLES2/gl2.h>
+#include <cstdint>
 
 class TextureId;
 
@@ -25,6 +26,8 @@ public:
       TextureId texture,
       float surfaceWidth,
       float surfaceHeight,
+      std::uint32_t viewportWidth,
+      std::uint32_t viewportHeight,
       float width,
       float height,
       const Color& tint,
@@ -48,12 +51,14 @@ private:
   GLint m_texCoordLocation = -1;
   GLint m_surfaceSizeLocation = -1;
   GLint m_rectLocation = -1;
+  GLint m_pixelScaleLocation = -1;
   GLint m_tintLocation = -1;
   GLint m_opacityLocation = -1;
   GLint m_saturationLocation = -1;
   GLint m_radiusLocation = -1;
   GLint m_borderColorLocation = -1;
   GLint m_borderWidthLocation = -1;
+  GLint m_axisAlignedLocation = -1;
   GLint m_texSizeLocation = -1;
   GLint m_fitModeLocation = -1;
   GLint m_samplerLocation = -1;

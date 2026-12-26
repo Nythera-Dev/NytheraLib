@@ -95,8 +95,8 @@ private:
   bool m_hidden = false;
   bool m_manageThumbnail = true;
   bool m_allowThumbnailsAndMetadata = true;
-  ColorSpec m_selectedBackground = colorSpecFromRole(ColorRole::Primary);
-  ColorSpec m_selectedForeground = colorSpecFromRole(ColorRole::OnPrimary);
+  ColorSpec m_selectedBackground = colorSpecFromRole(ColorRole::PrimaryContainer);
+  ColorSpec m_selectedForeground = colorSpecFromRole(ColorRole::OnPrimaryContainer);
   bool m_thumbnailEligible = false;
   ThumbnailService* m_thumbnails = nullptr;
   Box* m_background = nullptr;

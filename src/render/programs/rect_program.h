@@ -4,6 +4,7 @@
 #include "render/core/shader_program.h"
 
 #include <GLES2/gl2.h>
+#include <cstdint>
 
 struct RoundedRectStyle;
 
@@ -22,6 +23,8 @@ public:
   void draw(
       float surfaceWidth,
       float surfaceHeight,
+      std::uint32_t viewportWidth,
+      std::uint32_t viewportHeight,
       float width,
       float height,
       const RoundedRectStyle& style,
@@ -36,6 +39,7 @@ private:
   GLint m_quadSizeLocation = -1;
   GLint m_rectOriginLocation = -1;
   GLint m_rectSizeLocation = -1;
+  GLint m_pixelScaleLocation = -1;
   GLint m_colorLocation = -1;
   GLint m_borderColorLocation = -1;
   GLint m_fillModeLocation = -1;
@@ -52,6 +56,7 @@ private:
   GLint m_noAaLocation = -1;
   GLint m_invertFillLocation = -1;
   GLint m_borderWidthLocation = -1;
+  GLint m_axisAlignedLocation = -1;
   GLint m_outerShadowLocation = -1;
   GLint m_shadowCutoutOffsetLocation = -1;
   GLint m_shadowExclusionLocation = -1;

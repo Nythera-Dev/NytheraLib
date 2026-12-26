@@ -53,7 +53,7 @@ int main() {
     auto capture = [&](const RoundedRectStyle& style) {
       glClearColor(0, 0, 0, 0);
       glClear(GL_COLOR_BUFFER_BIT);
-      rect.draw(128, 96, 128, 96, style);
+      rect.draw(128, 96, 128, 96, 128, 96, style);
       std::vector<unsigned char> pixels(128 * 96 * 4);
       glReadPixels(0, 0, 128, 96, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
       TEST_CHECK(glGetError() == GL_NO_ERROR);
@@ -84,7 +84,7 @@ int main() {
     glClear(GL_COLOR_BUFFER_BIT);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    rect.draw(128, 96, 128, 96, style);
+    rect.draw(128, 96, 128, 96, 128, 96, style);
     std::vector<unsigned char> composed(transparent.size());
     glReadPixels(0, 0, 128, 96, GL_RGBA, GL_UNSIGNED_BYTE, composed.data());
     for (std::size_t i = 0; i < transparent.size(); i += 4) {

@@ -3,6 +3,7 @@
 #include "core/input/shortcut_keysym.h"
 #include "core/log.h"
 #include "cursor-shape-v1-client-protocol.h"
+#include "render/scene/input_dispatcher.h"
 
 #include <algorithm>
 #include <clocale>
@@ -529,6 +530,9 @@ void WaylandSeat::handlePointerFrame(void* data, wl_pointer* /*pointer*/) {
     case PointerEvent::Type::Leave:
       break;
     }
+    if (event.type == PointerEvent::Type::Button && event.pressed) {
+      InputDispatcher::notePointerPress();
+    }
 
     self->m_pointerEventCallback(event);
   }
@@ -663,6 +667,9 @@ void WaylandSeat::handleTouchFrame(void* data, wl_touch* /*touch*/) {
       break;
     case PointerEvent::Type::Leave:
       break;
+    }
+    if (event.type == PointerEvent::Type::Button && event.pressed) {
+      InputDispatcher::notePointerPress();
     }
 
     self->m_pointerEventCallback(event);
@@ -926,6 +933,9 @@ void WaylandSeat::handleKeyboardKey(
     self->m_repeatComposed = false;
   }
 
+  if (pressed) {
+    InputDispatcher::noteKeyPress(sym);
+  }
   self->bumpUserActivity();
   self->m_keyboardEventCallback(
       KeyboardEvent{
@@ -1008,6 +1018,7 @@ void WaylandSeat::repeatTick() {
   if (now < m_repeatNextFire) {
     return;
   }
+  InputDispatcher::noteKeyPress(m_repeatKey.sym);
   const std::uint32_t mods = keyboardModifiers();
   m_repeatKey.modifiers = mods;
   if (!m_repeatComposed && m_xkbState != nullptr) {
