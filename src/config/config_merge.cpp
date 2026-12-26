@@ -81,7 +81,8 @@ namespace nythera::config {
     // ConfigService so directory includes load in a stable, predictable order.
     std::vector<std::filesystem::path> sortedTomlInDir(
         const std::filesystem::path& dir,
-        std::vector<std::filesystem::path>* watchPaths
+        std::vector<std::filesystem::path>* watchPaths,
+        MergeResult& out
     ) {
       std::vector<std::filesystem::path> files;
       std::error_code ec;
@@ -91,10 +92,27 @@ namespace nythera::config {
       for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
         if (entry.path().extension() != ".toml")
           continue;
-        if (entry.is_regular_file()) {
+        std::error_code statusEc;
+        const auto status = entry.status(statusEc);
+        if (std::filesystem::is_regular_file(status)) {
           files.push_back(entry.path());
-        } else if (watchPaths && entry.is_symlink()) {
-          watchPaths->push_back(entry.path());
+        } else {
+          std::error_code linkEc;
+          if (watchPaths && entry.is_symlink(linkEc)) {
+            watchPaths->push_back(entry.path());
+          }
+          if (!std::filesystem::status_known(status)) {
+            // A dangling link has a known not_found status. A failed lookup can hide a loaded file.
+            if (out.firstError.empty()) {
+              out.firstError = std::format("cannot inspect config file: {}", statusEc.message());
+              out.firstErrorOrigin.file = entry.path().string();
+            }
+            kLog.warn(
+                "cannot inspect config file {}: {}",
+                entry.path().string(),
+                statusEc.message()
+            );
+          }
         }
       }
       std::ranges::sort(files);
@@ -147,8 +165,9 @@ namespace nythera::config {
         return toml::parse_file(path.string());
       }
 
-      std::vector<std::filesystem::path> scan(const std::filesystem::path& dir) const {
-        auto documents = sortedTomlInDir(dir, watchPaths);
+      std::vector<std::filesystem::path>
+      scan(const std::filesystem::path& dir, MergeResult& out) const {
+        auto documents = sortedTomlInDir(dir, watchPaths, out);
         if (staged.empty()) {
           return documents;
         }
@@ -302,7 +321,7 @@ namespace nythera::config {
         std::error_code ec;
         if (std::filesystem::is_directory(target, ec) && !ec) {
           out.includeDirs.push_back(canonicalKey(target));
-          for (const auto& child : inputs.scan(target)) {
+          for (const auto& child : inputs.scan(target, out)) {
             mergeIncluded(child, visited, out, base, sources, inputs);
           }
         } else if (
@@ -389,7 +408,7 @@ namespace nythera::config {
       };
       std::vector<Root> roots;
       bool anyOptOut = false;
-      for (const auto& path : inputs.scan(dir)) {
+      for (const auto& path : inputs.scan(dir, out)) {
         inputs.watch(path);
         toml::table tbl;
         try {

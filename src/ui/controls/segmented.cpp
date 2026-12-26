@@ -276,6 +276,10 @@ void Segmented::refreshVariants() {
     sep->setParticipatesInLayout(false);
   }
   const std::size_t n = m_buttons.size();
+  const bool mirrored = mirrorInRtl() && Style::rtl();
+  m_radiiMirrored = mirrored;
+  const std::size_t leftmost = mirrored ? n - 1 : 0;
+  const std::size_t rightmost = mirrored ? 0 : n - 1;
   const float r = Style::scaledRadiusMd(m_scale);
   for (std::size_t i = 0; i < n; ++i) {
     if (m_buttons[i] == nullptr) {
@@ -301,9 +305,9 @@ void Segmented::refreshVariants() {
     Radii radii;
     if (n == 1) {
       radii = Radii{r, r, r, r};
-    } else if (i == 0) {
+    } else if (i == leftmost) {
       radii = Radii{r, 0.0F, 0.0F, r};
-    } else if (i == n - 1) {
+    } else if (i == rightmost) {
       radii = Radii{0.0F, r, r, 0.0F};
     } else {
       radii = Radii{0.0F};
@@ -338,6 +342,9 @@ void Segmented::setAnimationManager(AnimationManager* manager) {
 }
 
 void Segmented::doLayout(Renderer& renderer) {
+  if (m_radiiMirrored != (mirrorInRtl() && Style::rtl())) {
+    refreshVariants();
+  }
   Flex::doLayout(renderer);
   m_rovingNav.layoutOverlay(width(), height());
   if (m_selectionPill != nullptr

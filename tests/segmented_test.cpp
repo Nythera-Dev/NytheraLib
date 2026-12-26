@@ -2,6 +2,7 @@
 #include "render/core/renderer.h"
 #include "render/core/texture_manager.h"
 #include "render/scene/input_dispatcher.h"
+#include "render/scene/rect_node.h"
 #include "test_check.h"
 #include "ui/controls/box.h"
 #include "ui/controls/button.h"
@@ -137,6 +138,49 @@ int main() {
   anim.tick(90.0F); // Mid-transition
   TEST_CHECK(pill->x() > buttons[0]->x() && pill->x() < buttons[2]->x());
   std::this_thread::sleep_for(std::chrono::milliseconds(110));
-  anim.tick(110.0F); // Completed (200 ms >= 180 ms)
+  anim.tick(110.0F);    // Completed (200 ms >= 180 ms)
   checkPillCentered(2); // Motion
+
+  // Outer-corner geometry follows visual left/right in RTL and updates on direction change.
+  const float r = Style::scaledRadiusMd(1.0F);
+  const auto checkRadii = [](const Button* btn, Radii expected) {
+    const RectNode* bg = nullptr;
+    for (const auto& child : btn->children()) {
+      if (const auto* rect = dynamic_cast<const RectNode*>(child.get())) {
+        bg = rect;
+        break;
+      }
+    }
+    TEST_CHECK(bg != nullptr);
+    const Radii actual = bg->style().radius;
+    TEST_CHECK(std::abs(actual.tl - expected.tl) <= 0.001F);
+    TEST_CHECK(std::abs(actual.tr - expected.tr) <= 0.001F);
+    TEST_CHECK(std::abs(actual.br - expected.br) <= 0.001F);
+    TEST_CHECK(std::abs(actual.bl - expected.bl) <= 0.001F);
+  };
+  Style::setRtl(false);
+  sectionBar.layout(renderer);
+  checkRadii(buttons[0], Radii{r, 0.0F, 0.0F, r});
+  checkRadii(buttons[1], Radii{0.0F});
+  checkRadii(buttons[3], Radii{0.0F, r, r, 0.0F});
+
+  Style::setRtl(true);
+  sectionBar.layout(renderer);
+  checkRadii(buttons[0], Radii{0.0F, r, r, 0.0F});
+  checkRadii(buttons[1], Radii{0.0F});
+  checkRadii(buttons[3], Radii{r, 0.0F, 0.0F, r});
+
+  Style::setRtl(false);
+  sectionBar.layout(renderer);
+  checkRadii(buttons[0], Radii{r, 0.0F, 0.0F, r});
+  checkRadii(buttons[3], Radii{0.0F, r, r, 0.0F});
+
+  Segmented single;
+  single.addOption("Only");
+  single.layout(renderer);
+  for (const auto& child : single.children()) {
+    if (auto* btn = dynamic_cast<Button*>(child.get())) {
+      checkRadii(btn, Radii{r, r, r, r});
+    }
+  }
 }

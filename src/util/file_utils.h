@@ -438,8 +438,8 @@ namespace FileUtils {
     );
   }
 
-  [[nodiscard]] inline std::string cacheDir() {
-    return detail::nytheraDir("NYTHERA_CACHE_HOME", "XDG_CACHE_HOME", ".cache");
+  [[nodiscard]] inline std::string cacheDir(bool requireAbsolute = false) {
+    return detail::nytheraDir("NYTHERA_CACHE_HOME", "XDG_CACHE_HOME", ".cache", requireAbsolute);
   }
 
   [[nodiscard]] inline std::string dataDir() {

@@ -82,16 +82,9 @@ void FileWatcher::dispatch() {
     }
   });
 
-  auto now = std::chrono::steady_clock::now();
   for (auto id : triggered) {
-    auto it = m_watches.find(id);
-    if (it == m_watches.end())
-      continue;
-    auto elapsed =
-        std::chrono::duration_cast<std::chrono::milliseconds>(now - it->second.lastFired);
-    if (elapsed.count() < 100)
-      continue;
-    it->second.lastFired = now;
-    it->second.callback();
+    if (auto it = m_watches.find(id); it != m_watches.end()) {
+      it->second.callback();
+    }
   }
 }

@@ -549,8 +549,8 @@ if build_tests
       'single_instance_lock', 'spectrum_response', 'string_utils', 'time_format', 'work_scheduler',
     ],
     'filesystem': [
-      'application_paths', 'checksum_engine', 'file_dialog_mode', 'inotify',
-      'resource_paths', 'thumbnail_service', 'metadata_service',
+      'application_paths', 'checksum_engine', 'config_merge_symlink', 'file_dialog_mode',
+      'file_watcher', 'inotify', 'resource_paths', 'thumbnail_service', 'metadata_service',
     ],
     'network': [
       'avahi_discovery', 'network_discovery_merger', 'network_discovery_service', 'network_interfaces',

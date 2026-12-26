@@ -31,8 +31,9 @@ namespace FileUtils {
     return detail::scopedDir(stateDir(), scope);
   }
 
-  [[nodiscard]] inline std::string applicationCacheDir(std::string_view scope) {
-    return detail::scopedDir(cacheDir(), scope);
+  [[nodiscard]] inline std::string
+  applicationCacheDir(std::string_view scope, bool requireAbsolute = false) {
+    return detail::scopedDir(cacheDir(requireAbsolute), scope);
   }
 
   [[nodiscard]] inline std::string applicationDataDir(std::string_view scope) {
@@ -41,7 +42,9 @@ namespace FileUtils {
 
   [[nodiscard]] inline std::string sharedConfigDir() { return detail::sharedDir(configDir()); }
   [[nodiscard]] inline std::string sharedStateDir() { return detail::sharedDir(stateDir()); }
-  [[nodiscard]] inline std::string sharedCacheDir() { return detail::sharedDir(cacheDir()); }
+  [[nodiscard]] inline std::string sharedCacheDir(bool requireAbsolute = false) {
+    return detail::sharedDir(cacheDir(requireAbsolute));
+  }
   [[nodiscard]] inline std::string sharedDataDir() { return detail::sharedDir(dataDir()); }
 
   [[nodiscard]] inline std::string sharedThemeConfigPath() {

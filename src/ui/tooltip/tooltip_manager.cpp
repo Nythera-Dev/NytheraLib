@@ -447,7 +447,7 @@ void TooltipManager::syncAnchor(InputArea* area) {
   auto anchorConfig = this->anchorConfig(area);
   anchorConfig.width = m_surface->width();
   anchorConfig.height = m_surface->height();
-  m_surface->repositionAnchor(anchorConfig);
+  m_surface->repositionAnchor(anchorConfig, false);
 }
 
 void TooltipManager::showPopup() {

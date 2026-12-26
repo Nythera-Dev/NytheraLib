@@ -23,7 +23,7 @@ namespace nythera::config {
     // Directories named directly in an [include].files list (canonicalized).
     // Used to watch for newly-created *.toml within them.
     std::vector<std::filesystem::path> includeDirs;
-    // First parse / missing-include error encountered, empty if none. The text
+    // First file access, parse or missing-include error, empty if none. The text
     // carries no location; firstErrorOrigin has it.
     std::string firstError;
     schema::SourceOrigin firstErrorOrigin;

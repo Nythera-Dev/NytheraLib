@@ -687,10 +687,23 @@ void Surface::applyViewportSource(std::uint32_t bufferWidth, std::uint32_t buffe
 
   // Crop the ceiled buffer to the exact scaled extent, bounded by the drawable being swapped.
   const double scale = static_cast<double>(effectiveScaleNumerator()) / kFractionalScaleDenominator;
-  const auto sourceWidth =
-      wl_fixed_from_double(std::min(m_width * scale, static_cast<double>(bufferWidth)));
-  const auto sourceHeight =
-      wl_fixed_from_double(std::min(m_height * scale, static_cast<double>(bufferHeight)));
+  const wl_fixed_t maxFixedW = wl_fixed_from_int(static_cast<int>(bufferWidth));
+  const wl_fixed_t maxFixedH = wl_fixed_from_int(static_cast<int>(bufferHeight));
+  const wl_fixed_t sourceWidth = std::clamp(
+      wl_fixed_from_double(std::min(m_width * scale, static_cast<double>(bufferWidth))),
+      wl_fixed_from_int(1),
+      maxFixedW
+  );
+  const wl_fixed_t sourceHeight = std::clamp(
+      wl_fixed_from_double(std::min(m_height * scale, static_cast<double>(bufferHeight))),
+      wl_fixed_from_int(1),
+      maxFixedH
+  );
+  // Unset the source rect when it covers the full buffer.
+  if (sourceWidth == maxFixedW && sourceHeight == maxFixedH) {
+    clearViewportSource();
+    return;
+  }
   if (sourceWidth != m_viewportSourceWidth || sourceHeight != m_viewportSourceHeight) {
     wp_viewport_set_source(m_viewport, 0, 0, sourceWidth, sourceHeight);
     m_viewportSourceWidth = sourceWidth;

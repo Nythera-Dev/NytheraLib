@@ -69,5 +69,37 @@ int main() {
     TEST_CHECK(FileUtils::sharedThemeConfigPath().empty());
     TEST_CHECK(FileUtils::applicationCacheDir("shell").empty());
     TEST_CHECK(FileUtils::sharedDataDir().empty());
+
+    // requireAbsolute checks for cacheDir / applicationCacheDir / sharedCacheDir.
+    TEST_CHECK(FileUtils::cacheDir(true).empty());
+    TEST_CHECK(FileUtils::applicationCacheDir("shell", true).empty());
+    TEST_CHECK(FileUtils::sharedCacheDir(true).empty());
+
+    const ScopedEnvVar relHome("HOME", "relative/home");
+    const ScopedEnvVar relXdgCache("XDG_CACHE_HOME", "relative/xdg");
+    const ScopedEnvVar relNytheraCache("NYTHERA_CACHE_HOME", "relative/nythera");
+    TEST_CHECK(FileUtils::cacheDir(true).empty());
+    TEST_CHECK(FileUtils::applicationCacheDir("shell", true).empty());
+
+    const ScopedEnvVar absHome("HOME", env.home().string());
+    TEST_CHECK(FileUtils::cacheDir(true) == env.home() / ".cache/nythera");
+    TEST_CHECK(
+        FileUtils::applicationCacheDir("shell", true) == env.home() / ".cache/nythera/shell"
+    );
+
+    const ScopedEnvVar absXdgCache("XDG_CACHE_HOME", (env.root() / "abs-xdg-cache").string());
+    TEST_CHECK(
+        FileUtils::applicationCacheDir("shell", true) == env.root() / "abs-xdg-cache/nythera/shell"
+    );
+
+    const ScopedEnvVar absNytheraCache(
+        "NYTHERA_CACHE_HOME",
+        (env.root() / "abs-nythera-cache").string()
+    );
+    TEST_CHECK(
+        FileUtils::applicationCacheDir("shell", true)
+        == env.root() / "abs-nythera-cache/nythera/shell"
+    );
+    TEST_CHECK(FileUtils::sharedCacheDir(true) == env.root() / "abs-nythera-cache/nythera/shared");
   });
 }

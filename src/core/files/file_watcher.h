@@ -3,7 +3,6 @@
 #include "app/poll_source.h"
 #include "core/inotify/inotify.h"
 
-#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -42,7 +41,6 @@ private:
     Callback callback;
     int dirWd;
     WatchTrigger trigger = WatchTrigger::Modified;
-    std::chrono::steady_clock::time_point lastFired;
   };
 
   Inotify inotify;
