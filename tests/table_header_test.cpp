@@ -411,5 +411,56 @@ int main() {
   TEST_CHECK(resizeHeader.columnBounds(1).width() < expectedOverflowTitle);
   TEST_CHECK(resizeHeader.columnBounds(1).width() >= 140.0F - 0.5F);
 
+  // Fit all columns compresses proportionally to fit the viewport when combined minWidths fit.
+  std::unordered_map<ui::TableColumnId, float> measuredWidths{
+      {1, 500.0F},
+      {2, 300.0F},
+      {3, 200.0F}
+  };
+  ui::TableHeader::Callbacks fitCb;
+  fitCb.onMeasureColumn = [&](Renderer&, ui::TableColumnId id) { return measuredWidths.at(id); };
+  ui::TableHeader fitHeader(fitCb);
+  const std::vector<ui::TableColumnSpec> fitSpecs{
+      {1, "Title", 100.0F, 120.0F, 0.0F, true, true, true, true},
+      {2, "Artist", 80.0F, 100.0F, 0.0F, false, true, true, true},
+      {3, "Duration", 60.0F, 80.0F, 0.0F, false, true, true, true},
+  };
+  fitHeader.setColumns(fitSpecs, {.order = {1, 2, 3}, .visible = {1, 2, 3}});
+  auto fitRoot = fitHeader.buildHeader();
+  auto fitScrollTrack = fitHeader.buildHorizontalScrollbar();
+  fitRoot->setSize(600.0F, 36.0F);
+  fitRoot->layout(renderer);
+  (void)fitHeader.syncLayout(renderer, 600.0F, 0.0F);
+  fitHeader.requestFit(std::nullopt);
+  (void)fitHeader.syncLayout(renderer, 600.0F, 0.0F);
+  TEST_CHECK(fitHeader.contentWidth() <= 600.5F);
+  TEST_CHECK(fitScrollTrack != nullptr && !fitScrollTrack->visible());
+  TEST_CHECK(fitHeader.columnBounds(1).width() >= 100.0F - 0.5F);
+  TEST_CHECK(fitHeader.columnBounds(2).width() >= 80.0F - 0.5F);
+  TEST_CHECK(fitHeader.columnBounds(3).width() >= 60.0F - 0.5F);
+  TEST_CHECK(fitHeader.columnBounds(1).width() > fitHeader.columnBounds(2).width());
+  TEST_CHECK(fitHeader.columnBounds(2).width() > fitHeader.columnBounds(3).width());
+
+  // When combined minWidths exceed the viewport, fit all clamps to minWidths and keeps scrolling.
+  fitRoot->setSize(200.0F, 36.0F);
+  fitRoot->layout(renderer);
+  (void)fitHeader.syncLayout(renderer, 200.0F, 0.0F);
+  fitHeader.requestFit(std::nullopt);
+  (void)fitHeader.syncLayout(renderer, 200.0F, 0.0F);
+  TEST_CHECK(std::abs(fitHeader.columnBounds(1).width() - 100.0F) < 0.5F);
+  TEST_CHECK(std::abs(fitHeader.columnBounds(2).width() - 80.0F) < 0.5F);
+  TEST_CHECK(std::abs(fitHeader.columnBounds(3).width() - 60.0F) < 0.5F);
+  TEST_CHECK(fitHeader.contentWidth() > 200.0F);
+  TEST_CHECK(fitScrollTrack != nullptr && fitScrollTrack->visible());
+
+  // Single-column fit still uses the full measured width even when it causes overflow.
+  fitRoot->setSize(600.0F, 36.0F);
+  fitRoot->layout(renderer);
+  (void)fitHeader.syncLayout(renderer, 600.0F, 0.0F);
+  fitHeader.requestFit(1);
+  (void)fitHeader.syncLayout(renderer, 600.0F, 0.0F);
+  TEST_CHECK(fitHeader.columnBounds(1).width() > 500.0F);
+  TEST_CHECK(fitHeader.contentWidth() > 600.0F);
+
   return 0;
 }

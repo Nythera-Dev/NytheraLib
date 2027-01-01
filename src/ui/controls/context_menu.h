@@ -32,12 +32,19 @@ struct ContextMenuControlEntry {
   // clients of the shared library retain the same entry layout.
   static constexpr std::int32_t PersistentUnchecked = 3;
   static constexpr std::int32_t PersistentChecked = 4;
+  static constexpr std::int32_t TrailingCheckUnchecked = 5;
+  static constexpr std::int32_t TrailingCheckChecked = 6;
   std::int32_t toggleState = -1;
   [[nodiscard]] bool keepsMenuOpen() const {
     return checkmark && toggleState >= PersistentUnchecked && toggleState <= PersistentChecked;
   }
+  [[nodiscard]] bool hasTrailingCheck() const {
+    return toggleState == TrailingCheckUnchecked || toggleState == TrailingCheckChecked;
+  }
   [[nodiscard]] bool checked() const {
-    return toggleState == 1 || toggleState == PersistentChecked;
+    return toggleState == 1
+        || toggleState == PersistentChecked
+        || toggleState == TrailingCheckChecked;
   }
   // Explicit hierarchy depth; each level adds one medium spacing step before row content.
   std::uint8_t indentLevel = 0;

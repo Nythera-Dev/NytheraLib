@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <linux/input-event-codes.h>
 #include <ranges>
 #include <unordered_set>
@@ -31,6 +32,7 @@ namespace ui {
     constexpr float kColumnMarkerWidth = 2.0F;
     constexpr float kColumnMarkerHeight = 20.0F;
     constexpr float kMaxColumnWidth = 10000.0F;
+    constexpr TableColumnId kFitAllSentinel = std::numeric_limits<TableColumnId>::max();
   } // namespace
 
   void TableColumnLayout::normalize(std::span<const TableColumnSpec> specs) {
@@ -729,7 +731,8 @@ namespace ui {
     if (!m_visible) {
       return;
     }
-    m_pendingFit = column ? std::vector<TableColumnId>{*column} : m_visibleColumns;
+    m_pendingFit =
+        column ? std::vector<TableColumnId>{*column} : std::vector<TableColumnId>{kFitAllSentinel};
     if (m_callbacks.onRequestLayout) {
       m_callbacks.onRequestLayout();
     }
@@ -740,10 +743,40 @@ namespace ui {
       return;
     }
     const auto columns = std::exchange(m_pendingFit, {});
-    for (TableColumnId id : columns) {
-      if (!std::ranges::contains(m_visibleColumns, id)) {
-        continue;
+    const bool fitAll = columns.size() == 1 && columns.front() == kFitAllSentinel;
+    if (!fitAll) {
+      for (TableColumnId id : columns) {
+        if (!std::ranges::contains(m_visibleColumns, id)) {
+          continue;
+        }
+        const auto* spec = findSpec(id);
+        if (!spec) {
+          continue;
+        }
+        const std::string heading = spec->label + "  ↑";
+        const float headerWidth = renderer.measureText(heading, Style::fontSizeCaption).width;
+        const float measured = m_callbacks.onMeasureColumn(renderer, id);
+        const float width = std::max(headerWidth, measured) + spec->textInset + m_gap;
+        m_preferredWidths[id] = clampColumnWidth(id, std::ceil(width));
       }
+      m_explicitResizeViewport = m_viewportWidth;
+      if (m_callbacks.onPreferredWidthsChanged) {
+        m_callbacks.onPreferredWidthsChanged(m_preferredWidths);
+      }
+      return;
+    }
+
+    struct FitEntry {
+      TableColumnId id = 0;
+      float ideal = 0.0F;
+      float minWidth = 0.0F;
+      float assigned = 0.0F;
+    };
+    std::vector<FitEntry> entries;
+    entries.reserve(m_visibleColumns.size());
+    float totalIdeal = 0.0F;
+    float totalMin = 0.0F;
+    for (TableColumnId id : m_visibleColumns) {
       const auto* spec = findSpec(id);
       if (!spec) {
         continue;
@@ -751,10 +784,51 @@ namespace ui {
       const std::string heading = spec->label + "  ↑";
       const float headerWidth = renderer.measureText(heading, Style::fontSizeCaption).width;
       const float measured = m_callbacks.onMeasureColumn(renderer, id);
-      const float width = std::max(headerWidth, measured) + spec->textInset + m_gap;
-      m_preferredWidths[id] = clampColumnWidth(id, std::ceil(width));
+      const float ideal = clampColumnWidth(
+          id,
+          std::ceil(std::max(headerWidth, measured) + spec->textInset + m_gap)
+      );
+      entries.push_back({id, ideal, spec->minWidth, ideal});
+      totalIdeal += ideal;
+      totalMin += spec->minWidth;
     }
-    m_explicitResizeViewport = m_viewportWidth;
+    const float gapTotal = m_gap * static_cast<float>(entries.size() > 1 ? entries.size() - 1 : 0);
+    const float available = std::max(0.0F, m_viewportWidth - 2.0F * m_sidePadding - gapTotal);
+    if (available > 0.0F && totalIdeal > available) {
+      if (totalMin >= available) {
+        for (auto& entry : entries) {
+          entry.assigned = entry.minWidth;
+        }
+      } else {
+        const float scale = (available - totalMin) / (totalIdeal - totalMin);
+        float used = 0.0F;
+        for (auto& entry : entries) {
+          entry.assigned = entry.minWidth + std::floor((entry.ideal - entry.minWidth) * scale);
+          used += entry.assigned;
+        }
+        int remainder = static_cast<int>(std::floor(available - used));
+        while (remainder > 0) {
+          bool grew = false;
+          for (auto& entry : entries) {
+            if (remainder <= 0) {
+              break;
+            }
+            if (entry.assigned + 1.0F <= entry.ideal) {
+              entry.assigned += 1.0F;
+              --remainder;
+              grew = true;
+            }
+          }
+          if (!grew) {
+            break;
+          }
+        }
+      }
+    }
+    for (const auto& entry : entries) {
+      m_preferredWidths[entry.id] = entry.assigned;
+    }
+    m_explicitResizeViewport = 0.0F;
     if (m_callbacks.onPreferredWidthsChanged) {
       m_callbacks.onPreferredWidthsChanged(m_preferredWidths);
     }

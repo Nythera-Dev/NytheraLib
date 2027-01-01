@@ -80,6 +80,9 @@ namespace {
   }
 
   std::string_view toggleGlyphName(const ContextMenuControlEntry& entry) {
+    if (entry.hasTrailingCheck()) {
+      return {};
+    }
     if (entry.toggleState == 2) {
       return "minus";
     }
@@ -463,6 +466,10 @@ float ContextMenuControl::preferredWidth(
 ) {
   scale = safeScale(scale);
   const float toggleSlot = toggleColumnWidth(entries, scale, reserveToggleSpace);
+  const bool reserveTrailingCheck =
+      std::ranges::any_of(entries, [](const ContextMenuControlEntry& entry) {
+        return !entry.separator && entry.hasTrailingCheck();
+      });
   float maxRowWidth = 0.0F;
   for (const ContextMenuControlEntry& entry : entries) {
     if (entry.separator || (entry.label.empty() && entry.shortcut.empty())) {
@@ -475,9 +482,10 @@ float ContextMenuControl::preferredWidth(
         ? 0.0F
         : std::ceil(renderer.measureText(entry.shortcut, kMenuFontSize * scale).width)
             + Style::spaceMd * scale;
-    // Include the 8px left inset as well as the chevron's 30px right slot.
+    // Include the 8px left inset as well as the chevron/trailing-check 30px right slot.
     const float sidePadding =
-        (entry.hasSubmenu || !entry.submenuEntries.empty() ? 38.0F : 16.0F) * scale;
+        (entry.hasSubmenu || !entry.submenuEntries.empty() || reserveTrailingCheck ? 38.0F : 16.0F)
+        * scale;
     maxRowWidth = std::max(
         maxRowWidth,
         textWidth
@@ -578,6 +586,10 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
 
     if (!entry.separator) {
       const bool hasSubmenu = entry.hasSubmenu || !entry.submenuEntries.empty();
+      const bool reserveTrailingCheck =
+          std::ranges::any_of(m_entries, [](const ContextMenuControlEntry& item) {
+            return !item.separator && item.hasTrailingCheck();
+          });
       const float indent = entryIndent(entry, scale);
       const float leadingSlot = leadingVisualSlot(entry, scale);
       const float measuredShortcutWidth = entry.shortcut.empty()
@@ -588,7 +600,7 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
       const auto columns = context_menu_geometry::columns(
           rowWidth,
           textStart,
-          (hasSubmenu ? kSubmenuArrowWidth : 8.0F) * scale,
+          (hasSubmenu || reserveTrailingCheck ? kSubmenuArrowWidth : 8.0F) * scale,
           measuredShortcutWidth,
           shortcutGap
       );
@@ -757,6 +769,18 @@ void ContextMenuControl::rebuildRows(Renderer& renderer) {
             (rowHeight - chevron->height()) * 0.5F
         );
         row->addChild(std::move(chevron));
+      } else if (entry.hasTrailingCheck() && entry.checked()) {
+        auto checkGlyph = ui::glyph({
+            .glyph = "check",
+            .glyphSize = kMenuGlyphSize * scale,
+            .color = colorSpecFromRole(ColorRole::Primary),
+        });
+        checkGlyph->measure(renderer);
+        checkGlyph->setPosition(
+            rowWidth - 8.0F * scale - checkGlyph->width(),
+            (rowHeight - checkGlyph->height()) * 0.5F
+        );
+        row->addChild(std::move(checkGlyph));
       }
     } else {
       row->addChild(
